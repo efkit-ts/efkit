@@ -1,0 +1,33 @@
+import { Effect, Stream } from "effect";
+import { HttpServerResponse } from "effect/http";
+import type { UiPlatformContract, UiView } from "../types/ui.js";
+import { uiDocumentTemplate } from "./ui-document-template.js";
+
+/**
+ * The page as a streaming response: the shell goes out as soon as the runtime wrote it. A shell
+ * that failed is thrown before any byte was sent, so the page's error path still answers.
+ */
+export const streamPage = (renderer: UiPlatformContract, view: UiView, payload: unknown) =>
+  Effect.gen(function* () {
+    const abort = new AbortController();
+    const { body, error } = yield* Effect.tryPromise({
+      try: async () => {
+        const rendering = renderer.stream?.(view, uiDocumentTemplate(payload), abort.signal);
+        if (!rendering) {
+          throw new Error("The UI platform does not stream");
+        }
+        return await rendering;
+      },
+      catch: (cause) => cause,
+    });
+    if (error !== undefined) {
+      return yield* Effect.fail(error);
+    }
+    // The client going away ends the stream, which aborts what the runtime still waits on.
+    return HttpServerResponse.stream(
+      Stream.fromReadableStream({ evaluate: () => body, onError: (cause) => cause }).pipe(
+        Stream.ensuring(Effect.sync(() => abort.abort())),
+      ),
+      { contentType: "text/html; charset=utf-8" },
+    );
+  });

@@ -11,6 +11,7 @@ import {
   appBoundaries,
   cleanModules,
   packageArchitecture,
+  uiArchitecture,
 } from "../architecture.js";
 
 RuleTester.describe = describe;
@@ -22,6 +23,9 @@ for (const path of [
   "code/adapters",
   "src/modules/orders/domain",
   "src/modules/users/domain",
+  "src/modules/shop/components",
+  "src/modules/shop/services",
+  "src/modules/other/services",
   "src/lib",
 ]) {
   mkdirSync(join(root, path), { recursive: true });
@@ -34,6 +38,9 @@ symlinkSync(
   join(root, "src/modules/orders/domain/user-link"),
   "dir",
 );
+writeFileSync(join(root, "src/modules/shop/components/cart.tsx"), "export const Cart = 1;");
+writeFileSync(join(root, "src/modules/shop/services/cart.service.ts"), "export class Cart {}");
+writeFileSync(join(root, "src/modules/other/services/other.service.ts"), "export class Other {}");
 mkdirSync(join(root, "provider/src"), { recursive: true });
 writeFileSync(join(root, "provider/src/index.ts"), "export class Provider {}");
 writeFileSync(
@@ -47,7 +54,13 @@ writeFileSync(
   join(root, "package.json"),
   JSON.stringify({
     name: "consumer",
-    dependencies: { effect: "*", "@efkit/core": "*", provider: "*" },
+    dependencies: {
+      effect: "*",
+      "@efkit/core": "*",
+      "@efkit/ui-platform-ripple": "*",
+      provider: "*",
+      ripple: "*",
+    },
     devDependencies: { vitest: "*" },
   }),
 );
@@ -73,6 +86,7 @@ const custom = defineArchitecture(() => ({
   dependencies: [{ from: "domain/**", allow: ["domain/**"] }],
 }));
 const app = appArchitecture();
+const ui = uiArchitecture("ripple");
 const disabled = appArchitecture({
   locations: false,
   naming: false,
@@ -180,6 +194,11 @@ tester.run("architecture", architecture, {
       options: [{ imports: { declaredDependencies: true, bundledDependencies: ["vitest"] } }],
     },
     {
+      filename: file("src/app.ts"),
+      code: 'import { files } from "virtual:efkit/assets";',
+      options: [appArchitecture()],
+    },
+    {
       filename: file("src/types/symbol.types.ts"),
       code: "declare const brand: unique symbol; export type Branded = { [brand]: string };",
       options: [packageArchitecture()],
@@ -189,8 +208,51 @@ tester.run("architecture", architecture, {
       code: 'import { Effect } from "effect";',
       options: [appArchitecture({ imports: false })],
     },
+    {
+      // The renderer's own kinds use the module's other kinds and the renderer.
+      filename: file("src/modules/shop/pages/shop.pages.ts"),
+      code: 'import { Cart } from "../services/cart.service"; import { mount } from "ripple";',
+      options: [ui],
+    },
+    {
+      // A plain kind uses Efkit and Effect, just not the renderer.
+      filename: file("src/modules/shop/services/total.service.ts"),
+      code: 'import { Effect } from "effect"; import { Cart } from "./cart.service";',
+      options: [ui],
+    },
   ],
   invalid: [
+    {
+      filename: file("src/modules/shop/services/total.service.ts"),
+      code: 'import { Cart } from "../components/cart";',
+      options: [ui],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/shop/services/total.service.ts"),
+      code: 'import { track } from "ripple";',
+      options: [ui],
+      errors: [{ messageId: "import" }],
+    },
+    {
+      filename: file("src/modules/shop/actions/total.actions.ts"),
+      code: 'import { Platform } from "@efkit/ui-platform-ripple";',
+      options: [ui],
+      errors: [{ messageId: "import" }],
+    },
+    {
+      filename: file("src/modules/shop/pages/shop.pages.ts"),
+      code: 'import { Other } from "../../other/services/other.service";',
+      options: [ui],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      // One folder per kind: a kind does not nest.
+      filename: file("src/modules/shop/components/forms/field.tsx"),
+      code: "export const Field = 1;",
+      options: [ui],
+      errors: [{ messageId: "location" }],
+    },
     {
       filename: file("code/run.ts"),
       code: "export class Run {}",

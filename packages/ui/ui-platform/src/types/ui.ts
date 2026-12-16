@@ -5,7 +5,8 @@ import type {
   ModuleLifecycle,
 } from "@efkit/core/contracts";
 import type { HttpEventContext } from "@efkit/http";
-import type { Effect } from "effect";
+import type { Effect, Schema } from "effect";
+import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route";
 
 /**
  * What runs as one operation: an Effect, a generator that yields what it reads, or a promise
@@ -63,6 +64,20 @@ export interface UiPageContext {
   readonly query: Readonly<Record<string, string>>;
 }
 
+/**
+ * A page's props when its route is an `effect/ui` `Route`: `params` and `search` are what the
+ * route's Schemas decode, and `load()` reads them the same way.
+ */
+export type PageRouteProps<
+  Route extends AnyRoute,
+  Data = unknown,
+  Slots extends string = never,
+  Parents extends readonly unknown[] = [],
+> = Omit<PageProps<Data, Slots, Parents>, "params" | "search"> & {
+  readonly params: Schema.Struct.Type<ParamFields<Route>>;
+  readonly search: Schema.Struct.Type<SearchFields<Route>>;
+};
+
 export interface PageProps<
   Data = unknown,
   Slots extends string = never,
@@ -74,6 +89,8 @@ export interface PageProps<
   /** What each layout's `load()` returned, outermost layout first. */
   readonly parents: Parents;
   readonly context: UiPageContext;
+  /** What the route's Schemas decode from the query, when the page's route is an `effect/ui` `Route`. */
+  readonly search?: Readonly<Record<string, unknown>>;
   readonly slots: SlotsOf<Slots>;
 }
 
@@ -110,6 +127,19 @@ export interface UiView {
   };
 }
 
+/** The document around a streamed render: what comes before the head content, between it and the body, and after the body. */
+export interface UiStreamTemplate {
+  readonly before: string;
+  readonly between: string;
+  readonly after: string;
+}
+
+/** A streamed render: the bytes as they are written, and the error the shell failed with, if it did. */
+export interface UiStream {
+  readonly body: ReadableStream<Uint8Array>;
+  readonly error?: unknown;
+}
+
 export interface UiDocument {
   readonly head: string;
   readonly body: string;
@@ -123,6 +153,13 @@ export interface UiDocument {
 export interface UiPlatformContract {
   render(view: UiView, signal: AbortSignal): Promise<UiDocument>;
   /**
+   * Renders the page as a stream, when the runtime can: the document's frame comes from the
+   * template, the shell is written as soon as it is ready, and what is still pending (a `@try`
+   * block waiting on a query) follows as it settles. Without it the page is `render`ed whole.
+   * `signal` aborts the rendering, which the platform does when the client goes away.
+   */
+  stream?(view: UiView, template: UiStreamTemplate, signal: AbortSignal): Promise<UiStream>;
+  /**
    * Serves one server action: the hash the browser posted, its request, and the environment of
    * the page the browser is on, when it named one.
    */
@@ -133,7 +170,10 @@ export interface UiPlatformContract {
 export interface UiPageInput {
   /** The page's route, as declared. */
   readonly path: string;
+  /** The route's params: strings, or what its Schemas decode when it is an `effect/ui` `Route`. */
   readonly params: Readonly<Record<string, string>>;
+  /** What the route's Schemas decode from the query; absent for a route given as a path. */
+  readonly search?: Readonly<Record<string, unknown>>;
   readonly request: Request;
   /** The handler's context, on the server only: the event, what middleware set, the store. */
   readonly event: HttpEventContext;
@@ -161,11 +201,36 @@ export interface UiSlotModule<Data = unknown> extends ModuleLifecycle {
   load?(input: UiSlotInput): InvocationResult<Data>;
 }
 
+/** An `effect/ui` `Route`: a path template and the Schemas of its params and search. */
+export type UiRouteDefinition = AnyRoute;
+
 export interface UiPageOptions {
   /** The route, as `@Get` takes it; `:name?` makes a param optional. */
   readonly path: string;
+  /** The route's Schemas, when the page was declared with an `effect/ui` `Route`. */
+  readonly route?: AnyRoute;
   /** The slots the page renders, by module. */
   readonly slots?: readonly ModuleClass[];
+}
+
+/** What an error page's component receives: a page's usual props, and the status it shows. */
+export interface ErrorPageProps extends PageProps<undefined> {
+  /** The response status the page is written with. */
+  readonly status: number;
+}
+
+/** What an error page answers: a status, every status of a class (`4xx`), an error class, or all. */
+export type UiErrorMatch =
+  | { readonly kind: "status"; readonly status: number }
+  | { readonly kind: "range"; readonly first: number }
+  | { readonly kind: "type"; readonly type: abstract new (...args: never[]) => unknown }
+  | { readonly kind: "any" };
+
+/** An error page: its component, what it answers, and the status it writes when it names one. */
+export interface UiErrorPageDefinition {
+  readonly component: UiComponent;
+  readonly match: UiErrorMatch;
+  readonly status?: number | undefined;
 }
 
 export interface UiPageDefinition extends UiPageOptions {
@@ -228,12 +293,21 @@ export interface UiRouteMatch {
 /** A page or a layout: a module with a path, which `@UseUi` serves or mounts. */
 export type UiRouteModule = UiPageModule | UiLayoutModule;
 
+/** The namespace of a file: its exports, from which the pages and layouts are taken. */
+export type UiRouteNamespace = Readonly<Record<string, unknown>>;
+
 /** What `@UseUi` takes: the pages and layouts to serve, and the path every route sits under. */
 export interface UiOptions {
   /** The mount path; `/` when omitted. Each route must be under it. */
   readonly path?: string;
-  /** The pages and layouts, by module; or the folder the Vite plugin discovers them from. */
-  readonly routes: string | readonly ModuleClass[];
+  /**
+   * The pages and layouts: their modules, or the namespaces of the files that export them
+   * (`import * as pages from "./pages"`), where each exported module marked `@Page` or `@Layout` is
+   * taken. A glob string or a `RegExp` is replaced by the Vite plugin with the namespaces of the
+   * files it matches: a glob as `import.meta.glob` reads it, a `RegExp` against each file's path
+   * from the project root, such as `/src/modules/users/pages/users.pages.ts`.
+   */
+  readonly routes: string | RegExp | readonly (ModuleClass | UiRouteNamespace)[];
 }
 
 /** What `@UseUi` registers with `UiModule`: the routes it mounts, under `path`. */

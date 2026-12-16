@@ -1,8 +1,16 @@
 export { hydrate } from "ripple";
-export { mountUi } from "./mount-ui.js";
+export { RippleUiEnvironment } from "../services/ripple-environment.js";
+export { useEffectCallback } from "../services/use-effect-callback.js";
+export { useEffectQuery } from "../services/use-effect-query.js";
+export { useEffectStream } from "../services/use-effect-stream.js";
+export { RippleBrowser } from "./ripple-browser.js";
+export { UiBrowser } from "./ui-browser.js";
 export { createUiClientEnvironment } from "./ui-client-environment.js";
 export { trackUiPage } from "./track-ui-page.js";
 export { uiRoute } from "./ui-route.js";
 export { uiPageHeader } from "@efkit/ui-platform";
+export type { UiClientEnvironment } from "./ui-client-environment.js";
+export type { RippleBrowserOptions } from "./ripple-browser.js";
+export type { UiBrowserHost } from "./ui-browser.js";
 export type { HydrateUiOptions, UiPayload } from "./ui-payload.js";
 export type { UiRoute } from "./ui-route.js";

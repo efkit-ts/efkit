@@ -41,5 +41,13 @@ export class UiServer extends Context.Service<
      * undefined when no page matches.
      */
     scope(pathname: string): Effect.Effect<UiEnvironment | undefined, unknown, unknown>;
+    /**
+     * The page the `@ErrorPage` declarations of a root module choose for a failure; undefined
+     * when none answers it, the request does not ask for HTML, or the page cannot be written.
+     */
+    error(
+      root: ModuleClass,
+      context: unknown,
+    ): Effect.Effect<HttpServerResponse.HttpServerResponse | undefined, unknown, unknown>;
   }
 >()("efkit/ui/UiServer") {}

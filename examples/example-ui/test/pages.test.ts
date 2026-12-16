@@ -58,6 +58,9 @@ describe("the UI example", () => {
     const response = await page("/dashboard?range=week");
     expect(response.status).toBe(200);
     expect(text(response.body)).toContain("Range: week");
+    // The query is typed by the route's Schemas: absent, or not one of the three, is `day`.
+    expect(text((await page("/dashboard")).body)).toContain("Range: day");
+    expect(text((await page("/dashboard?range=year")).body)).toContain("Range: day");
     expect(text(response.body)).toContain(`Node ${process.version}`);
   });
 
@@ -69,5 +72,25 @@ describe("the UI example", () => {
 
   it("answers 404 outside the routes", async () => {
     expect((await page("/nowhere")).status).toBe(404);
+  });
+
+  it("loads the server counter from its service for a page whose button calls a server action", async () => {
+    const response = await page("/counter");
+    expect(response.status).toBe(200);
+    expect(text(response.body)).toContain("Server counter");
+    expect(response.body).toMatch(/class="count"[^>]*>(<!--.*?-->)*100</s);
+  });
+
+  it("answers a path no page matches with the 404 page, inside the shell, for a browser only", async () => {
+    app ??= serve(AppModule, RippleUiPlatform.layer());
+    const missing = await app.get("/nothing/here", { accept: "text/html" });
+    expect(missing.status).toBe(404);
+    expect(text(missing.body)).toContain("404: nothing here");
+    expect(text(missing.body)).toContain("No page answers /nothing/here.");
+    // The shell wraps it: the app layout's navigation is there.
+    expect(text(missing.body)).toContain("Home Users Dashboard");
+    const data = await app.get("/nothing/here", { accept: "application/json" });
+    expect(data.status).toBe(404);
+    expect(data.body).not.toContain("nothing here");
   });
 });

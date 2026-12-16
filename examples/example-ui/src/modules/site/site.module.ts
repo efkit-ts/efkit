@@ -1,6 +1,7 @@
 import { Module, UseLayer } from "@efkit/core";
-import { VisitorsService } from "./application/services/visitors.service.js";
+import { VisitorsService } from "./services/visitors.service.js";
 
-@Module()
+// Global, so a page's server function reads the visitors this module owns.
+@Module({ visibility: "global" })
 @UseLayer(VisitorsService)
 export class SiteModule {}

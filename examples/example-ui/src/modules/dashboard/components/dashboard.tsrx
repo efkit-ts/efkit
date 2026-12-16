@@ -1,0 +1,42 @@
+import { useEffectQuery } from "@efkit/ui-platform-ripple";
+import { trackAsync } from "ripple";
+import { stats as readStats } from "../actions/stats.actions";
+
+/** The `@try` block is this component's one output: Ripple stamps the query it holds. */
+function Stats() @{
+	@try {
+		const stats = trackAsync(
+			useEffectQuery(function* () {
+				return yield* readStats();
+			}),
+		);
+		<dl>
+			<dt>Uptime</dt>
+			<dd>{`${stats.value.uptimeSeconds}s`}</dd>
+			<dt>Node</dt>
+			<dd>{stats.value.nodeVersion}</dd>
+		</dl>
+	} @pending {
+		<p>Loading</p>
+	} @catch (error) {
+		<p>{error.message}</p>
+	}
+}
+
+export function Dashboard({ search }) @{
+	<>
+		<section>
+			<h2>Dashboard</h2>
+			<p class="range">{`Range: ${search.range} (from the request's query)`}</p>
+			<Stats />
+		</section>
+		<style>
+			h2 {
+				margin: 0 0 0.5rem;
+			}
+			.range {
+				color: #5a6472;
+			}
+		</style>
+	</>
+}

@@ -10,6 +10,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./router": {
+      "types": "./dist/router/index.d.ts",
+      "import": "./dist/router.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client.js"
     }
   },
   "scripts": {
@@ -27,5 +35,8 @@
     "@efkit/events": "workspace:^",
     "@efkit/http": "workspace:^",
     "effect": "^4.2.0"
+  },
+  "efkit": {
+    "browser": "./client"
   }
 }

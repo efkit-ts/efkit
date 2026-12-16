@@ -3,10 +3,17 @@ import { getCss, render } from "ripple/server";
 import type { RippleServerFunctions } from "./ripple-actions.js";
 import { rippleActions } from "./ripple-actions.js";
 import { rippleRoot } from "./ripple-root.js";
+import { rippleStream } from "./ripple-stream.js";
+import { serverFunctionRegistry } from "./server-function-registry.js";
 
-/** What the Ripple platform takes: the server functions the application's components call. */
+/** What the Ripple platform takes, beside the server functions the build registered. */
 export interface RippleUiPlatformOptions {
-  /** The `_$_server_$_` export of each `.tsrx` module with `module server`, by root-relative path. */
+  /**
+   * Stream each page: the shell goes out as soon as it is built, and a `@try` block still waiting
+   * on a query follows when it settles. Without it a page is sent once everything has settled.
+   */
+  readonly streaming?: boolean;
+  /** More server functions, by root-relative path: `_$_server_$_` of a `.tsrx` module with `module server`, or an action module. */
   readonly serverFunctions?: RippleServerFunctions;
 }
 
@@ -28,6 +35,7 @@ export function rippleUiPlatform(options: RippleUiPlatformOptions = {}): UiPlatf
         };
       });
     },
-    call: rippleActions(options.serverFunctions ?? {}),
+    ...(options.streaming ? { stream: rippleStream } : {}),
+    call: rippleActions({ ...serverFunctionRegistry.all(), ...options.serverFunctions }),
   };
 }

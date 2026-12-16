@@ -60,6 +60,45 @@ class UsersPage {}
 `/users` and `/users/2` use the same page. The slot belongs to that page and
 does not add another route. [Slots](/ui/slots/) builds the complete example.
 
+## Typed params and query with a Route
+
+A path gives strings. To receive numbers, enums or defaults, declare the page
+with an `effect/ui` `Route`, which pairs a path template with the Schemas of
+its params and query:
+
+```ts
+import { Effect, Schema } from "effect";
+import { Route } from "effect/ui";
+
+export const DashboardRoute = Route.union({
+  Dashboard: Route.make("/dashboard", {
+    search: {
+      range: Schema.Literals(["day", "week", "month"]).pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed("day" as const)),
+      ),
+    },
+  }),
+});
+
+@Page(Dashboard, DashboardRoute.routes.Dashboard)
+class DashboardPage {}
+```
+
+The page's `params` and `search`, in its component and in `load()`, are what
+the Schemas decode: here `search.range` is one of the three values, and `day`
+when the query has none or has another value. A param its Schema cannot
+decode, or a required query field that fails, is a page that does not exist:
+the request answers 404 and the matching [error page](#error-pages) renders.
+Type the component's props with `PageRouteProps<typeof DashboardRoute.routes.Dashboard>`.
+
+Build links from the same union, so they are typed too:
+`DashboardRoute.Dashboard.href({ search: { range: "week" } })`. The server
+decodes, and the browser receives the decoded values in the page payload, so
+params and query must be JSON values. A `Route` optional param is not
+available (`:id?` is a path pattern); declare the optional variant as a
+second route. Importing `Route` and `Schema` adds them to the browser bundle
+(about 54 kB, 18 kB gzip).
+
 ## Wrap pages in a layout
 
 A layout component receives `children`, the page or the next layout inside
@@ -142,8 +181,55 @@ The page declares the full `/admin/settings` route; `path` is not prepended
 to it. A page outside the mount path is rejected. When `path` is omitted it
 defaults to `/`.
 
-Pass the page and layout modules as an array. A string route-discovery path
-is not available in the current proof of concept.
+Pass the page and layout modules as an array, or let the plugin find them.
+
+## Find the routes by their folders
+
+`routes` takes a glob string or a regular expression instead of a list, so
+adding a page is adding a file:
+
+```ts
+// A glob, read as Vite reads `import.meta.glob`: relative to this file, or from
+// the project root with a leading `/`.
+@UseUi({ routes: "./modules/*/{pages,layouts}/*.ts" })
+
+// A RegExp, tested against each file's path from the project root.
+@UseUi({ routes: /\/modules\/[^/]+\/(pages|layouts)\/[^/]+\.ts$/ })
+
+// A `new RegExp("...")` with literal arguments works the same.
+```
+
+Every module a matching file exports that is marked `@Page` or `@Layout` is
+taken, and the rest of its exports are ignored. The plugin resolves the files
+when it builds and when `vite` serves, in the server and in the browser; in
+`vite`, adding or removing a file is enough. The same option takes modules or
+the namespaces of files, as in `routes: [pages]` with
+`import * as pages from "./pages"`. A glob or a RegExp needs the Vite plugin: the
+rest of the application, such as a unit test, sees the list it produced, or the
+plugin in its test configuration.
+
+## Error pages
+
+Declare an error page on the class that carries `@UseUi`. A page answers a
+status, a class of statuses, an error class, or any failure:
+
+```ts
+@UseUi({ routes: [HomePage] })
+@ErrorPage(NotFound, 404)
+@ErrorPage(ServerError, "5xx")
+@ErrorPage(Unexpected)
+export class AppModule {}
+```
+
+The most specific declaration wins: a status, then an error class, then a
+`"4xx"`/`"5xx"` range, then a catch-all; source order breaks ties. The
+component receives a page's usual props and the `status` it is written with.
+It renders inside the layouts whose path prefixes the request, and hydrates
+like any page. A declaration that matches by error class takes its status from
+the failure, or from `{ status }` in the third argument.
+
+Only a request that accepts `text/html` gets an error page; other requests,
+and server-action calls, keep the plain error response.
 
 ## Add APIs
 

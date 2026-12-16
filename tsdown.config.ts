@@ -209,15 +209,29 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/core/oxlint-plugin/dist",
   },
   {
-    entry: { index: "packages/ui/ui-platform/src/index.ts" },
+    entry: {
+      index: "packages/ui/ui-platform/src/index.ts",
+      client: "packages/ui/ui-platform/src/client/index.ts",
+      router: "packages/ui/ui-platform/src/router/index.ts",
+    },
     outDir: "packages/ui/ui-platform/dist",
   },
   {
     entry: {
       index: "packages/ui/ui-platform-ripple/src/index.ts",
       client: "packages/ui/ui-platform-ripple/src/client/index.ts",
+      router: "packages/ui/ui-platform-ripple/src/router/index.ts",
+      vite: "packages/ui/ui-platform-ripple/src/vite/index.ts",
     },
     outDir: "packages/ui/ui-platform-ripple/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-vite/src/index.ts",
+      syntax: "packages/ui/ui-vite/src/syntax/index.ts",
+      worker: "packages/ui/ui-vite/src/services/dev-worker.ts",
+    },
+    outDir: "packages/ui/ui-vite/dist",
   },
 ];
 

@@ -17,7 +17,7 @@ interface Served {
 }
 
 export interface Serving {
-  get(path: string): Promise<Served>;
+  get(path: string, headers?: Record<string, string>): Promise<Served>;
   /** Stops the application and releases its providers. */
   close(): Promise<void>;
 }
@@ -46,7 +46,7 @@ export function serve(root: ModuleClass, layer: Layer.Layer<never, unknown, neve
     );
     await Effect.runPromise(Effect.asVoid(Deferred.await(served)));
   };
-  const send = (path: string) =>
+  const send = (path: string, headers: Record<string, string> = {}) =>
     Effect.flatMap(Deferred.await(served), (app) =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -55,7 +55,7 @@ export function serve(root: ModuleClass, layer: Layer.Layer<never, unknown, neve
             HttpEffect.toHandled(app, (_, result) => Deferred.succeed(response, result)).pipe(
               Effect.provideService(
                 HttpServerRequest.HttpServerRequest,
-                HttpServerRequest.fromWeb(new Request(`http://localhost${path}`)),
+                HttpServerRequest.fromWeb(new Request(`http://localhost${path}`, { headers })),
               ),
               Effect.provide(host),
             ),
@@ -66,9 +66,9 @@ export function serve(root: ModuleClass, layer: Layer.Layer<never, unknown, neve
       ),
     );
   return {
-    get: async (path) => {
+    get: async (path, headers) => {
       await start();
-      return Effect.runPromise(send(path));
+      return Effect.runPromise(send(path, headers));
     },
     close: async () => {
       if (fiber) {

@@ -1,7 +1,9 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type {
   LayoutProps,
+  ErrorPageProps,
   PageProps,
+  PageRouteProps,
   SlotProps,
   UiComponent,
   UiEnvironment,
@@ -14,10 +16,11 @@ import type {
 import type { Scope } from "effect";
 import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
-import { Layout, Page, Slot, UiPlatform, UseUi } from "@efkit/ui-platform";
-import { Cause, Context, Deferred, Effect, Exit, Fiber } from "effect";
+import { ErrorPage, Layout, Page, Slot, UiPlatform, UseUi } from "@efkit/ui-platform";
+import { Cause, Context, Deferred, Effect, Exit, Fiber, Schema } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
+import { Route } from "effect/ui";
 import { describe, expect, it } from "vitest";
 
 class Greeting {
@@ -196,6 +199,48 @@ class AppModule {}
 @UseUi({ path: "/", routes: [HomeModule] })
 class NoRenderer {}
 
+/** An error a domain raises, with a page of its own. */
+class TeapotError extends Error {}
+
+const errorPage = (name: string) => (props: ErrorPageProps) =>
+  `<${name} status="${props.status}" path="${props.context.url}"/>`;
+
+@Page(PageComponent, "/teapot")
+class TeapotModule implements UiPageModule<string> {
+  *load(): Generator<unknown, string, unknown> {
+    throw new TeapotError("short and stout");
+  }
+}
+
+/** A layout that cannot load for a request must not hide the error page. */
+@Layout((props: ShellProps) => `<broken>${String(props.children)}</broken>`, "/broken")
+class BrokenLayoutModule implements UiPageModule<string> {
+  *load(): Generator<unknown, string, unknown> {
+    throw new Error("layout failed");
+  }
+}
+
+@Module()
+@UseModule(StubRendererModule)
+@UseUi({
+  path: "/",
+  routes: [
+    RootLayoutModule,
+    UsersLayoutModule,
+    BrokenLayoutModule,
+    HomeModule,
+    FailModule,
+    TeapotModule,
+  ],
+})
+@ErrorPage(errorPage("unexpected"))
+@ErrorPage(errorPage("teapot"), TeapotError, { status: 418 })
+@ErrorPage(errorPage("server-error"), "5xx")
+@ErrorPage(errorPage("not-found"), 404)
+class ErrorsApp {}
+
+const html = { accept: "text/html,application/xhtml+xml" };
+
 type HttpApp = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   unknown,
@@ -223,13 +268,17 @@ const runUntil = Effect.fnUntraced(function* (
 }, Effect.scoped);
 
 /** Serves one application in process, sends one request, and returns the status and body. */
-function get(root: ModuleClass, path: string): Promise<{ status: number; body: string }> {
+function get(
+  root: ModuleClass,
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; body: string }> {
   const served = Deferred.makeUnsafe<HttpApp, unknown>();
   const server = HttpServer.make({
     address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
     serve: (app) => Deferred.succeed(served, app),
   });
-  const request = HttpServerRequest.fromWeb(new Request(`http://localhost${path}`));
+  const request = HttpServerRequest.fromWeb(new Request(`http://localhost${path}`, { headers }));
   const send = Effect.flatMap(Deferred.await(served), (app) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -296,6 +345,8 @@ describe("UI routes", () => {
       parents: ["root:data", "users:data"],
       context: { url: "http://localhost/users/42", query: {} },
       slots: { CounterSlotModule: 7 },
+      // Each host's slot names, in the order it declared them: root layout, users layout, page.
+      slotNames: [[], [], ["CounterSlotModule"]],
     });
   });
 
@@ -321,5 +372,125 @@ describe("UI routes", () => {
       Page(PageComponent, { path: "/x", slots: [Plain as ModuleClass] })(class {}),
     ).toThrow("Plain must be marked with @Slot()");
     expect(() => Layout(RootLayoutComponent, "/x/:id")(class {})).toThrow("static absolute path");
+  });
+
+  describe("error pages", () => {
+    it("write the page of a status inside the layouts above the request's path", async () => {
+      const root = await get(ErrorsApp, "/nothing/here", html);
+      expect(root.status).toBe(404);
+      expect(root.body).toContain('<layout title="Efkit" data="root:data">');
+      expect(root.body).toContain('<not-found status="404" path="http://localhost/nothing/here"/>');
+      const section = await get(ErrorsApp, "/users/a/b", html);
+      expect(section.status).toBe(404);
+      expect(section.body).toContain('<layout title="Users" data="users:data">');
+    });
+
+    it("leave a request that does not ask for HTML, and a server action, with the plain response", async () => {
+      const data = await get(ErrorsApp, "/nothing/here", { accept: "application/json" });
+      expect(data.status).toBe(404);
+      expect(data.body).not.toContain("not-found");
+      const action = await get(ErrorsApp, "/_$_efkit_ui_$_/actions/aaaaaaaa", html);
+      expect(action.body).not.toContain("not-found");
+    });
+
+    it("answer a failure with the most specific page, and a failure nothing names with the catch-all", async () => {
+      const failed = await get(ErrorsApp, "/fail", html);
+      expect(failed.status).toBe(500);
+      expect(failed.body).toContain('<unexpected status="500"');
+      expect(failed.body).not.toContain("load failed");
+      const teapot = await get(ErrorsApp, "/teapot", html);
+      expect(teapot.status).toBe(418);
+      expect(teapot.body).toContain('<teapot status="418"');
+    });
+
+    it("render alone when a layout above the request cannot load", async () => {
+      const response = await get(ErrorsApp, "/broken/x", html);
+      expect(response.status).toBe(404);
+      expect(response.body).toContain('<not-found status="404"');
+      expect(response.body).not.toContain("<broken>");
+    });
+
+    it("do nothing when no page answers", async () => {
+      const response = await get(AppModule, "/nothing/here", html);
+      expect(response.status).toBe(404);
+      expect(response.body).not.toContain("not-found");
+    });
+
+    it("reject a matcher that is not a status, a class of statuses, or an error class", () => {
+      expect(() => ErrorPage(errorPage("x"), 200)).toThrow("400 to 599");
+      expect(() => ErrorPage(errorPage("x"), "3xx" as never)).toThrow("4xx");
+      expect(() => ErrorPage(errorPage("x"), 404, { status: 200 })).toThrow("400 to 599");
+    });
+  });
+});
+
+/** A route whose params and search are typed by Schemas, as the application declares it. */
+const AppRoute = Route.union({
+  Item: Route.make("/items/:id", {
+    params: { id: Schema.Number },
+    search: {
+      page: Schema.Number.pipe(Schema.withDecodingDefaultKey(Effect.succeed(1))),
+      tab: Schema.optional(Schema.String),
+    },
+  }),
+});
+
+type ItemProps = PageRouteProps<typeof AppRoute.routes.Item, string>;
+
+function ItemComponent({ params, search, data }: ItemProps) {
+  return `<item id="${typeof params.id}:${params.id}" page="${typeof search.page}:${search.page}" tab="${search.tab}" data="${data}"/>`;
+}
+
+@Page(ItemComponent, AppRoute.routes.Item)
+class ItemModule implements UiPageModule<string> {
+  *load(input: UiPageInput) {
+    return `${typeof input.params.id}:${input.params.id}/${JSON.stringify(input.search)}`;
+  }
+}
+
+@Module()
+@UseModule(StubRendererModule)
+@UseUi({ routes: [ItemModule] })
+class TypedApp {}
+
+describe("a page declared with an effect/ui Route", () => {
+  it("receives the params and the query as its Schemas decode them, and load() reads the same", async () => {
+    const response = await get(TypedApp, "/items/7?tab=posts&page=3", html);
+    expect(response.status).toBe(200);
+    expect(response.body).toContain('<item id="number:7" page="number:3" tab="posts"');
+    expect(response.body).toContain('data="number:7/{"page":3,"tab":"posts"}"');
+    // The payload carries the decoded values, so the browser needs no Schema to read them.
+    expect(response.body).toContain('"params":{"id":7}');
+    expect(response.body).toContain('"search":{"page":3,"tab":"posts"}');
+  });
+
+  it("fills a default for an absent search field and leaves an optional one out", async () => {
+    const response = await get(TypedApp, "/items/7", html);
+    expect(response.body).toContain('page="number:1" tab="undefined"');
+  });
+
+  it("answers a param its Schema cannot decode as a page that does not exist", async () => {
+    const response = await get(TypedApp, "/items/abc", html);
+    expect(response.status).toBe(404);
+    expect(response.body).not.toContain("<item");
+  });
+});
+
+describe("the routes @UseUi takes", () => {
+  it("are the pages and layouts a file's namespace exports, and the rest of its exports are ignored", async () => {
+    // What `import * as pages from "./pages"` is: the exports of a file.
+    const namespace = { ItemModule, label: "not a module", helper: () => 1, Plain: class {} };
+    @Module()
+    @UseModule(StubRendererModule)
+    @UseUi({ routes: [namespace] })
+    class NamespaceApp {}
+    const response = await get(NamespaceApp, "/items/7", html);
+    expect(response.status).toBe(200);
+    expect(response.body).toContain('<item id="number:7"');
+  });
+
+  it("given as a glob or a RegExp need the Vite plugin, which lists the files", () => {
+    expect(() => UseUi({ routes: "./pages/*.ts" })(class {} as never)).toThrow("Vite plugin");
+    expect(() => UseUi({ routes: /\.pages\.ts$/ })(class {} as never)).toThrow("Vite plugin");
   });
 });

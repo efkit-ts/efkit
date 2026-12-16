@@ -3,23 +3,27 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node serve.mjs"
+    "build": "vite build",
+    "dev": "vite",
+    "start": "node dist/server/main.js"
   },
   "dependencies": {
+    "@effect/platform-browser": "4.2.0",
     "@effect/platform-node": "4.2.0",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/http": "workspace:*",
     "@efkit/ui-platform": "workspace:*",
     "@efkit/ui-platform-ripple": "workspace:*",
+    "@efkit/vite": "workspace:*",
     "effect": "4.2.0",
     "ripple": "0.6.1"
   },
   "devDependencies": {
-    "@efkit/compiler": "workspace:*",
     "@efkit/config": "workspace:*",
     "@efkit/events": "workspace:*",
-    "@ripple-ts/vite-plugin": "0.6.1",
+    "@tailwindcss/vite": "4.3.5",
+    "tailwindcss": "4.3.5",
     "vite": "8.3.8"
   }
 }

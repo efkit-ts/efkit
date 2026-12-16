@@ -4,8 +4,8 @@
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-platform-ripple)
 
 `@efkit/ui-platform-ripple` is the Ripple runtime for Efkit UI. It renders
-`.tsrx` components on the server and provides the lower-level server-function
-and browser-mounting APIs used by the proof of concept.
+`.tsrx` components on the server, serves server actions, and hydrates pages in
+the browser.
 
 The application host supplies the runtime alongside its HTTP server:
 
@@ -24,10 +24,21 @@ NodeRuntime.runMain(
 );
 ```
 
-The runnable [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui)
-uses Vite to compile Ripple components and Efkit's transform to lower
-decorators. It is server-rendered and does not include a browser entry.
+`@efkit/vite` builds and runs the application, and this package is its renderer:
+`efkit({ renderer: ripple() })` in `vite.config.ts`, with `ripple` from
+`@efkit/ui-platform-ripple/vite`, compiles the components, keeps `"use server"`
+functions on the server, and generates the browser entry that runs
+`RippleBrowser.mount` from `@efkit/ui-platform-ripple/client`. The action modules
+are registered with `registerServerFunctions`, so the host passes no server
+functions. The runnable
+[UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui)
+uses all of it.
+
+Pages stream with `RippleUiPlatform.layer({ streaming: true })`: the shell goes
+out first and a `@try` block still waiting follows when it settles.
+`useEffectStream(work)` follows an Effect `Stream` in a component, such as one
+a server action returns. The built server runs on Node or Bun.
 
 The [Efkit UI guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/ui)
-covers components, `useEffectQuery`, `useEffectCallback`, server functions,
-and what the browser proofs demonstrate.
+covers components, `useEffectQuery`, `useEffectCallback`, hydration, server
+actions, and the limits of navigation.

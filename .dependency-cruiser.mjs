@@ -43,9 +43,10 @@ const forbidden = [
   {
     name: "not-to-unresolvable",
     severity: "error",
-    comment: "The docs app imports Astro's virtual modules and keeps illustrative snippets.",
+    comment:
+      "The docs app imports Astro's virtual modules and keeps illustrative snippets; applications import the modules `@efkit/vite` generates.",
     from: { pathNot: "^apps/docs/" },
-    to: { couldNotResolve: true },
+    to: { couldNotResolve: true, pathNot: "^virtual:efkit/" },
   },
   {
     name: "utils-is-self-contained",
@@ -133,7 +134,8 @@ for (const name of packages) {
       name: `no-private-import-of-${name}`,
       severity: "error",
       comment: "Across package boundaries, import the public entrypoints only.",
-      from: { pathNot: `^${directory}/` },
+      // A lint config loads the config package's profiles by their exported names.
+      from: { pathNot: [`^${directory}/`, String.raw`(?:^|/)oxlint\.config\.ts$`] },
       to: {
         path: `^${directory}/`,
         pathNot:

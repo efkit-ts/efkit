@@ -3,11 +3,18 @@ import { useEffectCallback } from "@efkit/ui-platform-ripple";
 
 module server {
 	import { serviceKey } from "@efkit/core";
+	import { Stream } from "effect";
 	import { CounterService } from "./counter-service";
 
 	export function* stats() {
 		const counter = yield* serviceKey(CounterService);
 		return counter.describe();
+	}
+
+	/** A server function that answers a Stream: the counter's value, then the next two. */
+	export function* ticks() {
+		const counter = yield* serviceKey(CounterService);
+		return Stream.make(counter.value, counter.value + 1, counter.value + 2);
 	}
 
 	export function* bump(delta) {

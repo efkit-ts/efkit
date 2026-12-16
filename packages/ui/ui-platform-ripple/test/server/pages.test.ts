@@ -132,6 +132,7 @@ describe("Ripple routes", () => {
       parents: ["app", "section:Dashboard:/users/:id?"],
       context: { url: "http://localhost/users/42?q=x", query: { q: "x" } },
       slots: { UserDetailSlot: "detail:42" },
+      slotNames: [[], [], ["UserDetailSlot"]],
     });
   });
 

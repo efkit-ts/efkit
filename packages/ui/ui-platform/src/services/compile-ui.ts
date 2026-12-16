@@ -50,12 +50,18 @@ function* compileSlots(
   return compiled;
 }
 
+/** Everything resolved at startup: every page, and every layout by module. */
+export interface CompiledUi {
+  readonly pages: ReadonlyMap<ModuleClass, CompiledPage>;
+  readonly layouts: ReadonlyMap<ModuleClass, CompiledLayout>;
+}
+
 /**
  * Resolves every page, layout and slot once, at startup, through the UI module's view: it
  * imports every route, so one view reaches all of them. A request then only reads.
  */
 export function compileUi(plan: UiPlan, container: DIContainer) {
-  return Effect.gen(function* () {
+  return Effect.gen(function* (): Generator<Effect.Effect<unknown, unknown, unknown>, CompiledUi> {
     const layouts = new Map<ModuleClass, CompiledLayout>();
     for (const [module, definition] of plan.layouts) {
       const instance = (yield* container.resolve(module)) as UiPageModule;
@@ -82,6 +88,6 @@ export function compileUi(plan: UiPlan, container: DIContainer) {
         layouts: (plan.chains.get(page) ?? []).map((layout) => layouts.get(layout)!),
       });
     }
-    return pages;
+    return { pages, layouts };
   });
 }

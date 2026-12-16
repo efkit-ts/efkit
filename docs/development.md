@@ -102,10 +102,11 @@ Run them from the repository root.
   signal-aware shutdown on `http://127.0.0.1:3000`. The
   [uWebSockets.js example README](../examples/example-uws/README.md) has its routes, `HOST`, `PORT`,
   WebSockets and schema generation.
-- **UI.** `pnpm example:ui` serves pages, layouts and slots rendered by Ripple on
-  `http://127.0.0.1:3000`: `/`, `/users`, `/users/2` (the detail as a slot over the list) and
-  `/dashboard?range=week`. The [UI example README](../examples/example-ui/README.md) has the
-  layout of its modules and what it does not do yet.
+- **UI.** `pnpm example:ui` starts Vite on `http://localhost:5173`, serving pages, layouts and
+  slots rendered by Ripple and hydrated in the browser: `/`, `/users`, `/users/2` (the detail as a
+  slot over the list), `/dashboard?range=week` and `/counter` (a server action). The
+  [UI example README](../examples/example-ui/README.md) has the layout of its modules and what it
+  does not do yet. `pnpm test:integration` also builds and runs it.
 - **Kafka.** The [Kafka example README](../examples/example-kafka/README.md) documents its own
   commands: create two topics on a local broker, then run `pnpm build`,
   `pnpm --filter @efkit/example-kafka build` and

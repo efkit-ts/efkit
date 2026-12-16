@@ -1,5 +1,6 @@
 export const versions: Readonly<Record<string, string>> = {
   effect: "4.2.0",
+  "@effect/platform-browser": "4.2.0",
   "@effect/platform-bun": "4.2.0",
   "@effect/platform-node": "4.2.0",
   "@agendajs/mongo-backend": "4.0.5",
@@ -25,7 +26,9 @@ export const versions: Readonly<Record<string, string>> = {
   tsdown: "0.23.7",
   typeorm: "1.1.4",
   oxlint: "1.93.0",
+  ripple: "0.6.1",
   oxfmt: "0.78.0",
+  vite: "8.3.8",
   vitest: "5.1.0",
   typescript: "7.1.0-beta",
   tsrs: "0.25.0-ts7.1.0-beta",

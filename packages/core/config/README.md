@@ -78,6 +78,11 @@ return declarative `efkit/architecture` options:
 - `cleanModules()`: inward dependencies and framework restrictions for
   `src/modules/*` only, independent of naming and app-wide isolation.
 - `appArchitecture()`: app locations and naming plus both application policies.
+- `uiArchitecture(framework)`: a UI application, `src/modules/<name>/<kind>/` with one
+  folder per kind and no layers. The framework's own kinds (`"ripple"`: `components`,
+  `pages`, `layouts`, `slots`, `hooks`, `tracks`, `atoms`) may use the module's other
+  kinds; the rest may use Efkit and Effect but not the framework's packages or kinds.
+  `@efkit/config/oxlint/ripple` is the profile.
 
 ```ts
 import { appArchitecture, packageArchitecture } from "@efkit/config/architecture";

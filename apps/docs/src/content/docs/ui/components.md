@@ -22,9 +22,9 @@ export function Counter() @{
 }
 ```
 
-Client events require a browser entry and a mounted or hydrated component.
-The [getting-started](/ui/getting-started/) application sends HTML only, so its
-buttons do not become interactive by themselves.
+Client events work once the browser has hydrated the page. The plugin's
+generated browser entry does that, as
+[Server and browser](/ui/server-and-browser/#hydration) describes.
 
 ## Render data
 
@@ -45,17 +45,15 @@ component's environment. Call Ripple's `trackAsync` directly in the `.tsrx`
 component so its compiler can identify the query:
 
 ```ts
-import { serviceKey } from "@efkit/core";
 import { useEffectQuery } from "@efkit/ui-platform-ripple";
 import { trackAsync } from "ripple";
-import { DashboardService } from "./dashboard.service.js";
+import { stats as readStats } from "./stats.actions";
 
 export function Stats() @{
   @try {
     const stats = trackAsync(
       useEffectQuery(function* () {
-        const dashboard = yield* serviceKey(DashboardService);
-        return dashboard.stats();
+        return yield* readStats();
       }),
     );
     <p>{`Uptime: ${stats.value.uptimeSeconds}s`}</p>
@@ -69,12 +67,16 @@ export function Stats() @{
 
 In this form the `@try` block is the component's single output. Its pending
 and error branches are Ripple UI, not HTTP error handlers. The
-[example dashboard](https://github.com/efkit-ts/efkit/blob/main/examples/example-ui/src/modules/dashboard/presentation/components/dashboard.tsrx)
-uses this pattern.
+[example dashboard](https://github.com/efkit-ts/efkit/blob/main/examples/example-ui/src/modules/dashboard/components/dashboard.tsrx)
+uses this pattern with its action.
 
 On the server, work runs in the owning module's environment. In the browser,
-the low-level mount API uses the Layer provided by the browser host. An
-in-flight query is aborted when its component unmounts.
+it runs in the Layer the browser entry provides, which has none of the
+module's services. Reach a service through a [server action](/ui/server-and-browser/#server-actions),
+as above: it works on the server, on hydration, and when the browser navigates
+to the page, where the component runs in the browser. A query that the server
+already answered is not run again in the browser. An in-flight query is
+aborted when its component unmounts.
 
 ## Run work from a callback
 
@@ -95,6 +97,8 @@ export function Counter() @{
 }
 ```
 
-Handle failures from application work in the callback or its caller. For
-server functions, browser mounting, and the proof's current limits, continue
-to [Server and browser](/ui/server-and-browser/).
+Handle failures from application work in the callback or its caller. To run
+work on the server from an event, call a
+[server action](/ui/server-and-browser/#server-actions). For hydration and the
+current limits of navigation, continue to
+[Server and browser](/ui/server-and-browser/).

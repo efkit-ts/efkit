@@ -41,6 +41,10 @@
     "./oxlint/tooling": {
       "types": "./oxlint.d.ts",
       "default": "./oxlint.tooling.js"
+    },
+    "./oxlint/ripple": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.ripple.js"
     }
   },
   "dependencies": {

@@ -134,7 +134,7 @@ using it.
   last value wins.
 
 For `/dashboard?range=week`, a page can read `context.query.range`. The
-[example dashboard](https://github.com/efkit-ts/efkit/blob/main/examples/example-ui/src/modules/dashboard/presentation/components/dashboard.tsrx)
+[example dashboard](https://github.com/efkit-ts/efkit/blob/main/examples/example-ui/src/modules/dashboard/components/dashboard.tsrx)
 renders that value.
 
 This context is a small, serializable view for the component. The web

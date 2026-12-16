@@ -6,37 +6,90 @@ description: Run a first Efkit UI page and explore the example application.
 This guide starts an Efkit UI application with one server-rendered page. It
 uses Ripple, the currently supported renderer.
 
+## Create an application
+
+The Efkit CLI scaffolds a UI application. Use Node.js 24.11 or later in the
+24.x line, or Node.js 26 or later (Vite runs on Node; with `--runtime bun` the built server runs on Bun), and pnpm
+12.23.0:
+
+```sh
+pnpm dlx @efkit/create@alpha create --name my-site --ui ripple --runtime node --package-manager pnpm --install
+cd my-site
+pnpm dev
+```
+
+Open [http://localhost:5173/](http://localhost:5173/). `pnpm dev` runs
+`vite`: the Vite dev server serves the browser's modules and hot updates, and
+the Efkit application in `src/main.ts` serves the pages and your HTTP
+routes behind it. Edit a component and the page updates in place; edit a
+server file and the application restarts.
+
+For production:
+
+```sh
+pnpm build   # vite build: the browser bundle, then the server in dist/server
+pnpm start   # node dist/server/main.js (bun with --runtime bun); PORT chooses the port
+```
+
+The scaffold is described in [the project layout](#the-project-layout). The
+rest of this page builds the same application by hand.
+
 ## Try the complete example
 
 The [UI example](https://github.com/efkit-ts/efkit/tree/main/examples/example-ui)
-has a home page, layouts, a list and detail slot, and a dashboard. From the
-repository root:
+has a home page, layouts, a list and detail slot, a dashboard, Tailwind, and
+a counter whose button calls a server action. From the repository root:
 
 ```sh
 pnpm install
 pnpm example:ui
 ```
 
-Open [http://127.0.0.1:3000/](http://127.0.0.1:3000/). The example uses
-Node.js; `PORT=3131 pnpm example:ui` changes its port.
+Open [http://localhost:5173/](http://localhost:5173/).
 
 | URL                     | What to look for                                       |
 | ----------------------- | ------------------------------------------------------ |
-| `/`                     | An application shell and a home-only layout.           |
+| `/`                     | An application shell, a home-only layout, a button.    |
 | `/users`                | A user list inside a section layout.                   |
 | `/users/2`              | The same list with a detail slot.                      |
 | `/users/99`             | A detail slot that reports an unknown user.            |
 | `/dashboard?range=week` | A component query and the page's query-string context. |
+| `/counter`              | A button whose click is a server action on a service.  |
 
 The footer is a slot of the root layout. Its visit counter comes from a
-service shared across requests. Links reload the page because this example
-does not install a browser entry.
+service shared across requests.
 
-## Create a small application
+## The project layout
 
-Use Node.js 24.11 or later in the 24.x line, or Node.js 26 or later, and pnpm
-12.23.0. This setup uses the alpha packages and the Ripple versions tested by
-the proof of concept:
+```text
+public/                      files served as they are
+src/
+  main.ts                    the server entry: HTTP server, component runtime
+  app.ts                     the root module: UseHttp, UseUi and its routes
+  styles.css                 global styles, linked by the page
+  modules/<name>/
+    <name>.module.ts         providers, when the module has any
+    pages/ layouts/ slots/   route modules
+    components/              .tsrx components
+    services/ actions/       plain code: services, and "use server" modules
+vite.config.ts               efkit() and any other Vite plugin
+```
+
+A module has one folder per kind and no folders inside them. The kinds written
+for the renderer, which for Ripple are `components`, `pages`, `layouts`,
+`slots`, `hooks`, `tracks` and `atoms`, may use the module's other kinds. The
+rest, such as `services` and `actions`, can use Efkit and Effect but not the
+renderer, so any renderer can wire them. `@efkit/config/oxlint/ripple` checks
+this.
+
+Efkit finds nothing by folder name except the files you list: the routes are
+the page and layout modules `@UseUi` lists, and the plugin finds `main.ts`,
+`app.ts` and the action modules by the conventions in
+[Vite and assets](/ui/vite/).
+
+## Create an application by hand
+
+This is what the scaffold generates. Add the packages:
 
 ```sh
 mkdir my-efkit-ui
@@ -44,44 +97,63 @@ cd my-efkit-ui
 pnpm init
 pnpm add @efkit/app@alpha @efkit/core@alpha @efkit/events@alpha @efkit/http@alpha \
   @efkit/ui-platform@alpha @efkit/ui-platform-ripple@alpha \
-  @effect/platform-node@4.2.0 effect@4.2.0 ripple@0.6.1
-pnpm add -D @efkit/compiler@alpha @efkit/config@alpha \
-  @ripple-ts/vite-plugin@0.6.1 vite@8.3.8
+  @effect/platform-browser@4.2.0 @effect/platform-node@4.2.0 effect@4.2.0 ripple@0.6.1
+pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
+  vite@8.3.8
 ```
 
-Keep the `@efkit/*` packages on the same release. The application uses
-standard decorators and Efkit's compiler transform. The Vite loader in this
-guide runs on Node; the UI proof does not yet establish a Bun build and
-browser pipeline.
-
-In `package.json`, set `"type": "module"` and add a start script:
+Keep the `@efkit/*` packages on the same release. In `package.json`, set
+`"type": "module"` and add the scripts:
 
 ```json
 {
   "type": "module",
   "scripts": {
-    "start": "node serve.mjs"
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node dist/server/main.js"
   }
 }
 ```
 
-Add these fields to the package manifest that `pnpm init` created; retain its
+Add these fields to the manifest that `pnpm init` created; retain its
 dependencies and other fields. Create `tsconfig.json`:
 
 ```json
 {
   "extends": "@efkit/config/ts-config.app.json",
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "vite.config.ts"]
 }
 ```
 
-### Write a component
-
-Create `src/tsrx.d.ts` so TypeScript can import component files:
+Create `src/config/env.d.ts` so TypeScript knows `.tsrx` imports and the module the
+plugin generates:
 
 ```ts
 declare module "*.tsrx";
+
+declare module "virtual:efkit/assets" {
+  export const head: string;
+  export const files: { readonly root: string; readonly prefix: string } | undefined;
+}
 ```
+
+### Configure Vite
+
+Create `vite.config.ts`:
+
+```ts
+import { ripple } from "@efkit/ui-platform-ripple/vite";
+import { efkit } from "@efkit/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({ plugins: [efkit({ renderer: ripple() })] });
+```
+
+`efkit()` compiles `.tsrx` components through the Ripple renderer, lowers Efkit's decorators, runs
+`src/main.ts` in development, and builds the browser and the server.
+
+### Write a component
 
 Create `src/home.tsrx`:
 
@@ -98,26 +170,61 @@ Ripple uses `.tsrx` files and the `@{ ... }` component body. Component markup
 has one root; use a fragment (`<>...</>`) when the output needs multiple
 siblings.
 
+### Write the document
+
+The page's `<head>` belongs to a layout, so you write the document you want.
+Create `src/shell.tsrx`:
+
+```ts
+import { Fragment } from "ripple";
+import { head } from "virtual:efkit/assets";
+
+export function Shell({ children }) @{
+  <>
+    <head>
+      <meta charset="utf-8" />
+      <title>My site</title>
+      <Fragment innerHTML={head} />
+    </head>
+    {children}
+  </>
+}
+```
+
+`virtual:efkit/assets` is generated by the plugin: `head` is the tags that
+load the browser's script and stylesheets, whatever their names are in
+development or in a build. Efkit writes the surrounding `<html>`, `<body>`
+and the element your page renders into.
+
 ### Register the page
 
 Create `src/app.ts`:
 
 ```ts
 import { Module } from "@efkit/core";
-import { Page, UseUi } from "@efkit/ui-platform";
+import { UseHttp } from "@efkit/http";
+import { Layout, Page, UseUi } from "@efkit/ui-platform";
+import { files } from "virtual:efkit/assets";
 import { Home } from "./home.tsrx";
+import { Shell } from "./shell.tsrx";
+
+@Layout(Shell, "/")
+class ShellLayout {}
 
 @Page(Home, "/")
 class HomePage {}
 
 @Module()
-@UseUi({ routes: [HomePage] })
+@UseHttp({ handlers: [] }, { static: files })
+@UseUi({ routes: [ShellLayout, HomePage] })
 export class AppModule {}
 ```
 
-`@Page` associates the component with an absolute route. `@UseUi` registers
-the page with the application; there is no separate per-page HTTP
-registration. List layouts here too when you add them.
+`@Page` associates the component with an absolute route and `@Layout` wraps
+the pages below a path. `@UseUi` registers them with the application.
+`files` is the folder of built browser files in production, which Efkit's
+HTTP module then serves; in development Vite serves them and `files` is
+undefined.
 
 ### Start the host
 
@@ -141,39 +248,14 @@ NodeRuntime.runMain(
 ```
 
 The host provides both the HTTP server and the component runtime. Efkit UI
-does not choose a server for the application.
-
-### Compile and run
-
-The Ripple proof uses Vite as a server-side module loader. Create `serve.mjs`:
-
-```js
-import { tsrsTransform } from "@efkit/compiler";
-import { ripple } from "@ripple-ts/vite-plugin";
-import { createServer } from "vite";
-
-const vite = await createServer({
-  configFile: false,
-  appType: "custom",
-  logLevel: "warn",
-  server: { middlewareMode: true },
-  ssr: { noExternal: [/^@efkit\//] },
-  plugins: [...ripple({ excludeRippleExternalModules: true, ssr: true }), tsrsTransform()],
-});
-
-await vite.ssrLoadModule("/src/main.ts");
-```
-
-Ripple's plugin compiles `.tsrx`; `tsrsTransform()` handles Efkit's
-decorators and service-key reads. Vite loads the application but does not
-open an HTTP listener here: `NodeHttpServer` does that.
+does not choose a server for the application. During `vite`, `PORT` is
+chosen by the plugin; in production it is yours.
 
 ```sh
-pnpm start
+pnpm dev
 ```
 
-Open [http://localhost:3000/](http://localhost:3000/). You should see
-“Hello from Efkit UI”. Stop the host with Ctrl+C.
-
-This is a server-rendered starting point, not a client bundle or a production
-build recipe. Continue with [pages and layouts](/ui/pages-and-layouts/).
+Open [http://localhost:5173/](http://localhost:5173/). You should see
+“Hello from Efkit UI”. Stop with Ctrl+C. Continue with
+[Vite and assets](/ui/vite/) and
+[pages and layouts](/ui/pages-and-layouts/).

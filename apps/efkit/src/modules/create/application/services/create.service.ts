@@ -5,6 +5,8 @@ import { TemplateRenderer } from "../../../../contracts/abstracts/template-rende
 import { versions } from "../../../../contracts/consts/versions.js";
 import { sourceLinks } from "../../../../lib/source-links.lib.js";
 
+type Efkit = (name: string) => string;
+
 export class CreateService {
   constructor(
     private readonly files: FileWriter,
@@ -16,6 +18,7 @@ export class CreateService {
     if (!/^[a-z0-9][a-z0-9._-]*$/i.test(input.name) || input.name === "." || input.name === "..") {
       throw new Error(`Invalid project name "${input.name}"`);
     }
+    this.checkUi(input);
     const directory = this.paths.resolve(input.name);
     if (
       (await this.files.exists(directory)) &&
@@ -29,10 +32,72 @@ export class CreateService {
     const links = source && (await sourceLinks(this.files, this.paths, source));
     const efkit = (name: string) => (links ? links(name) : "latest");
     const bun = input.runtime === "bun";
+    const create = source ? `link:${this.paths.join(source, "apps/efkit")}` : "latest";
+    const manifest = JSON.stringify(
+      input.ui
+        ? this.uiManifest(input, efkit, create)
+        : this.defaultManifest(input, efkit, create, bun),
+      null,
+      2,
+    );
+    const data = { ...input, manifest, bun };
+    const generated = await this.generated(input, data);
+    for (const file of generated) {
+      if (file.path === "pnpm-workspace.yaml" && input.packageManager !== "pnpm") {
+        continue;
+      }
+      const target = this.paths.resolve(directory, file.path);
+      const path = this.paths.relative(directory, target);
+      if (
+        !path ||
+        path === ".." ||
+        path.startsWith(`..${this.paths.sep}`) ||
+        this.paths.isAbsolute(path)
+      ) {
+        throw new Error(`Invalid template path ${file.path}`);
+      }
+      await this.files.create(target, file.content, input.force);
+    }
+    console.log(`run: ${input.packageManager} install`);
+    return directory;
+  }
+
+  private checkUi(input: CreateInput) {
+    if (input.ui === undefined) {
+      return;
+    }
+    if (input.ui !== "ripple") {
+      throw new Error(`Unknown UI runtime "${input.ui}"; use ripple`);
+    }
+    if (input.cli) {
+      throw new Error("--ui and --cli cannot be combined");
+    }
+  }
+
+  /** The default application's files, or, for a UI, those with the UI template laid over them. */
+  private async generated(input: CreateInput, data: Readonly<Record<string, unknown>>) {
+    const files = await this.templates.files("app/default", data);
+    const unwanted = input.ui
+      ? ["tsdown.config.ts", "src/cli.ts", "src/infrastructure/logging/"]
+      : input.cli
+        ? []
+        : ["src/infrastructure/logging/"];
+    const kept = files.filter(
+      (file) => !unwanted.some((path) => file.path.replaceAll("\\", "/").startsWith(path)),
+    );
+    if (!input.ui) {
+      return kept;
+    }
+    const ui = await this.templates.files(`app/ui-${input.ui}`, data);
+    const replaced = new Set(ui.map((file) => file.path));
+    return [...kept.filter((file) => !replaced.has(file.path)), ...ui];
+  }
+
+  private defaultManifest(input: CreateInput, efkit: Efkit, create: string, bun: boolean) {
+    const platform = bun ? "@effect/platform-bun" : "@effect/platform-node";
     const dependencies: Record<string, string> = {
       // The entrypoints import the adapter of the selected runtime.
-      [bun ? "@effect/platform-bun" : "@effect/platform-node"]:
-        versions[bun ? "@effect/platform-bun" : "@effect/platform-node"]!,
+      [platform]: versions[platform]!,
       "@efkit/app": efkit("app"),
       "@efkit/cli": efkit("cli"),
       "@efkit/core": efkit("core"),
@@ -52,7 +117,7 @@ export class CreateService {
       "@effect/tsgo": versions["@effect/tsgo"]!,
       "@efkit/compiler": efkit("compiler"),
       "@efkit/config": efkit("config"),
-      "@efkit/create": source ? `link:${this.paths.join(source, "apps/efkit")}` : "latest",
+      "@efkit/create": create,
       [bun ? "bun-types" : "@types/node"]: versions[bun ? "bun-types" : "@types/node"]!,
       oxlint: versions["oxlint"]!,
       oxfmt: versions["oxfmt"]!,
@@ -61,53 +126,69 @@ export class CreateService {
       typescript: versions["typescript"]!,
       vitest: versions["vitest"]!,
     };
-    const manifest = JSON.stringify(
-      {
-        name: input.name,
-        version: "0.0.0",
-        private: true,
-        type: "module",
-        ...(input.packageManager === "pnpm" ? { packageManager: "pnpm@12.23.0" } : {}),
-        efkit: { packageManager: input.packageManager },
-        scripts: {
-          build: "tsdown",
-          start: `${input.runtime} dist/index.js`,
-          typecheck: "effect-tsgo tsc --noEmit",
-          lint: "effect-tsgo oxlint --type-aware",
-          test: "vitest run",
-          format: "oxfmt",
-        },
-        dependencies,
-        devDependencies,
-      },
-      null,
-      2,
-    );
-    const generated = await this.templates.files("app/default", {
-      ...input,
-      manifest,
-      bun,
+    return this.manifest(input, devDependencies, dependencies, {
+      build: "tsdown",
+      start: `${input.runtime} dist/index.js`,
     });
-    for (const file of generated) {
-      if (file.path === "pnpm-workspace.yaml" && input.packageManager !== "pnpm") {
-        continue;
-      }
-      if (!input.cli && file.path.replaceAll("\\", "/").startsWith("src/infrastructure/logging/")) {
-        continue;
-      }
-      const target = this.paths.resolve(directory, file.path);
-      const path = this.paths.relative(directory, target);
-      if (
-        !path ||
-        path === ".." ||
-        path.startsWith(`..${this.paths.sep}`) ||
-        this.paths.isAbsolute(path)
-      ) {
-        throw new Error(`Invalid template path ${file.path}`);
-      }
-      await this.files.create(target, file.content, input.force);
-    }
-    console.log(`run: ${input.packageManager} install`);
-    return directory;
+  }
+
+  private uiManifest(input: CreateInput, efkit: Efkit, create: string) {
+    const dependencies: Record<string, string> = {
+      "@effect/platform-browser": versions["@effect/platform-browser"]!,
+      "@effect/platform-node": versions["@effect/platform-node"]!,
+      "@efkit/app": efkit("app"),
+      "@efkit/core": efkit("core"),
+      "@efkit/events": efkit("events"),
+      "@efkit/http": efkit("http"),
+      "@efkit/ui-platform": efkit("ui-platform"),
+      "@efkit/ui-platform-ripple": efkit("ui-platform-ripple"),
+      effect: versions["effect"]!,
+      ripple: versions["ripple"]!,
+    };
+    const devDependencies: Record<string, string> = {
+      "@effect/tsgo": versions["@effect/tsgo"]!,
+      "@efkit/compiler": efkit("compiler"),
+      "@efkit/config": efkit("config"),
+      "@efkit/create": create,
+      "@efkit/vite": efkit("ui-vite"),
+      "@types/node": versions["@types/node"]!,
+      oxlint: versions["oxlint"]!,
+      oxfmt: versions["oxfmt"]!,
+      tsrs: versions["tsrs"]!,
+      typescript: versions["typescript"]!,
+      vite: versions["vite"]!,
+      vitest: versions["vitest"]!,
+    };
+    return this.manifest(input, devDependencies, dependencies, {
+      dev: "vite",
+      build: "vite build",
+      // Vite builds and serves in development on Node; the built server runs on the chosen runtime.
+      start: `${input.runtime} dist/server/main.js`,
+    });
+  }
+
+  private manifest(
+    input: CreateInput,
+    devDependencies: Record<string, string>,
+    dependencies: Record<string, string>,
+    scripts: Record<string, string>,
+  ) {
+    return {
+      name: input.name,
+      version: "0.0.0",
+      private: true,
+      type: "module",
+      ...(input.packageManager === "pnpm" ? { packageManager: "pnpm@12.23.0" } : {}),
+      efkit: { packageManager: input.packageManager },
+      scripts: {
+        ...scripts,
+        typecheck: "effect-tsgo tsc --noEmit",
+        lint: "effect-tsgo oxlint --type-aware",
+        test: "vitest run",
+        format: "oxfmt",
+      },
+      dependencies,
+      devDependencies,
+    };
   }
 }

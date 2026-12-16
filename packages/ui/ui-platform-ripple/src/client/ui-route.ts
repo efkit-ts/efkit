@@ -8,8 +8,10 @@ import {
   render_tsrx_element,
   tracked,
 } from "ripple/internal/client";
+import type { UiRouter } from "../services/ui-router.js";
 import { rippleElement } from "../lib/ripple-element.js";
 import { slotsOf } from "../services/slots-of.js";
+import { UiRouterContext } from "../services/ui-router-context.js";
 import { within } from "../services/within.js";
 
 const RIPPLE_ELEMENT = Symbol.for("ripple.element");
@@ -47,8 +49,12 @@ export interface UiRoute {
   /** Moves to a view: every layout the two views share stays mounted; the rest is swapped. */
   set(view: UiView): void;
   /** The root component: the layouts outermost first, the page in the innermost slot. */
-  root(): Component;
+  root(router?: UiRouter): Component;
 }
+
+/** Whether two loads of a layout are the same data: equal values, or the same JSON. */
+const sameData = (a: unknown, b: unknown) =>
+  Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
 
 const pageOf = (view: UiView) =>
   rippleElement(() =>
@@ -101,8 +107,32 @@ export function uiRoute(initial: UiView): UiRoute {
       return current.value;
     },
     set(view: UiView) {
+      // A layout keeps its state across a navigation, unless the data it was given has changed:
+      // then it, and everything inside it, starts again with the new data.
+      const before = current.value.layouts;
+      const changed = view.layouts.findIndex((layout, depth) => {
+        const mounted = before[depth];
+        return (
+          mounted !== undefined &&
+          mounted.component === layout.component &&
+          !sameData(mounted.props.data, layout.props.data)
+        );
+      });
+      if (changed >= 0) {
+        for (const depth of levels.keys()) {
+          if (depth >= changed) {
+            levels.delete(depth);
+          }
+        }
+      }
       current.value = view;
     },
-    root: () => () => level(0) as never,
+    root: (router) => () => {
+      if (router) {
+        UiRouterContext.set(router);
+      }
+      // Followed like the levels inside it, so a first layout that starts again is replaced.
+      return reactiveSlot(() => level(0)) as never;
+    },
   };
 }

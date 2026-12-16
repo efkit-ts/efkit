@@ -117,6 +117,80 @@ describe("scaffolding", () => {
     };
     expect(versions["@mikro-orm/core"]).toBe(orm.devDependencies["@mikro-orm/core"]);
     expect(versions["@mikro-orm/sqlite"]).toBe(orm.devDependencies["@mikro-orm/sqlite"]);
+    const ui = JSON.parse(await readFile("examples/example-ui/package.json", "utf8")) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(versions["ripple"]).toBe(ui.dependencies["ripple"]);
+    expect(versions["vite"]).toBe(ui.devDependencies["vite"]);
+  });
+
+  it("creates a UI application started by Vite, and refuses what the UI platform does not run on", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "efkit-scaffold-ui-"));
+    const previous = process.cwd();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      process.chdir(directory);
+      const create = new CreateService(fileWriter(), pathResolver(), templateRenderer());
+      const base = {
+        name: "site",
+        cli: false,
+        runtime: "node",
+        packageManager: "pnpm",
+        install: false,
+        force: false,
+      };
+      await create.run({ ...base, ui: "ripple" });
+      const manifest = JSON.parse(await readFile("site/package.json", "utf8")) as {
+        scripts: Record<string, string>;
+        dependencies: Record<string, string>;
+        devDependencies: Record<string, string>;
+      };
+      expect(manifest.scripts).toMatchObject({
+        dev: "vite",
+        build: "vite build",
+        start: "node dist/server/main.js",
+      });
+      expect(manifest.dependencies).toMatchObject({
+        "@effect/platform-browser": versions["@effect/platform-browser"],
+        "@efkit/ui-platform-ripple": "latest",
+        ripple: versions["ripple"],
+      });
+      expect(manifest.devDependencies).toMatchObject({
+        "@efkit/vite": "latest",
+        vite: versions["vite"],
+      });
+      expect(manifest.devDependencies).not.toHaveProperty("tsdown");
+      const files = await readdir("site", { recursive: true });
+      for (const file of [
+        "vite.config.ts",
+        "src/main.ts",
+        "src/styles.css",
+        "src/modules/site/components/app-shell.tsrx",
+        "src/modules/counter/actions/bump.actions.ts",
+        "public/robots.txt",
+      ]) {
+        expect(files).toContain(file);
+      }
+      expect(files).not.toContain("tsdown.config.ts");
+      expect(files).not.toContain("src/cli.ts");
+      expect(files.some((file) => file.includes("logging"))).toBe(false);
+      expect(await readFile("site/src/main.ts", "utf8")).toContain("RippleUiPlatform.layer()");
+      expect(await readFile("site/src/config/env.d.ts", "utf8")).toContain("virtual:efkit/assets");
+      await create.run({ ...base, name: "bun-site", runtime: "bun", ui: "ripple" });
+      const bunManifest = JSON.parse(await readFile("bun-site/package.json", "utf8"));
+      expect(bunManifest.scripts).toMatchObject({ dev: "vite", start: "bun dist/server/main.js" });
+      await expect(create.run({ ...base, name: "cli", cli: true, ui: "ripple" })).rejects.toThrow(
+        "--cli",
+      );
+      await expect(create.run({ ...base, name: "other", ui: "react" })).rejects.toThrow(
+        "Unknown UI runtime",
+      );
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("creates and patches projects, refusing conflicts and unsupported combinations", async () => {

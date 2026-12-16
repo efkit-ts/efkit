@@ -14,6 +14,8 @@ type HttpApp = Effect.Effect<
 interface Served {
   readonly status: number;
   readonly body: string;
+  /** The body as the chunks it arrived in. */
+  readonly chunks: readonly string[];
   readonly headers: Headers;
 }
 
@@ -79,10 +81,19 @@ export function serve(root: ModuleClass, layer?: Layer.Layer<never, unknown, nev
           );
           const result = yield* Deferred.await(response);
           const web = HttpServerResponse.toWeb(result);
+          const chunks = yield* Effect.promise(async () => {
+            const read: string[] = [];
+            const decoder = new TextDecoder();
+            for await (const chunk of web.body ?? []) {
+              read.push(decoder.decode(chunk, { stream: true }));
+            }
+            return read;
+          });
           return {
             status: web.status,
             headers: web.headers,
-            body: yield* Effect.promise(() => web.text()),
+            body: chunks.join(""),
+            chunks,
           } satisfies Served;
         }),
       ),

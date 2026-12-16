@@ -1083,17 +1083,26 @@ try {
   const uiSidebar = page.locator("#starlight__sidebar .top-level");
   assert.deepEqual(
     (await uiSidebar.locator(":scope > li > a").allTextContents()).map((text) => text.trim()),
+    ["Overview", "Get started"],
+  );
+  assert.deepEqual(
+    (await uiSidebar.locator(".group-label").allTextContents()).map((text) => text.trim()),
+    ["Build", "Run", "Help"],
+  );
+  assert.deepEqual(
+    (await uiSidebar.locator(":scope ul a").allTextContents()).map((text) => text.trim()),
     [
-      "Overview",
-      "Get started",
+      "Vite and assets",
       "Pages and layouts",
       "Slots and detail views",
       "Data and services",
       "Components and effects",
       "Server and browser",
+      "How it works",
+      "Recipes",
+      "Troubleshooting",
     ],
   );
-  assert.equal(await uiSidebar.locator(".group-label").count(), 0);
   assert.equal(
     (await uiSidebar.locator('a[aria-current="page"]').textContent()).trim(),
     "Pages and layouts",

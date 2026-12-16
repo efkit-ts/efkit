@@ -97,6 +97,8 @@ When `imports.declaredDependencies` is enabled, `imports.bundledDependencies`
 may list exact names from the package's `devDependencies` that its build embeds
 into the distributed output. Verify the bundle separately; unlisted development
 dependencies and names absent from the manifest remain disallowed.
+`imports.generatedModules` lists specifier prefixes of modules a build tool
+generates, such as `virtual:efkit/`; those imports are not resolved or checked.
 
 ### JSON rules
 
@@ -151,7 +153,7 @@ Captured values are treated literally; unknown target captures are errors.
 | `locations`                    | Allowed source paths; explicit `allowBarrels` admits pure named re-export files                                                       |
 | `naming`                       | `files` selector and basename `match`; optional `ignore`, `when` declaration kind and `allowBarrels`                                  |
 | `declarations`                 | Allowed `type`, `const`, `enum`, `abstract`, `class` or `function` declarations; optional type-only imports and non-executable syntax |
-| `dependencies`                 | Local resolved imports, with `from`, `allow`, `allowTypeOnly` and `deny` path patterns                                                |
+| `dependencies`                 | Local resolved imports, with `from`, optional `ignore`, `allow`, `allowTypeOnly` and `deny` path patterns                             |
 | `imports.rules`                | External package/builtin specifiers, using the same direction fields and optional `typeOnly`                                          |
 | `imports.dynamic`              | Whether computed module specifiers are allowed                                                                                        |
 | `imports.unresolved`           | Whether unresolved `#` and absolute specifiers are allowed                                                                            |

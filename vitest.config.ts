@@ -2,6 +2,10 @@ import { ripple } from "@ripple-ts/vite-plugin";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
+import { ripple as rippleRenderer } from "./packages/ui/ui-platform-ripple/src/vite/ripple.js";
+import { resolveOptions } from "./packages/ui/ui-vite/src/lib/resolve-options.js";
+import { efkitActions } from "./packages/ui/ui-vite/src/plugins/efkit-actions.js";
+import { efkitRoutes } from "./packages/ui/ui-vite/src/plugins/efkit-routes.js";
 
 const integration = process.env.EFKIT_TEST_INTEGRATION === "1";
 
@@ -287,6 +291,36 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/http/http-uws/src/index.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/vite\/syntax$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-vite/src/syntax/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform\/client$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform/src/client/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform\/router$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform/src/router/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-ripple\/router$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-ripple/src/router/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-ripple\/vite$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-ripple/src/vite/index.ts", import.meta.url),
+    ),
+  },
+  {
     find: /^@efkit\/ui-platform-ripple\/client$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform-ripple/src/client/index.ts", import.meta.url),
@@ -333,8 +367,26 @@ export default defineConfig({
         },
       },
       {
-        plugins: [...ripple({ ...rippleOptions, ssr: true }), tsrsTransform()],
-        resolve: { alias, conditions: ["node"] },
+        plugins: [
+          // The plugins of `@efkit/vite` that find what the application holds, as the build does.
+          efkitRoutes(),
+          efkitActions(resolveOptions({ renderer: rippleRenderer() })),
+          ...ripple({ ...rippleOptions, ssr: true }),
+          tsrsTransform(),
+        ],
+        resolve: {
+          alias: [
+            // The generated modules of `@efkit/vite`, as the example's tests need them.
+            {
+              find: "virtual:efkit/assets",
+              replacement: fileURLToPath(
+                new URL("./examples/example-ui/test/virtual/assets.ts", import.meta.url),
+              ),
+            },
+            ...alias,
+          ],
+          conditions: ["node"],
+        },
         test: {
           name: "ui-ripple-server",
           include: [
