@@ -23,10 +23,11 @@ describe("the routes @efkit/vite registered", () => {
   it("types registered paths while allowing addresses known only at runtime", () => {
     const check = (router: Router, savedUrl: string) => {
       href("/users/:id", { id: 7 });
+      href("/users/:id", { id: 7, tab: "posts" });
       router.navigate("/users/:id", { params: { id: 7 }, replace: true });
       router.isCurrent("/users/:id", { params: { id: 7 } });
       router.navigate("/dashboard", { query: { range: "week" } });
-      href("/dashboard", undefined, { query: { range: "day" } });
+      href("/dashboard", { range: "day" });
       router.navigate(savedUrl);
       router.isCurrent(savedUrl);
       href(savedUrl);
@@ -43,11 +44,11 @@ describe("the routes @efkit/vite registered", () => {
       // @ts-expect-error the dashboard schema does not accept this range
       router.navigate("/dashboard", { query: { range: "year" } });
       // @ts-expect-error the dashboard schema does not accept this range
-      href("/dashboard", undefined, { query: { range: "year" } });
+      href("/dashboard", { range: "year" });
       // @ts-expect-error the dashboard schema has no other search fields
       router.navigate("/dashboard", { query: { typo: "week" } });
       // @ts-expect-error the dashboard schema has no other search fields
-      href("/dashboard", undefined, { query: { typo: "week" } });
+      href("/dashboard", { typo: "week" });
     };
     expectTypeOf(check).toBeFunction();
   });

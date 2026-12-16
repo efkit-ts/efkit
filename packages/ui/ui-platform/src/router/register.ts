@@ -1,6 +1,6 @@
 import type { Schema } from "effect";
 import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route";
-import type { HrefOptions } from "./href-options.js";
+import type { HrefQuery } from "./href-options.js";
 import type { PathParams } from "./ui-path-params.js";
 
 /** The routes registered by the application. */
@@ -12,7 +12,7 @@ type ForPath<P extends string, Registry> = Extract<Entry<Registry>, { readonly p
 type Paths<Registry> = PathOf<Entry<Registry>>;
 type PathInput<Registry> = Paths<Registry> | (string & {});
 type QueryFields<Fields> = {
-  readonly [K in keyof Fields]: Fields[K] & NonNullable<HrefOptions["query"]>[string];
+  readonly [K in keyof Fields]: Fields[K] & NonNullable<HrefQuery>[string];
 };
 
 /** Registered route paths, while allowing addresses not known to the application. */
@@ -32,7 +32,7 @@ export type RouteQuery<P extends string, Registry = Register> = string extends P
   ? Record<string, any>
   : [ForPath<P, Registry>] extends [never]
     ? P extends Paths<Registry> | ([Entry<Registry>] extends [never] ? string : never)
-      ? HrefOptions["query"]
+      ? HrefQuery
       : Record<string, any>
     : QueryFields<Schema.Struct.Encoded<SearchFields<ForPath<P, Registry>>>>;
 

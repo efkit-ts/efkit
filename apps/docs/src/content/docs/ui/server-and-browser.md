@@ -346,7 +346,7 @@ import { href, useRouter } from "@efkit/ui-platform-ripple/router";
 export function Nav() @{
   const router = useRouter();
   <>
-    <a href={href("/users/:id", { id: 7 }, { query: { tab: "posts" } })}>Ada</a>
+    <a href={href("/users/:id", { id: 7, tab: "posts" })}>Ada</a>
     <button onClick={() => router.navigate("/users")}>{router.url.pathname}</button>
   </>
 }
@@ -354,9 +354,13 @@ export function Nav() @{
 
 `href`, `navigate` and `isCurrent` suggest the registered paths. A path's
 `:id` is required, `:id?` is optional, and `*rest` takes the remaining segments.
-Pass path parameters to `href` as its second argument, or to the router methods
-in `params`. The router methods require a `params` object for a registered path
-template, even when every parameter is optional. They also accept an
+`href` takes the path's parameters and the query in one object, as `urlcat` does:
+a name the path takes fills the path, and the others make the query, so
+`href("/users/:id", { id: 7, tab: "posts" })` is `/users/7?tab=posts`. A fragment
+is its third argument, `{ hash: "top" }`. The router methods take `params` and
+`query` apart, and a parameter wins over a query field of its name. They require
+a `params` object for a registered path template, even when every parameter is
+optional. They also accept an
 `effect/ui` `Route` or its constructor:
 
 ```ts
