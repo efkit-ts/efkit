@@ -1,6 +1,7 @@
 import intro from "@assets/img/intro.png";
+import type { LayoutProps } from "@efkit/ui-platform";
 
-export function HomeHero({ children }) @{
+export function HomeHero({ children }: LayoutProps) @{
 	<>
 		<section class="hero">
 			<img class="intro" src={intro} alt="" width="48" height="48" />

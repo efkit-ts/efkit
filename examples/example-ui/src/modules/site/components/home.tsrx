@@ -1,5 +1,6 @@
 import { track } from "ripple";
 import { useEffectCallback } from "@efkit/ui-platform-ripple";
+import { theme } from "./theme.tsrx";
 
 export function Home() @{
 	const clicks = track(0);
@@ -8,6 +9,7 @@ export function Home() @{
 	});
 	<>
 		<button class="clicks mb-4 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700" onClick={() => click()}>{`Clicked ${clicks.value} times in the browser`}</button>
+		<p class="theme-note">A shared Ripple theme, <span class="accent">composed with Tailwind CSS</span>.</p>
 		<ul class="tour">
 			<li>
 				<a href="/users">/users</a>
@@ -26,7 +28,7 @@ export function Home() @{
 				<span>An Effect query run in the page's module scope, and the request's query as context.</span>
 			</li>
 		</ul>
-		<style>
+		<style apply={theme}>
 			.tour {
 				list-style: none;
 				padding: 0;

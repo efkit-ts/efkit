@@ -36,6 +36,6 @@ mount and the calls for server actions; the plugin itself names no renderer.
 
 Options (`renderer`, `main`, `app`, `appExport`, `client`, `serverOnly`, `browserSafe`, `devtools`, `styles`) and the document,
 styles and build behavior are in the
-[Vite and assets guide](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/ui/vite.md).
+[Vite and assets guide](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/ui/vite.mdx).
 With Ripple, an `env.d.ts` declares `.tsrx` imports and `virtual:efkit/assets`; the guide shows it.
 Vite runs on Node; the built server runs on Node or Bun.

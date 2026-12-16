@@ -3,20 +3,54 @@ title: Get started
 description: Run a first Efkit UI page and explore the example application.
 ---
 
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+
+export const uiHost = `import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { createApplication } from "@efkit/app";
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
+import { Effect } from "effect";
+import { createServer } from "node:http";
+import { AppModule } from "./app.js";
+
+const port = Number(process.env.PORT ?? 3000);
+
+NodeRuntime.runMain(
+createApplication(AppModule).pipe(
+Effect.provide([NodeHttpServer.layer(createServer, { port }), RippleUiPlatform.layer()]),
+),
+);`;
+
 This guide starts an Efkit UI application with one server-rendered page. It
 uses Ripple, the currently supported renderer.
 
 ## Create an application
 
 The Efkit CLI scaffolds a UI application. Use Node.js 24.11 or later in the
-24.x line, or Node.js 26 or later (Vite runs on Node; with `--runtime bun` the built server runs on Bun), and pnpm
-12.23.0:
+24.x line, or Node.js 26 or later, and pnpm 12.23.0. For the Bun runtime,
+install Bun too. Vite runs on Node for both choices.
+
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
 
 ```sh
-pnpm dlx @efkit/create@alpha create --name my-site --ui ripple --runtime node --package-manager pnpm --install
+pnpm dlx --package=@efkit/create@alpha create my-site \
+  --ui ripple --runtime node --package-manager pnpm --install
 cd my-site
 pnpm dev
 ```
+
+</TabItem>
+<TabItem label="Bun">
+
+```sh
+pnpm dlx --package=@efkit/create@alpha create my-site \
+  --ui ripple --runtime bun --package-manager pnpm --install
+cd my-site
+pnpm dev
+```
+
+</TabItem>
+</Tabs>
 
 Open [http://localhost:5173/](http://localhost:5173/). `pnpm dev` runs
 `vite`: the Vite dev server serves the browser's modules and hot updates, and
@@ -28,7 +62,7 @@ For production:
 
 ```sh
 pnpm build   # vite build: the browser bundle, then the server in dist/server
-pnpm start   # node dist/server/main.js (bun with --runtime bun); PORT chooses the port
+pnpm start   # runs the built server on the selected runtime; PORT chooses the port
 ```
 
 The scaffold is described in [the project layout](#the-project-layout). The
@@ -107,11 +141,14 @@ pnpm add @efkit/app@alpha @efkit/core@alpha @efkit/events@alpha @efkit/http@alph
   @efkit/ui-platform@alpha @efkit/ui-platform-ripple@alpha \
   @effect/platform-browser@4.2.0 @effect/platform-node@4.2.0 effect@4.2.0 ripple@0.6.1
 pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
-  vite@8.3.8
+  @tailwindcss/vite@4.3.5 tailwindcss@4.3.5 vite@8.3.8
 ```
 
 Keep the `@efkit/*` packages on the same release. In `package.json`, set
-`"type": "module"` and add the scripts:
+`"type": "module"` and add the scripts for your chosen runtime:
+
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
 
 ```json
 {
@@ -124,12 +161,30 @@ Keep the `@efkit/*` packages on the same release. In `package.json`, set
 }
 ```
 
+</TabItem>
+<TabItem label="Bun">
+
+```json
+{
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "bun dist/server/main.js"
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
 Add these fields to the manifest that `pnpm init` created; retain its
 dependencies and other fields. Create `tsconfig.json`:
 
 ```json
 {
-  "extends": "@efkit/config/ts-config.app.json",
+  "extends": "@efkit/config/ts-config.ripple.json",
+  "tsrx": { "compiler": "ripple/compiler" },
   "compilerOptions": {
     "paths": {
       "@modules/*": ["./src/modules/*"],
@@ -137,8 +192,21 @@ dependencies and other fields. Create `tsconfig.json`:
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["src/**/*.ts", "vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsrx", "vite.config.ts"]
 }
+```
+
+For VS Code, install the
+[TSRX extension](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin).
+The configuration selects Ripple's compiler for its editor features. The scaffold's native
+TypeScript 7 `typecheck` does not currently check `.tsrx` files; Vite compiles them in builds.
+Ripple 0.6.1 can fail to generate editor mappings for files containing `@try`.
+
+Oxfmt does not format `.tsrx`. To format those files, install TSRX's Prettier plugin:
+
+```sh
+pnpm add -D prettier@3.10.3 @tsrx/prettier-plugin@0.7.28
+pnpm exec prettier --plugin @tsrx/prettier-plugin --write "src/**/*.tsrx"
 ```
 
 Create `src/config/env.d.ts` so TypeScript knows `.tsrx` imports, the files
@@ -174,9 +242,18 @@ Create `vite.config.ts`:
 ```ts
 import { ripple } from "@efkit/ui-platform-ripple/vite";
 import { efkit } from "@efkit/vite";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [efkit({ renderer: ripple() })] });
+export default defineConfig({
+  plugins: [efkit({ renderer: ripple(), styles: ["src/assets/styles.css"] }), tailwindcss()],
+});
+```
+
+Create `src/assets/styles.css`:
+
+```css
+@import "tailwindcss";
 ```
 
 `efkit()` compiles `.tsrx` components through the Ripple renderer, lowers Efkit's decorators, runs
@@ -257,24 +334,25 @@ undefined.
 
 ### Start the host
 
-Create `src/main.ts`:
+Create `src/main.ts`. Both runtime choices use this Node-compatible host: Vite
+starts it with Node in development, and the Bun choice runs the built server
+with Bun in production.
 
-```ts
-import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
-import { createApplication } from "@efkit/app";
-import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
-import { Effect } from "effect";
-import { createServer } from "node:http";
-import { AppModule } from "./app.js";
+<div className="code-tabs-with-file">
+<span className="code-tabs-filename" title="src/main.ts">src/main.ts</span>
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
 
-const port = Number(process.env.PORT ?? 3000);
+<Code code={uiHost} lang="ts" title="src/main.ts" />
 
-NodeRuntime.runMain(
-  createApplication(AppModule).pipe(
-    Effect.provide([NodeHttpServer.layer(createServer, { port }), RippleUiPlatform.layer()]),
-  ),
-);
-```
+</TabItem>
+<TabItem label="Bun">
+
+<Code code={uiHost} lang="ts" title="src/main.ts" />
+
+</TabItem>
+</Tabs>
+</div>
 
 The host provides both the HTTP server and the component runtime. Efkit UI
 does not choose a server for the application. During `vite`, `PORT` is

@@ -99,6 +99,12 @@ describe("@efkit/vite on the UI example", () => {
     ) as Record<string, { file: string; css?: string[]; isEntry?: boolean }>;
     const entry = Object.values(manifest).find((chunk) => chunk.isEntry)!;
     expect(existsSync(join(example, "dist/server/main.js"))).toBe(true);
+    const styles = entry
+      .css!.map((file) => readFileSync(join(example, "dist/client", file), "utf8"))
+      .join("\n");
+    const themeRule = /\.theme-note\.tsrx-[0-9a-f]+\{([^}]+)\}/.exec(styles);
+    expect(themeRule?.[1]).toContain("border-left-width:4px");
+    expect(themeRule?.[1]).not.toContain("@apply");
 
     const port = await freePort();
     start(process.execPath, ["dist/server/main.js"], { PORT: String(port) });

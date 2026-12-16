@@ -4,8 +4,9 @@ import Logo from "@assets/logo.svg";
 import { href } from "@efkit/ui-platform/router";
 import { useRouter } from "@efkit/ui-platform-ripple/router";
 import { head as assets } from "virtual:efkit/assets";
+import type { LayoutProps } from "@efkit/ui-platform";
 
-export function AppShell({ children, slots }) @{
+export function AppShell({ children, slots }: LayoutProps<unknown, "VisitorsSlot">) @{
 	const router = useRouter();
 	<>
 		<head>
@@ -18,10 +19,10 @@ export function AppShell({ children, slots }) @{
 			<header>
 				<a class="brand" href="/"><Logo />Efkit UI</a>
 				<nav>
-					<a href={href("/")} aria-current={router.isCurrent(href("/")) ? "page" : undefined}>Home</a>
-					<a href={href("/users")} aria-current={router.isCurrent(href("/users")) ? "page" : undefined}>Users</a>
-					<a href={href("/dashboard")} aria-current={router.isCurrent(href("/dashboard")) ? "page" : undefined}>Dashboard</a>
-					<a href={href("/counter")} aria-current={router.isCurrent(href("/counter")) ? "page" : undefined}>Counter</a>
+					<a href={href("/")} aria-current={router.isCurrent(href("/")) ? "page" : false}>Home</a>
+					<a href={href("/users")} aria-current={router.isCurrent(href("/users")) ? "page" : false}>Users</a>
+					<a href={href("/dashboard")} aria-current={router.isCurrent(href("/dashboard")) ? "page" : false}>Dashboard</a>
+					<a href={href("/counter")} aria-current={router.isCurrent(href("/counter")) ? "page" : false}>Counter</a>
 				</nav>
 			</header>
 			<main>{children}</main>

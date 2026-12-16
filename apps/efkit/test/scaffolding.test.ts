@@ -123,6 +123,8 @@ describe("scaffolding", () => {
     };
     expect(versions["ripple"]).toBe(ui.dependencies["ripple"]);
     expect(versions["vite"]).toBe(ui.devDependencies["vite"]);
+    expect(versions["@tailwindcss/vite"]).toBe(ui.devDependencies["@tailwindcss/vite"]);
+    expect(versions["tailwindcss"]).toBe(ui.devDependencies["tailwindcss"]);
   });
 
   it("creates a UI application started by Vite, and refuses what the UI platform does not run on", async () => {
@@ -158,6 +160,8 @@ describe("scaffolding", () => {
       });
       expect(manifest.devDependencies).toMatchObject({
         "@efkit/vite": "latest",
+        "@tailwindcss/vite": versions["@tailwindcss/vite"],
+        tailwindcss: versions["tailwindcss"],
         vite: versions["vite"],
       });
       expect(manifest.devDependencies).not.toHaveProperty("tsdown");
@@ -170,6 +174,7 @@ describe("scaffolding", () => {
         "src/routes.gen.ts",
         "src/shared/components/not-found.tsrx",
         "src/modules/site/components/app-shell.tsrx",
+        "src/modules/site/components/theme.tsrx",
         "src/modules/counter/actions/bump.actions.ts",
         "public/robots.txt",
       ]) {
@@ -179,7 +184,18 @@ describe("scaffolding", () => {
       expect(files).not.toContain("src/cli.ts");
       expect(files.some((file) => file.includes("logging"))).toBe(false);
       expect(await readFile("site/src/main.ts", "utf8")).toContain("RippleUiPlatform.layer()");
+      expect(await readFile("site/vite.config.ts", "utf8")).toContain("tailwindcss()");
+      expect(await readFile("site/src/assets/styles.css", "utf8")).toContain(
+        '@import "tailwindcss"',
+      );
+      expect(await readFile("site/src/modules/site/components/theme.tsrx", "utf8")).toContain(
+        "@apply rounded-md",
+      );
       expect(await readFile("site/src/config/env.d.ts", "utf8")).toContain("virtual:efkit/assets");
+      const tsconfig = JSON.parse(await readFile("site/tsconfig.json", "utf8"));
+      expect(tsconfig.extends).toBe("@efkit/config/ts-config.ripple.json");
+      expect(tsconfig.tsrx).toEqual({ compiler: "ripple/compiler" });
+      expect(tsconfig.include).toContain("src/**/*.tsrx");
       await create.run({ ...base, name: "bun-site", runtime: "bun", ui: "ripple" });
       const bunManifest = JSON.parse(await readFile("bun-site/package.json", "utf8"));
       expect(bunManifest.scripts).toMatchObject({ dev: "vite", start: "bun dist/server/main.js" });

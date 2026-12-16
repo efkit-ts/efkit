@@ -74,7 +74,10 @@ describe("the generated route types", () => {
     );
     expect(code).toContain('declare module "@efkit/ui-platform-ripple/router"');
     // TypeScript resolves an augmentation's module only when the program imports it.
-    expect(code).toContain('import type {} from "@efkit/ui-platform-ripple/router";');
+    expect(code).toContain(
+      'import type { Register as RouteRegister } from "@efkit/ui-platform-ripple/router";',
+    );
+    expect(code).toContain('declare module "@efkit/ui-platform/router"');
     expect(code).toContain("typeof route0.routes.Dashboard,");
     expect(code).toContain('"/users/:id",');
     expect(code.match(/typeof route0/g)).toHaveLength(1);

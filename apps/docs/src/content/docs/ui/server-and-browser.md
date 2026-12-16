@@ -255,28 +255,32 @@ export function Nav() @{
   const router = useRouter();
   <>
     <a href={href("/users/:id", { id: 7 }, { query: { tab: "posts" } })}>Ada</a>
-    <button onClick={() => router.navigate(href("/users"))}>{router.url.pathname}</button>
+    <button onClick={() => router.navigate("/users")}>{router.url.pathname}</button>
   </>
 }
 ```
 
-Routes are typed by inference, with no generated file. A route is either a
-path, built with `href` (`:id` is required, `:id?` optional, `*rest` takes the
-remaining segments, each is encoded, and TypeScript reads the parameters from
-the literal path), or an `effect/ui` `Route`, whose union gives a constructor
-per route:
+`href`, `navigate` and `isCurrent` suggest the registered paths. A path's
+`:id` is required, `:id?` is optional, and `*rest` takes the remaining segments.
+Pass path parameters to `href` as its second argument, or to the router methods
+in `params`. The router methods require a `params` object for a registered path
+template, even when every parameter is optional. They also accept an
+`effect/ui` `Route` or its constructor:
 
 ```ts
-router.navigate(href("/users/:id", { id: 7 }));
+router.navigate("/users/:id", { params: { id: 7 } });
 router.navigate(AppRoute.Dashboard, { search: { range: "week" } }, { replace: true });
-router.isCurrent(href("/users")); // the page is at /users or under it
+router.isCurrent("/users"); // the page is at /users or under it
 router.isCurrent(AppRoute.routes.Dashboard); // the page's path matches the route
 ```
 
-`navigate` and `isCurrent` take nothing else, so a mistyped route or a missing
-parameter is a type error; a link to another origin is a plain `<a href>`.
+Registered paths check their parameters and query fields. For an `effect/ui`
+route, path and query arguments are its encoded URL values; use its constructor
+when the route's Schema should encode decoded values. An unknown address, such as
+one read from storage, is accepted without route-specific checking. For an
+unregistered path, `Route<"/unknown">` gives `params` and `search` the type `any`.
 `isCurrent` is what a navigation link marks, and the root is current only at
-itself: `aria-current={router.isCurrent(href("/users")) ? "page" : undefined}`.
+itself: `aria-current={router.isCurrent("/users") ? "page" : undefined}`.
 
 Routes are registered once, by a file `@efkit/vite` writes. When the build or
 `vite` starts, and when a file changes, it reads the files `@UseUi({ routes })`

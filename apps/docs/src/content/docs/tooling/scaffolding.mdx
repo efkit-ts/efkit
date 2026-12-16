@@ -18,11 +18,12 @@ in your project, the equivalent subcommand is `pnpm exec efkit create --name <na
 
 Choose `--runtime node` or `--runtime bun` and `--package-manager pnpm`,
 `npm`, `yarn`, or `bun`. Omit those choices to pick them interactively.
-The entrypoints run through the platform package of the chosen runtime:
+Non-UI entrypoints use the platform package of the chosen runtime:
 `@effect/platform-node` for Node and `@effect/platform-bun` for Bun.
 Pass `--cli` to scaffold a CLI application with Consola logging. Pass
 `--ui ripple` to scaffold a [UI application](/ui/getting-started/): pages,
-a layout, a server action and a Vite configuration, started with `pnpm dev`.
+a layout, a server action and a Vite configuration with Tailwind CSS, started
+with `pnpm dev`.
 `--ui` cannot be combined with `--cli`. With `--runtime bun` Vite still builds and
 serves in development on Node, and `pnpm start` runs the built server with Bun.
 

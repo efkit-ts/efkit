@@ -71,6 +71,7 @@ afterEach(() => {
   unmount = undefined;
   document.body.innerHTML = "";
   requested.length = 0;
+  localStorage.removeItem("return-to");
   for (const path of Object.keys(layoutData)) {
     delete layoutData[path];
   }
@@ -118,6 +119,29 @@ describe("the browser router", () => {
     expect(requested).toEqual(["/two/7"]);
     expect(location.pathname).toBe("/two/7");
     expect(history.length).toBe(length);
+  });
+
+  it("navigates to a path with parameters and query, and compares interpolated paths", async () => {
+    await start("/one");
+    const length = history.length;
+    click(".go-path");
+    await settle();
+    expect(requested).toEqual(["/two/7?tab=x"]);
+    expect(location.pathname + location.search).toBe("/two/7?tab=x");
+    expect(history.length).toBe(length);
+    expect(JSON.parse(document.querySelector(".current-path")!.textContent!)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("navigates to an address read from storage", async () => {
+    await start("/one");
+    localStorage.setItem("return-to", "/two/7?tab=x");
+    click(".go-saved");
+    await settle();
+    expect(requested).toEqual(["/two/7?tab=x"]);
+    expect(location.pathname + location.search).toBe("/two/7?tab=x");
   });
 
   it("follows a link without a page load: the next page swaps in under the layout that stays mounted", async () => {

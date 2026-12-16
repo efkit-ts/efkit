@@ -2,6 +2,7 @@
 
 Pages, layouts and slots as modules, rendered on the server with Ripple and hydrated in the browser.
 Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
+The example's `tsconfig.json` selects Ripple's compiler and JSX types for the TSRX editor extension.
 
 From the repository root:
 
@@ -28,6 +29,8 @@ The footer on every page is a slot of the app layout: a visit counter owned by i
 - `vite.config.ts` applies `@efkit/vite` and Tailwind; `src/assets/styles.css` is the global stylesheet; `src/assets` also holds the logo (`import Logo from "@assets/logo.svg"`, embedded), `base.css` (`import "@assets/base.css"`, written to the head) and an image (`import intro from "@assets/img/intro.png"`, a path to the copy in the build). `src/shared` holds what several modules use.
 - `src/app.ts` lists the routes flat: pages and layouts matched by path, with slots coming from their host. It also serves the built browser files.
 - `src/modules/site/components/app-shell.tsrx` writes the document's `<head>`, with the generated asset tags.
+- `src/modules/site/components/theme.tsrx` exports a style composed by the home component,
+  including a Tailwind `@apply` directive.
 - `src/modules/users` has the layout, the page and the slot of one section; the components beside them are the `.tsrx` files.
 - `src/modules/counter` has a server action (`actions/bump.actions.ts`) behind a button.
 - `src/main.ts` is the server entry: the HTTP server and `RippleUiPlatform.layer()` are provided side by side, as the application's host. `vite` runs it through `@efkit/vite`.

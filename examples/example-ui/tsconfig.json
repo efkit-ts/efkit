@@ -1,4 +1,7 @@
 {
+  "tsrx": {
+    "compiler": "ripple/compiler"
+  },
   "compilerOptions": {
     "paths": {
       "@modules/*": ["./src/modules/*"],
@@ -14,6 +17,6 @@
       }
     ]
   },
-  "extends": "@efkit/config/ts-config.app.json",
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "extends": "@efkit/config/ts-config.ripple.json",
+  "include": ["src/**/*.ts", "src/**/*.tsrx", "test/**/*.ts"]
 }

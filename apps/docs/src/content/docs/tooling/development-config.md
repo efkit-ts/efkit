@@ -15,6 +15,7 @@ Choose the profile for your project:
 | `@efkit/config/ts-config.json`         | Strict environment-neutral base. |
 | `@efkit/config/ts-config.module.json`  | Portable libraries and modules.  |
 | `@efkit/config/ts-config.app.json`     | Node applications and CLIs.      |
+| `@efkit/config/ts-config.ripple.json`  | Ripple UI applications.          |
 | `@efkit/config/ts-config.tooling.json` | Node-based tooling.              |
 
 Install `@types/node` when using a Node profile. The profiles default to

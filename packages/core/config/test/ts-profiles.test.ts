@@ -61,4 +61,13 @@ describe("published TypeScript profiles", () => {
       expect(await diagnostics(profile, "export const pid: number = process.pid;")).toBe("");
     },
   );
+
+  it("provides both browser and Node types to Ripple applications", async () => {
+    expect(
+      await diagnostics(
+        "ts-config.ripple.json",
+        "export const title: string = document.title; export const pid: number = process.pid;",
+      ),
+    ).toBe("");
+  });
 });

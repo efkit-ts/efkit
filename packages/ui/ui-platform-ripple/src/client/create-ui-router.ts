@@ -1,9 +1,12 @@
 import type { Environment, UiPlan } from "@efkit/ui-platform";
+import type { RouteOptions } from "@efkit/ui-platform/router";
+import type { Any as AnyRoute } from "effect/ui/Route";
 import { createRoutes, matchRoute } from "@efkit/ui-platform";
 import { tracked } from "ripple/internal/client";
 import type { NavigateOptions, Route, Router } from "../services/ui-router.js";
 import type { MountedRoute } from "./ui-route.js";
 import { isCurrent } from "../services/is-current.js";
+import { targetHref } from "../services/target-href.js";
 import { linkTarget } from "./link-target.js";
 import { clientView } from "./ui-client-view.js";
 import { readUiPayload, type Payload } from "./ui-payload.js";
@@ -103,11 +106,13 @@ export function createUiRouter(
     to: string | { href(args?: never): string },
     ...rest: unknown[]
   ): Promise<void> {
-    const [args, navigation] = (typeof to === "string" ? [undefined, rest[0]] : rest) as [
-      never,
-      NavigateOptions | undefined,
-    ];
-    await navigate(typeof to === "string" ? to : to.href(args), navigation);
+    if (typeof to !== "string") {
+      const [args, navigation] = rest as [never, NavigateOptions | undefined];
+      await navigate(to.href(args), navigation);
+      return;
+    }
+    const options = rest[0] as (NavigateOptions & RouteOptions<string>) | undefined;
+    await navigate(targetHref(to, options), options);
   }
 
   async function navigate(href: string, navigation: NavigateOptions = {}): Promise<void> {
@@ -136,7 +141,8 @@ export function createUiRouter(
       const page = shown.value;
       return page && { ...page, pathname: url.value.pathname };
     },
-    isCurrent: (path) => isCurrent(url.value.pathname, path),
+    isCurrent: (path: string | AnyRoute, options?: RouteOptions<string>) =>
+      isCurrent(url.value.pathname, path, options),
     navigate: move as Router<Route>["navigate"],
     refresh: () => go(new URL(win.location.href), undefined),
     back: () => win.history.back(),

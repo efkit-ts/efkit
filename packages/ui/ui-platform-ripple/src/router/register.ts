@@ -20,7 +20,7 @@ export interface Register {}
 /** The routes of a registry as one union of `Route`s that narrows by `path`; loose when none is registered. */
 export type RouteOf<Registry> = Registry extends { readonly routes: readonly (infer Entry)[] }
   ? Entry extends AnyRoute | string
-    ? Route<Entry>
+    ? Route<Entry, Registry>
     : never
   : Route;
 
