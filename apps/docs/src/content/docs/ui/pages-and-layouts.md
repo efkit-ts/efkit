@@ -147,23 +147,16 @@ they cannot contain route parameters.
 ## What a layout loads, and when
 
 A layout stays mounted while the pages under it change, with its state. Its
-`load()` runs for each request by default, so a navigation shows what the server
-holds now. The layout begins again, with everything inside it, when its own data
-changed or when it is given other slots; a slot whose data changed shows the new
-data in place, and the layout around it stays.
+`load()` runs for each request, so a navigation shows what the server holds now.
+The layout begins again, with everything inside it, when its own data changed; a
+slot whose data changed shows the new data in place, and the layout around it
+stays.
 
-A layout whose data is costly and rarely changes can load once:
-
-```ts
-@Layout(AppShell, { path: "/", reload: "once" })
-class AppLayout {}
-```
-
-The layout and its slots then load when the browser first gets the layout and
-for `router.refresh()`. A navigation that keeps the layout mounted does not
-load it, so its data is what it was and `parents` is `undefined` for it in the
-`load()` of the pages inside it. A layout is not a guard: a page checks what it
-needs itself, because a page can be requested without the layout loading.
+`load()` is what the route needs, delivered in one round trip. Data that is
+costly and rarely changes belongs in the layout's component instead, read with a
+query: a layout that stays mounted keeps its component, so the query runs once,
+when the layout is first rendered, and not for the navigations after it. A layout
+is not a guard: a page checks what it needs itself.
 
 ## Exact layouts
 

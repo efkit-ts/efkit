@@ -103,7 +103,5 @@ export function NotePage() @{
 		<p class="path">{router.route.pathname}</p>
 		<a class="to-b" href="/note/b">b</a>
 		<a class="to-c" href="/note/c">c</a>
-		<a class="to-off" href="/note/off">off</a>
-		<button class="refresh" onClick={() => router.refresh()}>refresh</button>
 	</>
 }

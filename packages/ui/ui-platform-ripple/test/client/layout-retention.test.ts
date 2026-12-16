@@ -20,15 +20,9 @@ class AppModule {}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
 
-/** What the server answers for `/note/<id>`: the slot's data by id, and the slot off for `off`. */
-const notes: Record<string, { note?: string; off?: boolean }> = {
-  a: { note: "first" },
-  b: { note: "first" },
-  c: { note: "second" },
-  off: { off: true },
-};
+/** What the server answers for `/note/<id>`: the slot's data by id. */
+const notes: Record<string, string> = { a: "first", b: "first", c: "second" };
 const payloadOf = (id: string) => {
-  const { note, off } = notes[id]!;
   return {
     path: "/note/:id",
     params: { id },
@@ -36,7 +30,7 @@ const payloadOf = (id: string) => {
     parents: [undefined],
     context: { url: `http://localhost/note/${id}`, query: {} },
     slotNames: [["Note"], []],
-    ...(off ? { inactive: [["Note"], []], slots: {} } : { slots: { Note: note } }),
+    slots: { Note: notes[id] },
   };
 };
 const documentOf = (id: string) =>
@@ -104,21 +98,5 @@ describe("a layout kept across navigations", () => {
     // New data: the slot shows it, in the layout that stayed.
     expect(document.querySelector(".note")?.textContent).toBe("second");
     expect(document.querySelector(".note-shell")).toBe(shell);
-  });
-
-  it("starts again when it is given other slots", async () => {
-    await start("a");
-    const shell = document.querySelector(".note-shell");
-    click(".to-off");
-    await settle();
-    expect(document.querySelector(".path")?.textContent).toBe("/note/off");
-    expect(document.querySelector(".note")).toBeNull();
-    expect(document.querySelector(".note-shell")).not.toBe(shell);
-  });
-
-  it("does not make a slot the server did not give", async () => {
-    await start("off");
-    expect(document.querySelector(".note")).toBeNull();
-    expect(document.querySelector(".path")?.textContent).toBe("/note/off");
   });
 });

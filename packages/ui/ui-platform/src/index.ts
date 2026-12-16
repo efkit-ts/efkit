@@ -8,7 +8,6 @@ export { UiRouteHandler } from "./services/ui-route-handler.js";
 export { UiActionsHandler } from "./services/ui-actions-handler.js";
 export { UiPlatform } from "./services/ui-platform.js";
 export { actionsPath } from "./lib/ui-actions-path.js";
-export { heldHeader } from "./lib/held-header.js";
 export { navigationHeader } from "./lib/navigation-header.js";
 export { payloadNavigation } from "./lib/payload-navigation.js";
 export { pageHeader } from "./lib/ui-page-header.js";

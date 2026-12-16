@@ -195,8 +195,8 @@ export interface LayoutInput {
 }
 
 /**
- * What a slot's `load()` and `when` learn: the params of the page that hosts it (none for a slot
- * of a layout), the request, and the handler's context.
+ * What a slot's `load()` learns: the params of the page that hosts it (none for a slot of a
+ * layout), the request, and the handler's context.
  */
 export interface SlotInput {
   readonly params: Readonly<Record<string, string>>;
@@ -267,15 +267,6 @@ export interface LayoutOptions {
   readonly exact?: boolean;
   /** The slots the layout renders, by module. */
   readonly slots?: readonly ModuleClass[];
-  /**
-   * When the layout and its slots load. `"always"` (the default) loads them for every request,
-   * so a navigation shows what the server holds now. `"once"` loads them when the browser first
-   * gets the layout, and again for `router.refresh()`: a navigation that keeps the layout mounted
-   * does not load it, so its data is what it was, and `parents` is `undefined` for it in the
-   * `load()` of what is inside it. Use it for a layout whose data is costly and rarely changes.
-   * A layout is not a guard: each page checks what it needs itself.
-   */
-  readonly reload?: "always" | "once";
 }
 
 export interface UiLayoutDefinition extends LayoutOptions {
@@ -287,19 +278,12 @@ export interface UiLayoutDefinition extends LayoutOptions {
 export interface SlotOptions {
   /** The name the host renders the slot under; the module's name when omitted. */
   readonly name?: string;
-  /**
-   * Whether the slot is active for a request. A slot that is not has no `load()` run, is not given
-   * to its host (`slots.Name` is undefined) and is not rendered. Without it the slot is always active.
-   */
-  readonly when?: (input: SlotInput) => boolean;
 }
 
 export interface UiSlotDefinition {
   /** The name the host renders the slot under. */
   readonly name: string;
   readonly component: UiComponent;
-  /** Whether the slot is active for a request; always when absent. */
-  readonly when?: ((input: SlotInput) => boolean) | undefined;
   /** The slot module's own container view; Efkit binds it when it constructs the slot. */
   readonly container: (slot: SlotModule) => DIContainer;
 }

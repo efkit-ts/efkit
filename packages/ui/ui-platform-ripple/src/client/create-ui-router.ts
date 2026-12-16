@@ -1,13 +1,7 @@
 import type { Environment, UiPlan } from "@efkit/ui-platform";
 import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
-import {
-  createRoutes,
-  heldHeader,
-  matchRoute,
-  navigationHeader,
-  payloadNavigation,
-} from "@efkit/ui-platform";
+import { createRoutes, matchRoute, navigationHeader, payloadNavigation } from "@efkit/ui-platform";
 import { tracked } from "ripple/internal/client";
 import type { NavigateOptions, Route, Router } from "../services/ui-router.js";
 import type { MountedRoute } from "./ui-route.js";
@@ -51,29 +45,12 @@ export function createUiRouter(
   let pending: AbortController | undefined;
 
   /** Fetches the page at `target`: the swap to run once the address has moved, or `undefined` when only a full load can show it. */
-  /** The paths of the layouts on screen that load once, which a navigation keeps. */
-  const heldLayouts = () => {
-    const mounted = new Set(route.view.layouts.map((layout) => layout.component));
-    return [...plan.layouts.values()]
-      .filter((layout) => layout.reload === "once" && mounted.has(layout.component))
-      .map((layout) => layout.path);
-  };
-
-  async function load(
-    target: URL,
-    signal: AbortSignal,
-    refreshing: boolean,
-  ): Promise<(() => void) | undefined> {
+  async function load(target: URL, signal: AbortSignal): Promise<(() => void) | undefined> {
     const fetcher = options.fetch ?? globalThis.fetch;
-    const held = refreshing ? [] : heldLayouts();
     // The browser renders the page itself, so it asks for the payload alone; a server that answers
     // with the whole document is read as before.
     const response = await fetcher(target, {
-      headers: {
-        accept: "text/html",
-        [navigationHeader]: payloadNavigation,
-        ...(held.length > 0 ? { [heldHeader]: held.join(",") } : {}),
-      },
+      headers: { accept: "text/html", [navigationHeader]: payloadNavigation },
       credentials: "same-origin",
       signal,
     });
@@ -95,7 +72,7 @@ export function createUiRouter(
       return undefined;
     }
     return () => {
-      route.set(clientView(plan, match, payload, environment, route.view));
+      route.set(clientView(plan, match, payload, environment));
       shown.value = shownOf(payload);
       // The page's own `<head>` sets the title when the browser renders it.
       if (title !== undefined) {
@@ -104,16 +81,12 @@ export function createUiRouter(
     };
   }
 
-  async function go(
-    target: URL,
-    change: ((target: URL) => void) | undefined,
-    refreshing = false,
-  ): Promise<void> {
+  async function go(target: URL, change: ((target: URL) => void) | undefined): Promise<void> {
     pending?.abort();
     const controller = (pending = new AbortController());
     let swap: (() => void) | undefined;
     try {
-      swap = await load(target, controller.signal, refreshing);
+      swap = await load(target, controller.signal);
     } catch {
       swap = undefined;
     }
@@ -184,7 +157,7 @@ export function createUiRouter(
     isCurrent: (path: string | AnyRoute, options?: RouteOptions<string>) =>
       isCurrent(url.value.pathname, path, options),
     navigate: move as Router<Route>["navigate"],
-    refresh: () => go(new URL(win.location.href), undefined, true),
+    refresh: () => go(new URL(win.location.href), undefined),
     back: () => win.history.back(),
     forward: () => win.history.forward(),
     dispose() {

@@ -27,8 +27,7 @@ class RootLayout implements LayoutModule<string> {
   }
 }
 
-/** Active only for a page that has an id: the others do not load it and do not render it. */
-@Slot(UserDetail, { when: ({ params }: SlotInput) => params.id !== undefined })
+@Slot(UserDetail)
 class UserDetailSlot implements SlotModule<string> {
   *load({ params }: SlotInput) {
     events.push("slot:start");
@@ -56,9 +55,6 @@ class BoomPage {}
 @UseUi({ path: "/", routes: [RootLayout, UsersPage, BoomPage] })
 class AppModule {}
 
-const payloadOf = (body: string) =>
-  JSON.parse(/<script id="__efkit_ui__"[^>]*>(.*?)<\/script>/s.exec(body)![1]!);
-
 describe("what a request loads", () => {
   it("gives a layout its own path and the request, and no page's params", async () => {
     events.length = 0;
@@ -82,27 +78,6 @@ describe("what a request loads", () => {
       // Both started before either finished.
       expect(events.indexOf("page:start")).toBeLessThan(events.indexOf("slot:end"));
       expect(events.indexOf("slot:start")).toBeLessThan(events.indexOf("page:end"));
-    } finally {
-      await app.close();
-    }
-  });
-
-  it("does not load or render a slot that is not active, and says so to the browser", async () => {
-    events.length = 0;
-    const app = serve(AppModule, RippleUiPlatform.layer());
-    try {
-      const off = await app.get("/users");
-      expect(events).not.toContain("slot:start");
-      expect(off.body).not.toContain('class="modal"');
-      const payload = payloadOf(off.body);
-      expect(payload.inactive).toEqual([[], ["UserDetailSlot"]]);
-      expect(payload.slots).toEqual({});
-      events.length = 0;
-      const on = await app.get("/users/7");
-      expect(events).toContain("slot:end");
-      expect(on.body).toContain('class="modal"');
-      expect(on.body).toContain("detail:7");
-      expect(payloadOf(on.body).inactive).toBeUndefined();
     } finally {
       await app.close();
     }

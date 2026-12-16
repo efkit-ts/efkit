@@ -1043,7 +1043,7 @@ Key files:
 
 Package manifest: the `efkit` field of `package.json` tells `@efkit/vite` whether a package may run in the browser (`browser`) and which dependencies have no side effects (`pure`); `@efkit/core`, `@efkit/utils`, `@efkit/ui-platform` and `@efkit/ui-platform-ripple` carry it.
 
-Exports: `UseUi`, `Page`, `Layout`, `Slot`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `actionsPath`, `pageHeader`, `navigationHeader`, `heldHeader`, `payloadNavigation`, `UiServer`, `PageEnvironment`, `metadataTokens`, `readPlan`, `pageContext`, `createRoutes`, `matchRoute`, `payloadId`, `rootId`, and the UI types.
+Exports: `UseUi`, `Page`, `Layout`, `Slot`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `actionsPath`, `pageHeader`, `navigationHeader`, `payloadNavigation`, `UiServer`, `PageEnvironment`, `metadataTokens`, `readPlan`, `pageContext`, `createRoutes`, `matchRoute`, `payloadId`, `rootId`, and the UI types.
 
 `./client` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`); `./router` exports `href` and its `Href`, `PathParams`, `Register`, `RoutePath` and `RouteOptions` types (`packages/ui/ui-platform/src/router/href.ts`).
 

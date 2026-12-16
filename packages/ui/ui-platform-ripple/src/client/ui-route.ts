@@ -57,12 +57,6 @@ export interface MountedRoute {
 const sameData = (a: unknown, b: unknown) =>
   Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
 
-/** What decides that a layout is the same one: its data, and which slots it is given. */
-const given = (layout: UiView["layouts"][number]) => [
-  layout.props.data,
-  Object.keys(layout.props.slots),
-];
-
 const pageOf = (view: UiView) =>
   rippleElement(() =>
     within(
@@ -78,8 +72,8 @@ const pageOf = (view: UiView) =>
  * A client route over views. The layouts of the first view are mounted once; a later view that
  * keeps a layout at the same depth keeps that instance, with its state and its queries, and only
  * what differs below it is swapped. A layout's props stay those of the view that mounted it, and it
- * starts again when its data, or which slots it is given, has changed. The data of a slot it keeps
- * is followed in place: that slot renders again, and the layout around it does not.
+ * starts again when its data has changed. The data of its slots is followed in place: a slot renders
+ * again, and the layout around it does not.
  */
 export function mountedRoute(initial: UiView): MountedRoute {
   const current = tracked(initial);
@@ -147,7 +141,7 @@ export function mountedRoute(initial: UiView): MountedRoute {
         return (
           mounted !== undefined &&
           mounted.component === layout.component &&
-          !sameData(given(mounted), given(layout))
+          !sameData(mounted.props.data, layout.props.data)
         );
       });
       if (changed >= 0) {

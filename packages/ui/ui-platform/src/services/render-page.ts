@@ -19,7 +19,6 @@ import { createRoutes } from "../lib/create-ui-routes.js";
 import { errorMatches } from "../lib/error-matches.js";
 import { errorRank } from "../lib/error-rank.js";
 import { failureStatus } from "../lib/failure-status.js";
-import { heldHeader } from "../lib/held-header.js";
 import { matchRoute } from "../lib/match-ui-route.js";
 import { navigationHeader } from "../lib/navigation-header.js";
 import { payloadNavigation } from "../lib/payload-navigation.js";
@@ -86,21 +85,12 @@ export function createUiServer(
       const projected = yield* Effect.context<never>();
       const environment = (owner: ModuleClass, view: DIContainer): Environment =>
         PageEnvironment.server({ context: projected, container: view }, operations, owner.name);
-      // A browser that renders the page itself says which layouts it keeps; a layout that loads
-      // once is not loaded again for it, nor are its slots.
-      const held =
-        request.headers.get(navigationHeader) === payloadNavigation
-          ? new Set((request.headers.get(heldHeader) ?? "").split(",").filter(Boolean))
-          : new Set<string>();
-      const kept = compiled.layouts.flatMap((layout, index) =>
-        layout.definition.reload === "once" && held.has(layout.definition.path) ? [index] : [],
-      );
       const parents: unknown[] = [];
       // A layout is shared by every page under its path: it learns the request and what the
       // layouts above it loaded, and no page's params.
-      for (const [index, layout] of compiled.layouts.entries()) {
+      for (const layout of compiled.layouts) {
         parents.push(
-          layout.instance.load && !kept.includes(index)
+          layout.instance.load
             ? yield* loadOf(
                 layout.instance,
                 layout.view,
@@ -123,16 +113,14 @@ export function createUiServer(
         event: context,
         parents: Object.freeze([...parents]),
       };
-      // The slots that are active for this request, each with the params of the page that hosts it.
+      // Each slot loads with the params of the page that hosts it; a layout's slot has none.
       const slotInput = (host: CompiledPage | CompiledLayout): SlotInput => ({
         params: host === compiled ? params : {},
         request,
         event: context,
       });
-      const active = [...compiled.layouts, compiled].flatMap((host, index) =>
-        (kept.includes(index) ? [] : host.slots)
-          .filter((slot) => slot.definition.when?.(slotInput(host)) !== false)
-          .map((slot) => ({ host, slot })),
+      const active = [...compiled.layouts, compiled].flatMap((host) =>
+        host.slots.map((slot) => ({ host, slot })),
       );
       // The page and its slots do not depend on one another, so they load together.
       const [data, ...loaded] = yield* Effect.all(
@@ -158,19 +146,9 @@ export function createUiServer(
           props: { params: slotInput(host).params, data: loaded[index] as never },
         });
       });
-      // The names of the slots the host does not give, so the browser does not make them either.
-      const inactive = [...compiled.layouts, compiled].map((host, index) =>
-        kept.includes(index)
-          ? []
-          : host.slots
-              .filter((slot) => !slotViews.has(slot.module))
-              .map((slot) => slot.definition.name),
-      );
       const slotsOf = (slots: readonly CompiledSlot[]) =>
         Object.fromEntries(
-          slots
-            .filter((slot) => slotViews.has(slot.module))
-            .map((slot) => [slot.definition.name, slotViews.get(slot.module)!]),
+          slots.map((slot) => [slot.definition.name, slotViews.get(slot.module)!]),
         );
       const chosen = pageContext(request.url);
       const view: UiView = {
@@ -212,9 +190,6 @@ export function createUiServer(
         slotNames: [...compiled.layouts, compiled].map((host) =>
           host.slots.map((slot) => slot.definition.name),
         ),
-        ...(inactive.some((names) => names.length > 0) ? { inactive } : {}),
-        // The layouts the browser keeps as they are: not loaded, so there is nothing of theirs here.
-        ...(kept.length > 0 ? { kept } : {}),
         // The browser finds the page again by its place among the declarations.
         ...(declaredIndex === undefined ? {} : { error: { status, page: declaredIndex } }),
       };
