@@ -120,10 +120,12 @@ export type UiPageView = UiViewComponent & {
   };
 };
 
-/** What hosts a slot page: the nearest page whose route is a prefix of its own, or else a layout. */
+/** Where a slot page renders: the page behind it, if any, and the page or layout that owns the slot. */
 export interface UiSlotHost {
-  readonly kind: "page" | "layout";
-  readonly module: ModuleClass;
+  /** The page that stays on screen: the nearest page whose route is a prefix of the slot page's. */
+  readonly background?: ModuleClass;
+  /** The page or layout that lists the slot's name and renders the slot page. */
+  readonly owner: { readonly kind: "page" | "layout"; readonly module: ModuleClass };
 }
 
 /** A page that renders as a named slot of its host, as the renderer renders it. */
@@ -132,14 +134,14 @@ export interface UiSlottedPage {
   readonly name: string;
   /** The page, with its own props. */
   readonly page: UiPageView;
-  /** The depth of the layout that hosts the page; absent when the page's host is `UiView.page`. */
+  /** The depth of the layout that owns the slot; absent when `UiView.page` owns it. */
   readonly layout?: number;
 }
 
 /**
  * One matched page, ready for the renderer: the layouts its route sits under, and the page. A
- * slot page's view is its host as `page` (or the last layout, when a layout hosts it) with the
- * slot page in `slotted`.
+ * slot page's view is the page behind it as `page`, when there is one, with the slot page in
+ * `slotted`, in the slot of its owner.
  */
 export interface UiView {
   /** The matched page's declared route; absent for an error page. */
@@ -149,7 +151,7 @@ export interface UiView {
       readonly slots: Readonly<Record<string, UiSlotView>>;
     };
   })[];
-  /** The page the route renders; absent when a layout hosts the matched slot page. */
+  /** The page the route renders, or the page behind a slot page; absent when there is none. */
   readonly page?: UiPageView;
   readonly slotted?: UiSlottedPage;
 }
@@ -252,13 +254,14 @@ export interface PageOptions {
   readonly path: string;
   /** The route's Schemas, when the page was declared with an `effect/ui` `Route`. */
   readonly route?: AnyRoute;
-  /** The slots the page renders, by module. */
-  readonly slots?: readonly ModuleClass[];
+  /** The names of the slots the page renders: `@Slot` modules, or pages declared `asSlot` under it. */
+  readonly slots?: readonly string[];
   /**
-   * Makes the page a slot page: it renders as the slot of this name of its host, the nearest
-   * page whose route is a prefix of its own (or the innermost layout above it when none is).
+   * Makes the page a slot page: it renders as the slot of this name of the first page or layout
+   * that lists the name in `slots`, looking from the nearest page whose route is a prefix of its
+   * own outward through the layouts above it. That page, when there is one, stays on screen.
    */
-  readonly slot?: string;
+  readonly asSlot?: string;
 }
 
 /** What an error page's component receives: a page's usual props, and the status it shows. */
@@ -295,8 +298,8 @@ export interface LayoutOptions {
    * pages under it: a shell for one page, or one page with its optional variants.
    */
   readonly exact?: boolean;
-  /** The slots the layout renders, by module. */
-  readonly slots?: readonly ModuleClass[];
+  /** The names of the slots the layout renders: `@Slot` modules, or pages declared `asSlot`. */
+  readonly slots?: readonly string[];
 }
 
 export interface UiLayoutDefinition extends LayoutOptions {
@@ -305,13 +308,10 @@ export interface UiLayoutDefinition extends LayoutOptions {
   readonly container: (layout: LayoutModule) => DIContainer;
 }
 
-export interface SlotOptions {
-  /** The name the host renders the slot under; the module's name when omitted. */
-  readonly name?: string;
-}
-
 export interface UiSlotDefinition {
-  /** The name the host renders the slot under. */
+  /** The slot's module. */
+  readonly module: ModuleClass;
+  /** The name a host lists in `slots` and reads under `props.slots`. */
   readonly name: string;
   readonly component: UiComponent;
   /** The slot module's own container view; Efkit binds it when it constructs the slot. */

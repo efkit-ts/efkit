@@ -1,6 +1,14 @@
 import type { LayoutModule, PageInput, PageModule } from "@efkit/ui-platform";
 import { Module } from "@efkit/core";
-import { Layout, Page, UseUi, levelKey, reuseHeader, writeReuseKeys } from "@efkit/ui-platform";
+import {
+  Layout,
+  Page,
+  Slot,
+  UseUi,
+  levelKey,
+  reuseHeader,
+  writeReuseKeys,
+} from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
 import { describe, expect, it } from "vitest";
 import { Dialog, DialogShell, Detail, ListHost } from "../fixtures/nested.tsrx";
@@ -9,7 +17,7 @@ import { serve } from "./serve";
 const loads: string[] = [];
 const inputs: Record<string, PageInput> = {};
 
-@Page(ListHost, "/list")
+@Page(ListHost, { path: "/list", slots: ["detail"] })
 class ListPage implements PageModule<string> {
   *load(input: PageInput) {
     loads.push("list");
@@ -18,7 +26,7 @@ class ListPage implements PageModule<string> {
   }
 }
 
-@Page(Detail, { path: "/list/:id", slot: "detail" })
+@Page(Detail, { path: "/list/:id", asSlot: "detail" })
 class DetailPage implements PageModule<string> {
   *load(input: PageInput) {
     loads.push(`detail:${input.params.id}`);
@@ -44,7 +52,7 @@ describe("a slot page, on the server", () => {
         path: "/list/:id",
         params: { id: "2" },
         data: "detail 2",
-        host: { path: "/list", params: {}, data: "rows" },
+        background: { path: "/list", params: {}, data: "rows" },
       });
       expect(loads.sort()).toEqual(["detail:2", "list"]);
       expect(inputs.list?.path).toBe("/list");
@@ -60,7 +68,7 @@ describe("a slot page, on the server", () => {
     try {
       const response = await app.get("/list", payloadOnly);
       expect(loads).toEqual(["list"]);
-      expect(JSON.parse(response.body)).not.toHaveProperty("host");
+      expect(JSON.parse(response.body)).not.toHaveProperty("background");
     } finally {
       await app.close();
     }
@@ -74,7 +82,7 @@ describe("a slot page, on the server", () => {
       const payload = JSON.parse(response.body);
       expect(loads).toEqual(["detail:2"]);
       expect(payload.reused).toEqual([listKey]);
-      expect(payload.host).not.toHaveProperty("data");
+      expect(payload.background).not.toHaveProperty("data");
       expect(response.headers.get("vary")).toContain(reuseHeader);
     } finally {
       await app.close();
@@ -122,13 +130,13 @@ describe("a slot page, on the server", () => {
 
 describe("a page whose load reads the request", () => {
   it("is reported as volatile, and the one that does not is not", async () => {
-    @Page(ListHost, "/list")
+    @Page(ListHost, { path: "/list", slots: ["detail"] })
     class Reading implements PageModule<string> {
       *load({ request }: PageInput) {
         return new URL(request.url).pathname;
       }
     }
-    @Page(Detail, { path: "/list/:id", slot: "detail" })
+    @Page(Detail, { path: "/list/:id", asSlot: "detail" })
     class Slot implements PageModule<string> {
       *load() {
         return "d";
@@ -141,7 +149,7 @@ describe("a page whose load reads the request", () => {
     try {
       const first = JSON.parse((await app.get("/list/1", payloadOnly)).body);
       expect(first.volatile).toEqual([listKey]);
-      expect(first.host.data).toBe("/list/1");
+      expect(first.background.data).toBe("/list/1");
       expect(JSON.parse((await app.get("/list/2", payloadOnly)).body).volatile).toEqual([listKey]);
     } finally {
       await app.close();
@@ -149,23 +157,37 @@ describe("a page whose load reads the request", () => {
   });
 });
 
-describe("a slot page hosted by a layout", () => {
-  @Layout(DialogShell, "/")
+describe("a slot page owned by a layout", () => {
+  @Layout(DialogShell, { path: "/", slots: ["dialog"] })
   class ShellLayout implements LayoutModule {}
 
-  @Page(Dialog, { path: "/login", slot: "dialog" })
+  @Page(Dialog, { path: "/login", asSlot: "dialog" })
   class LoginPage implements PageModule<string> {
     *load() {
       return "sign in";
     }
   }
 
-  @Module()
-  @UseUi({ path: "/", routes: [ShellLayout, LoginPage] })
-  class LoginApp {}
+  @Page(ListHost, "/board")
+  class BoardPage implements PageModule<string> {
+    *load() {
+      return "board rows";
+    }
+  }
 
-  it("renders in the layout's slot, with nothing as the layout's children", async () => {
-    const app = serve(LoginApp, RippleUiPlatform.layer());
+  @Page(Dialog, { path: "/board/share", asSlot: "dialog" })
+  class SharePage implements PageModule<string> {
+    *load() {
+      return "share it";
+    }
+  }
+
+  @Module()
+  @UseUi({ path: "/", routes: [ShellLayout, LoginPage, BoardPage, SharePage] })
+  class DialogApp {}
+
+  it("renders in the layout's slot, with nothing as the layout's children, when no page is behind it", async () => {
+    const app = serve(DialogApp, RippleUiPlatform.layer());
     try {
       const page = (await app.get("/login")).body;
       expect(page).toMatch(/class="dialog-shell"[\s\S]*class="dialog"[\s\S]*sign in/);
@@ -174,9 +196,22 @@ describe("a slot page hosted by a layout", () => {
       await app.close();
     }
   });
+
+  it("keeps the page behind it on screen, when there is one", async () => {
+    const app = serve(DialogApp, RippleUiPlatform.layer());
+    try {
+      const page = (await app.get("/board/share")).body;
+      expect(page).toMatch(/class="main"[\s\S]*class="host"[\s\S]*board rows/);
+      expect(page).toMatch(/class="dialog"[\s\S]*share it/);
+      const payload = JSON.parse((await app.get("/board/share", payloadOnly)).body);
+      expect(payload.background).toMatchObject({ path: "/board", data: "board rows" });
+    } finally {
+      await app.close();
+    }
+  });
 });
 
-describe("the slot pages a plan accepts", () => {
+describe("the slots a plan accepts", () => {
   const start = (...routes: unknown[]) => {
     @Module()
     @UseUi({ path: "/", routes: routes as never })
@@ -184,33 +219,49 @@ describe("the slot pages a plan accepts", () => {
     return serve(App, RippleUiPlatform.layer()).get("/");
   };
 
-  it("needs a host, a regular host, a plain route and the same layouts", async () => {
-    @Page(Dialog, { path: "/orphan", slot: "dialog" })
+  it("needs an owner that lists the name, once, behind a regular page under the same layouts", async () => {
+    @Page(Dialog, { path: "/orphan", asSlot: "dialog" })
     class Orphan {}
-    await expect(start(Orphan)).rejects.toThrow(/no page or layout is a prefix/);
+    await expect(start(Orphan)).rejects.toThrow(/no page or layout above \/orphan lists it/);
 
-    @Page(ListHost, "/a")
+    @Page(ListHost, { path: "/a", slots: ["x"] })
     class Root {}
-    @Page(Dialog, { path: "/a/b", slot: "one" })
+    @Page(Dialog, { path: "/a/b", asSlot: "x" })
     class First {}
-    @Page(Dialog, { path: "/a/b/c", slot: "two" })
+    @Page(Dialog, { path: "/a/b/c", asSlot: "x" })
     class Second {}
     await expect(start(Root, First, Second)).rejects.toThrow(/slot pages do not nest/);
 
-    @Page(ListHost, "/opt/:id?")
+    @Page(ListHost, { path: "/opt/:id?", slots: ["more"] })
     class Optional {}
-    @Page(Dialog, { path: "/opt/:id?/more", slot: "more" })
+    @Page(Dialog, { path: "/opt/:id?/more", asSlot: "more" })
     class More {}
     await expect(start(Optional, More)).rejects.toThrow(/optional param/);
-
-    @Page(Dialog, { path: "/list/x", slot: "" })
-    class Unnamed {}
-    await expect(start(ListPage, Unnamed)).rejects.toThrow(/non-empty name/);
 
     @Layout(DialogShell, { path: "/list", exact: true })
     class ExactLayout {}
     await expect(start(ExactLayout, ListPage, DetailPage)).rejects.toThrow(
       /must sit under the same layouts/,
     );
+
+    @Layout(DialogShell, { path: "/", slots: ["detail"] })
+    class Both {}
+    await expect(start(Both, ListPage, DetailPage)).rejects.toThrow(/both list/);
+  });
+
+  it("needs every listed name provided, and a name that is a @Slot not to be a slot page", async () => {
+    @Page(ListHost, { path: "/lonely", slots: ["nothing"] })
+    class Lonely {}
+    await expect(start(Lonely)).rejects.toThrow(/lists the slot "nothing", which nothing provides/);
+
+    @Slot(Dialog, "detail")
+    class DetailSlot {}
+    await expect(start(ListPage, DetailPage, DetailSlot)).rejects.toThrow(/which is also a @Slot/);
+
+    @Slot(Dialog, "twin")
+    class Twin {}
+    @Slot(Dialog, "twin")
+    class Other {}
+    await expect(start(Twin, Other)).rejects.toThrow(/are both the slot "twin"/);
   });
 });

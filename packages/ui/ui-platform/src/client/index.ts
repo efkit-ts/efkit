@@ -42,7 +42,6 @@ export type {
   PageRouteProps,
   SlotInput,
   SlotModule,
-  SlotOptions,
   SlotProps,
   SlotsOf,
   Work,

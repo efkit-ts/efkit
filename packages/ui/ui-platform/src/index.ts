@@ -60,7 +60,6 @@ export type {
   UiSlotDefinition,
   SlotInput,
   SlotModule,
-  SlotOptions,
   UiPageView,
   UiSlotHost,
   UiSlottedPage,

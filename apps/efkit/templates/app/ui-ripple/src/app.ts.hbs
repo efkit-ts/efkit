@@ -9,7 +9,7 @@ import { ServerError } from "@shared/components/server-error.tsrx";
 @Module()
 // The built browser files, served by the application itself; absent while Vite serves them.
 @UseHttp({ handlers: [] }, { static: files })
-@UseUi({ routes: "@modules/*/{pages,layouts}/*.ts" })
+@UseUi({ routes: "@modules/*/{pages,layouts,slots}/*.ts" })
 @ErrorPage(NotFound, 404)
 @ErrorPage(ServerError, "5xx")
 export class AppModule {}

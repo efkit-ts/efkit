@@ -1,4 +1,9 @@
-import type { UiPageDefinition, UiRouteSource, UiSlotHost } from "../types/ui.js";
+import type {
+  UiLayoutDefinition,
+  UiPageDefinition,
+  UiRouteSource,
+  UiSlotHost,
+} from "../types/ui.js";
 
 type ModuleClass = UiRouteSource["page"];
 
@@ -12,58 +17,74 @@ function isPrefix(host: string, path: string): boolean {
 }
 
 /**
- * The host of each slot page. It is the nearest page whose route is a prefix of the slot page's,
- * and that page must be a regular one; when no page is a prefix, it is the innermost layout above
- * the slot page's route. Anything else is an error, found at startup.
+ * Where each slot page renders. The page behind it is the nearest regular page whose route is a
+ * prefix of its own, if there is one. The owner is the first of that page and the layouts above
+ * the slot page, innermost first, that lists the slot's name; none or two of them is an error.
+ * All of it is found at startup.
  */
 export function slotHosts(
   pages: ReadonlyMap<ModuleClass, UiPageDefinition>,
+  layouts: ReadonlyMap<ModuleClass, UiLayoutDefinition>,
   chains: ReadonlyMap<ModuleClass, readonly ModuleClass[]>,
 ): ReadonlyMap<ModuleClass, UiSlotHost> {
   const hosts = new Map<ModuleClass, UiSlotHost>();
   for (const [module, definition] of pages) {
-    if (definition.slot === undefined) {
+    const name = definition.asSlot;
+    if (name === undefined) {
       continue;
     }
-    if (typeof definition.slot !== "string" || definition.slot === "") {
-      throw new TypeError(`${module.name}: a slot page's slot must be a non-empty name`);
-    }
-    let nearest: [ModuleClass, UiPageDefinition] | undefined;
-    for (const candidate of pages) {
+    const chain = chains.get(module) ?? [];
+    let background: ModuleClass | undefined;
+    let nearest: UiPageDefinition | undefined;
+    for (const [candidate, above] of pages) {
       if (
-        isPrefix(candidate[1].path, definition.path) &&
-        (!nearest || segmentsOf(candidate[1].path).length > segmentsOf(nearest[1].path).length)
+        isPrefix(above.path, definition.path) &&
+        (!nearest || segmentsOf(above.path).length > segmentsOf(nearest.path).length)
       ) {
-        nearest = candidate;
+        background = candidate;
+        nearest = above;
       }
     }
-    if (nearest) {
-      const [host, above] = nearest;
-      if (above.slot !== undefined) {
+    if (background && nearest) {
+      if (nearest.asSlot !== undefined) {
         throw new Error(
-          `${module.name} is a slot page under ${host.name}, which is a slot page: slot pages do not nest`,
+          `${module.name} is a slot page under ${background.name}, which is a slot page: slot pages do not nest`,
         );
       }
-      if (above.path.endsWith("?")) {
+      if (nearest.path.endsWith("?")) {
         throw new Error(
-          `${host.name} hosts ${module.name} but its route ${above.path} ends in an optional param`,
+          `${background.name} is behind ${module.name} but its route ${nearest.path} ends in an optional param`,
         );
       }
-      const hostChain = chains.get(host) ?? [];
-      const chain = chains.get(module) ?? [];
-      if (hostChain.length !== chain.length || hostChain.some((layout, i) => layout !== chain[i])) {
-        throw new Error(`${module.name} and its host ${host.name} must sit under the same layouts`);
+      const behind = chains.get(background) ?? [];
+      if (
+        behind.length !== chain.length ||
+        behind.some((layout, index) => layout !== chain[index])
+      ) {
+        throw new Error(
+          `${module.name} and the page behind it, ${background.name}, must sit under the same layouts`,
+        );
       }
-      hosts.set(module, { kind: "page", module: host });
-      continue;
     }
-    const layout = chains.get(module)?.at(-1);
-    if (!layout) {
+    const owners: UiSlotHost["owner"][] = [
+      ...(background && nearest?.slots?.includes(name)
+        ? [{ kind: "page" as const, module: background }]
+        : []),
+      ...chain
+        .filter((layout) => layouts.get(layout)?.slots?.includes(name))
+        .map((layout) => ({ kind: "layout" as const, module: layout })),
+    ];
+    if (owners.length === 0) {
       throw new Error(
-        `${module.name} is a slot page but no page or layout is a prefix of ${definition.path}`,
+        `${module.name} is the slot "${name}", but no page or layout above ${definition.path} lists it in slots`,
       );
     }
-    hosts.set(module, { kind: "layout", module: layout });
+    if (owners.length > 1) {
+      throw new Error(
+        `${module.name} is the slot "${name}", which ${owners.map((owner) => owner.module.name).join(" and ")} both list`,
+      );
+    }
+    hosts.set(module, { ...(background ? { background } : {}), owner: owners[0]! });
   }
   return hosts;
 }

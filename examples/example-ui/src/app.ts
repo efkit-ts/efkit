@@ -5,13 +5,13 @@ import { NotFound } from "@shared/components/not-found.tsrx";
 import { ServerError } from "@shared/components/server-error.tsrx";
 import { files } from "virtual:efkit/assets";
 
-/** The pages and layouts are found by their folders, matched by path; slots come with their host. */
+/** The pages, layouts and slots are found by their folders; a page or layout lists the slots it renders by name. */
 @Module()
 // The built browser files, served by the application itself; absent while Vite serves them.
 @UseHttp({ handlers: [] }, { static: files })
 @UseUi({
   path: "/",
-  routes: "@modules/*/{pages,layouts}/*.ts",
+  routes: "@modules/*/{pages,layouts,slots}/*.ts",
 })
 @ErrorPage(NotFound, 404)
 @ErrorPage(ServerError, "5xx")

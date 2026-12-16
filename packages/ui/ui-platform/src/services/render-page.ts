@@ -60,7 +60,7 @@ const loadOf = (
 interface RenderRoute {
   /** The page's params: strings, or what its Schemas decode. */
   readonly params: Readonly<Record<string, string>>;
-  /** The params as the router read them from the address, for the host of a slot page. */
+  /** The params as the router read them from the address, for the page behind a slot page. */
   readonly raw: Readonly<Record<string, string>>;
   readonly search?: Readonly<Record<string, unknown>> | undefined;
   readonly status?: number | undefined;
@@ -107,7 +107,7 @@ export function createUiServer(
         : Effect.map(compileUi(plan, container), (result) => (compiled = result)),
     );
   /**
-   * Renders one compiled page, with the layouts above it and its host when it is a slot page: each
+   * Renders one compiled page, with the layouts above it and the page behind it when it is a slot page: each
    * `load()`, the slots, the view, the document. `status` is the response's.
    */
   const renderCompiled = (
@@ -148,11 +148,11 @@ export function createUiServer(
             : undefined,
         );
       }
-      // The pages the route renders: a slot page's host, then the slot page; else the page alone.
+      // The pages the route renders: the page behind a slot page, then the slot page; else the page alone.
       // Each reads the params of its own route.
       const levels: PageLevel[] = [];
-      if (compiled.host?.kind === "page") {
-        const host = compiled.host.page;
+      if (compiled.background) {
+        const host = compiled.background;
         const own = ownParams(host.definition.path, route.raw);
         const decoded: Option.Option<{
           readonly params: Readonly<Record<string, unknown>>;
@@ -263,7 +263,7 @@ export function createUiServer(
       });
       const views = levels.map(viewOf);
       const matched = views.at(-1)!;
-      const slot = compiled.definition.slot;
+      const slot = compiled.definition.asSlot;
       const view: UiView = {
         ...(declaredIndex === undefined ? { route: compiled.definition.path } : {}),
         layouts: compiled.layouts.map((layout, index) => ({
@@ -276,26 +276,33 @@ export function createUiServer(
             slots: slotsOf(layout.slots),
           },
         })),
-        ...(slot !== undefined && compiled.host?.kind === "layout"
-          ? { slotted: { name: slot, page: matched, layout: compiled.layouts.length - 1 } }
-          : slot !== undefined && compiled.host
-            ? { page: views[0]!, slotted: { name: slot, page: matched } }
-            : { page: matched }),
+        ...(slot === undefined
+          ? { page: matched }
+          : {
+              ...(compiled.background ? { page: views[0]! } : {}),
+              slotted: {
+                name: slot,
+                page: matched,
+                ...(compiled.ownerLayout
+                  ? { layout: compiled.layouts.indexOf(compiled.ownerLayout) }
+                  : {}),
+              },
+            }),
       };
-      const [host] = compiled.host?.kind === "page" ? levels : [];
+      const [behind] = compiled.background ? levels : [];
       const payload = {
         path: compiled.definition.path,
         params,
         ...(search === undefined ? {} : { search }),
         data: data.at(-1),
         parents,
-        ...(host === undefined
+        ...(behind === undefined
           ? {}
           : {
-              host: {
-                path: host.level.definition.path,
-                params: host.params,
-                ...(host.search === undefined ? {} : { search: host.search }),
+              background: {
+                path: behind.level.definition.path,
+                params: behind.params,
+                ...(behind.search === undefined ? {} : { search: behind.search }),
                 data: data[0],
               },
             }),
@@ -305,9 +312,6 @@ export function createUiServer(
         ...(volatile.size === 0 ? {} : { volatile: [...volatile] }),
         context: chosen,
         slots: slotData,
-        // The browser's classes may be renamed by its minifier, so it takes each host's slot
-        // names from here, in the order the host declared them.
-        slotNames: hosts.map(({ host }) => host.slots.map((slot) => slot.definition.name)),
         // The browser finds the page again by its place among the declarations.
         ...(declaredIndex === undefined ? {} : { error: { status, page: declaredIndex } }),
       };

@@ -19,11 +19,11 @@ export interface UiPlan {
   readonly pages: ReadonlyMap<ModuleClass, UiPageDefinition>;
   /** Every mounted layout, by module. */
   readonly layouts: ReadonlyMap<ModuleClass, UiLayoutDefinition>;
-  /** Every slot a mounted page or layout renders, by module. */
-  readonly slots: ReadonlyMap<ModuleClass, UiSlotDefinition>;
+  /** Every mounted `@Slot`, by name. */
+  readonly slots: ReadonlyMap<string, UiSlotDefinition>;
   /** Every page's layouts, outermost first: those whose path is a prefix of the page's route. */
   readonly chains: ReadonlyMap<ModuleClass, readonly ModuleClass[]>;
-  /** The host of every slot page. */
+  /** Where every slot page renders. */
   readonly hosts: ReadonlyMap<ModuleClass, UiSlotHost>;
   /** The mounted pages, for matching a pathname. */
   readonly routes: readonly UiRouteSource[];

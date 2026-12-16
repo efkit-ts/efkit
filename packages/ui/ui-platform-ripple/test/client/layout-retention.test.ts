@@ -5,17 +5,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
 import { Note, NotePage, NoteShell } from "../fixtures/hydration.tsrx";
 
-@Slot(Note)
+@Slot(Note, "Note")
 class NoteSlot {}
 
-@Layout(NoteShell, { path: "/", slots: [NoteSlot] })
+@Layout(NoteShell, { path: "/", slots: ["Note"] })
 class Shell {}
 
 @Page(NotePage, "/note/:id")
 class NoteRoute {}
 
 @Module()
-@UseUi({ path: "/", routes: [Shell, NoteRoute] })
+@UseUi({ path: "/", routes: [Shell, NoteSlot, NoteRoute] })
 class AppModule {}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
@@ -29,7 +29,6 @@ const payloadOf = (id: string) => {
     data: undefined,
     parents: [undefined],
     context: { url: `http://localhost/note/${id}`, query: {} },
-    slotNames: [["Note"], []],
     slots: { Note: notes[id] },
   };
 };

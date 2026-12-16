@@ -1034,7 +1034,7 @@ Entrypoints: `.`, `./client`, `./router`.
 
 Key files:
 
-- `packages/ui/ui-platform/src/decorators/page.ts`, `packages/ui/ui-platform/src/decorators/layout.ts` and `packages/ui/ui-platform/src/decorators/slot.ts` declare a page (a route), a layout (a route prefix) and a slot (an island its host renders), each a module with an optional `load()`.
+- `packages/ui/ui-platform/src/decorators/page.ts`, `packages/ui/ui-platform/src/decorators/layout.ts` and `packages/ui/ui-platform/src/decorators/slot.ts` declare a page (a route), a layout (a route prefix) and a slot (content a page or layout lists by name), each a module with an optional `load()`.
 - `packages/ui/ui-platform/src/decorators/use-ui.ts` is `@UseUi`: applied once to the root module, it imports the routes (modules, the namespaces of files, or the glob or `RegExp` the Vite plugin expands) and serves each page with one `@Get` handler through a single `UseHttp`.
 - `packages/ui/ui-platform/src/lib/create-ui-routes.ts`, `packages/ui/ui-platform/src/lib/match-ui-route.ts` and `packages/ui/ui-platform/src/lib/ui-chains.ts` compile and match route patterns, with optional params, and derive every page's layout chain from path prefixes.
 - `packages/ui/ui-platform/src/services/ui-module-view.ts` binds a module's own container view, which its `load()` reads through.

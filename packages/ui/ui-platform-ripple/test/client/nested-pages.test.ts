@@ -1,19 +1,32 @@
 import { Module } from "@efkit/core";
-import { Page, UseUi, levelKey, payloadId, reuseHeader, rootId } from "@efkit/ui-platform";
+import { Layout, Page, UseUi, levelKey, payloadId, reuseHeader, rootId } from "@efkit/ui-platform";
 import { Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
-import { Detail, ListHost } from "../fixtures/nested.tsrx";
+import { BoardHost, Detail, Dialog, DialogShell, ListHost } from "../fixtures/nested.tsrx";
 
-@Page(ListHost, "/list")
+@Page(ListHost, { path: "/list", slots: ["detail"] })
 class ListPage {}
 
-@Page(Detail, { path: "/list/:id", slot: "detail" })
+@Page(Detail, { path: "/list/:id", asSlot: "detail" })
 class DetailPage {}
 
 @Module()
 @UseUi({ path: "/", routes: [ListPage, DetailPage] })
 class AppModule {}
+
+@Layout(DialogShell, { path: "/board", slots: ["dialog"] })
+class BoardShell {}
+
+@Page(BoardHost, "/board")
+class BoardPage {}
+
+@Page(Dialog, { path: "/board/share", asSlot: "dialog" })
+class SharePage {}
+
+@Module()
+@UseUi({ path: "/", routes: [BoardShell, BoardPage, SharePage] })
+class BoardApp {}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
@@ -37,7 +50,7 @@ const detailPage = (id: string, held: ReadonlySet<string>) => {
     path: "/list/:id",
     params: { id },
     data: `detail ${id}`,
-    host: { path: "/list", params: {}, ...(reused ? {} : { data: "rows" }) },
+    background: { path: "/list", params: {}, ...(reused ? {} : { data: "rows" }) },
     ...(reused ? { reused: [key] } : {}),
     parents: [],
     context: context(`/list/${id}`),
@@ -50,6 +63,19 @@ const asked: { readonly path: string; readonly held: string | null }[] = [];
 
 const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
+  if (url.pathname.startsWith("/board")) {
+    const share = url.pathname === "/board/share";
+    const body = {
+      path: share ? "/board/share" : "/board",
+      params: {},
+      data: share ? "share it" : "rows",
+      ...(share ? { background: { path: "/board", params: {}, data: "rows" } } : {}),
+      parents: [null],
+      context: context(url.pathname),
+      slots: {},
+    };
+    return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+  }
   const header = new Headers(init?.headers).get(reuseHeader);
   asked.push({ path: url.pathname, held: header });
   const held = new Set<string>(header ? JSON.parse(decodeURIComponent(header)) : []);
@@ -60,10 +86,10 @@ const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 let unmount: (() => void) | undefined;
 
-async function start(path: string, payload: object) {
+async function start(path: string, payload: object, app: typeof AppModule = AppModule) {
   history.replaceState(null, "", path);
   document.body.innerHTML = `<script id="${payloadId}" type="application/json">${JSON.stringify(payload)}</script><div id="${rootId}"></div>`;
-  unmount = await mountUi(AppModule, {
+  unmount = await mountUi(app, {
     target: document.getElementById(rootId)!,
     layer: Layer.empty,
     fetch: fetcher,
@@ -143,5 +169,37 @@ describe("a slot page", () => {
     click(".to-two");
     await settle();
     expect(asked.at(-1)).toEqual({ path: "/list/2", held: null });
+  });
+
+  it("is rendered by a layout that lists its name, over the page behind it, which stays", async () => {
+    await start(
+      "/board",
+      {
+        path: "/board",
+        params: {},
+        data: "rows",
+        parents: [null],
+        context: context("/board"),
+        slots: {},
+      },
+      BoardApp,
+    );
+    click(".board-count");
+    await settle();
+    const board = document.querySelector(".board");
+    expect(text(".board-count")).toBe("1");
+    expect(document.querySelector(".dialog")).toBeNull();
+
+    click(".to-share");
+    await settle();
+    expect(document.querySelector(".board")).toBe(board);
+    expect(text(".board-count")).toBe("1");
+    expect(text(".dialog .dialog-text")).toContain("share it");
+
+    click(".dialog-close");
+    await settle();
+    expect(document.querySelector(".board")).toBe(board);
+    expect(document.querySelector(".dialog")).toBeNull();
+    expect(text(".board-count")).toBe("1");
   });
 });

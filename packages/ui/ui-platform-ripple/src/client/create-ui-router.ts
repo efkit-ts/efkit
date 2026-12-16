@@ -62,7 +62,7 @@ export function createUiRouter(
     reuse: boolean,
   ): Promise<(() => void) | undefined> {
     const fetcher = options.fetch ?? globalThis.fetch;
-    const held = reuse ? [...heldLevels(shownPayload).keys()] : [];
+    const held = reuse ? [...heldLevels(plan, shownPayload).keys()] : [];
     // The browser renders the page itself, so it asks for the payload alone; a server that answers
     // with the whole document is read as before.
     const response = await fetcher(target, {
@@ -81,7 +81,7 @@ export function createUiRouter(
     let payload: Payload;
     let title: string | undefined;
     if (type.includes("application/json")) {
-      payload = reusedPayload((await response.json()) as Payload, heldLevels(shownPayload));
+      payload = reusedPayload((await response.json()) as Payload, heldLevels(plan, shownPayload));
     } else {
       const page = new win.DOMParser().parseFromString(await response.text(), "text/html");
       payload = readUiPayload(page);

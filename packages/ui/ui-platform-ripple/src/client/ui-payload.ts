@@ -2,8 +2,8 @@ import type { PageContext } from "@efkit/ui-platform";
 import type { Layer } from "effect";
 import { payloadId } from "@efkit/ui-platform";
 
-/** The host of a slot page: what it read of the route, and what its `load()` returned. */
-interface HostPayload {
+/** The page behind a slot page: what it read of the route, and what its `load()` returned. */
+interface LevelPayload {
   readonly path: string;
   readonly params: Readonly<Record<string, string>>;
   readonly search?: Readonly<Record<string, unknown>>;
@@ -17,17 +17,15 @@ export interface Payload {
   /** What an `effect/ui` Route decoded from the query, when the page's route is one. */
   readonly search?: Readonly<Record<string, unknown>>;
   readonly data: unknown;
-  /** The page that hosts the matched slot page; absent when the matched page is not a slot page or a layout hosts it. */
-  readonly host?: HostPayload;
+  /** The page behind the matched slot page; absent when the matched page is not a slot page, or none is behind it. */
+  readonly background?: LevelPayload;
   /** The keys of the pages whose data the browser held, so the server did not load them again. */
   readonly reused?: readonly string[];
   /** The keys of the pages whose `load()` read the request: the browser must not hold them for the next one. */
   readonly volatile?: readonly string[];
   readonly parents: readonly unknown[];
   readonly context: PageContext;
-  /** The names of each host's slots, the layouts outermost first, then the host of a slot page and the page, as the host declared them. */
-  readonly slotNames?: readonly (readonly string[])[];
-  /** What each slot's `load()` returned, by name. */
+  /** What each `@Slot`'s `load()` returned, by name. */
   readonly slots: Readonly<Record<string, unknown>>;
   /** Present on an error page: its status, and its place among the root's `@ErrorPage` declarations. */
   readonly error?: { readonly status: number; readonly page: number };

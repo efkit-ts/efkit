@@ -12,11 +12,11 @@ export function clientView(
 ): UiView {
   const matched = match.route.page;
   const layouts = plan.chains.get(matched) ?? [];
-  const slotHost = plan.hosts.get(matched);
+  const slotted = plan.pages.get(matched)!.asSlot;
+  const host = plan.hosts.get(matched);
   const parents = payload.parents;
   const pageView = (
     module: ModuleClass,
-    index: number,
     level: {
       readonly params: Payload["params"];
       readonly search?: Payload["search"] | undefined;
@@ -31,11 +31,10 @@ export function clientView(
       data: level.data,
       parents,
       context: payload.context,
-      slots: clientSlots(plan, module, layouts.length + index, level.params, payload, environment),
+      slots: clientSlots(plan, module, level.params, payload, environment),
     },
   });
-  const slot = plan.pages.get(matched)!.slot;
-  const matchedView = pageView(matched, slotHost?.kind === "page" ? 1 : 0, payload);
+  const matchedView = pageView(matched, payload);
   return {
     layouts: layouts.map((layout, index) => ({
       component: plan.layouts.get(layout)!.component,
@@ -44,16 +43,20 @@ export function clientView(
         data: parents[index],
         parents: parents.slice(0, index),
         children: undefined,
-        slots: clientSlots(plan, layout, index, {}, payload, environment),
+        slots: clientSlots(plan, layout, {}, payload, environment),
       },
     })),
-    ...(slot === undefined || slotHost === undefined
+    ...(slotted === undefined || host === undefined
       ? { page: matchedView }
-      : slotHost.kind === "layout"
-        ? { slotted: { name: slot, page: matchedView, layout: layouts.length - 1 } }
-        : {
-            page: pageView(slotHost.module, 0, payload.host!),
-            slotted: { name: slot, page: matchedView },
-          }),
+      : {
+          ...(host.background && payload.background
+            ? { page: pageView(host.background, payload.background) }
+            : {}),
+          slotted: {
+            name: slotted,
+            page: matchedView,
+            ...(host.owner.kind === "layout" ? { layout: layouts.indexOf(host.owner.module) } : {}),
+          },
+        }),
   };
 }

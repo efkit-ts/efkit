@@ -93,7 +93,11 @@
     },
     "examples/example-ui": {
       // `@efkit/vite` finds the pages and layouts by the glob in `app.ts` and the action modules by their `"use server"` directive, and components import them from `.tsrx`, which knip does not read.
-      "entry": ["src/main.ts", "src/modules/*/{pages,layouts,actions}/*.ts", "test/**/*.test.ts"],
+      "entry": [
+        "src/main.ts",
+        "src/modules/*/{pages,layouts,slots,actions}/*.ts",
+        "test/**/*.test.ts",
+      ],
       // `vite.config.ts` names the stylesheet, and the stylesheet imports Tailwind by name; knip follows neither.
       "ignore": ["src/assets/styles.css", "src/routes.gen.ts"],
       "ignoreDependencies": ["tailwindcss"],

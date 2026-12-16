@@ -39,5 +39,15 @@ export function DialogShell({ children, slots }) @{
 }
 
 export function Dialog({ data }) @{
-	<p class="dialog-text">{data}</p>
+	<p class="dialog-text">{data}<a class="dialog-close" href="/board">close</a></p>
+}
+
+/** A page behind a dialog that a layout renders: it has state, and a link to open the dialog. */
+export function BoardHost({ data }) @{
+	const clicks = track(0);
+	<div class="board">
+		<button class="board-count" onClick={() => clicks.value++}>{clicks.value}</button>
+		<span class="board-rows">{data}</span>
+		<a class="to-share" href="/board/share">share</a>
+	</div>
 }

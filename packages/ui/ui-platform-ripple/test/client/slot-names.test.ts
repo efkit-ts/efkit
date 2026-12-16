@@ -10,16 +10,16 @@ const renamed = <T extends { new (): object }>(klass: T, name: string): T =>
   Object.defineProperty(klass, "name", { value: name });
 
 class NoticeSlot {}
-Slot(NoticeText)(renamed(NoticeSlot, "q"));
+Slot(NoticeText, "Notice")(renamed(NoticeSlot, "q"));
 
 class HostLayout {}
-Layout(NoticeHost, { path: "/", slots: [renamed(NoticeSlot, "q")] })(renamed(HostLayout, "w"));
+Layout(NoticeHost, { path: "/", slots: ["Notice"] })(renamed(HostLayout, "w"));
 
 class HostPage {}
 Page(HydratePage, "/hydrate")(HostPage);
 
 @Module()
-@UseUi({ routes: [HostLayout, HostPage] })
+@UseUi({ routes: [HostLayout, NoticeSlot, HostPage] })
 class AppModule {}
 
 afterEach(() => {
@@ -27,8 +27,7 @@ afterEach(() => {
 });
 
 describe("a slot in a browser whose class names were renamed", () => {
-  it("is rendered under the name the server gave it, which is the name the host reads", async () => {
-    // The server's names are the ones written: `Notice`, not `q`.
+  it("is rendered under the name it was given, which is the name the host reads", async () => {
     const payload = {
       path: "/hydrate",
       params: {},
@@ -36,7 +35,6 @@ describe("a slot in a browser whose class names were renamed", () => {
       parents: [null],
       context: { url: "http://localhost/hydrate", query: {} },
       slots: { Notice: "n" },
-      slotNames: [["Notice"], []],
     };
     document.body.innerHTML = `<script id="${payloadId}" type="application/json">${JSON.stringify(payload)}</script><div id="${rootId}"></div>`;
     const unmount = await mountUi(AppModule, {

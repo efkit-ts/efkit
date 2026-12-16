@@ -7,7 +7,7 @@ import { UsersService } from "../services/users.service.js";
 import { UsersModule } from "../users.module.js";
 
 /** The list on `/users`; the page of `/users/:id` renders as its `details` slot. */
-@Page(UsersList, "/users")
+@Page(UsersList, { path: "/users", slots: ["details"] })
 @UseModule(UsersModule)
 export class UsersPage implements PageModule<readonly UserDto[]> {
   *load() {

@@ -26,11 +26,13 @@ export function reusedPayload(payload: Payload, held: ReadonlyMap<string, HeldLe
     slots = { ...slots, ...level.slots };
     return level;
   };
-  const host = payload.host && kept(payload.host.path, payload.host.params);
+  const background = payload.background && kept(payload.background.path, payload.background.params);
   const page = kept(payload.path, payload.params);
   return {
     ...payload,
-    ...(payload.host && host ? { host: { ...payload.host, data: host.data } } : {}),
+    ...(payload.background && background
+      ? { background: { ...payload.background, data: background.data } }
+      : {}),
     data: page ? page.data : payload.data,
     slots,
   };

@@ -7,7 +7,7 @@ import { UsersService } from "../services/users.service.js";
 import { UsersModule } from "../users.module.js";
 
 /** One user, shown as the list's `details` slot: the list stays mounted while this page comes and goes. */
-@Page(UserDetail, { path: "/users/:id", slot: "details" })
+@Page(UserDetail, { path: "/users/:id", asSlot: "details" })
 @UseModule(UsersModule)
 export class UserDetailPage implements PageModule<UserDto | undefined> {
   *load({ params }: PageInput) {
