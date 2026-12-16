@@ -1,4 +1,6 @@
 import type { UiView } from "@efkit/ui-platform";
+import type { RouteOptions } from "@efkit/ui-platform/router";
+import type { Any as AnyRoute } from "effect/ui/Route";
 import type { Route, Router } from "./ui-router.js";
 import { isCurrent } from "./is-current.js";
 
@@ -20,7 +22,8 @@ export function serverRouter(view: UiView): Router<Route> {
             params,
             search: search ?? {},
           },
-    isCurrent: (path) => isCurrent(url.pathname, path),
+    isCurrent: (path: string | AnyRoute, options?: RouteOptions<string>) =>
+      isCurrent(url.pathname, path, options),
     navigate: moves,
     refresh: moves,
     back: moves,

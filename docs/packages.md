@@ -143,12 +143,12 @@ Purpose: development-only TypeScript and Oxlint profiles for packages, applicati
 
 Band: Tooling
 
-Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`.
+Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.ripple.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`.
 
 Key files:
 
 - `packages/core/config/package.json` declares the exports.
-- `packages/core/config/ts-config.json`, `packages/core/config/ts-config.module.json`, `packages/core/config/ts-config.app.json`, and `packages/core/config/ts-config.tooling.json` are the TypeScript profiles.
+- `packages/core/config/ts-config.json`, `packages/core/config/ts-config.module.json`, `packages/core/config/ts-config.app.json`, `packages/core/config/ts-config.ripple.json`, and `packages/core/config/ts-config.tooling.json` are the TypeScript profiles.
 - `packages/core/config/oxlint.js`, `packages/core/config/oxlint.module.js`, `packages/core/config/oxlint.app.js`, and `packages/core/config/oxlint.tooling.js` are the Oxlint presets.
 - `packages/core/config/architecture.js` and `packages/core/config/architecture-package.js`, `packages/core/config/architecture-boundaries.js`, `packages/core/config/architecture-modules.js`, `packages/core/config/architecture-app.js` hold Efkit architecture presets.
 
@@ -1045,7 +1045,7 @@ Package manifest: the `efkit` field of `package.json` tells `@efkit/vite` whethe
 
 Exports: `UseUi`, `Page`, `Layout`, `Slot`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `actionsPath`, `pageHeader`, `UiServer`, `PageEnvironment`, `metadataTokens`, `readPlan`, `pageContext`, `createRoutes`, `matchRoute`, `payloadId`, `rootId`, and the UI types.
 
-`./client` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`); `./router` exports `href` and its `Href` and `PathParams` types (`packages/ui/ui-platform/src/router/href.ts`).
+`./client` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`); `./router` exports `href` and its `Href`, `PathParams`, `Register`, `RoutePath` and `RouteOptions` types (`packages/ui/ui-platform/src/router/href.ts`).
 
 Tests: `packages/ui/ui-platform/test/ui.test.ts` serves routes in process with a stub runtime; `packages/ui/ui-platform/test/router.test.ts` covers `href`.
 

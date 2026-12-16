@@ -1,3 +1,4 @@
+import type { RouteOptions } from "@efkit/ui-platform/router";
 import { Effect, Schema } from "effect";
 import { Route as EffectRoute } from "effect/ui";
 import { describe, expectTypeOf, it } from "vitest";
@@ -29,7 +30,7 @@ describe("the route the router reports", () => {
     expectTypeOf<Route["search"]>().toEqualTypeOf<Readonly<Record<string, unknown>>>();
   });
 
-  it("takes a typed route to move to or to compare, and no loose string", () => {
+  it("takes a route, an address or a route constructor to move to or compare", () => {
     const People = EffectRoute.union({ Person: Dashboard });
     // Only the types are under test: the calls are checked, not run.
     const check = (router: ReturnType<typeof useRouter>) => {
@@ -37,11 +38,9 @@ describe("the route the router reports", () => {
       void router.navigate(People.Person, { params: { id: 7 } }, { replace: true });
       router.isCurrent(href("/users"));
       router.isCurrent(People.routes.Person);
-      // @ts-expect-error a loose string is not a route
       void router.navigate("/users/7");
       // @ts-expect-error the argument is what the route's Schemas take: `id` is a string to decode
       void router.navigate(People.Person, { params: { id: {} } });
-      // @ts-expect-error a loose string is not a route
       router.isCurrent("/users");
     };
     expectTypeOf(check).toBeFunction();
@@ -62,5 +61,24 @@ describe("the route the router reports", () => {
     }>();
     // Nothing registered: any route, loosely.
     expectTypeOf<RouteOf<{}>>().toEqualTypeOf<Route>();
+  });
+
+  it("uses encoded schema values and requires a required search field", () => {
+    const Order = EffectRoute.make("/orders/:id", {
+      params: { id: Schema.NumberFromString },
+      search: { status: Schema.Literals(["open", "closed"]) },
+    });
+    type Options = RouteOptions<"/orders/:id", { readonly routes: readonly [typeof Order] }>;
+    const check = () => {
+      const valid: Options = { params: { id: "7" }, query: { status: "open" } };
+      // @ts-expect-error encoded ids are strings
+      const wrongId: Options = { params: { id: 7 }, query: { status: "open" } };
+      // @ts-expect-error the search field is required
+      const missingQuery: Options = { params: { id: "7" } };
+      // @ts-expect-error search values come from the schema
+      const wrongQuery: Options = { params: { id: "7" }, query: { status: "other" } };
+      return [valid, wrongId, missingQuery, wrongQuery];
+    };
+    expectTypeOf(check).toBeFunction();
   });
 });

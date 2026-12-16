@@ -32,6 +32,18 @@ describe("the UI example", () => {
     expect(text((await page("/users")).body)).not.toContain("Pages, layouts and slots");
   });
 
+  it("renders the shared Ripple theme and applies its class to the home content", async () => {
+    const response = await page("/");
+    const themeClass = /\.theme-note\.(tsrx-[0-9a-f]+)\s*\{[^}]*color:\s*green/.exec(
+      response.body,
+    )?.[1];
+    expect(themeClass).toBeDefined();
+    expect(response.body).toMatch(new RegExp(`<p class="[^"]*theme-note[^"]*${themeClass}`));
+    expect(response.body).toMatch(
+      new RegExp(`\\.accent\\.${themeClass}\\s*\\{\\s*color:\\s*purple`),
+    );
+  });
+
   it("renders the users section with the layout's own data and no detail", async () => {
     const response = await page("/users");
     expect(response.status).toBe(200);

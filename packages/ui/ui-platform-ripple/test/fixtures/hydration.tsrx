@@ -53,6 +53,8 @@ export function RouterOne() @{
 		<a class="to-two" href="/two/7?tab=x">two</a>
 		<a class="away" href="https://example.com/">away</a>
 		<button class="go" onClick={() => router.navigate(href("/two/:id", { id: 9 }))}>go</button>
+		<button class="go-path" onClick={() => router.navigate("/two/:id", { params: { id: 7 }, query: { tab: "x" }, replace: true })}>go path</button>
+		<button class="go-saved" onClick={() => router.navigate(localStorage.getItem("return-to") ?? "/one")}>go saved</button>
 		<button class="go-route" onClick={() => router.navigate(PeopleRoute.Person, { params: { id: 7 } }, { replace: true })}>route</button>
 	</>
 }
@@ -66,6 +68,7 @@ export function RouterTwo() @{
 		<button class="refresh" onClick={() => router.refresh()}>refresh</button>
 		<button class="go-nine" onClick={() => router.navigate(href("/two/:id", { id: 9 }))}>nine</button>
 		<p class="current">{JSON.stringify([router.route, router.isCurrent(href("/two")), router.isCurrent(href("/two/:id", { id: 7 })), router.isCurrent(href("/two/:id", { id: 9 })), router.isCurrent(PeopleRoute.routes.Person)])}</p>
+		<p class="current-path">{JSON.stringify([router.isCurrent("/two/:id", { params: { id: 7 } }), router.isCurrent("/two/:id", { params: { id: 9 } })])}</p>
 		<p class="where">{`two ${router.url.pathname} ${router.route?.params.id ?? "-"} ${router.url.searchParams.get("tab") ?? "-"}`}</p>
 	</>
 }

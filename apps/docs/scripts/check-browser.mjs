@@ -1079,6 +1079,29 @@ try {
     await runtimeTabs().first().locator('[role="tabpanel"]:not([hidden])').textContent(),
     /--runtime bun/,
   );
+  await page.goto(`${server.url}/ui/getting-started/`);
+  await expectSelected(runtimeTabs(), "Bun", 3);
+  assert.match(
+    await runtimeTabs().nth(0).locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /--runtime bun/,
+  );
+  assert.match(
+    await runtimeTabs().nth(1).locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /bun dist\/server\/main\.js/,
+  );
+  assert.match(
+    await runtimeTabs().nth(2).locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /NodeHttpServer/,
+  );
+  await runtimeTabs().last().getByRole("tab", { name: "Node", exact: true }).click();
+  await expectSelected(runtimeTabs(), "Node", 3);
+  await page.goto(`${server.url}/ui/vite/`);
+  await expectSelected(runtimeTabs(), "Node", 1);
+  await runtimeTabs().first().getByRole("tab", { name: "Bun", exact: true }).click();
+  assert.match(
+    await runtimeTabs().first().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /bun dist\/server\/main\.js/,
+  );
   await page.goto(`${server.url}/ui/pages-and-layouts/`);
   const uiSidebar = page.locator("#starlight__sidebar .top-level");
   assert.deepEqual(

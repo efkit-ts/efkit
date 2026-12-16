@@ -70,7 +70,7 @@ browser ──► Vite dev server (5173) ──► modules, assets, hot updates
 vite build ──► dist/client   browser bundle, hashed assets, manifest
            └─► dist/server   main.js, with the manifest's file names inside
 
-node dist/server/main.js ──► one process: pages, API, static files
+node or bun dist/server/main.js ──► one process: pages, API, static files
 ```
 
 The application serves its own static files through `UseHttp({ static })`,

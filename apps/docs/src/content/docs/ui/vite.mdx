@@ -3,6 +3,8 @@ title: Vite and assets
 description: Run, build, and style an Efkit UI application with the @efkit/vite plugin.
 ---
 
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
 `@efkit/vite` is the Vite plugin of an Efkit UI application. You start the
 application with `vite`, build it with `vite build`, and write no server
 script of your own.
@@ -132,10 +134,24 @@ built, so the hashed names are in the server's code.
 
 ## Build and run
 
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
+
 ```sh
 vite build
 node dist/server/main.js
 ```
+
+</TabItem>
+<TabItem label="Bun">
+
+```sh
+vite build
+bun dist/server/main.js
+```
+
+</TabItem>
+</Tabs>
 
 `vite build` builds twice, in order:
 
@@ -150,6 +166,12 @@ node dist/server/main.js
 `public/` is copied into `dist/client`.
 
 ## Styles and Tailwind
+
+The UI scaffold includes Tailwind. For an existing application, install it:
+
+```sh
+pnpm add -D tailwindcss @tailwindcss/vite
+```
 
 List global stylesheets in `styles`. Each is linked in the page's `<head>` and
 imported by the browser entry, which is what makes hot replacement work:
@@ -175,6 +197,50 @@ through Vite's pipeline in development and in the build. Ripple's scoped
 `<style>` blocks inside components keep working beside them; they are
 rendered into the page's head on the server and extracted into the build's
 stylesheet for the browser.
+
+An exported Ripple style can be composed into a component:
+
+```ts
+// theme.tsrx
+export const theme = <style>
+  @reference "tailwindcss";
+  .note {
+    @apply rounded-md px-4 py-3;
+    color: green;
+  }
+  .accent { color: purple; }
+</style>;
+```
+
+```ts
+// home.tsrx
+import { theme } from "./theme.tsrx";
+
+export function Home() @{
+  <>
+    <p class="note">A shared <span class="accent">theme</span>.</p>
+    <style apply={theme} />
+  </>
+}
+```
+
+Tailwind directives such as `@apply` can also go in the global stylesheet:
+
+```css
+@import "tailwindcss";
+
+@layer components {
+  .note {
+    @apply rounded-md px-4 py-3;
+  }
+}
+```
+
+With Ripple 0.6.1, Vite processes `@apply` in the extracted browser stylesheet,
+but Ripple's server-rendered inline CSS still contains the unprocessed
+directive. The production build links the processed stylesheet. During
+development the component stylesheet is loaded by the browser entry; use the
+global stylesheet for Tailwind rules needed before that entry runs.
 
 ## What the browser receives
 

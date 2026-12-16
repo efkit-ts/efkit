@@ -14,6 +14,19 @@ describe("href", () => {
     ).toBe("/users?tab=posts&tag=a&tag=b+c#top");
   });
 
+  it("preserves an external address read at runtime", () => {
+    const address: string = "https://example.com/return?from=app#done";
+    expect(href(address)).toBe(address);
+    expect(href(address, undefined, { query: { next: "users" } })).toBe(
+      "https://example.com/return?from=app&next=users#done",
+    );
+    expect(href("relative", undefined, { query: { next: "users" } })).toBe("relative?next=users");
+    expect(href("https://example.com/users/:id", { id: 7 })).toBe("https://example.com/users/7");
+    expect(href("/other?from=app#done", undefined, { query: { next: "users" } })).toBe(
+      "/other?from=app&next=users#done",
+    );
+  });
+
   it("encodes a parameter, and a wildcard segment by segment", () => {
     expect(href("/users/:id", { id: "a/b?" })).toBe("/users/a%2Fb%3F");
     expect(href("/files/*path", { path: "docs/my file.md" })).toBe("/files/docs/my%20file.md");
@@ -22,6 +35,8 @@ describe("href", () => {
   it("leaves an omitted optional parameter out and refuses a missing required one", () => {
     expect(href("/blog/:slug?")).toBe("/blog");
     expect(href("/blog/:slug?", { slug: "hello" })).toBe("/blog/hello");
+    expect(href("/blog/:slug?", undefined, { query: { page: 2 } })).toBe("/blog?page=2");
+    expect(href("/blog/:slug?/posts", {}, { query: { page: 2 } })).toBe("/blog/posts?page=2");
     expect(() =>
       (href as unknown as (path: string, params: object) => string)("/users/:id", {}),
     ).toThrow('needs the parameter "id"');

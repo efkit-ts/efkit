@@ -591,7 +591,9 @@ They expose:
 - `module`: the registering owner for a decorated route.
 
 The same context object reaches request middleware, the route handler and
-response middleware. Bodies remain lazy: use `context.request.json`,
+response middleware. The Node and uWebSockets adapters parse
+`context.request.cookies` on first access and cache it per request view.
+Bodies remain lazy: use `context.request.json`,
 `text`, multipart or streams explicitly. A JSON or multipart content type alone
 does not trigger decoding. `@Payload({ query: Model })` decodes only the query
 and leaves the body unread. Efkit does not copy matched path or query values into

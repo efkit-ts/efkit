@@ -1,6 +1,7 @@
-import type { Href } from "@efkit/ui-platform/router";
+import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
 import { routePattern } from "@efkit/ui-platform";
+import { targetHref } from "./target-href.js";
 
 /** The pathname an address names, without its query or fragment. */
 const pathOf = (href: string) => href.replace(/[?#].*$/, "") || "/";
@@ -16,9 +17,13 @@ const prefixes = (pathname: string): string[] => {
  * address (`href("/users")`) is current at `/users` and `/users/42`, a route (`AppRoute.routes.User`)
  * wherever its path matches, with any value for its params. The root is current only at the root.
  */
-export function isCurrent(pathname: string, target: Href | AnyRoute): boolean {
+export function isCurrent(
+  pathname: string,
+  target: string | AnyRoute,
+  options?: RouteOptions<string>,
+): boolean {
   if (typeof target === "string") {
-    const path = pathOf(target);
+    const path = pathOf(targetHref(target, options));
     return pathname === path || (path !== "/" && pathname.startsWith(`${path}/`));
   }
   const { pattern } = routePattern(target.path);

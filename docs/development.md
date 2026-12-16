@@ -136,6 +136,18 @@ Run them from the repository root.
 - A `@effect-diagnostics-next-line` directive at an interop boundary keeps an untagged error or an
   arbitrary thrown value as it is. The failure type and its identity stay unchanged.
 
+### TSRX tooling
+
+The UI example and Ripple fixture projects select `ripple/compiler` and Ripple JSX types in their
+TypeScript configurations. The TSRX VS Code extension supplies its TypeScript plugin on the classic
+TypeScript backend. The workspace's native TypeScript 7 check does not check `.tsrx` files; Vite
+and Vitest compile them for builds and tests.
+
+The installed Ripple compiler can fail to generate editor mappings for a file containing `@try`
+with `No source map entry`. The TypeScript 7 content mapper uses the same transform, so it does not
+resolve that failure. Oxfmt does not format `.tsrx`; TSRX's formatter uses Prettier and
+`@tsrx/prettier-plugin`.
+
 ### The typecheck allowlist
 
 The `@effect/language-service` plugin entry in `tsconfig.json` carries two allowlists.
@@ -194,8 +206,9 @@ extend `@efkit/config/ts-config.module.json`, compiler and linter packages exten
 `@efkit/config/oxlint/base`.
 
 TypeScript consumers can extend `@efkit/config/ts-config.json`,
-`@efkit/config/ts-config.module.json` or `@efkit/config/ts-config.app.json`. Compiler and linter
-packages use `@efkit/config/ts-config.tooling.json`. The Oxlint exports are `@efkit/config/oxlint`,
+`@efkit/config/ts-config.module.json`, `@efkit/config/ts-config.app.json` or
+`@efkit/config/ts-config.ripple.json` for Ripple UI applications. Compiler and linter packages use
+`@efkit/config/ts-config.tooling.json`. The Oxlint exports are `@efkit/config/oxlint`,
 `@efkit/config/oxlint/base`, `@efkit/config/oxlint/package`, `@efkit/config/oxlint/module`,
 `@efkit/config/oxlint/app` and `@efkit/config/oxlint/tooling`. The JSON and config assets need no
 build. [packages/core/config/README.md](../packages/core/config/README.md) describes each profile.
