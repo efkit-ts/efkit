@@ -2,6 +2,8 @@ import type { HttpEventContext } from "@efkit/http";
 import { Post } from "@efkit/http";
 import { Effect } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { refreshHeader } from "../lib/refresh-header.js";
+import { refreshScope } from "../lib/refresh-scope.js";
 import { actionsPath } from "../lib/ui-actions-path.js";
 import { pageHeader } from "../lib/ui-page-header.js";
 import { UiPlatform } from "./ui-platform.js";
@@ -59,8 +61,17 @@ export class UiActionsHandler {
       const environment = server
         ? yield* server.scope(new URL(page!, "http://localhost").pathname)
         : undefined;
-      const response = yield* Effect.promise(() => platform.call!(hash, request, environment));
-      return HttpServerResponse.fromWeb(response);
+      // An action may ask for the page to refresh (`requestRefresh`); its answer then says so.
+      const refresh = { requested: false };
+      const response = yield* Effect.promise(() =>
+        refreshScope.run(refresh, () => platform.call!(hash, request, environment)),
+      );
+      const answer = HttpServerResponse.setHeader(
+        HttpServerResponse.fromWeb(response),
+        "cache-control",
+        "private, no-store",
+      );
+      return refresh.requested ? HttpServerResponse.setHeader(answer, refreshHeader, "1") : answer;
     });
   }
 }

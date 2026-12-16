@@ -7,7 +7,8 @@ import {
   UseUi,
   levelKey,
   reuseHeader,
-  writeReuseKeys,
+  payloadUrl,
+  writeHave,
 } from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
 import { describe, expect, it } from "vitest";
@@ -38,16 +39,15 @@ class DetailPage implements PageModule<string> {
 @UseUi({ path: "/", routes: [ListPage, DetailPage] })
 class AppModule {}
 
-const payloadOnly = { "x-efkit-navigation": "payload" };
 const listKey = levelKey("/list", {}, "");
-const holdsList = { ...payloadOnly, [reuseHeader]: writeReuseKeys([listKey]) };
+const holdsList = { [reuseHeader]: writeHave({ skip: [listKey], etags: [] }) };
 
 describe("a slot page, on the server", () => {
   it("loads the host with its own params and the slot page with its own", async () => {
     loads.length = 0;
     const app = serve(AppModule, RippleUiPlatform.layer());
     try {
-      const response = await app.get("/list/2", payloadOnly);
+      const response = await app.get(payloadUrl("/list/2"));
       expect(JSON.parse(response.body)).toMatchObject({
         path: "/list/:id",
         params: { id: "2" },
@@ -66,7 +66,7 @@ describe("a slot page, on the server", () => {
     loads.length = 0;
     const app = serve(AppModule, RippleUiPlatform.layer());
     try {
-      const response = await app.get("/list", payloadOnly);
+      const response = await app.get(payloadUrl("/list"));
       expect(loads).toEqual(["list"]);
       expect(JSON.parse(response.body)).not.toHaveProperty("background");
     } finally {
@@ -78,12 +78,12 @@ describe("a slot page, on the server", () => {
     loads.length = 0;
     const app = serve(AppModule, RippleUiPlatform.layer());
     try {
-      const response = await app.get("/list/2", holdsList);
+      const response = await app.get(payloadUrl("/list/2"), holdsList);
       const payload = JSON.parse(response.body);
       expect(loads).toEqual(["detail:2"]);
       expect(payload.reused).toEqual([listKey]);
       expect(payload.background).not.toHaveProperty("data");
-      expect(response.headers.get("vary")).toContain(reuseHeader);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
     } finally {
       await app.close();
     }
@@ -93,7 +93,7 @@ describe("a slot page, on the server", () => {
     loads.length = 0;
     const app = serve(AppModule, RippleUiPlatform.layer());
     try {
-      await app.get("/list/2?tab=b", holdsList);
+      await app.get(payloadUrl("/list/2", "?tab=b"), holdsList);
       expect(loads.sort()).toEqual(["detail:2", "list"]);
       loads.length = 0;
       await app.get("/list/2", { [reuseHeader]: holdsList[reuseHeader] });
@@ -107,7 +107,7 @@ describe("a slot page, on the server", () => {
     loads.length = 0;
     const app = serve(AppModule, RippleUiPlatform.layer());
     try {
-      const response = await app.get("/list", holdsList);
+      const response = await app.get(payloadUrl("/list"), holdsList);
       expect(loads).toEqual([]);
       expect(JSON.parse(response.body).reused).toEqual([listKey]);
     } finally {
@@ -147,10 +147,10 @@ describe("a page whose load reads the request", () => {
     class App {}
     const app = serve(App, RippleUiPlatform.layer());
     try {
-      const first = JSON.parse((await app.get("/list/1", payloadOnly)).body);
+      const first = JSON.parse((await app.get(payloadUrl("/list/1"))).body);
       expect(first.volatile).toEqual([listKey]);
       expect(first.background.data).toBe("/list/1");
-      expect(JSON.parse((await app.get("/list/2", payloadOnly)).body).volatile).toEqual([listKey]);
+      expect(JSON.parse((await app.get(payloadUrl("/list/2"))).body).volatile).toEqual([listKey]);
     } finally {
       await app.close();
     }
@@ -203,7 +203,7 @@ describe("a slot page owned by a layout", () => {
       const page = (await app.get("/board/share")).body;
       expect(page).toMatch(/class="main"[\s\S]*class="host"[\s\S]*board rows/);
       expect(page).toMatch(/class="dialog"[\s\S]*share it/);
-      const payload = JSON.parse((await app.get("/board/share", payloadOnly)).body);
+      const payload = JSON.parse((await app.get(payloadUrl("/board/share"))).body);
       expect(payload.background).toMatchObject({ path: "/board", data: "board rows" });
     } finally {
       await app.close();

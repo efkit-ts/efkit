@@ -145,4 +145,20 @@ describe("Ripple server functions", () => {
       await app.close();
     }
   });
+
+  it("answers with no cache, and says so when the action asked for the page to refresh", async () => {
+    const app = serve(AppModule, layer);
+    try {
+      const plain = await call(app, "stats", [], "/counter");
+      expect(plain.headers.get("cache-control")).toBe("private, no-store");
+      expect(plain.headers.has("x-efkit-refresh")).toBe(false);
+      const touched = await call(app, "touch", [], "/counter");
+      expect(touched.status).toBe(200);
+      expect(touched.headers.get("x-efkit-refresh")).toBe("1");
+      // The flag belongs to one call: the next is not marked.
+      expect((await call(app, "stats", [], "/counter")).headers.has("x-efkit-refresh")).toBe(false);
+    } finally {
+      await app.close();
+    }
+  });
 });

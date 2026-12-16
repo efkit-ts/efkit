@@ -2,22 +2,18 @@ import type { HrefOptions } from "./href-options.js";
 import type { RouteParams, RoutePath, RouteQuery } from "./register.js";
 import type { Href } from "./ui-href.js";
 
-type HrefSettings<Path extends string> = Omit<HrefOptions, "query"> &
-  ({} extends NonNullable<RouteQuery<Path>>
-    ? { query?: RouteQuery<Path> }
-    : { query: RouteQuery<Path> });
+/**
+ * What an address is built from: the path's own parameters and the query in one object, a name the
+ * path takes belonging to the path. Required ones are those the path needs and those a registered
+ * route requires of its query.
+ */
+type HrefValues<Path extends string> = Omit<RouteQuery<Path>, keyof RouteParams<Path>> &
+  RouteParams<Path>;
 
-type HrefArguments<Path extends string> = [keyof RouteParams<Path>] extends [never]
-  ? {} extends HrefSettings<Path>
-    ? [params?: undefined, options?: HrefSettings<Path>]
-    : [params: undefined, options: HrefSettings<Path>]
-  : {} extends RouteParams<Path>
-    ? {} extends HrefSettings<Path>
-      ? [params?: RouteParams<Path>, options?: HrefSettings<Path>]
-      : [params: RouteParams<Path> | undefined, options: HrefSettings<Path>]
-    : {} extends HrefSettings<Path>
-      ? [params: RouteParams<Path>, options?: HrefSettings<Path>]
-      : [params: RouteParams<Path>, options: HrefSettings<Path>];
+type HrefArguments<Path extends string> =
+  {} extends HrefValues<Path>
+    ? [values?: HrefValues<Path>, options?: HrefOptions]
+    : [values: HrefValues<Path>, options?: HrefOptions];
 
 const encode = (value: string | number) => encodeURIComponent(String(value));
 
@@ -51,22 +47,24 @@ function queryStart(address: string): number {
 
 /**
  * Builds an address from a route path, as a page or layout declares it: `href("/users/:id",
- * { id: 7 }, { query: { tab: "posts" } })` is `/users/7?tab=posts`. Registered paths are
- * suggested and their parameters checked; a missing required path parameter throws.
+ * { id: 7, tab: "posts" })` is `/users/7?tab=posts`. A value whose name the path takes fills the
+ * path, and the others make the query, as `urlcat` does. Registered paths are suggested and their
+ * values checked; a missing required path parameter throws.
  */
 export function href<const Path extends RoutePath>(
   path: Path,
-  ...[params, options]: HrefArguments<NoInfer<Path>>
+  ...[values, options]: HrefArguments<NoInfer<Path>>
 ): Href {
   const hashIndex = path.indexOf("#");
   const address = hashIndex < 0 ? path : path.slice(0, hashIndex);
   const originalHash = hashIndex < 0 ? "" : path.slice(hashIndex);
   const queryIndex = queryStart(address);
-  if ((!path.startsWith("/") || queryIndex >= 0) && params === undefined && options === undefined) {
+  if ((!path.startsWith("/") || queryIndex >= 0) && values === undefined && options === undefined) {
     return String(path) as Href;
   }
   const pathname = queryIndex < 0 ? address : address.slice(0, queryIndex);
-  const values = (params ?? {}) as Readonly<Record<string, string | number | undefined>>;
+  const given = (values ?? {}) as Readonly<Record<string, unknown>>;
+  const taken = new Set<string>();
   const [first = "", ...parts] = pathname.split("/");
   const segments: string[] = [first];
   for (const segment of parts) {
@@ -76,7 +74,8 @@ export function href<const Path extends RoutePath>(
     }
     const optional = segment.endsWith("?");
     const name = segment.slice(1, optional ? -1 : undefined);
-    const value = values[name];
+    const value = given[name] as string | number | undefined;
+    taken.add(name);
     if (value === undefined) {
       if (optional) {
         continue;
@@ -88,7 +87,7 @@ export function href<const Path extends RoutePath>(
     );
   }
   const search = new URLSearchParams(queryIndex < 0 ? "" : address.slice(queryIndex + 1));
-  addQuery(search, options?.query);
+  addQuery(search, Object.fromEntries(Object.entries(given).filter(([name]) => !taken.has(name))));
   const query = search.size > 0 ? `?${search}` : "";
   const hash = options?.hash === undefined ? originalHash : options.hash ? `#${options.hash}` : "";
   return `${segments.join("/")}${query}${hash}` as Href;

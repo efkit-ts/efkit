@@ -42,6 +42,7 @@ export async function mountUi(
     window: options.target.ownerDocument.defaultView ?? window,
     fetch: options.fetch,
   });
+  options.onRouter?.(router);
   const unmount = render(route.root(router), { target: options.target });
   return () => {
     router.dispose();

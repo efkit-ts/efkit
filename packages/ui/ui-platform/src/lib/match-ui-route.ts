@@ -10,7 +10,10 @@ export function matchRoute(routes: readonly UiRoute[], pathname: string): UiRout
     const params: Record<string, string> = {};
     try {
       route.keys.forEach((key, index) => {
-        params[key] = decodeURIComponent(match[index + 1]!);
+        const value = match[index + 1];
+        if (value !== undefined) {
+          params[key] = decodeURIComponent(value);
+        }
       });
     } catch {
       continue;

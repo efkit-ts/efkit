@@ -1,23 +1,26 @@
 import type { Environment, UiPlan } from "@efkit/ui-platform";
+import type { UiRouteMatch } from "@efkit/ui-platform";
 import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
 import {
   createRoutes,
   matchRoute,
-  navigationHeader,
-  payloadNavigation,
+  payloadUrl,
+  planId,
   reuseHeader,
-  writeReuseKeys,
+  writeHave,
 } from "@efkit/ui-platform";
 import { tracked } from "ripple/internal/client";
 import type { CurrentOptions, NavigateOptions, Route, Router } from "../services/ui-router.js";
 import type { MountedRoute } from "./ui-route.js";
 import { isCurrent } from "../services/is-current.js";
 import { targetHref } from "../services/target-href.js";
+import { anchorTarget } from "./anchor-target.js";
+import { haveOf } from "./have-of.js";
 import { linkTarget } from "./link-target.js";
 import { clientView } from "./ui-client-view.js";
 import { heldLevels } from "./ui-held-levels.js";
-import { readUiPayload, type Payload } from "./ui-payload.js";
+import { type Payload } from "./ui-payload.js";
 import { reusedPayload } from "./ui-reused-payload.js";
 
 export interface CreateUiRouterOptions {
@@ -55,50 +58,85 @@ export function createUiRouter(
   // What the browser shows, with the data of every page in it: the pages a navigation keeps are not loaded again.
   let shownPayload = options.initial;
 
-  /** Fetches the page at `target`: the swap to run once the address has moved, or `undefined` when only a full load can show it. */
+  const identity = planId(plan);
+
+  /** What a request for a page's payload came to. */
+  type Outcome =
+    | { readonly kind: "page"; readonly payload: Payload; readonly match: UiRouteMatch }
+    | { readonly kind: "kept" }
+    | { readonly kind: "reload" };
+
+  /** Asks the server for the payload of `target`, saying what the browser holds in `base`. */
+  async function fetchOutcome(
+    target: URL,
+    signal: AbortSignal,
+    base: Payload | undefined,
+  ): Promise<Outcome> {
+    const fetcher = options.fetch ?? globalThis.fetch;
+    const held = base ? heldLevels(plan, base) : undefined;
+    const response = await fetcher(
+      new URL(payloadUrl(target.pathname, target.search), win.location.href),
+      {
+        headers: {
+          accept: "application/json",
+          ...(held ? { [reuseHeader]: writeHave(haveOf(held)) } : {}),
+        },
+        credentials: "same-origin",
+        signal,
+      },
+    );
+    // A load that cancelled the render leaves the browser where it is.
+    if (response.status === 204) {
+      return { kind: "kept" };
+    }
+    if (
+      !response.ok ||
+      !(response.headers.get("content-type") ?? "").includes("application/json")
+    ) {
+      return { kind: "reload" };
+    }
+    const sent = (await response.json()) as Payload;
+    // A server of another shape (a deploy happened) is read by a full load.
+    if (sent.plan !== undefined && sent.plan !== identity) {
+      return { kind: "reload" };
+    }
+    const payload = held && base ? reusedPayload(plan, sent, held) : sent;
+    const match = payload.error ? undefined : matchRoute(routes, payload.path);
+    return match ? { kind: "page", payload, match } : { kind: "reload" };
+  }
+
+  /** Payloads asked for ahead of a click: used once by the navigation that follows, then gone. */
+  const prefetched = new Map<
+    string,
+    { readonly base: Payload; readonly at: number; readonly outcome: Promise<Outcome | undefined> }
+  >();
+  const prefetchLifetime = 5000;
+
+  /** Fetches the page at `target`: the swap to run once the address has moved, `null` when the page is kept, or `undefined` when only a full load can show it. */
   async function load(
     target: URL,
     signal: AbortSignal,
     reuse: boolean,
-  ): Promise<(() => void) | undefined> {
-    const fetcher = options.fetch ?? globalThis.fetch;
-    const held = reuse ? [...heldLevels(plan, shownPayload).keys()] : [];
-    // The browser renders the page itself, so it asks for the payload alone; a server that answers
-    // with the whole document is read as before.
-    const response = await fetcher(target, {
-      headers: {
-        accept: "text/html",
-        [navigationHeader]: payloadNavigation,
-        ...(held.length === 0 ? {} : { [reuseHeader]: writeReuseKeys(held) }),
-      },
-      credentials: "same-origin",
-      signal,
-    });
-    const type = response.headers.get("content-type") ?? "";
-    if (!response.ok || !(type.includes("application/json") || type.includes("text/html"))) {
+  ): Promise<(() => void) | null | undefined> {
+    const hit = prefetched.get(target.href);
+    prefetched.delete(target.href);
+    const ready =
+      reuse && hit && hit.base === shownPayload && Date.now() - hit.at < prefetchLifetime
+        ? await hit.outcome
+        : undefined;
+    const outcome = ready ?? (await fetchOutcome(target, signal, reuse ? shownPayload : undefined));
+    if (outcome.kind === "kept") {
+      return null;
+    }
+    if (outcome.kind === "reload") {
       return undefined;
     }
-    let payload: Payload;
-    let title: string | undefined;
-    if (type.includes("application/json")) {
-      payload = reusedPayload((await response.json()) as Payload, heldLevels(plan, shownPayload));
-    } else {
-      const page = new win.DOMParser().parseFromString(await response.text(), "text/html");
-      payload = readUiPayload(page);
-      title = page.title;
-    }
-    const match = payload.error ? undefined : matchRoute(routes, payload.path);
-    if (!match) {
-      return undefined;
-    }
+    const { payload, match } = outcome;
     return () => {
+      prefetched.clear();
       shownPayload = payload;
       route.set(clientView(plan, match, payload, environment));
       shown.value = shownOf(payload);
-      // The page's own `<head>` sets the title when the browser renders it.
-      if (title !== undefined) {
-        win.document.title = title;
-      }
     };
   }
 
@@ -109,13 +147,16 @@ export function createUiRouter(
   ): Promise<void> {
     pending?.abort();
     const controller = (pending = new AbortController());
-    let swap: (() => void) | undefined;
+    let swap: (() => void) | null | undefined;
     try {
       swap = await load(target, controller.signal, reuse);
     } catch {
       swap = undefined;
     }
     if (controller.signal.aborted) {
+      return;
+    }
+    if (swap === null) {
       return;
     }
     if (!swap) {
@@ -127,6 +168,24 @@ export function createUiRouter(
     swap();
     url.value = target;
   }
+
+  /** Asks for the payload of a link the pointer is over or that has focus, once per address. */
+  const prefetch = (event: Event) => {
+    const anchor = (event.target as Element | null)?.closest?.("a[href]");
+    const target = anchor && anchorTarget(anchor, win.location);
+    const saving = (win.navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (!target || saving || target.href === win.location.href || prefetched.has(target.href)) {
+      return;
+    }
+    const base = shownPayload;
+    const outcome = fetchOutcome(target, new AbortController().signal, base).catch(() => {
+      prefetched.delete(target.href);
+      return undefined;
+    });
+    prefetched.set(target.href, { base, at: Date.now(), outcome });
+  };
+  win.document.addEventListener("pointerover", prefetch);
+  win.document.addEventListener("focusin", prefetch);
 
   const onClick = (event: MouseEvent) => {
     const target = linkTarget(event, win.location);
@@ -188,6 +247,8 @@ export function createUiRouter(
     dispose() {
       pending?.abort();
       win.document.removeEventListener("click", onClick);
+      win.document.removeEventListener("pointerover", prefetch);
+      win.document.removeEventListener("focusin", prefetch);
       win.removeEventListener("popstate", onPop);
     },
   };

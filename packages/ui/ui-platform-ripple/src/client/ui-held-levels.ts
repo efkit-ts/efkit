@@ -1,38 +1,46 @@
 import type { UiPlan } from "@efkit/ui-platform";
 import { levelKey } from "@efkit/ui-platform";
 import type { Payload } from "./ui-payload.js";
+import { layoutKey } from "./layout-key.js";
+import { layoutsOf } from "./layouts-of.js";
 import { slotNamesOf } from "./ui-slot-names.js";
 
-/** What the browser holds of one page: what its `load()` returned, and its slots'. */
+/** What the browser holds of one page or layout: what its `load()` returned, and its slots'. */
 export interface HeldLevel {
   readonly data: unknown;
   readonly slots: Readonly<Record<string, unknown>>;
+  /** Its `load()` read the request: the server must run it again, but may leave out equal data. */
+  readonly volatile: boolean;
 }
 
-/**
- * The pages a payload carries data for, by the key the server reads from `reuseHeader`. A page
- * whose `load()` read the request is left out: the next request would not give the same data.
- */
+/** The pages and layouts a payload carries data for, by the key the server reads from `reuseHeader`. */
 export function heldLevels(plan: UiPlan, payload: Payload): ReadonlyMap<string, HeldLevel> {
+  const held = new Map<string, HeldLevel>();
   if (payload.error) {
-    return new Map();
+    return held;
   }
   const search = new URL(payload.context.url).search;
-  const levels = [
+  const volatile = new Set(payload.volatile);
+  const slotsOf = (module: Parameters<typeof slotNamesOf>[1]) =>
+    Object.fromEntries(slotNamesOf(plan, module).map((name) => [name, payload.slots[name]]));
+  layoutsOf(plan, payload).forEach((layout, index) => {
+    const path = plan.layouts.get(layout)!.path;
+    held.set(layoutKey(path), {
+      data: payload.parents[index],
+      slots: slotsOf(layout),
+      volatile: true,
+    });
+  });
+  for (const level of [
     ...(payload.background ? [payload.background] : []),
     { path: payload.path, params: payload.params, data: payload.data },
-  ];
-  const volatile = new Set(payload.volatile);
-  const held = new Map<string, HeldLevel>();
-  for (const level of levels) {
-    const key = levelKey(level.path, level.params, search);
+  ]) {
     const page = plan.routes.find(({ route }) => route === level.path)?.page;
-    if (!volatile.has(key) && page) {
-      held.set(key, {
+    if (page) {
+      held.set(levelKey(level.path, level.params, search), {
         data: level.data,
-        slots: Object.fromEntries(
-          slotNamesOf(plan, page).map((name) => [name, payload.slots[name]]),
-        ),
+        slots: slotsOf(page),
+        volatile: volatile.has(levelKey(level.path, level.params, search)),
       });
     }
   }

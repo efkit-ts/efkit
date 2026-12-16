@@ -21,12 +21,13 @@ import { errorMatches } from "../lib/error-matches.js";
 import { errorRank } from "../lib/error-rank.js";
 import { failureStatus } from "../lib/failure-status.js";
 import { fillPath } from "../lib/fill-path.js";
+import { hashOf } from "../lib/hash-of.js";
+import { isRenderCancelled } from "../lib/is-render-cancelled.js";
 import { levelKey } from "../lib/level-key.js";
 import { matchRoute } from "../lib/match-ui-route.js";
-import { navigationHeader } from "../lib/navigation-header.js";
 import { ownParams } from "../lib/own-params.js";
-import { payloadNavigation } from "../lib/payload-navigation.js";
-import { readReuseKeys } from "../lib/read-reuse-keys.js";
+import { planId } from "../lib/plan-id.js";
+import { readHave } from "../lib/read-have.js";
 import { reuseHeader } from "../lib/reuse-header.js";
 import { streamPage } from "../lib/stream-page.js";
 import { trackReads } from "../lib/track-reads.js";
@@ -41,6 +42,10 @@ import { metadataTokens } from "./ui-metadata.js";
 import { pageContext } from "./ui-page-context.js";
 import { UiServer } from "./ui-server.js";
 import { uiWork } from "./ui-work.js";
+
+/** A runtime response is the request's own: no cache keeps it for another. */
+const noStore = (response: HttpServerResponse.HttpServerResponse) =>
+  HttpServerResponse.setHeader(response, "cache-control", "private, no-store");
 
 /** Runs one `load()` through its module's own view, as the module reads its services. */
 const loadOf = (
@@ -65,6 +70,8 @@ interface RenderRoute {
   readonly search?: Readonly<Record<string, unknown>> | undefined;
   readonly status?: number | undefined;
   readonly declaredIndex?: number | undefined;
+  /** The browser asks for the payload alone, as `payloadPath` serves it. */
+  readonly payload?: boolean | undefined;
 }
 
 /** One page rendered: what it reads of the route, and whether the browser holds its data. */
@@ -98,6 +105,7 @@ export function createUiServer(
   operations: OperationScope,
 ): UiServer["Service"] {
   const routes = createRoutes(plan.routes);
+  const identity = planId(plan);
   // Module instances exist only after init, so the plan is compiled by the first request, once.
   let compiled: CompiledUi | undefined;
   const pages = () =>
@@ -110,7 +118,7 @@ export function createUiServer(
    * Renders one compiled page, with the layouts above it and the page behind it when it is a slot page: each
    * `load()`, the slots, the view, the document. `status` is the response's.
    */
-  const renderCompiled = (
+  const renderUncancelled = (
     context: HttpEventContext,
     request: Request,
     compiled: CompiledPage,
@@ -118,16 +126,15 @@ export function createUiServer(
   ) =>
     Effect.gen(function* () {
       const { params, status, declaredIndex, search } = route;
+      const payloadOnly = status === undefined && route.payload === true;
       const projected = yield* Effect.context<never>();
       const environment = (owner: ModuleClass, view: DIContainer): Environment =>
         PageEnvironment.server({ context: projected, container: view }, operations, owner.name);
       const queryString = new URL(request.url).search;
-      // A browser that renders the page itself names the pages it holds, whose loads are skipped.
-      const payloadOnly =
-        status === undefined && request.headers.get(navigationHeader) === payloadNavigation;
-      const held = payloadOnly
-        ? readReuseKeys(request.headers.get(reuseHeader))
-        : new Set<string>();
+      // A browser that renders the page itself says what it holds: those loads may be skipped, and
+      // data it already holds is not sent again.
+      const have = payloadOnly ? readHave(request.headers.get(reuseHeader)) : readHave(null);
+      const held = have.skip;
       const parents: unknown[] = [];
       // A layout is shared by every page under its path: it learns the request and what the
       // layouts above it loaded, and no page's params.
@@ -232,10 +239,13 @@ export function createUiServer(
       const data = loaded.slice(0, levels.length);
       const slotData: Record<string, unknown> = {};
       const slotViews = new Map<ModuleClass, UiSlotView>();
-      active.forEach(({ params, reused, slot }, index) => {
+      // What each page or layout's own slots loaded: part of what a validator stands for.
+      const levelSlots = new Map<CompiledPage | CompiledLayout, Record<string, unknown>>();
+      active.forEach(({ host, params, reused, slot }, index) => {
         const value = loaded[levels.length + index];
         if (!reused) {
           slotData[slot.definition.name] = value;
+          levelSlots.set(host, { ...levelSlots.get(host), [slot.definition.name]: value });
         }
         slotViews.set(slot.module, {
           component: slot.definition.component,
@@ -290,12 +300,48 @@ export function createUiServer(
             }),
       };
       const [behind] = compiled.background ? levels : [];
+      // Data the browser holds under the same validator is not sent again, even when its `load()`
+      // had to run because it reads the request.
+      const sent = [...data];
+      const sentParents = [...parents];
+      const sameKeys: string[] = [];
+      const sameLayouts: string[] = [];
+      if (payloadOnly) {
+        levels.forEach((entry, index) => {
+          const etag = have.etags.get(entry.key);
+          if (
+            !entry.reused &&
+            etag !== undefined &&
+            etag === hashOf([data[index], levelSlots.get(entry.level) ?? {}])
+          ) {
+            sameKeys.push(entry.key);
+            sent[index] = undefined;
+            entry.level.slots.forEach((slot) => delete slotData[slot.definition.name]);
+          }
+        });
+        compiled.layouts.forEach((layout, index) => {
+          const etag = have.etags.get(`layout:${layout.definition.path}`);
+          if (
+            etag !== undefined &&
+            etag === hashOf([parents[index], levelSlots.get(layout) ?? {}])
+          ) {
+            sameLayouts.push(layout.definition.path);
+            sentParents[index] = null;
+            layout.slots.forEach((slot) => delete slotData[slot.definition.name]);
+          }
+        });
+      }
+      const reusedKeys = [
+        ...levels.filter((entry) => entry.reused).map((entry) => entry.key),
+        ...sameKeys,
+      ];
       const payload = {
+        plan: identity,
         path: compiled.definition.path,
         params,
         ...(search === undefined ? {} : { search }),
-        data: data.at(-1),
-        parents,
+        data: sent.at(-1),
+        parents: sentParents,
         ...(behind === undefined
           ? {}
           : {
@@ -303,12 +349,11 @@ export function createUiServer(
                 path: behind.level.definition.path,
                 params: behind.params,
                 ...(behind.search === undefined ? {} : { search: behind.search }),
-                data: data[0],
+                data: sent[0],
               },
             }),
-        ...(levels.some((entry) => entry.reused)
-          ? { reused: levels.filter((entry) => entry.reused).map((entry) => entry.key) }
-          : {}),
+        ...(reusedKeys.length === 0 ? {} : { reused: reusedKeys }),
+        ...(sameLayouts.length === 0 ? {} : { sameLayouts }),
         ...(volatile.size === 0 ? {} : { volatile: [...volatile] }),
         context: chosen,
         slots: slotData,
@@ -317,11 +362,7 @@ export function createUiServer(
       };
       // A browser that runs the application renders the page itself: it is sent the payload alone.
       if (payloadOnly) {
-        return HttpServerResponse.setHeader(
-          HttpServerResponse.jsonUnsafe(payload),
-          "vary",
-          `${navigationHeader}, ${reuseHeader}`,
-        );
+        return noStore(HttpServerResponse.jsonUnsafe(payload));
       }
       const response = renderer.stream
         ? yield* streamPage(renderer, view, payload)
@@ -334,21 +375,30 @@ export function createUiServer(
               payload,
             ),
           );
-      const varied = HttpServerResponse.setHeader(response, "vary", navigationHeader);
-      return status === undefined ? varied : HttpServerResponse.setStatus(varied, status);
+      const cached = noStore(response);
+      return status === undefined ? cached : HttpServerResponse.setStatus(cached, status);
     });
-  const page = (context: HttpEventContext, route: UiRouteHandler) =>
+  /** A load that calls `cancelRender` stops the render: 204, and the browser keeps what it shows. */
+  const renderCompiled = (...args: Parameters<typeof renderUncancelled>) =>
+    renderUncancelled(...args).pipe(
+      Effect.catchCause((cause) =>
+        isRenderCancelled(Cause.squash(cause))
+          ? Effect.succeed(HttpServerResponse.empty({ status: 204 }))
+          : Effect.failCause(cause),
+      ),
+    );
+  /** A matched page, its route decoded when it was declared with an `effect/ui` Route. */
+  const renderMatched = (
+    context: HttpEventContext,
+    request: Request,
+    found: CompiledPage,
+    params: Record<string, string>,
+    payload: boolean,
+  ) =>
     Effect.gen(function* () {
-      const instance = route.page();
-      const found = (yield* pages()).pages.get(instance.constructor as ModuleClass);
-      if (!found) {
-        throw new Error(`${instance.constructor.name} is not a mounted page`);
-      }
-      const params = (yield* HttpRouter.params) as Record<string, string>;
-      const request = yield* HttpServerRequest.toWeb(context.request);
       const schemas = found.definition.route;
       if (!schemas) {
-        return yield* renderCompiled(context, request, found, { params, raw: params });
+        return yield* renderCompiled(context, request, found, { params, raw: params, payload });
       }
       // An `effect/ui` Route decodes the params and the query; what it cannot decode is a miss.
       const { pathname, search } = new URL(request.url);
@@ -362,7 +412,31 @@ export function createUiServer(
         params: decoded.value.params as Record<string, string>,
         raw: params,
         search: decoded.value.search,
+        payload,
       });
+    });
+  const page = (context: HttpEventContext, route: UiRouteHandler) =>
+    Effect.gen(function* () {
+      const instance = route.page();
+      const found = (yield* pages()).pages.get(instance.constructor as ModuleClass);
+      if (!found) {
+        throw new Error(`${instance.constructor.name} is not a mounted page`);
+      }
+      const params = (yield* HttpRouter.params) as Record<string, string>;
+      const request = yield* HttpServerRequest.toWeb(context.request);
+      return yield* renderMatched(context, request, found, params, false);
+    });
+  /** The payload of the page a request's address names: what the browser renders itself. */
+  const serve = (context: HttpEventContext, request: Request) =>
+    Effect.gen(function* () {
+      const match = matchRoute(routes, new URL(request.url).pathname);
+      const found = match && (yield* pages()).pages.get(match.route.page);
+      if (!match || !found) {
+        return yield* new HttpServerError.HttpServerError({
+          reason: new HttpServerError.RouteNotFound({ request: context.request }),
+        });
+      }
+      return yield* renderMatched(context, request, found, match.params, true);
     });
   /** The page `@ErrorPage` declares for a failure: inside the layouts above the request's path, or alone when they fail. */
   const error = (root: ModuleClass, failure: unknown) =>
@@ -435,5 +509,5 @@ export function createUiServer(
         compiled.module.name,
       );
     });
-  return UiServer.of({ page, scope, error });
+  return UiServer.of({ page, serve, scope, error });
 }

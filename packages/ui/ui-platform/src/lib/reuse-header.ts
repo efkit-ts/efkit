@@ -1,5 +1,6 @@
 /**
- * A browser that already holds some pages' data names them with this header, as the keys of
- * `levelKey`: the server does not run their `load()` again.
+ * A browser that already runs the application sends what it holds with this header on a payload
+ * request, as `writeHave`: the server does not run the `load()` of a page it may reuse, and leaves
+ * out data whose validator it already holds.
  */
 export const reuseHeader = "x-efkit-have";

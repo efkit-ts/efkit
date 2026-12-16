@@ -30,6 +30,7 @@ class AppModule {}
 /** Ripple marks each render with random ids; the hydration markers' shape is what stays. */
 function normalize(html: string): string {
   return html
+    .replace(/"plan":"[0-9a-z]+",/g, "")
     .replace(/r:[0-9a-z]{8,}/g, "r:id")
     .replace(/__ripple_ta_[0-9a-z]+_/g, "__ripple_ta_id_");
 }
