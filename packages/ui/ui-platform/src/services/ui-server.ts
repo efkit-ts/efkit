@@ -40,6 +40,14 @@ export class UiServer extends Context.Service<
       route: UiRouteHandler,
     ): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown>;
     /**
+     * The payload of the page the address of `request` names, for a browser that renders the page
+     * itself; `context` is the handler's, `request` the page's own address and headers.
+     */
+    serve(
+      context: HttpEventContext,
+      request: Request,
+    ): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown>;
+    /**
      * The environment of the page a pathname matches, for work the browser asks the server for;
      * undefined when no page matches.
      */

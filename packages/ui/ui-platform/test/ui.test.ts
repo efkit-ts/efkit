@@ -341,6 +341,7 @@ describe("UI routes", () => {
       body,
     )!;
     expect(JSON.parse(payload[1]!)).toEqual({
+      plan: expect.any(String),
       path: "/users/:id?",
       params: { id: "42" },
       data: "users:Hello 42",

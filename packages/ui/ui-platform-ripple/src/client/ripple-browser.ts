@@ -34,10 +34,23 @@ export const RippleBrowser = {
     return Effect.scoped(
       Effect.gen(function* () {
         const { target, layer } = yield* Browser;
-        const restore = trackPage();
+        // The router exists once the page is mounted; an action called before then has nothing to refresh.
+        let refresh: (() => Promise<void>) | undefined;
+        const restore = trackPage(undefined, () => refresh?.() ?? Promise.resolve());
         yield* Effect.addFinalizer(() => Effect.sync(restore));
         const unmount = yield* Effect.tryPromise({
-          try: () => mountUi(root, { target, layer }, hydrate),
+          try: () =>
+            mountUi(
+              root,
+              {
+                target,
+                layer,
+                onRouter: (router) => {
+                  refresh = () => router.refresh();
+                },
+              },
+              hydrate,
+            ),
           catch: (error) => error,
         });
         yield* Effect.addFinalizer(() => Effect.sync(unmount));

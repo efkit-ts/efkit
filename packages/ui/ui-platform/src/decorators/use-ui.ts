@@ -7,6 +7,7 @@ import type { PageModule } from "../types/ui.js";
 import { UiActionsHandler } from "../services/ui-actions-handler.js";
 import { uiErrorHandler } from "../services/ui-error-handler.js";
 import { metadataTokens } from "../services/ui-metadata.js";
+import { UiPayloadHandler } from "../services/ui-payload-handler.js";
 import { UiRouteHandler } from "../services/ui-route-handler.js";
 import { UiModule } from "../ui.module.js";
 import { makeUseUi } from "./make-use-ui.js";
@@ -48,7 +49,7 @@ export const UseUi = makeUseUi({
   extra: ({ pages }) => [
     (target: ModuleClass) =>
       UseHttp({
-        handlers: [...pages.map(routeHandler), UiActionsHandler],
+        handlers: [...pages.map(routeHandler), UiPayloadHandler, UiActionsHandler],
         errorHandlers: [uiErrorHandler(target)],
       })(target),
   ],

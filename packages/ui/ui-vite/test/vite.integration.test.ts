@@ -123,8 +123,8 @@ describe("@efkit/vite on the UI example", () => {
     for (const server of ["HttpRouter", "UseHttp", "OnHttpError", "jmespath", "EventBus"]) {
       expect(script.body, server).not.toContain(server);
     }
-    // Effect's core, Schema, `Route`, `Stream` and `SubscriptionRef` for the live counter: about 262 kB.
-    expect(script.body.length).toBeLessThan(270_000);
+    // Effect's core, Schema, `Route`, `Stream` and `SubscriptionRef` for the live counter, and the router's payload validators and prefetch: about 272 kB.
+    expect(script.body.length).toBeLessThan(276_000);
     // The build registered the action module with the runtime: the host names no functions.
     const called = await bump(base);
     expect(called.status).toBe(200);

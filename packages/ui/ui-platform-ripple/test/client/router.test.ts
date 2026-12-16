@@ -1,5 +1,5 @@
 import { Module } from "@efkit/core";
-import { Layout, Page, UseUi, payloadId, rootId } from "@efkit/ui-platform";
+import { Layout, Page, UseUi, payloadId, payloadPath, rootId } from "@efkit/ui-platform";
 import { Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
@@ -37,20 +37,26 @@ const payload = (path: string, params: Record<string, string> = {}) => ({
 const documentOf = (path: string, params?: Record<string, string>) =>
   `<!doctype html><title>${path}</title><script id="${payloadId}" type="application/json">${JSON.stringify(payload(path, params))}</script><div id="${rootId}"></div>`;
 
-/** The document the server writes now: built per request, so the data a test sets is the data sent. */
-const pages: Record<string, () => string> = {
-  "/one": () => documentOf("/one"),
-  "/two/7": () => documentOf("/two/7", { id: "7" }),
-  "/two/9": () => documentOf("/two/9", { id: "9" }),
+/** The payload the server answers now: built per request, so the data a test sets is the data sent. */
+const pages: Record<string, () => object> = {
+  "/one": () => payload("/one"),
+  "/two/7": () => payload("/two/7", { id: "7" }),
+  "/two/9": () => payload("/two/9", { id: "9" }),
+  // A server of another shape: a deploy happened since this page was loaded.
+  "/skewed": () => ({ ...payload("/one"), plan: "another-shape" }),
 };
 const requested: string[] = [];
 const fetcher = (async (input: RequestInfo | URL) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
-  requested.push(url.pathname + url.search);
-  const html = pages[url.pathname];
-  return html
-    ? new Response(html(), { headers: { "content-type": "text/html" } })
-    : new Response("missing", { status: 404, headers: { "content-type": "text/html" } });
+  const address = `/${url.pathname.slice(payloadPath.length)}`;
+  requested.push(address + url.search);
+  if (address === "/cancel") {
+    return new Response(null, { status: 204 });
+  }
+  const page = pages[address];
+  return page
+    ? new Response(JSON.stringify(page()), { headers: { "content-type": "application/json" } })
+    : new Response("missing", { status: 404, headers: { "content-type": "text/plain" } });
 }) as typeof fetch;
 
 let unmount: (() => void) | undefined;
@@ -152,7 +158,6 @@ describe("the browser router", () => {
     expect(requested).toEqual(["/two/7?tab=x"]);
     expect(where()).toBe("two /two/7 7 x");
     expect(location.pathname + location.search).toBe("/two/7?tab=x");
-    expect(document.title).toBe("/two/7");
     expect(document.querySelector(".shell")).toBe(shell);
   });
 
@@ -222,5 +227,40 @@ describe("the browser router", () => {
     await settle();
     expect(document.querySelector(".shell")?.getAttribute("data-v")).toBe("v3");
     expect(location.pathname).toBe("/two/7");
+  });
+
+  it("keeps the page and the address when the load cancelled the render", async () => {
+    await start("/one");
+    const before = where();
+    click(".to-cancel");
+    await settle();
+    expect(requested).toEqual(["/cancel"]);
+    expect(location.pathname).toBe("/one");
+    expect(where()).toBe(before);
+  });
+
+  it("shows the page by a full load when the server's plan is not the browser's", async () => {
+    await start("/one");
+    const before = history.length;
+    click(".to-skewed");
+    await settle();
+    // The payload was not used: the address did not move, a full load was asked for.
+    expect(requested).toEqual(["/skewed"]);
+    expect(location.pathname).toBe("/one");
+    expect(history.length).toBe(before);
+  });
+
+  it("asks for a link's payload when the pointer is over it, and the click uses it once", async () => {
+    await start("/one");
+    const link = document.querySelector(".to-two")!;
+    link.dispatchEvent(new Event("pointerover", { bubbles: true }));
+    link.dispatchEvent(new Event("pointerover", { bubbles: true }));
+    await settle();
+    expect(requested).toEqual(["/two/7?tab=x"]);
+    click(".to-two");
+    await settle();
+    // Used, not asked for again.
+    expect(requested).toEqual(["/two/7?tab=x"]);
+    expect(where()).toBe("two /two/7 7 x");
   });
 });

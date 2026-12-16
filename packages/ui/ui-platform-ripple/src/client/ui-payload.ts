@@ -19,8 +19,12 @@ export interface Payload {
   readonly data: unknown;
   /** The page behind the matched slot page; absent when the matched page is not a slot page, or none is behind it. */
   readonly background?: LevelPayload;
-  /** The keys of the pages whose data the browser held, so the server did not load them again. */
+  /** The shape of the server's plan: a browser whose own differs shows the page by a full load. */
+  readonly plan?: string;
+  /** The keys of the pages whose data the browser held, so the server left it out. */
   readonly reused?: readonly string[];
+  /** The paths of the layouts whose data the browser held under the same validator. */
+  readonly sameLayouts?: readonly string[];
   /** The keys of the pages whose `load()` read the request: the browser must not hold them for the next one. */
   readonly volatile?: readonly string[];
   readonly parents: readonly unknown[];
@@ -36,6 +40,8 @@ export interface HydrateOptions {
   readonly layer: Layer.Layer<never, unknown, never>;
   /** Fetches the pages a navigation shows; by default the browser's `fetch`. */
   readonly fetch?: typeof globalThis.fetch;
+  /** Called once with the router, for what needs to move the page from outside a component. */
+  readonly onRouter?: (router: { refresh(): Promise<void> }) => void;
 }
 
 export function readUiPayload(target: ParentNode = document): Payload {

@@ -52,6 +52,8 @@ export function RouterOne() @{
 		<p class="current">{JSON.stringify([router.route, router.isCurrent(href("/one")), router.isCurrent(href("/")), router.isCurrent(href("/tw"))])}</p>
 		<a class="to-two" href="/two/7?tab=x">two</a>
 		<a class="away" href="https://example.com/">away</a>
+		<a class="to-cancel" href="/cancel">cancel</a>
+		<a class="to-skewed" href="/skewed">skewed</a>
 		<button class="go" onClick={() => router.navigate(href("/two/:id", { id: 9 }))}>go</button>
 		<button class="go-path" onClick={() => router.navigate("/two/:id", { params: { id: 7 }, query: { tab: "x" }, replace: true })}>go path</button>
 		<button class="go-saved" onClick={() => router.navigate(localStorage.getItem("return-to") ?? "/one")}>go saved</button>

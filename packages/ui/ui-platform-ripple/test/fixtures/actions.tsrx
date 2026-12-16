@@ -4,6 +4,7 @@ import { useEffectCallback } from "@efkit/ui-platform-ripple";
 module server {
 	import { serviceKey } from "@efkit/core";
 	import { Stream } from "effect";
+	import { requestRefresh } from "@efkit/ui-platform";
 	import { CounterService } from "./counter-service";
 
 	export function* stats() {
@@ -15,6 +16,12 @@ module server {
 	export function* ticks() {
 		const counter = yield* serviceKey(CounterService);
 		return Stream.make(counter.value, counter.value + 1, counter.value + 2);
+	}
+
+	/** Asks, as an action does, for the page to be shown again before the call settles. */
+	export function* touch() {
+		requestRefresh();
+		return 1;
 	}
 
 	export function* bump(delta) {

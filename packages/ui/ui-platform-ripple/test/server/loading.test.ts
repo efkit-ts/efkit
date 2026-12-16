@@ -7,7 +7,18 @@ import type {
   SlotModule,
 } from "@efkit/ui-platform";
 import { Module } from "@efkit/core";
-import { Layout, Page, Slot, UseUi } from "@efkit/ui-platform";
+import {
+  Layout,
+  Page,
+  Slot,
+  UseUi,
+  cancelRender,
+  hashOf,
+  levelKey,
+  payloadUrl,
+  reuseHeader,
+  writeHave,
+} from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
@@ -51,8 +62,16 @@ class UsersPage implements PageModule<string> {
 @Page(Boom, "/boom")
 class BoomPage {}
 
+/** Stops its render from its load: nothing is written, and nothing changes in the browser. */
+@Page(Boom, "/cancel")
+class CancelPage {
+  *load() {
+    return cancelRender();
+  }
+}
+
 @Module()
-@UseUi({ path: "/", routes: [RootLayout, UsersPage, UserDetailSlot, BoomPage] })
+@UseUi({ path: "/", routes: [RootLayout, UsersPage, UserDetailSlot, BoomPage, CancelPage] })
 class AppModule {}
 
 describe("what a request loads", () => {
@@ -86,10 +105,10 @@ describe("what a request loads", () => {
   it("sends the payload alone, without rendering, to a browser that renders the page itself", async () => {
     const app = serve(AppModule, RippleUiPlatform.layer());
     try {
-      const payload = await app.get("/boom", { "x-efkit-navigation": "payload" });
+      const payload = await app.get(payloadUrl("/boom"));
       expect(payload.status).toBe(200);
       expect(payload.headers.get("content-type")).toContain("application/json");
-      expect(payload.headers.get("vary")).toContain("x-efkit-navigation");
+      expect(payload.headers.get("cache-control")).toBe("private, no-store");
       expect(JSON.parse(payload.body)).toMatchObject({ path: "/boom", params: {} });
       // The same page rendered for a request that asks for the document fails in its component.
       expect((await app.get("/boom")).status).toBe(500);
@@ -98,14 +117,74 @@ describe("what a request loads", () => {
     }
   });
 
-  it("varies the document by the same header, and answers a miss as it always did", async () => {
+  it("keeps no cache, and answers a miss of the payload endpoint as one", async () => {
     const app = serve(AppModule, RippleUiPlatform.layer());
     try {
       const page = await app.get("/users/7");
       expect(page.headers.get("content-type")).toContain("text/html");
-      expect(page.headers.get("vary")).toContain("x-efkit-navigation");
-      const miss = await app.get("/nowhere", { "x-efkit-navigation": "payload" });
+      expect(page.headers.get("cache-control")).toBe("private, no-store");
+      expect(page.headers.has("vary")).toBe(false);
+      const miss = await app.get(payloadUrl("/nowhere"));
       expect(miss.status).toBe(404);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("answers 204 when a load cancels the render, for the document and for the payload", async () => {
+    const app = serve(AppModule, RippleUiPlatform.layer());
+    try {
+      for (const address of ["/cancel", payloadUrl("/cancel")]) {
+        const response = await app.get(address);
+        expect(response.status).toBe(204);
+        expect(response.body).toBe("");
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("names a payload's plan, and reads an optional param that is absent as absent", async () => {
+    const app = serve(AppModule, RippleUiPlatform.layer());
+    try {
+      const payload = JSON.parse((await app.get(payloadUrl("/users"))).body);
+      expect(payload.plan).toEqual(expect.any(String));
+      expect(payload.params).toEqual({});
+      expect(JSON.parse((await app.get(payloadUrl("/users/7"))).body).params).toEqual({ id: "7" });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("leaves out what the browser holds under the same validator, and keeps what differs", async () => {
+    const app = serve(AppModule, RippleUiPlatform.layer());
+    try {
+      const key = levelKey("/users/:id?", { id: "7" }, "");
+      const have = (page: unknown, layout: unknown) => ({
+        [reuseHeader]: writeHave({
+          skip: [],
+          etags: [
+            [key, hashOf([page, { UserDetailSlot: "detail:7" }])],
+            ["layout:/", hashOf([layout, {}])],
+          ],
+        }),
+      });
+      const same = JSON.parse(
+        (await app.get(payloadUrl("/users/7"), have("user:7", "layout"))).body,
+      );
+      // The loads ran; what the browser holds is not sent again.
+      expect(same.reused).toEqual([key]);
+      expect(same.sameLayouts).toEqual(["/"]);
+      expect(same).not.toHaveProperty("data");
+      expect(same.parents).toEqual([null]);
+      expect(same.slots).toEqual({});
+      const changed = JSON.parse(
+        (await app.get(payloadUrl("/users/7"), have("user:OLD", "OLD"))).body,
+      );
+      expect(changed.data).toBe("user:7");
+      expect(changed.parents).toEqual(["layout"]);
+      expect(changed.reused).toBeUndefined();
+      expect(changed.sameLayouts).toBeUndefined();
     } finally {
       await app.close();
     }

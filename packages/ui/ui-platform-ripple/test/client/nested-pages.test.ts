@@ -1,5 +1,15 @@
 import { Module } from "@efkit/core";
-import { Layout, Page, UseUi, levelKey, payloadId, reuseHeader, rootId } from "@efkit/ui-platform";
+import {
+  Layout,
+  Page,
+  UseUi,
+  levelKey,
+  payloadId,
+  payloadPath,
+  readHave,
+  reuseHeader,
+  rootId,
+} from "@efkit/ui-platform";
 import { Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
@@ -62,7 +72,9 @@ const detailPage = (id: string, held: ReadonlySet<string>) => {
 const asked: { readonly path: string; readonly held: string | null }[] = [];
 
 const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-  const url = new URL(input instanceof Request ? input.url : String(input));
+  const requested = new URL(input instanceof Request ? input.url : String(input));
+  // The browser asks for the page's payload; the page is the rest of the address.
+  const url = new URL(`/${requested.pathname.slice(payloadPath.length)}`, requested);
   if (url.pathname.startsWith("/board")) {
     const share = url.pathname === "/board/share";
     const body = {
@@ -78,7 +90,7 @@ const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   const header = new Headers(init?.headers).get(reuseHeader);
   asked.push({ path: url.pathname, held: header });
-  const held = new Set<string>(header ? JSON.parse(decodeURIComponent(header)) : []);
+  const held = readHave(header).skip;
   const detail = /^\/list\/(\d+)$/.exec(url.pathname);
   const body = detail ? detailPage(detail[1]!, held) : listPage(url.pathname);
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
@@ -168,7 +180,9 @@ describe("a slot page", () => {
     await start("/list", { ...listPage(), volatile: [levelKey("/list", {}, "")] });
     click(".to-two");
     await settle();
-    expect(asked.at(-1)).toEqual({ path: "/list/2", held: null });
+    // It is named by its validator only: the server must run its load.
+    expect(readHave(asked.at(-1)!.held).skip.has(levelKey("/list", {}, ""))).toBe(false);
+    expect(readHave(asked.at(-1)!.held).etags.has(levelKey("/list", {}, ""))).toBe(true);
   });
 
   it("is rendered by a layout that lists its name, over the page behind it, which stays", async () => {

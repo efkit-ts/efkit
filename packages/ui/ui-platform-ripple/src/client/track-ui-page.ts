@@ -1,11 +1,16 @@
-import { actionsPath, pageHeader } from "@efkit/ui-platform";
+import { actionsPath, pageHeader, refreshHeader } from "@efkit/ui-platform";
 import { rippleRpcPath } from "../lib/ripple-rpc-path.js";
 
 /**
  * Routes Ripple's server-function calls to the platform's route and tags them with the page the
- * browser is on; returns what restores fetch. Other requests pass through.
+ * browser is on; returns what restores fetch. Other requests pass through. An action that called
+ * `requestRefresh` has its answer held until `refresh` has shown the page again, so what the
+ * action changed and what the page shows agree when the call settles.
  */
-export function trackPage(fetcher: typeof globalThis.fetch = globalThis.fetch): () => void {
+export function trackPage(
+  fetcher: typeof globalThis.fetch = globalThis.fetch,
+  refresh?: () => Promise<void>,
+): () => void {
   const routed: typeof globalThis.fetch = (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (!url.startsWith(rippleRpcPath)) {
@@ -18,7 +23,12 @@ export function trackPage(fetcher: typeof globalThis.fetch = globalThis.fetch): 
     headers.set(pageHeader, globalThis.location.pathname);
     const request =
       input instanceof Request ? new Request(new URL(target, input.url), input) : target;
-    return fetcher(request, { ...init, headers });
+    return fetcher(request, { ...init, headers }).then(async (response) => {
+      if (response.headers.has(refreshHeader)) {
+        await refresh?.();
+      }
+      return response;
+    });
   };
   globalThis.fetch = routed;
   return () => {

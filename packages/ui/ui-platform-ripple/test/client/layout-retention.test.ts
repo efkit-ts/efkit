@@ -1,5 +1,16 @@
 import { Module } from "@efkit/core";
-import { Layout, Page, Slot, UseUi, payloadId, rootId } from "@efkit/ui-platform";
+import {
+  Layout,
+  Page,
+  Slot,
+  UseUi,
+  hashOf,
+  payloadId,
+  payloadPath,
+  readHave,
+  reuseHeader,
+  rootId,
+} from "@efkit/ui-platform";
 import { Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
@@ -35,17 +46,20 @@ const payloadOf = (id: string) => {
 const documentOf = (id: string) =>
   `<!doctype html><script id="${payloadId}" type="application/json">${JSON.stringify(payloadOf(id))}</script><div id="${rootId}"></div>`;
 /** What the browser asked each navigation for: the payload alone, as the server answers it. */
-const asked: (string | null)[] = [];
+const asked: string[] = [];
+/** What the browser said it held on its last navigation. */
+let said: ReturnType<typeof readHave> | undefined;
 const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
   const id = url.pathname.split("/").pop()!;
-  const header = new Headers(init?.headers).get("x-efkit-navigation");
-  asked.push(header);
-  return header === "payload"
-    ? new Response(JSON.stringify(payloadOf(id)), {
-        headers: { "content-type": "application/json" },
-      })
-    : new Response(documentOf(id), { headers: { "content-type": "text/html" } });
+  asked.push(url.pathname.startsWith(payloadPath) ? "payload" : "document");
+  said = readHave(new Headers(init?.headers).get(reuseHeader));
+  // `d` answers as a server does for a layout whose validator matched: the layout's data is left out.
+  const body =
+    id === "d"
+      ? { ...payloadOf(id), parents: [null], sameLayouts: ["/"], slots: {} }
+      : payloadOf(id);
+  return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
 let unmount: (() => void) | undefined;
@@ -96,6 +110,22 @@ describe("a layout kept across navigations", () => {
     expect(document.querySelector(".path")?.textContent).toBe("/note/c");
     // New data: the slot shows it, in the layout that stayed.
     expect(document.querySelector(".note")?.textContent).toBe("second");
+    expect(document.querySelector(".note-shell")).toBe(shell);
+  });
+});
+
+describe("data the browser already holds", () => {
+  it("is named by its validator, and a layout whose validator matched is not sent again", async () => {
+    await start("a");
+    const shell = document.querySelector(".note-shell");
+    document.querySelector(".to-b")!.setAttribute("href", "/note/d");
+    click(".to-b");
+    await settle();
+    // The layout's data and its slot's, as the browser holds them, are what it validates by.
+    expect(said?.etags.get("layout:/")).toBe(hashOf([undefined, { Note: "first" }]));
+    expect(document.querySelector(".path")?.textContent).toBe("/note/d");
+    // The server left them out; the page shows what the browser held.
+    expect(document.querySelector(".note")?.textContent).toBe("first");
     expect(document.querySelector(".note-shell")).toBe(shell);
   });
 });

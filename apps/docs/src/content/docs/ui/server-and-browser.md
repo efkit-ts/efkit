@@ -153,6 +153,28 @@ How it works:
   application's access policy before performing a mutation. The page header
   used for module visibility comes from the request and is not an identity.
 
+### Showing the page again with the answer
+
+After an action changed what the page shows, call `requestRefresh()` from
+`@efkit/ui-platform` inside the action. The browser then shows the page again
+before the call settles, so the page and the value the caller receives agree, and
+an optimistic value is not dropped in between:
+
+```ts
+"use server";
+
+import { requestRefresh } from "@efkit/ui-platform";
+
+export function* addItem(id: string) {
+  // …change the cart…
+  requestRefresh();
+}
+```
+
+The page is fetched after the action answers, so this is one extra request that
+the caller waits for, not a second call the author writes. `requestRefresh()`
+throws when it is not called while an action runs.
+
 ### Inline server functions
 
 A function in a component whose body starts with `"use server"` stays on the
@@ -238,17 +260,46 @@ only where they are used.
 ## Navigation
 
 The browser follows links of your own origin without a page load. A click on
-an `<a href>` asks the server for the page's payload alone, with the
-`x-efkit-navigation: payload` header, and renders the page itself; the server
-runs the `load()` methods and does not render the page. The response varies by
-that header. A server that answers with the whole document is read as before.
+an `<a href>` asks the server for the page's payload alone and renders the page
+itself; the server runs the `load()` methods and does not render the page. The
+payload has its own address, `payloadPath` followed by the page's (`/users/2?tab=a`
+is `/_$_efkit_ui_$_/payload/users/2?tab=a`), so a cache never mistakes it for
+the page. Every response of the UI, a page, a payload or an action, is sent with
+`cache-control: private, no-store`.
 The page is swapped in under the layouts it shares with
-the page shown, which stay mounted with their state, and updates the address
-and the title. Back and forward do the same. The browser keeps what it handles
+the page shown, which stay mounted with their state, and updates the address.
+A page sets its own title with `<head>`. Back and forward do the same. The browser keeps what it handles
 better: a link to another origin, `target`, `download`, `rel="external"`,
 `data-efkit-reload`, a modified click, and a hash on the page already shown.
 A path no page matches, an error response, or a failed fetch becomes a full
-page load, so the server's error page is what the visitor sees.
+page load, so the server's error page is what the visitor sees. So does a
+payload from a server whose routes, layouts or slots differ from the browser's,
+as after a deploy while a tab stayed open: the payload carries the shape of the
+server's plan and the browser compares it with its own.
+
+When the pointer is over a link, or it has focus, the browser asks for the
+payload of that address once. The next navigation to the address uses it, and it
+is dropped after a few seconds or when the browser shows another page, so a
+prefetched payload is never older than one navigation or a few seconds.
+
+A `load()` can stop the render with `cancelRender()` from `@efkit/ui-platform`: a
+document request is answered with `204`, and a navigation leaves the page and the
+address as they are. Use it for a navigation that no longer matters or one that
+opens a dialog instead:
+
+```ts
+import { cancelRender } from "@efkit/ui-platform";
+
+@Page(Checkout, "/checkout")
+export class CheckoutPage {
+  *load({ request }: PageInput) {
+    if (!signedIn(request)) {
+      return cancelRender();
+    }
+    // …
+  }
+}
+```
 
 ### What a navigation loads
 
@@ -264,6 +315,12 @@ handler's context (`input.request` or `input.event`): such a load can answer
 differently to the next request, so it runs every time. The held data is what the
 last navigation loaded. A navigation after a server action shows it as it was,
 and `router.refresh()` loads every page again.
+
+For what must run every time, the browser also sends a validator of what it
+holds, and the server leaves out data that is the same: a layout's data, or the
+data of a page whose `load()` reads the request, is not sent again when it did not
+change. The load still ran, so the data is as fresh as the request; only the bytes
+are saved.
 
 ### What stays mounted
 

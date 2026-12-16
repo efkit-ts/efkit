@@ -138,6 +138,7 @@ describe("Ripple routes", () => {
       response.body,
     )!;
     expect(JSON.parse(payload[1]!)).toEqual({
+      plan: expect.any(String),
       path: "/users/:id?",
       params: { id: "42" },
       data: "user:42",
