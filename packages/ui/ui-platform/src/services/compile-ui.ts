@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import type {
   UiLayoutDefinition,
   UiPageDefinition,
+  LayoutModule,
   PageModule,
   UiSlotDefinition,
   SlotModule,
@@ -21,7 +22,7 @@ export interface CompiledSlot {
 export interface CompiledLayout {
   readonly module: ModuleClass;
   readonly definition: UiLayoutDefinition;
-  readonly instance: PageModule;
+  readonly instance: LayoutModule;
   readonly view: DIContainer;
   readonly slots: readonly CompiledSlot[];
 }
@@ -64,7 +65,7 @@ export function compileUi(plan: UiPlan, container: DIContainer) {
   return Effect.gen(function* (): Generator<Effect.Effect<unknown, unknown, unknown>, CompiledUi> {
     const layouts = new Map<ModuleClass, CompiledLayout>();
     for (const [module, definition] of plan.layouts) {
-      const instance = (yield* container.resolve(module)) as PageModule;
+      const instance = (yield* container.resolve(module)) as LayoutModule;
       const view = definition.container(instance);
       layouts.set(module, {
         module,

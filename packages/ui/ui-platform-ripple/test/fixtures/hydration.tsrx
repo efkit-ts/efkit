@@ -84,3 +84,26 @@ export function NoticeHost({ slots, children }) @{
 export function NoticeText() @{
 	<p class="notice">from the slot</p>
 }
+
+/** A layout with a slot: the slot's data is part of what the layout was given. */
+export function NoteShell({ children, slots }) @{
+	<div class="note-shell">
+		{slots.Note}
+		{children}
+	</div>
+}
+
+export function Note({ data }) @{
+	<i class="note">{String(data)}</i>
+}
+
+export function NotePage() @{
+	const router = useRouter();
+	<>
+		<p class="path">{router.route.pathname}</p>
+		<a class="to-b" href="/note/b">b</a>
+		<a class="to-c" href="/note/c">c</a>
+		<a class="to-off" href="/note/off">off</a>
+		<button class="refresh" onClick={() => router.refresh()}>refresh</button>
+	</>
+}

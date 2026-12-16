@@ -13,6 +13,10 @@ export interface Payload {
   readonly context: PageContext;
   /** The names of each host's slots, the layouts outermost first and then the page, as the host declared them. */
   readonly slotNames?: readonly (readonly string[])[];
+  /** The layouts, by place in the chain, that the browser keeps as they are: the server did not load them. */
+  readonly kept?: readonly number[];
+  /** The slots each host does not give for this request, in the same order, when any is gated off. */
+  readonly inactive?: readonly (readonly string[])[];
   /** What each slot's `load()` returned, by name. */
   readonly slots: Readonly<Record<string, unknown>>;
   /** Present on an error page: its status, and its place among the root's `@ErrorPage` declarations. */

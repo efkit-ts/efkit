@@ -21,6 +21,7 @@ export function Slot(
         Object.freeze({
           name: options.name ?? target.name,
           component,
+          when: options.when,
           container: uiModuleView(target),
         }),
       ),

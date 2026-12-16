@@ -17,16 +17,24 @@ export function clientSlots(
 ): Record<string, UiSlotView> {
   const modules = (plan.layouts.get(host) ?? plan.pages.get(host))?.slots ?? [];
   const names = payload.slotNames?.[index] ?? modules.map((module) => plan.slots.get(module)!.name);
+  const off = new Set(payload.inactive?.[index]);
+  // A layout is shared by every page under it, so its slots are given no page's params.
+  const params = plan.layouts.has(host) ? {} : payload.params;
   return Object.fromEntries(
-    modules.map((module, position) => {
+    modules.flatMap((module, position) => {
       const name = names[position]!;
+      if (off.has(name)) {
+        return [];
+      }
       return [
-        name,
-        {
-          component: plan.slots.get(module)!.component,
-          environment,
-          props: { params: payload.params, data: payload.slots[name] },
-        } satisfies UiSlotView,
+        [
+          name,
+          {
+            component: plan.slots.get(module)!.component,
+            environment,
+            props: { params, data: payload.slots[name] },
+          } satisfies UiSlotView,
+        ],
       ];
     }),
   );

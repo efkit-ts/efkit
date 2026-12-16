@@ -4,12 +4,14 @@ import { Cause, Effect, Option } from "effect";
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type {
   Environment,
+  LayoutInput,
   PageInput,
+  SlotInput,
   UiPlatformContract,
   UiSlotView,
   UiView,
 } from "../types/ui.js";
-import type { CompiledPage, CompiledSlot, CompiledUi } from "./compile-ui.js";
+import type { CompiledLayout, CompiledPage, CompiledSlot, CompiledUi } from "./compile-ui.js";
 import type { UiRouteHandler } from "./ui-route-handler.js";
 import type { UiPlan } from "./ui-server.js";
 import { acceptsHtml } from "../lib/accepts-html.js";
@@ -17,7 +19,10 @@ import { createRoutes } from "../lib/create-ui-routes.js";
 import { errorMatches } from "../lib/error-matches.js";
 import { errorRank } from "../lib/error-rank.js";
 import { failureStatus } from "../lib/failure-status.js";
+import { heldHeader } from "../lib/held-header.js";
 import { matchRoute } from "../lib/match-ui-route.js";
+import { navigationHeader } from "../lib/navigation-header.js";
+import { payloadNavigation } from "../lib/payload-navigation.js";
 import { streamPage } from "../lib/stream-page.js";
 import { actionsPath } from "../lib/ui-actions-path.js";
 import { layoutChains } from "../lib/ui-chains.js";
@@ -81,50 +86,91 @@ export function createUiServer(
       const projected = yield* Effect.context<never>();
       const environment = (owner: ModuleClass, view: DIContainer): Environment =>
         PageEnvironment.server({ context: projected, container: view }, operations, owner.name);
-      const input = (): PageInput => ({
+      // A browser that renders the page itself says which layouts it keeps; a layout that loads
+      // once is not loaded again for it, nor are its slots.
+      const held =
+        request.headers.get(navigationHeader) === payloadNavigation
+          ? new Set((request.headers.get(heldHeader) ?? "").split(",").filter(Boolean))
+          : new Set<string>();
+      const kept = compiled.layouts.flatMap((layout, index) =>
+        layout.definition.reload === "once" && held.has(layout.definition.path) ? [index] : [],
+      );
+      const parents: unknown[] = [];
+      // A layout is shared by every page under its path: it learns the request and what the
+      // layouts above it loaded, and no page's params.
+      for (const [index, layout] of compiled.layouts.entries()) {
+        parents.push(
+          layout.instance.load && !kept.includes(index)
+            ? yield* loadOf(
+                layout.instance,
+                layout.view,
+                {
+                  path: layout.definition.path,
+                  request,
+                  event: context,
+                  parents: Object.freeze([...parents]),
+                } satisfies LayoutInput,
+                `${layout.module.name}.load`,
+              )
+            : undefined,
+        );
+      }
+      const final: PageInput = {
         path: compiled.definition.path,
         params,
         ...(search === undefined ? {} : { search }),
         request,
         event: context,
         parents: Object.freeze([...parents]),
+      };
+      // The slots that are active for this request, each with the params of the page that hosts it.
+      const slotInput = (host: CompiledPage | CompiledLayout): SlotInput => ({
+        params: host === compiled ? params : {},
+        request,
+        event: context,
       });
-      const parents: unknown[] = [];
-      for (const layout of compiled.layouts) {
-        parents.push(
-          layout.instance.load
-            ? yield* loadOf(layout.instance, layout.view, input(), `${layout.module.name}.load`)
-            : undefined,
-        );
-      }
-      const final = input();
-      const data = compiled.instance.load
-        ? yield* loadOf(compiled.instance, compiled.view, final, `${compiled.module.name}.load`)
-        : undefined;
-      const hosts = [...compiled.layouts, compiled];
+      const active = [...compiled.layouts, compiled].flatMap((host, index) =>
+        (kept.includes(index) ? [] : host.slots)
+          .filter((slot) => slot.definition.when?.(slotInput(host)) !== false)
+          .map((slot) => ({ host, slot })),
+      );
+      // The page and its slots do not depend on one another, so they load together.
+      const [data, ...loaded] = yield* Effect.all(
+        [
+          compiled.instance.load
+            ? loadOf(compiled.instance, compiled.view, final, `${compiled.module.name}.load`)
+            : Effect.succeed(undefined),
+          ...active.map(({ host, slot }) =>
+            slot.instance.load
+              ? loadOf(slot.instance, slot.view, slotInput(host), `${slot.module.name}.load`)
+              : Effect.succeed(undefined),
+          ),
+        ],
+        { concurrency: "unbounded" },
+      );
       const slotViews = new Map<ModuleClass, UiSlotView>();
       const slotData: Record<string, unknown> = {};
-      for (const host of hosts) {
-        for (const slot of host.slots) {
-          const data = slot.instance.load
-            ? yield* loadOf(
-                slot.instance,
-                slot.view,
-                { params, request, event: context },
-                `${slot.module.name}.load`,
-              )
-            : undefined;
-          slotData[slot.definition.name] = data;
-          slotViews.set(slot.module, {
-            component: slot.definition.component,
-            environment: environment(slot.module, slot.view),
-            props: { params, data: data as never },
-          });
-        }
-      }
+      active.forEach(({ host, slot }, index) => {
+        slotData[slot.definition.name] = loaded[index];
+        slotViews.set(slot.module, {
+          component: slot.definition.component,
+          environment: environment(slot.module, slot.view),
+          props: { params: slotInput(host).params, data: loaded[index] as never },
+        });
+      });
+      // The names of the slots the host does not give, so the browser does not make them either.
+      const inactive = [...compiled.layouts, compiled].map((host, index) =>
+        kept.includes(index)
+          ? []
+          : host.slots
+              .filter((slot) => !slotViews.has(slot.module))
+              .map((slot) => slot.definition.name),
+      );
       const slotsOf = (slots: readonly CompiledSlot[]) =>
         Object.fromEntries(
-          slots.map((slot) => [slot.definition.name, slotViews.get(slot.module)!]),
+          slots
+            .filter((slot) => slotViews.has(slot.module))
+            .map((slot) => [slot.definition.name, slotViews.get(slot.module)!]),
         );
       const chosen = pageContext(request.url);
       const view: UiView = {
@@ -135,7 +181,6 @@ export function createUiServer(
           props: {
             data: parents[index],
             parents: Object.freeze(parents.slice(0, index)) as never,
-            params,
             children: undefined,
             slots: slotsOf(layout.slots),
           },
@@ -167,9 +212,20 @@ export function createUiServer(
         slotNames: [...compiled.layouts, compiled].map((host) =>
           host.slots.map((slot) => slot.definition.name),
         ),
+        ...(inactive.some((names) => names.length > 0) ? { inactive } : {}),
+        // The layouts the browser keeps as they are: not loaded, so there is nothing of theirs here.
+        ...(kept.length > 0 ? { kept } : {}),
         // The browser finds the page again by its place among the declarations.
         ...(declaredIndex === undefined ? {} : { error: { status, page: declaredIndex } }),
       };
+      // A browser that runs the application renders the page itself: it is sent the payload alone.
+      if (status === undefined && request.headers.get(navigationHeader) === payloadNavigation) {
+        return HttpServerResponse.setHeader(
+          HttpServerResponse.jsonUnsafe(payload),
+          "vary",
+          navigationHeader,
+        );
+      }
       const response = renderer.stream
         ? yield* streamPage(renderer, view, payload)
         : HttpServerResponse.html(
@@ -181,7 +237,8 @@ export function createUiServer(
               payload,
             ),
           );
-      return status === undefined ? response : HttpServerResponse.setStatus(response, status);
+      const varied = HttpServerResponse.setHeader(response, "vary", navigationHeader);
+      return status === undefined ? varied : HttpServerResponse.setStatus(varied, status);
     });
   const page = (context: HttpEventContext, route: UiRouteHandler) =>
     Effect.gen(function* () {

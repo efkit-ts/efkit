@@ -10,6 +10,7 @@ import {
 } from "ripple/internal/client";
 import type { Router } from "../services/ui-router.js";
 import { rippleElement } from "../lib/ripple-element.js";
+import { slotElement } from "../services/slot-element.js";
 import { slotsOf } from "../services/slots-of.js";
 import { RouterContext } from "../services/ui-router-context.js";
 import { within } from "../services/within.js";
@@ -52,9 +53,15 @@ export interface MountedRoute {
   root(router?: Router): Component;
 }
 
-/** Whether two loads of a layout are the same data: equal values, or the same JSON. */
+/** Whether two loads are the same data: equal values, or the same JSON. */
 const sameData = (a: unknown, b: unknown) =>
   Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
+
+/** What decides that a layout is the same one: its data, and which slots it is given. */
+const given = (layout: UiView["layouts"][number]) => [
+  layout.props.data,
+  Object.keys(layout.props.slots),
+];
 
 const pageOf = (view: UiView) =>
   rippleElement(() =>
@@ -70,11 +77,30 @@ const pageOf = (view: UiView) =>
 /**
  * A client route over views. The layouts of the first view are mounted once; a later view that
  * keeps a layout at the same depth keeps that instance, with its state and its queries, and only
- * what differs below it is swapped. A layout's props stay those of the view that mounted it.
+ * what differs below it is swapped. A layout's props stay those of the view that mounted it, and it
+ * starts again when its data, or which slots it is given, has changed. The data of a slot it keeps
+ * is followed in place: that slot renders again, and the layout around it does not.
  */
 export function mountedRoute(initial: UiView): MountedRoute {
   const current = tracked(initial);
   const levels = new Map<number, Map<unknown, object>>();
+  /** The element of each slot of a layout, kept while its component and data are the same. */
+  const slotCache = new Map<string, { data: string; component: unknown; element: object }>();
+  const slotAt = (depth: number, name: string): object => {
+    const slot = current.value.layouts[depth]?.props.slots[name];
+    if (!slot) {
+      return rippleElement(() => undefined);
+    }
+    const key = `${depth}:${name}`;
+    const data = JSON.stringify(slot.props.data);
+    const hit = slotCache.get(key);
+    if (hit?.data === data && hit.component === slot.component) {
+      return hit.element;
+    }
+    const element = slotElement(slot);
+    slotCache.set(key, { data, component: slot.component, element });
+    return element;
+  };
   const level = (depth: number): unknown => {
     const view = current.value;
     const layout = view.layouts[depth];
@@ -94,7 +120,13 @@ export function mountedRoute(initial: UiView): MountedRoute {
           layout.environment,
         )({
           ...layout.props,
-          slots: slotsOf(layout.props.slots),
+          // Each slot follows its own data, so a new load renders the slot and not the layout again.
+          slots: Object.fromEntries(
+            Object.keys(layout.props.slots).map((name) => [
+              name,
+              reactiveSlot(() => slotAt(depth, name)),
+            ]),
+          ),
           children: reactiveSlot(() => level(depth + 1)),
         }),
       );
@@ -115,13 +147,18 @@ export function mountedRoute(initial: UiView): MountedRoute {
         return (
           mounted !== undefined &&
           mounted.component === layout.component &&
-          !sameData(mounted.props.data, layout.props.data)
+          !sameData(given(mounted), given(layout))
         );
       });
       if (changed >= 0) {
         for (const depth of levels.keys()) {
           if (depth >= changed) {
             levels.delete(depth);
+          }
+        }
+        for (const key of slotCache.keys()) {
+          if (Number(key.split(":")[0]) >= changed) {
+            slotCache.delete(key);
           }
         }
       }

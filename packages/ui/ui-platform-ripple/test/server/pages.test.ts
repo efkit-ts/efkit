@@ -1,4 +1,11 @@
-import type { PageInput, PageModule, SlotInput, SlotModule } from "@efkit/ui-platform";
+import type {
+  LayoutInput,
+  LayoutModule,
+  PageInput,
+  PageModule,
+  SlotInput,
+  SlotModule,
+} from "@efkit/ui-platform";
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { Layout, Page, Slot, UseUi } from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
@@ -14,7 +21,7 @@ const record: string[] = [];
 class ServicesModule {}
 
 @Layout(AppLayout, "/")
-class AppLayoutModule implements PageModule<string> {
+class AppLayoutModule implements LayoutModule<string> {
   *load() {
     record.push("app");
     return "app";
@@ -23,8 +30,8 @@ class AppLayoutModule implements PageModule<string> {
 
 @Layout(UserLayout, "/users")
 @UseModule(ServicesModule)
-class UserLayoutModule implements PageModule<string> {
-  *load(input: PageInput) {
+class UserLayoutModule implements LayoutModule<string> {
+  *load(input: LayoutInput) {
     record.push("users");
     const dashboard = yield* serviceKey(DashboardService);
     return `section:${dashboard.title()}:${input.path}`;
@@ -101,11 +108,9 @@ describe("Ripple routes", () => {
     expect(app).toBeLessThan(section);
     expect(section).toBeLessThan(user);
     expect(user).toBeLessThan(modal);
-    expect(response.body).toContain("section:Dashboard:/users/:id?");
+    expect(response.body).toContain("section:Dashboard:/users");
     // Each layout renders with its own data, not the page's: the section heading is the layout's.
-    expect(/<h2[^>]*>(?:<!--\[-->)?section:Dashboard:\/users\/:id\?/.test(response.body)).toBe(
-      true,
-    );
+    expect(/<h2[^>]*>(?:<!--\[-->)?section:Dashboard:\/users/.test(response.body)).toBe(true);
     expect(/<h1[^>]*>Users (?:<!--\[-->)?app/.test(response.body)).toBe(true);
     expect(response.body).toContain("user:42");
     expect(/<p class="query">(?:<!--\[-->)?x/.test(response.body)).toBe(true);
@@ -129,7 +134,7 @@ describe("Ripple routes", () => {
       path: "/users/:id?",
       params: { id: "42" },
       data: "user:42",
-      parents: ["app", "section:Dashboard:/users/:id?"],
+      parents: ["app", "section:Dashboard:/users"],
       context: { url: "http://localhost/users/42?q=x", query: { q: "x" } },
       slots: { UserDetailSlot: "detail:42" },
       slotNames: [[], [], ["UserDetailSlot"]],
