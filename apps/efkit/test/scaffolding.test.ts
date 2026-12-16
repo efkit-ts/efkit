@@ -165,7 +165,9 @@ describe("scaffolding", () => {
       for (const file of [
         "vite.config.ts",
         "src/main.ts",
-        "src/styles.css",
+        "src/assets/styles.css",
+        "src/assets/logo.svg",
+        "src/shared/components/not-found.tsrx",
         "src/modules/site/components/app-shell.tsrx",
         "src/modules/counter/actions/bump.actions.ts",
         "public/robots.txt",

@@ -1,6 +1,9 @@
+import intro from "@assets/img/intro.png";
+
 export function HomeHero({ children }) @{
 	<>
 		<section class="hero">
+			<img class="intro" src={intro} alt="" width="48" height="48" />
 			<h1>Pages, layouts and slots</h1>
 			<p>
 				This banner is a layout with <code>exact</code>: it wraps the home page and no other page,

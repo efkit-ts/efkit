@@ -14,7 +14,7 @@ registers that service; the page imports the module and reads the service:
 
 ```ts
 import { serviceKey, UseModule } from "@efkit/core";
-import { Page, type UiPageInput, type UiPageModule } from "@efkit/ui-platform";
+import { Page, type PageInput, type PageModule } from "@efkit/ui-platform";
 import type { UserDto } from "./user.dto.js";
 import { UsersList } from "./users-list.tsrx";
 import { UsersModule } from "./users.module.js";
@@ -22,15 +22,15 @@ import { UsersService } from "./users.service.js";
 
 @Page(UsersList, "/users/:id?")
 @UseModule(UsersModule)
-class UsersPage implements UiPageModule<readonly UserDto[]> {
-  *load(input: UiPageInput) {
+class UsersPage implements PageModule<readonly UserDto[]> {
+  *load(input: PageInput) {
     const users = yield* serviceKey(UsersService);
     return users.list();
   }
 }
 ```
 
-`input.params.id` is the matched route parameter. `UiPageInput` also contains
+`input.params.id` is the matched route parameter. `PageInput` also contains
 the declared route as `path`, the web `request`, the HTTP handler's `event`,
 and `parents`: data from outer layouts.
 
@@ -56,14 +56,14 @@ A layout can load data just like a page:
 
 ```ts
 import { serviceKey, UseModule } from "@efkit/core";
-import { Layout, type UiLayoutModule } from "@efkit/ui-platform";
+import { Layout, type LayoutModule } from "@efkit/ui-platform";
 import { UsersShell } from "./users-shell.tsrx";
 import { UsersModule } from "./users.module.js";
 import { UsersService } from "./users.service.js";
 
 @Layout(UsersShell, "/users")
 @UseModule(UsersModule)
-class UsersLayout implements UiLayoutModule<{ total: number }> {
+class UsersLayout implements LayoutModule<{ total: number }> {
   *load() {
     const users = yield* serviceKey(UsersService);
     return { total: users.list().length };
@@ -140,7 +140,7 @@ renders that value.
 This context is a small, serializable view for the component. The web
 `request` and Efkit HTTP `event` belong to `load()` on the server; they are
 not fields on `PageProps.context`. A slot's `load()` receives
-`UiSlotInput`, containing `params`, `request`, and `event`.
+`SlotInput`, containing `params`, `request`, and `event`.
 
 ## Serialization and safety
 

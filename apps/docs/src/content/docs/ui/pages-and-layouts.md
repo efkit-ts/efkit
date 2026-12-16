@@ -191,13 +191,19 @@ adding a page is adding a file:
 ```ts
 // A glob, read as Vite reads `import.meta.glob`: relative to this file, or from
 // the project root with a leading `/`.
-@UseUi({ routes: "./modules/*/{pages,layouts}/*.ts" })
+@UseUi({ routes: "@modules/*/{pages,layouts}/*.ts" })
 
 // A RegExp, tested against each file's path from the project root.
 @UseUi({ routes: /\/modules\/[^/]+\/(pages|layouts)\/[^/]+\.ts$/ })
 
 // A `new RegExp("...")` with literal arguments works the same.
 ```
+
+A glob may start with an alias such as `@modules`. A RegExp only ever finds
+scripts of the application: never a dot folder, `node_modules`, `dist`, `build`,
+`out`, `coverage` or a test folder, nor a declaration, test, spec or config file
+(`*.d.ts`, `*.test.ts`, `vite.config.ts`), nor a file that is not code (`.env`,
+keys, JSON), nor the root module and the server entry.
 
 Every module a matching file exports that is marked `@Page` or `@Layout` is
 taken, and the rest of its exports are ignored. The plugin resolves the files

@@ -1,11 +1,12 @@
 import { Fragment } from "ripple";
+import "@assets/base.css";
+import Logo from "@assets/logo.svg";
 import { href } from "@efkit/ui-platform/router";
 import { useRouter } from "@efkit/ui-platform-ripple/router";
 import { head as assets } from "virtual:efkit/assets";
 
 export function AppShell({ children, slots }) @{
 	const router = useRouter();
-	const current = (path) => (router.url.pathname === path || (path !== "/" && router.url.pathname.startsWith(path + "/")) ? "page" : undefined);
 	<>
 		<head>
 			<meta charset="utf-8" />
@@ -15,12 +16,12 @@ export function AppShell({ children, slots }) @{
 		</head>
 		<div class="shell">
 			<header>
-				<a class="brand" href="/">Efkit UI</a>
+				<a class="brand" href="/"><Logo />Efkit UI</a>
 				<nav>
-					<a href={href("/")} aria-current={current("/")}>Home</a>
-					<a href={href("/users")} aria-current={current("/users")}>Users</a>
-					<a href={href("/dashboard")} aria-current={current("/dashboard")}>Dashboard</a>
-					<a href={href("/counter")} aria-current={current("/counter")}>Counter</a>
+					<a href={href("/")} aria-current={router.isCurrent(href("/")) ? "page" : undefined}>Home</a>
+					<a href={href("/users")} aria-current={router.isCurrent(href("/users")) ? "page" : undefined}>Users</a>
+					<a href={href("/dashboard")} aria-current={router.isCurrent(href("/dashboard")) ? "page" : undefined}>Dashboard</a>
+					<a href={href("/counter")} aria-current={router.isCurrent(href("/counter")) ? "page" : undefined}>Counter</a>
 				</nav>
 			</header>
 			<main>{children}</main>

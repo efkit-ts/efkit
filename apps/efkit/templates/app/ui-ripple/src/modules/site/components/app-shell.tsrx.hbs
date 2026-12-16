@@ -1,4 +1,5 @@
 import { Fragment } from "ripple";
+import Logo from "@assets/logo.svg";
 import { head as assets } from "virtual:efkit/assets";
 
 export function AppShell({ children }) @{
@@ -10,7 +11,7 @@ export function AppShell({ children }) @{
 			<Fragment innerHTML={assets} />
 		</head>
 		<header>
-			<a href="/">{{name}}</a>
+			<a href="/"><Logo /> {{name}}</a>
 			<nav>
 				<a href="/">Home</a>
 				<a href="/counter">Counter</a>

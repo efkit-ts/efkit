@@ -25,7 +25,7 @@ The footer on every page is a slot of the app layout: a visit counter owned by i
 
 ## What to read
 
-- `vite.config.ts` applies `@efkit/vite` and Tailwind; `src/styles.css` is the global stylesheet.
+- `vite.config.ts` applies `@efkit/vite` and Tailwind; `src/assets/styles.css` is the global stylesheet; `src/assets` also holds the logo (`import Logo from "@assets/logo.svg"`, embedded), `base.css` (`import "@assets/base.css"`, written to the head) and an image (`import intro from "@assets/img/intro.png"`, a path to the copy in the build). `src/shared` holds what several modules use.
 - `src/app.ts` lists the routes flat: pages and layouts matched by path, with slots coming from their host. It also serves the built browser files.
 - `src/modules/site/components/app-shell.tsrx` writes the document's `<head>`, with the generated asset tags.
 - `src/modules/users` has the layout, the page and the slot of one section; the components beside them are the `.tsrx` files.

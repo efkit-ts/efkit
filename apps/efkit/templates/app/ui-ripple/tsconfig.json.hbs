@@ -1,6 +1,11 @@
 {
   "extends": "@efkit/config/ts-config.app.json",
   "compilerOptions": {
+    "paths": {
+      "@modules/*": ["./src/modules/*"],
+      "@assets/*": ["./src/assets/*"],
+      "@shared/*": ["./src/shared/*"]
+    },
     "plugins": [{
       "name": "@effect/language-service",
       "ignoreEffectWarningsInTscExitCode": true,

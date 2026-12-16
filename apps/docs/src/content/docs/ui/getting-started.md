@@ -66,7 +66,8 @@ public/                      files served as they are
 src/
   main.ts                    the server entry: HTTP server, component runtime
   app.ts                     the root module: UseHttp, UseUi and its routes
-  styles.css                 global styles, linked by the page
+  assets/                    files an import names: styles, images, icons
+  shared/                    what several modules use: components, hooks, lib, contracts
   modules/<name>/
     <name>.module.ts         providers, when the module has any
     pages/ layouts/ slots/   route modules
@@ -82,7 +83,14 @@ rest, such as `services` and `actions`, can use Efkit and Effect but not the
 renderer, so any renderer can wire them. `@efkit/config/oxlint/ripple` checks
 this.
 
-Efkit finds nothing by folder name except the files you list: the routes are
+`@modules`, `@assets` and `@shared` are the application's own import aliases
+for `src/modules`, `src/assets` and `src/shared` (the folders beside the root
+module), so a file imports `@shared/components/button.tsrx` instead of climbing
+out with `..`. The scaffold adds them to `tsconfig.json` as `paths` for the
+editor; the plugin adds them to Vite. `shared` holds the kinds a module has,
+under the same names (`components`, `hooks`, `lib`, `contracts`, ...); shared
+code serves the modules and does not import one. Efkit finds nothing by folder
+name except the files you list: the routes are
 the page and layout modules `@UseUi` lists, and the plugin finds `main.ts`,
 `app.ts` and the action modules by the conventions in
 [Vite and assets](/ui/vite/).
@@ -122,15 +130,36 @@ dependencies and other fields. Create `tsconfig.json`:
 ```json
 {
   "extends": "@efkit/config/ts-config.app.json",
+  "compilerOptions": {
+    "paths": {
+      "@modules/*": ["./src/modules/*"],
+      "@assets/*": ["./src/assets/*"],
+      "@shared/*": ["./src/shared/*"]
+    }
+  },
   "include": ["src/**/*.ts", "vite.config.ts"]
 }
 ```
 
-Create `src/config/env.d.ts` so TypeScript knows `.tsrx` imports and the module the
-plugin generates:
+Create `src/config/env.d.ts` so TypeScript knows `.tsrx` imports, the files
+`src/assets` holds and the module the plugin generates:
 
 ```ts
 declare module "*.tsrx";
+
+declare module "*.css";
+
+// An SVG file is its markup as a component: `<Logo />` renders it.
+declare module "*.svg" {
+  const Embedded: () => void;
+  export default Embedded;
+}
+
+// Any other file an import names is the path the page links it by.
+declare module "*.png" {
+  const path: string;
+  export default path;
+}
 
 declare module "virtual:efkit/assets" {
   export const head: string;
