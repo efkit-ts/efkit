@@ -3,6 +3,7 @@ import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 import { fileURLToPath } from "node:url";
+import starlightLlmsTxt from "starlight-llms-txt";
 import { createStarlightTypeDocPlugin } from "starlight-typedoc";
 import starlightVersions from "starlight-versions";
 import { promotionIntegration } from "./scripts/promotion-integration.mjs";
@@ -22,7 +23,9 @@ import { versions } from "./src/versions.mjs";
 // build links as `${import.meta.env.BASE_URL}path/`, so the base ends with a slash.
 const configuredBase = process.env.EFKIT_DOCS_BASE?.replace(/\/+$/, "");
 const base = configuredBase ? `${configuredBase}/` : undefined;
-const site = process.env.EFKIT_DOCS_SITE || undefined;
+// The `llms.txt` files link pages by absolute URL, so a site is always set; a build that is not
+// deployed uses a local address that nothing links to.
+const site = process.env.EFKIT_DOCS_SITE || "http://localhost:4321";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 requireReleaseReadiness(versions);
@@ -124,6 +127,68 @@ export default defineConfig({
       },
       plugins: [
         ...references.map(({ plugin }) => plugin),
+        starlightLlmsTxt({
+          projectName: "Efkit",
+          description:
+            "Efkit is a TypeScript application toolkit. Modules register services and handlers; Efkit runs them with Effect and manages their resources. The host runs the application and chooses any network server.",
+          details:
+            "Capabilities such as HTTP, events, messaging, RPC, GraphQL and UI are packages that plug into the module system. Code examples use standard decorators; a page shows Node and Bun tabs where the runtime changes the code, and the UI section uses Ripple. llms-small.txt is the way in: getting started, fundamentals, tooling and UI. Capabilities, extensions and guides have their own sets, and llms-full.txt holds every page. The generated API reference is not part of these files; the package index lists every package.",
+          optionalLinks: [
+            {
+              label: "GitHub",
+              url: "https://github.com/efkit-ts/efkit",
+              description: "Source, issues and releases",
+            },
+          ],
+          // The abridged file is the way in: getting started, fundamentals, tooling and UI. The
+          // capability, extension and guide pages are in their own sets and in the full file, and
+          // the API reference is generated.
+          exclude: [
+            "api/**",
+            "capabilities/**",
+            "contributing/**",
+            "examples/**",
+            "extensions/**",
+            "guides/**",
+            "reference/**",
+            ...versions.map(({ slug }) => `${slug}/**`),
+          ],
+          promote: ["index*", "get-started/**"],
+          customSets: [
+            {
+              label: "Get started",
+              paths: ["get-started/**"],
+              description: "Install Efkit and build a first application, HTTP route and CLI",
+            },
+            {
+              label: "Fundamentals",
+              paths: ["fundamentals/**"],
+              description: "Modules, providers, dependency injection and lifecycles",
+            },
+            { label: "Guides", paths: ["guides/**"], description: "Task-sized tutorials" },
+            {
+              label: "Capabilities",
+              paths: ["capabilities/**"],
+              description: "HTTP, events, messaging, RPC, GraphQL and other capabilities",
+            },
+            {
+              label: "Extensions",
+              paths: ["extensions/**"],
+              description: "Extension packages and how to write one",
+            },
+            {
+              label: "UI",
+              paths: ["ui/**"],
+              description:
+                "Pages, layouts and slots with Ripple, the Vite plugin and server actions",
+            },
+            {
+              label: "Tooling",
+              paths: ["tooling/**"],
+              description: "The CLI, scaffolding and the compiler",
+            },
+          ],
+        }),
         ...(versions.length
           ? [starlightVersions({ current: { label: "Development" }, versions })]
           : []),
@@ -181,6 +246,7 @@ export default defineConfig({
             { label: "Call an HTTP client", link: "/guides/http-client/" },
             { label: "Test an application", link: "/guides/testing/" },
             { label: "Deploy and shut down", link: "/guides/deployment/" },
+            { label: "Use the docs with an LLM", link: "/guides/llms-txt/" },
           ],
         },
         {

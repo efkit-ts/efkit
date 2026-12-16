@@ -47,6 +47,16 @@ generated primitives live in [src/components/ui](./src/components/ui).
 Use Tailwind utilities in Astro, Markdown, and MDX content. Starlight's existing
 typography, focus styles, and reduced-motion behavior remain in place.
 
+## llms.txt
+
+The build writes `llms.txt`, `llms-small.txt`, `llms-full.txt` and one file per
+section under `_llms-txt/`, with `starlight-llms-txt`. The plugin needs the
+site's address, so a build that sets no `EFKIT_DOCS_SITE` uses a local one. The
+abridged file leaves out the capability, extension and guide pages; the full
+file, written by `src/pages/llms-full.txt.js`, leaves out only the generated API
+reference and archived versions, which would make it millions of characters.
+`check:llms` verifies the links and sizes.
+
 ## Build and verify
 
 Build the package declarations before building the site:
@@ -55,6 +65,7 @@ Build the package declarations before building the site:
 pnpm build
 pnpm --filter @efkit/docs build
 pnpm --filter @efkit/docs check:links
+pnpm --filter @efkit/docs check:llms
 pnpm --filter @efkit/docs check:references
 pnpm --filter @efkit/docs check:versions
 pnpm --filter @efkit/docs check:snapshot-manifest

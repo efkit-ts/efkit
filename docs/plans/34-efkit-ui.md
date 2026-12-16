@@ -384,6 +384,45 @@ Accepted, and built unless the entry says otherwise.
   real browser on the example. A generated route table, for autocompletion of
   the paths a project has, is not built.
 
+## Decisions
+
+Accepted for the steps below; each is a design to prove, not a shipped
+behavior.
+
+- **Start with `vite`.** An application starts with the `vite` command and
+  needs no hand-written server script. `@efkit/vite` takes `src/main.ts` as
+  its entry and loads it through Vite's SSR module loader. In development the
+  plugin forwards the requests the Efkit router handles and leaves assets and
+  HMR to Vite; production is `vite build` followed by running the built
+  `main`. `examples/example-ui/serve.mjs` is today's stand-in for this plugin.
+  A spike proves the forwarding before the plugin is built.
+- **Assets and CSS through Vite.** Tailwind, PostCSS and Sass run as Vite
+  configuration. The document takes a list of head tags from the plugin: the
+  Vite client and stylesheet links in development, the hashed `<link>` and
+  `<script type="module">` tags from the build manifest in production. `public/`
+  is served as is; `src/assets/` is imported and hashed.
+- **`<html>` belongs to a root layout.** The document shell becomes a
+  component in the app-shell module, with slots for head tags and the client
+  entry, instead of markup `uiDocument` writes. Ripple's scoped CSS stays
+  inlined in `<head>`.
+- **`"use server"`, file first.** A file that starts with `"use server"`
+  (`bump.action.ts`) exports server functions; the plugin generates the
+  browser stub for the hashed `/_$_efkit_ui_$_/actions/<hash>` route and the
+  `serverFunctions` registry, and keeps the file and its `serviceKey` reads out
+  of the browser bundle. The inline form inside `useEffectCallback` follows,
+  with the rule that the extracted body captures no client locals.
+- **Scaffolder.** `efkit create --ui ripple` generates the layout below with
+  a `vite` start script, after the plugin exists. It is Node-only until the Bun
+  path is proven.
+- **Layout.** A UI application keeps `public/`, `src/assets/`, `src/main.ts`
+  and `src/app.module.ts`. Feature modules live in `src/modules/<name>/` with
+  `pages/`, `layouts/`, `components/`, `actions/` and an `index.ts` that
+  publishes what the module exports; the app-shell module holds the root
+  layouts. `src/shared/` holds `lib/`, `contracts/` and `components/`, is the
+  lowest layer, imports no module and holds no domain logic. Modules do not
+  import one another. The UI variant is added to `examples/AGENTS.md` when the
+  scaffolder template ships.
+
 ## Steps
 
 1. **Keep the foundation.** `packages/ui/ui-platform` and
