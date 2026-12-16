@@ -6,7 +6,7 @@ import { VisitorsService } from "../services/visitors.service.js";
 import { SiteModule } from "../site.module.js";
 
 /** An island in the footer: its own module, its own service, on every page. Each render is a visit. */
-@Slot(Visitors)
+@Slot(Visitors, "visitors")
 @UseModule(SiteModule)
 export class VisitorsSlot implements SlotModule<number> {
   *load() {

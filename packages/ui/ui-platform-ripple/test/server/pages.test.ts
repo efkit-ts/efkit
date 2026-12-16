@@ -38,7 +38,7 @@ class UserLayoutModule implements LayoutModule<string> {
   }
 }
 
-@Slot(UserDetail)
+@Slot(UserDetail, "UserDetailSlot")
 class UserDetailSlot implements SlotModule<string> {
   *load({ params }: SlotInput) {
     record.push("detail");
@@ -47,7 +47,7 @@ class UserDetailSlot implements SlotModule<string> {
 }
 
 /** The list, with the detail as a slot: `/users` shows the list, `/users/:id` the list with it. */
-@Page(UserPage, { path: "/users/:id?", slots: [UserDetailSlot] })
+@Page(UserPage, { path: "/users/:id?", slots: ["UserDetailSlot"] })
 @UseModule(ServicesModule)
 class UsersModule implements PageModule<string> {
   *load(input: PageInput) {
@@ -77,7 +77,14 @@ class HiddenModule implements PageModule<string> {
 @Module()
 @UseUi({
   path: "/",
-  routes: [AppLayoutModule, UserLayoutModule, UsersModule, DashboardModule, HiddenModule],
+  routes: [
+    AppLayoutModule,
+    UserLayoutModule,
+    UsersModule,
+    UserDetailSlot,
+    DashboardModule,
+    HiddenModule,
+  ],
 })
 class AppModule {}
 
@@ -137,7 +144,6 @@ describe("Ripple routes", () => {
       parents: ["app", "section:Dashboard:/users"],
       context: { url: "http://localhost/users/42?q=x", query: { q: "x" } },
       slots: { UserDetailSlot: "detail:42" },
-      slotNames: [[], [], ["UserDetailSlot"]],
     });
   });
 

@@ -50,15 +50,19 @@ strings; when an optional parameter is absent, its key is absent. Do not
 assume an incoming parameter is a valid database identifier without
 validating it for your application.
 
-For a list with an optional detail:
+For a list with a detail, the list lists a slot name and the detail page fills it:
 
 ```ts
-@Page(UsersList, { path: "/users/:id?", slots: [UserDetailSlot] })
+@Page(UsersList, { path: "/users", slots: ["details"] })
 class UsersPage {}
+
+@Page(UserDetail, { path: "/users/:id", asSlot: "details" })
+class UserDetailPage {}
 ```
 
-`/users` and `/users/2` use the same page. The slot belongs to that page and
-does not add another route. [Slots](/ui/slots/) builds the complete example.
+A URL matches one page. `/users/2` matches `UserDetailPage`, which renders as
+the `details` slot of `UsersPage`, so the list stays.
+[Slots](/ui/slots/) builds the complete example.
 
 ## Typed params and query with a Route
 
@@ -148,9 +152,8 @@ they cannot contain route parameters.
 
 A layout stays mounted while the pages under it change, with its state. Its
 `load()` runs for each request, so a navigation shows what the server holds now.
-The layout begins again, with everything inside it, when its own data changed; a
-slot whose data changed shows the new data in place, and the layout around it
-stays.
+When its data changed, the layout follows the new data in place: the part of the
+component that reads `data` updates, and its state and queries stay.
 
 `load()` is what the route needs, delivered in one round trip. Data that is
 costly and rarely changes belongs in the layout's component instead, read with a
@@ -205,7 +208,7 @@ adding a page is adding a file:
 ```ts
 // A glob, read as Vite reads `import.meta.glob`: relative to this file, or from
 // the project root with a leading `/`.
-@UseUi({ routes: "@modules/*/{pages,layouts}/*.ts" })
+@UseUi({ routes: "@modules/*/{pages,layouts,slots}/*.ts" })
 
 // A RegExp, tested against each file's path from the project root.
 @UseUi({ routes: /\/modules\/[^/]+\/(pages|layouts)\/[^/]+\.ts$/ })

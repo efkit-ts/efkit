@@ -1,6 +1,7 @@
 import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
 import { routePattern } from "@efkit/ui-platform";
+import type { CurrentOptions } from "./ui-router.js";
 import { targetHref } from "./target-href.js";
 
 /** The pathname an address names, without its query or fragment. */
@@ -16,17 +17,24 @@ const prefixes = (pathname: string): string[] => {
  * Whether the page at `pathname` is at `target` or under it, as a link to `target` is current: an
  * address (`href("/users")`) is current at `/users` and `/users/42`, a route (`AppRoute.routes.User`)
  * wherever its path matches, with any value for its params. The root is current only at the root.
+ * With `exact`, an address is current only at itself, and a route only where the whole pathname
+ * matches it.
  */
 export function isCurrent(
   pathname: string,
   target: string | AnyRoute,
-  options?: RouteOptions<string>,
+  options?: RouteOptions<string> & CurrentOptions,
 ): boolean {
   if (typeof target === "string") {
     const path = pathOf(targetHref(target, options));
-    return pathname === path || (path !== "/" && pathname.startsWith(`${path}/`));
+    return (
+      pathname === path || (!options?.exact && path !== "/" && pathname.startsWith(`${path}/`))
+    );
   }
   const { pattern } = routePattern(target.path);
+  if (options?.exact) {
+    return pattern.test(pathname);
+  }
   const root = target.path === "/";
   return prefixes(pathname).some(
     (prefix) => (!root || prefix === pathname) && pattern.test(prefix),

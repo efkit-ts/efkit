@@ -27,7 +27,7 @@ class RootLayout implements LayoutModule<string> {
   }
 }
 
-@Slot(UserDetail)
+@Slot(UserDetail, "UserDetailSlot")
 class UserDetailSlot implements SlotModule<string> {
   *load({ params }: SlotInput) {
     events.push("slot:start");
@@ -37,7 +37,7 @@ class UserDetailSlot implements SlotModule<string> {
   }
 }
 
-@Page(UserPage, { path: "/users/:id?", slots: [UserDetailSlot] })
+@Page(UserPage, { path: "/users/:id?", slots: ["UserDetailSlot"] })
 class UsersPage implements PageModule<string> {
   *load(input: PageInput) {
     events.push("page:start");
@@ -52,7 +52,7 @@ class UsersPage implements PageModule<string> {
 class BoomPage {}
 
 @Module()
-@UseUi({ path: "/", routes: [RootLayout, UsersPage, BoomPage] })
+@UseUi({ path: "/", routes: [RootLayout, UsersPage, UserDetailSlot, BoomPage] })
 class AppModule {}
 
 describe("what a request loads", () => {

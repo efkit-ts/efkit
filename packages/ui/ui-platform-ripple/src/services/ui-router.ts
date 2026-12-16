@@ -57,6 +57,11 @@ export interface NavigateOptions {
   readonly replace?: boolean;
 }
 
+export interface CurrentOptions {
+  /** Current only at the address or route itself, not under it. */
+  readonly exact?: boolean;
+}
+
 /** What follows a route constructor: its argument, as the constructor takes it, and the options. */
 type NavigateArguments<In> = {} extends In
   ? [args?: In, options?: NavigateOptions]
@@ -77,14 +82,18 @@ export interface Router<Current = RegisteredRoute> {
   /** The route of the page shown, with the values it parsed; absent on an error page. Reactive. */
   readonly route: Current | undefined;
   /**
-   * Whether the page is at a path or under it (the root only at itself). An `effect/ui` Route is
-   * current wherever its path matches.
+   * Whether the page is at a path or under it (the root only at itself); with `exact`, only at
+   * it. An `effect/ui` Route is current wherever its path matches, or with `exact`, where the
+   * whole address does.
    * Reactive.
    */
-  isCurrent(route: Href | AnyRoute): boolean;
+  isCurrent(route: Href | AnyRoute, options?: CurrentOptions): boolean;
   isCurrent<const Path extends RoutePath>(
     path: Path,
-    ...options: TargetArguments<NoInfer<Path>, Omit<RouteOptions<NoInfer<Path>>, "query" | "hash">>
+    ...options: TargetArguments<
+      NoInfer<Path>,
+      Omit<RouteOptions<NoInfer<Path>>, "query" | "hash"> & CurrentOptions
+    >
   ): boolean;
   /**
    * Moves to a registered path with its parameters, an arbitrary address, or a constructor of an

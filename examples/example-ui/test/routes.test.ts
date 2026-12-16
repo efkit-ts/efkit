@@ -5,13 +5,13 @@ import { describe, expectTypeOf, it } from "vitest";
 describe("the routes @efkit/vite registered", () => {
   it("are every page's route, and narrow by path to what that route decodes", () => {
     expectTypeOf<RegisteredRoute["path"]>().toEqualTypeOf<
-      "/" | "/counter" | "/users/:id?" | "/dashboard"
+      "/" | "/counter" | "/users" | "/users/:id" | "/dashboard"
     >();
     expectTypeOf<Extract<RegisteredRoute, { path: "/dashboard" }>["search"]>().toEqualTypeOf<{
       readonly range: "day" | "week" | "month";
     }>();
-    expectTypeOf<Extract<RegisteredRoute, { path: "/users/:id?" }>["params"]>().toEqualTypeOf<{
-      readonly id?: string;
+    expectTypeOf<Extract<RegisteredRoute, { path: "/users/:id" }>["params"]>().toEqualTypeOf<{
+      readonly id: string;
     }>();
     expectTypeOf<Route<"/unregistered">["params"]>().toBeAny();
     expectTypeOf<Route<"/unregistered">["search"]>().toBeAny();
@@ -22,10 +22,9 @@ describe("the routes @efkit/vite registered", () => {
 
   it("types registered paths while allowing addresses known only at runtime", () => {
     const check = (router: Router, savedUrl: string) => {
-      href("/users/:id?", { id: 7 });
-      router.navigate("/users/:id?", { params: { id: 7 }, replace: true });
-      router.navigate("/users/:id?", { params: {} });
-      router.isCurrent("/users/:id?", { params: { id: 7 } });
+      href("/users/:id", { id: 7 });
+      router.navigate("/users/:id", { params: { id: 7 }, replace: true });
+      router.isCurrent("/users/:id", { params: { id: 7 } });
       router.navigate("/dashboard", { query: { range: "week" } });
       href("/dashboard", undefined, { query: { range: "day" } });
       router.navigate(savedUrl);
@@ -34,13 +33,13 @@ describe("the routes @efkit/vite registered", () => {
       router.navigate("/unknown", { params: { arbitrary: { value: true } } });
 
       // @ts-expect-error a registered route's id is a string or number
-      href("/users/:id?", { id: true });
+      href("/users/:id", { id: true });
       // @ts-expect-error a registered route's id is a string or number
-      router.navigate("/users/:id?", { params: { id: true } });
+      router.navigate("/users/:id", { params: { id: true } });
       // @ts-expect-error a path template needs its params object
-      router.navigate("/users/:id?");
+      router.navigate("/users/:id");
       // @ts-expect-error a registered route's id is a string or number
-      router.isCurrent("/users/:id?", { params: { id: true } });
+      router.isCurrent("/users/:id", { params: { id: true } });
       // @ts-expect-error the dashboard schema does not accept this range
       router.navigate("/dashboard", { query: { range: "year" } });
       // @ts-expect-error the dashboard schema does not accept this range

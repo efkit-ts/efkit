@@ -54,10 +54,11 @@ const stubRenderer: UiPlatformContract = {
           ]),
         ),
       );
-    const { slots, ...page } = view.page.props;
-    let body = await render(view.page.component, {
+    const matched = view.page!;
+    const { slots, ...page } = matched.props;
+    let body = await render(matched.component, {
       ...page,
-      environment: view.page.environment,
+      environment: matched.environment,
       slots: await rendered(slots as Slots),
     });
     for (const layout of view.layouts.toReversed()) {
@@ -102,9 +103,9 @@ const text = (value: unknown) => (typeof value === "string" ? value : JSON.strin
 
 /** A page's component: its props as the platform types them, and its slots under their names. */
 function PageComponent(
-  props: PageProps<string, "CounterSlotModule", [string | undefined, string | undefined]>,
+  props: PageProps<string, "counter", [string | undefined, string | undefined]>,
 ) {
-  const counter = props.slots.CounterSlotModule;
+  const counter = props.slots.counter;
   return `<page params=${JSON.stringify(props.params)} data=${JSON.stringify(props.data)} parents=${JSON.stringify(props.parents)} query=${JSON.stringify(props.context.query)}>${counter === undefined ? "" : text(counter)}</page>`;
 }
 
@@ -139,7 +140,7 @@ class HomeLayoutModule {}
 @Page(PageComponent, "/")
 class HomeModule {}
 
-@Slot(SlotComponent)
+@Slot(SlotComponent, "counter")
 class CounterSlotModule implements SlotModule<number> {
   *load() {
     record.push("counter");
@@ -148,7 +149,7 @@ class CounterSlotModule implements SlotModule<number> {
 }
 
 /** The list, with the detail as a slot: `/users` shows the list, `/users/:id` the list with it. */
-@Page(PageComponent, { path: "/users/:id?", slots: [CounterSlotModule] })
+@Page(PageComponent, { path: "/users/:id?", slots: ["counter"] })
 @UseLayer(Greeting)
 class UsersModule implements PageModule<string> {
   *load(input: PageInput) {
@@ -188,6 +189,7 @@ class StubRendererModule {}
     UsersLayoutModule,
     HomeModule,
     UsersModule,
+    CounterSlotModule,
     HiddenModule,
     FailModule,
   ],
@@ -316,7 +318,7 @@ describe("UI routes", () => {
     expect(response.body).toContain(
       '<layout title="Efkit" data="root:data"><layout title="Users" data="users:data">' +
         '<page params={"id":"42"} data="users:Hello 42" parents=["root:data","users:data"] query={"x":"1"}>' +
-        'slot:CounterSlotModule:<counter params={"id":"42"}>7</counter></page></layout></layout>',
+        'slot:counter:<counter params={"id":"42"}>7</counter></page></layout></layout>',
     );
     expect(record).toEqual(["root", "users", "page", "counter"]);
   });
@@ -344,9 +346,7 @@ describe("UI routes", () => {
       data: "users:Hello 42",
       parents: ["root:data", "users:data"],
       context: { url: "http://localhost/users/42", query: {} },
-      slots: { CounterSlotModule: 7 },
-      // Each host's slot names, in the order it declared them: root layout, users layout, page.
-      slotNames: [[], [], ["CounterSlotModule"]],
+      slots: { counter: 7 },
     });
   });
 
@@ -363,14 +363,18 @@ describe("UI routes", () => {
     await expect(get(NoRenderer, "/")).rejects.toThrow("Missing provider: efkit/ui/UiPlatform");
   });
 
-  it("rejects a route that is neither a page nor a layout, and a slot that is not a slot", () => {
+  it("rejects a route that is neither a page, a layout nor a slot, and slot names that are not names", () => {
     class Plain {}
     expect(() => UseUi({ routes: [Plain] })(class {})).toThrow(
-      "must be marked with @Page() or @Layout()",
+      "must be marked with @Page(), @Layout() or @Slot()",
     );
-    expect(() =>
-      Page(PageComponent, { path: "/x", slots: [Plain as ModuleClass] })(class {}),
-    ).toThrow("Plain must be marked with @Slot()");
+    expect(() => Page(PageComponent, { path: "/x", slots: [""] })(class {})).toThrow(
+      "non-empty slot names",
+    );
+    expect(() => Layout(RootLayoutComponent, { path: "/x", slots: ["a", "a"] })(class {})).toThrow(
+      'lists the slot "a" twice',
+    );
+    expect(() => Slot(SlotComponent, "")(class {})).toThrow("non-empty name");
     expect(() => Layout(RootLayoutComponent, "/x/:id")(class {})).toThrow("static absolute path");
   });
 

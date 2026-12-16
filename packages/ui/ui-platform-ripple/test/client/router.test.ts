@@ -191,7 +191,7 @@ describe("the browser router", () => {
     expect(requested).toEqual([]);
   });
 
-  it("starts a layout again when its data changed, and keeps it when it did not", async () => {
+  it("follows a layout's new data in place", async () => {
     await start("/one");
     const shell = document.querySelector(".shell");
     expect(shell?.getAttribute("data-v")).toBe("v1");
@@ -199,16 +199,15 @@ describe("the browser router", () => {
     click(".to-two");
     await settle();
     expect(document.querySelector(".shell")?.getAttribute("data-v")).toBe("v2");
-    expect(document.querySelector(".shell")).not.toBe(shell);
-    // The same data on the next page: the layout stays.
-    const changed = document.querySelector(".shell");
+    // The layout reads its data where it uses it, so the same element shows the new one.
+    expect(document.querySelector(".shell")).toBe(shell);
     layoutData["/two/9"] = "v2";
     click(".go-nine");
     await settle();
-    expect(document.querySelector(".shell")).toBe(changed);
+    expect(document.querySelector(".shell")).toBe(shell);
   });
 
-  it("refreshes the page the browser is on: the page starts over, and a layout whose data changed with it", async () => {
+  it("refreshes the page the browser is on, and a layout follows the data that changed with it", async () => {
     await start("/two/7");
     const shell = document.querySelector(".shell");
     const before = requested.length;
@@ -217,7 +216,7 @@ describe("the browser router", () => {
     await settle();
     expect(requested.length).toBe(before + 1);
     expect(document.querySelector(".shell")).toBe(shell);
-    // The server's answer changed: the layout starts again with it.
+    // The server's answer changed: the layout follows it.
     layoutData["/two/7"] = "v3";
     click(".refresh");
     await settle();

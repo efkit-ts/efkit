@@ -1,4 +1,4 @@
-import type { UiView } from "@efkit/ui-platform";
+import type { UiSlotView, UiView, UiViewComponent } from "@efkit/ui-platform";
 import type { Component } from "ripple";
 import {
   UNINITIALIZED,
@@ -9,9 +9,9 @@ import {
   tracked,
 } from "ripple/internal/client";
 import type { Router } from "../services/ui-router.js";
+import { isLazyProps } from "../lib/is-lazy-props.js";
 import { rippleElement } from "../lib/ripple-element.js";
 import { slotElement } from "../services/slot-element.js";
-import { slotsOf } from "../services/slots-of.js";
 import { RouterContext } from "../services/ui-router-context.js";
 import { within } from "../services/within.js";
 
@@ -47,45 +47,57 @@ function reactiveSlot(get: () => unknown): object {
 export interface MountedRoute {
   /** The view the browser is on. */
   readonly view: UiView;
-  /** Moves to a view: every layout the two views share stays mounted; the rest is swapped. */
+  /** Moves to a view: every level whose component is the same stays mounted; the rest is swapped. */
   set(view: UiView): void;
-  /** The root component: the layouts outermost first, the page in the innermost slot. */
+  /** The root component: the layouts outermost first, the page in the innermost `children`. */
   root(router?: Router): Component;
 }
 
-/** Whether two loads are the same data: equal values, or the same JSON. */
-const sameData = (a: unknown, b: unknown) =>
-  Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
+type Level = UiViewComponent & {
+  readonly props: { readonly slots: Readonly<Record<string, UiSlotView>> } & Record<
+    string,
+    unknown
+  >;
+};
 
-const pageOf = (view: UiView) =>
-  rippleElement(() =>
-    within(
-      view.page.component,
-      view.page.environment,
-    )({
-      ...view.page.props,
-      slots: slotsOf(view.page.props.slots),
-    }),
-  );
+/** What a level is rendered from, outermost first: the layouts, then the page when there is one. */
+const levelsOf = (view: UiView) =>
+  [...view.layouts, ...(view.page ? [view.page] : [])] as readonly Level[];
+
+/** The props a component may read, each followed in the current view. */
+const followed = ["params", "search", "data", "parents", "context", "status"] as const;
+
+/** What a component that cannot follow new props starts again for: any prop but its slots and children. */
+const restartToken = ({ slots: _slots, children: _children, ...props }: Level["props"]) =>
+  JSON.stringify(props);
 
 /**
- * A client route over views. The layouts of the first view are mounted once; a later view that
- * keeps a layout at the same depth keeps that instance, with its state and its queries, and only
- * what differs below it is swapped. A layout's props stay those of the view that mounted it, and it
- * starts again when its data has changed. The data of its slots is followed in place: a slot renders
- * again, and the layout around it does not.
+ * A client route over views. Each level of the route (a layout, the page) is mounted once for its
+ * component at that depth, and stays mounted while a later view keeps that component there: its
+ * state and its queries stay, and the props it reads are followed in place, so only what reads a
+ * changed prop renders again. A component Efkit's Ripple plugin could not make follow its props
+ * starts again when they differ. A slot page is the slot of its host's name, which follows the
+ * route as the page does, and is empty when the route has no slot page. A slot renders again when
+ * its own data has changed.
  */
 export function mountedRoute(initial: UiView): MountedRoute {
   const current = tracked(initial);
-  const levels = new Map<number, Map<unknown, object>>();
-  /** The element of each slot of a layout, kept while its component and data are the same. */
+  const mounted = new Map<
+    number,
+    { component: unknown; token: string | undefined; element: object }
+  >();
+  const children = new Map<number, object>();
+  /** The element of each slot of a level, kept while its component and data are the same. */
   const slotCache = new Map<string, { data: string; component: unknown; element: object }>();
-  const slotAt = (depth: number, name: string): object => {
-    const slot = current.value.layouts[depth]?.props.slots[name];
+  let slotPage: { component: unknown; token: string | undefined; element: object } | undefined;
+  const levelAt = (depth: number) => levelsOf(current.value)[depth];
+  /** The slot of a level or of the slot page: an element that follows its own data. */
+  const slotAt = (scope: string, name: string, get: () => Level | undefined): object => {
+    const slot = get()?.props.slots[name];
     if (!slot) {
       return rippleElement(() => undefined);
     }
-    const key = `${depth}:${name}`;
+    const key = `${scope}:${name}`;
     const data = JSON.stringify(slot.props.data);
     const hit = slotCache.get(key);
     if (hit?.data === data && hit.component === slot.component) {
@@ -95,37 +107,117 @@ export function mountedRoute(initial: UiView): MountedRoute {
     slotCache.set(key, { data, component: slot.component, element });
     return element;
   };
+  /** The props of a component, each a getter over the route's current view. */
+  const propsOf = (
+    get: () => Level | undefined,
+    scope: string,
+    hostedSlots: () => Record<string, () => unknown>,
+  ) => {
+    const props: Record<string, unknown> = {};
+    for (const key of followed) {
+      Object.defineProperty(props, key, { enumerable: true, get: () => get()?.props[key] });
+    }
+    props.slots = new Proxy(
+      Object.fromEntries(
+        Object.keys(get()?.props.slots ?? {}).map((name) => [
+          name,
+          reactiveSlot(() => slotAt(scope, name, get)),
+        ]),
+      ),
+      {
+        get: (slots, name) => {
+          const hosted = hostedSlots();
+          return typeof name === "string" && name in hosted
+            ? hosted[name]!()
+            : Reflect.get(slots, name);
+        },
+        has: (slots, name) =>
+          (typeof name === "string" && name in hostedSlots()) || Reflect.has(slots, name),
+      },
+    );
+    return props;
+  };
+  /** The slot page, as the slot of its host: an element while the route has one, nothing otherwise. */
+  const slottedElement = (): unknown => {
+    const slotted = current.value.slotted;
+    if (!slotted) {
+      slotPage = undefined;
+      return undefined;
+    }
+    const { component, environment } = slotted.page;
+    const token = isLazyProps(component) ? undefined : restartToken(slotted.page.props);
+    if (slotPage?.component === component && slotPage.token === token) {
+      return slotPage.element;
+    }
+    const element = rippleElement(() =>
+      within(
+        component,
+        environment,
+      )(
+        propsOf(
+          () => current.value.slotted?.page,
+          "slotted",
+          () => ({}),
+        ),
+      ),
+    );
+    slotPage = { component, token, element };
+    return element;
+  };
+  /** The slot page, when the level at `depth` is its host. */
+  const hosted = (depth: number): Record<string, () => unknown> => {
+    const name = current.value.slotted?.name;
+    const hostDepth = current.value.slotted?.layout ?? current.value.layouts.length;
+    return name !== undefined && depth === hostDepth ? { [name]: slottedElement } : {};
+  };
+  const dropFrom = (depth: number) => {
+    for (const key of mounted.keys()) {
+      if (key >= depth) {
+        mounted.delete(key);
+      }
+    }
+    for (const key of slotCache.keys()) {
+      if (/^\d+:/.test(key) && Number(key.split(":")[0]) >= depth) {
+        slotCache.delete(key);
+      }
+    }
+  };
   const level = (depth: number): unknown => {
-    const view = current.value;
-    const layout = view.layouts[depth];
-    if (!layout) {
-      return pageOf(view);
+    const at = levelAt(depth);
+    if (!at) {
+      return rippleElement(() => undefined);
     }
-    let byComponent = levels.get(depth);
-    if (!byComponent) {
-      byComponent = new Map();
-      levels.set(depth, byComponent);
+    const token = isLazyProps(at.component)
+      ? undefined
+      : `${restartToken(at.props)}${levelAt(depth + 1) ? "+child" : ""}${Object.keys(hosted(depth)).join()}`;
+    const kept = mounted.get(depth);
+    if (kept?.component === at.component && kept.token === token) {
+      return kept.element;
     }
-    let element = byComponent.get(layout.component);
-    if (!element) {
-      element = rippleElement(() =>
-        within(
-          layout.component,
-          layout.environment,
-        )({
-          ...layout.props,
-          // Each slot follows its own data, so a new load renders the slot and not the layout again.
-          slots: Object.fromEntries(
-            Object.keys(layout.props.slots).map((name) => [
-              name,
-              reactiveSlot(() => slotAt(depth, name)),
-            ]),
-          ),
-          children: reactiveSlot(() => level(depth + 1)),
-        }),
+    dropFrom(depth);
+    const element = rippleElement(() => {
+      const props = propsOf(
+        () => levelAt(depth),
+        String(depth),
+        () => hosted(depth),
       );
-      byComponent.set(layout.component, element);
-    }
+      Object.defineProperty(props, "children", {
+        enumerable: true,
+        get: () => {
+          if (!levelAt(depth + 1)) {
+            return undefined;
+          }
+          let inner = children.get(depth);
+          if (!inner) {
+            inner = reactiveSlot(() => level(depth + 1));
+            children.set(depth, inner);
+          }
+          return inner;
+        },
+      });
+      return within(at.component, at.environment)(props);
+    });
+    mounted.set(depth, { component: at.component, token, element });
     return element;
   };
   return {
@@ -133,36 +225,13 @@ export function mountedRoute(initial: UiView): MountedRoute {
       return current.value;
     },
     set(view: UiView) {
-      // A layout keeps its state across a navigation, unless the data it was given has changed:
-      // then it, and everything inside it, starts again with the new data.
-      const before = current.value.layouts;
-      const changed = view.layouts.findIndex((layout, depth) => {
-        const mounted = before[depth];
-        return (
-          mounted !== undefined &&
-          mounted.component === layout.component &&
-          !sameData(mounted.props.data, layout.props.data)
-        );
-      });
-      if (changed >= 0) {
-        for (const depth of levels.keys()) {
-          if (depth >= changed) {
-            levels.delete(depth);
-          }
-        }
-        for (const key of slotCache.keys()) {
-          if (Number(key.split(":")[0]) >= changed) {
-            slotCache.delete(key);
-          }
-        }
-      }
       current.value = view;
     },
     root: (router) => () => {
       if (router) {
         RouterContext.set(router);
       }
-      // Followed like the levels inside it, so a first layout that starts again is replaced.
+      // Followed like the levels inside it, so a first level that starts again is replaced.
       return reactiveSlot(() => level(0)) as never;
     },
   };

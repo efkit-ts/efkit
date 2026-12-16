@@ -21,7 +21,8 @@ class HomePage {}
 export class AppModule {}
 ```
 
-`@Page` pairs a component and a route. `@Layout` wraps pages under a static
+`@Page` pairs a component and a route; `@Page(C, { path, asSlot: "name" })` renders
+the page as the slot of that name of a page or layout that lists it in `slots`. `@Layout` wraps pages under a static
 path, and `@Slot` supplies content hosted by a page or layout. Each can
 define a server-side `load()`; the component receives its result as `data`.
 `@UseUi` registers the page and layout modules with HTTP. `@ErrorPage(Component, matcher?)`

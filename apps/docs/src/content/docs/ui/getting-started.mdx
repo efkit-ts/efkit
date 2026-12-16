@@ -71,7 +71,7 @@ rest of this page builds the same application by hand.
 ## Try the complete example
 
 The [UI example](https://github.com/efkit-ts/efkit/tree/main/examples/example-ui)
-has a home page, layouts, a list and detail slot, a dashboard, Tailwind, and
+has a home page, layouts, a list with a detail slot page, a dashboard, Tailwind, and
 a counter whose button calls a server action. From the repository root:
 
 ```sh
@@ -85,8 +85,8 @@ Open [http://localhost:5173/](http://localhost:5173/).
 | ----------------------- | ------------------------------------------------------ |
 | `/`                     | An application shell, a home-only layout, a button.    |
 | `/users`                | A user list inside a section layout.                   |
-| `/users/2`              | The same list with a detail slot.                      |
-| `/users/99`             | A detail slot that reports an unknown user.            |
+| `/users/2`              | The same list, with the user's page in its slot.       |
+| `/users/99`             | The user's page, which reports an unknown user.        |
 | `/dashboard?range=week` | A component query and the page's query-string context. |
 | `/counter`              | A button whose click is a server action on a service.  |
 

@@ -9,7 +9,7 @@ export function UserDetail({ data }) @{
 			} @else {
 				<>
 					<h3>No such user</h3>
-					<p>The slot's own load found nobody with that id.</p>
+					<p>The page's own load found nobody with that id.</p>
 				</>
 			}
 			<a href="/users">Close</a>

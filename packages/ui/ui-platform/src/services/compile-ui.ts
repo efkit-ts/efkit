@@ -35,18 +35,31 @@ export interface CompiledPage {
   readonly view: DIContainer;
   readonly slots: readonly CompiledSlot[];
   readonly layouts: readonly CompiledLayout[];
+  /** The page behind this slot page; absent for a regular page, and for a slot page with none. */
+  readonly background?: CompiledPage;
+  /** The layout that renders this slot page; absent for a regular page, and when `background` does. */
+  readonly ownerLayout?: CompiledLayout;
 }
 
+/** The `@Slot` modules a host lists, resolved once; a name no `@Slot` has is a slot page's. */
 function* compileSlots(
-  slots: readonly ModuleClass[] | undefined,
-  view: DIContainer,
-  definitions: ReadonlyMap<ModuleClass, UiSlotDefinition>,
+  names: readonly string[] | undefined,
+  container: DIContainer,
+  definitions: ReadonlyMap<string, UiSlotDefinition>,
 ): Generator<Effect.Effect<unknown, unknown, unknown>, CompiledSlot[]> {
   const compiled: CompiledSlot[] = [];
-  for (const module of slots ?? []) {
-    const definition = definitions.get(module)!;
-    const instance = (yield* view.resolve(module)) as SlotModule;
-    compiled.push({ module, definition, instance, view: definition.container(instance) });
+  for (const name of names ?? []) {
+    const definition = definitions.get(name);
+    if (!definition) {
+      continue;
+    }
+    const instance = (yield* container.resolve(definition.module)) as SlotModule;
+    compiled.push({
+      module: definition.module,
+      definition,
+      instance,
+      view: definition.container(instance),
+    });
   }
   return compiled;
 }
@@ -72,7 +85,7 @@ export function compileUi(plan: UiPlan, container: DIContainer) {
         definition,
         instance,
         view,
-        slots: yield* compileSlots(definition.slots, view, plan.slots),
+        slots: yield* compileSlots(definition.slots, container, plan.slots),
       });
     }
     const pages = new Map<ModuleClass, CompiledPage>();
@@ -85,9 +98,19 @@ export function compileUi(plan: UiPlan, container: DIContainer) {
         definition,
         instance,
         view,
-        slots: yield* compileSlots(definition.slots, view, plan.slots),
+        slots: yield* compileSlots(definition.slots, container, plan.slots),
         layouts: (plan.chains.get(page) ?? []).map((layout) => layouts.get(layout)!),
       });
+    }
+    // What a slot page renders in is itself compiled, so the links are made once every page exists.
+    for (const [page, compiled] of pages) {
+      const host = plan.hosts.get(page);
+      if (host) {
+        Object.assign(compiled, {
+          ...(host.background ? { background: pages.get(host.background)! } : {}),
+          ...(host.owner.kind === "layout" ? { ownerLayout: layouts.get(host.owner.module)! } : {}),
+        });
+      }
     }
     return { pages, layouts };
   });

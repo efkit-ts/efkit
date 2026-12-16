@@ -1,15 +1,18 @@
-export function UsersList({ data, params, slots }) @{
+import { useRouter } from "@efkit/ui-platform-ripple/router";
+
+export function UsersList({ data, slots }) @{
+	const router = useRouter();
 	<>
 		<ul class="list">
 			@for (const user of data; key user.id) {
-				<li class={params.id === user.id ? 'current' : ''}>
+				<li class={router.route?.params.id === user.id ? 'current' : ''}>
 					<a href={`/users/${user.id}`}>{user.name}</a>
 					<span>{user.role}</span>
 				</li>
 			}
 		</ul>
-		@if (params.id) {
-			<div class="backdrop">{slots.UserDetailSlot}</div>
+		@if (slots.details) {
+			<div class="backdrop">{slots.details}</div>
 		}
 		<style>
 			.list {

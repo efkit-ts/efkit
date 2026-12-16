@@ -1,11 +1,11 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import { Module, SetMetadata, UseModule } from "@efkit/core";
+import { Module, SetMetadata } from "@efkit/core";
 import { applyDecorators } from "@efkit/core/extension";
 import type { UiComponent, LayoutOptions } from "../types/ui.js";
+import { checkSlotNames } from "../lib/check-slot-names.js";
 import { uiLayoutPath } from "../lib/ui-layout-path.js";
 import { metadataTokens } from "../services/ui-metadata.js";
 import { uiModuleView } from "../services/ui-module-view.js";
-import { hostSlots } from "./slots.js";
 
 /**
  * Makes a module the shell of one component over a route prefix. Every page whose route sits
@@ -20,6 +20,7 @@ export function Layout(
   if (typeof options?.path !== "string" || !options.path.startsWith("/")) {
     throw new TypeError("@Layout requires a path starting with /");
   }
+  checkSlotNames("@Layout", options.slots);
   return (target: ModuleClass): void => {
     applyDecorators(
       Module(),
@@ -32,7 +33,6 @@ export function Layout(
           container: uiModuleView(target),
         }),
       ),
-      ...hostSlots(options.slots).map((slot) => UseModule(slot)),
     )(target);
   };
 }

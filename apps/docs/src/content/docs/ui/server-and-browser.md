@@ -250,6 +250,37 @@ better: a link to another origin, `target`, `download`, `rel="external"`,
 A path no page matches, an error response, or a failed fetch becomes a full
 page load, so the server's error page is what the visitor sees.
 
+### What a navigation loads
+
+A layout's `load()` runs on every navigation. A page's `load()` runs when the
+page's route and query are not the ones the browser already holds data for. The
+browser sends the pages it holds in an `x-efkit-have` header, and the server does
+not load them again. So moving from `/users` to `/users/2` loads only
+`/users/2`, and moving back loads nothing; `/users/2` to `/users/3` loads
+`/users/3` alone. The list, its data and its state are not touched.
+
+Data is held only for a page whose `load()` did not read the request or the
+handler's context (`input.request` or `input.event`): such a load can answer
+differently to the next request, so it runs every time. The held data is what the
+last navigation loaded. A navigation after a server action shows it as it was,
+and `router.refresh()` loads every page again.
+
+### What stays mounted
+
+A component stays mounted while the route keeps its place: each layout, the page,
+and a slot page, so long as it is the same component at that depth. A change to a
+prop it reads, such as `params`, `data` or a layout's `data`, updates the part
+of the component that reads it; its state and its queries stay. `/users/2` to
+`/users/3` shows the other user in the same elements, and the same page on a new
+query keeps its state.
+
+Efkit's Ripple plugin makes this work for a component that destructures its
+props, such as `function UserDetail({ data, params })`: each prop is read where it
+is used. A component with a default value, a rest element, a nested pattern, or
+a prop it assigns, shadows or uses as a component tag is left as written. Its
+props are read once, so it starts again when they change. Reading `props.data`
+works everywhere.
+
 `useRouter` from `@efkit/ui-platform-ripple/router` reads and moves the page:
 
 ```ts
@@ -275,6 +306,7 @@ template, even when every parameter is optional. They also accept an
 router.navigate("/users/:id", { params: { id: 7 } });
 router.navigate(AppRoute.Dashboard, { search: { range: "week" } }, { replace: true });
 router.isCurrent("/users"); // the page is at /users or under it
+router.isCurrent("/users", { exact: true }); // the page is at /users and not under it
 router.isCurrent(AppRoute.routes.Dashboard); // the page's path matches the route
 ```
 
@@ -285,6 +317,8 @@ one read from storage, is accepted without route-specific checking. For an
 unregistered path, `Route<"/unknown">` gives `params` and `search` the type `any`.
 `isCurrent` is what a navigation link marks, and the root is current only at
 itself: `aria-current={router.isCurrent("/users") ? "page" : undefined}`.
+`exact: true` makes an address current only at itself, and a route current only
+where its whole path matches.
 
 Routes are registered once, by a file `@efkit/vite` writes. When the build or
 `vite` starts, and when a file changes, it reads the files `@UseUi({ routes })`
@@ -331,13 +365,11 @@ params: { id: "42" }, search: {} }`. For a page whose route is an `effect/ui`
 `router.url.searchParams.get("tab")`. `navigate` resolves once the page has
 changed. On the server `useRouter` reports the request and cannot move.
 
-A navigation fetches the page as the server renders it, so each layout's
-`load()` runs again. A layout whose data is the same keeps its state; one whose
-data changed starts again with the new data, with everything inside it.
-`router.refresh()` does the same for the page the browser is on, with no change
-of address: it fetches the page again, the page starts over, and a layout whose
-data changed starts over too. Use it after a server action changed what a
-layout shows.
+A navigation runs each layout's `load()` again, and the layout shows the new
+data in place. `router.refresh()` does the same for the page the browser is on,
+with no change of address: it loads every layout and page again, and each
+component follows the new data in place. Use it after a server action changed
+what a page or layout shows.
 
 ## Testing
 

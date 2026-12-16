@@ -6,7 +6,7 @@ import { useRouter } from "@efkit/ui-platform-ripple/router";
 import { head as assets } from "virtual:efkit/assets";
 import type { LayoutProps } from "@efkit/ui-platform";
 
-export function AppShell({ children, slots }: LayoutProps<unknown, "VisitorsSlot">) @{
+export function AppShell({ children, slots }: LayoutProps<unknown, "visitors">) @{
 	const router = useRouter();
 	<>
 		<head>
@@ -26,7 +26,7 @@ export function AppShell({ children, slots }: LayoutProps<unknown, "VisitorsSlot
 				</nav>
 			</header>
 			<main>{children}</main>
-			<footer>{slots.VisitorsSlot}</footer>
+			<footer>{slots.visitors}</footer>
 		</div>
 		<style>
 			:global(body) {

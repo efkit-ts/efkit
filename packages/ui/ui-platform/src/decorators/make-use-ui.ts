@@ -22,9 +22,10 @@ const isModule = (value: unknown): value is ModuleClass => typeof value === "fun
 const isRouteModule = (value: unknown): value is ModuleClass =>
   isModule(value) &&
   (metadata.get(metadataTokens.page, value) !== undefined ||
-    metadata.get(metadataTokens.layout, value) !== undefined);
+    metadata.get(metadataTokens.layout, value) !== undefined ||
+    metadata.get(metadataTokens.slot, value) !== undefined);
 
-/** A route given as a module, or as the namespace of a file: the pages and layouts it exports. */
+/** A route given as a module, or as the namespace of a file: the pages, layouts and slots it exports. */
 function expand(route: ModuleClass | UiRouteNamespace): ModuleClass[] {
   if (isModule(route)) {
     return [route];
@@ -33,11 +34,11 @@ function expand(route: ModuleClass | UiRouteNamespace): ModuleClass[] {
     return Object.values(route).filter(isRouteModule);
   }
   throw new TypeError(
-    "UseUi routes must be page and layout modules, or the namespaces of their files",
+    "UseUi routes must be page, layout and slot modules, or the namespaces of their files",
   );
 }
 
-/** Splits the routes into the pages to serve and the layouts they render inside. */
+/** Splits the routes into the pages to serve and the layouts they render inside; slots are only mounted. */
 const served = (routes: readonly ModuleClass[]) => {
   const pages: ModuleClass[] = [];
   const layouts: ModuleClass[] = [];
@@ -46,9 +47,9 @@ const served = (routes: readonly ModuleClass[]) => {
       pages.push(route);
     } else if (metadata.get(metadataTokens.layout, route)) {
       layouts.push(route);
-    } else {
+    } else if (!metadata.get(metadataTokens.slot, route)) {
       throw new TypeError(
-        `${route.name} must be marked with @Page() or @Layout() to be a UI route`,
+        `${route.name} must be marked with @Page(), @Layout() or @Slot() to be a UI route`,
       );
     }
   }

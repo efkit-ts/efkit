@@ -44,7 +44,7 @@ routes of their own. An optional `load()` on each module supplies data for
 its component.
 
 For example, `/users` can show a list, while `/users/2` renders the same
-page with a detail slot. A root layout supplies a shared shell, and a
+page with the user's page in its `details` slot. A root layout supplies a shared shell, and a
 `/users` layout supplies a section shell. The page and layouts can each read
 services visible to their own modules.
 
