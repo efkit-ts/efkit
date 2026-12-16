@@ -1,7 +1,7 @@
 import type { Environment, UiPlan } from "@efkit/ui-platform";
 import { createRoutes, matchRoute } from "@efkit/ui-platform";
 import { tracked } from "ripple/internal/client";
-import type { NavigateOptions, Router } from "../services/ui-router.js";
+import type { NavigateOptions, Route, Router } from "../services/ui-router.js";
 import type { MountedRoute } from "./ui-route.js";
 import { isCurrent } from "../services/is-current.js";
 import { linkTarget } from "./link-target.js";
@@ -30,7 +30,9 @@ const shownOf = (payload: Payload) =>
       };
 
 /** A router over a mounted route, and the function that detaches its listeners. */
-export function createUiRouter(options: CreateUiRouterOptions): Router & { dispose(): void } {
+export function createUiRouter(
+  options: CreateUiRouterOptions,
+): Router<Route> & { dispose(): void } {
   const { plan, route, environment } = options;
   const win = options.window ?? window;
   const routes = createRoutes(plan.routes);
@@ -135,7 +137,7 @@ export function createUiRouter(options: CreateUiRouterOptions): Router & { dispo
       return page && { ...page, pathname: url.value.pathname };
     },
     isCurrent: (path) => isCurrent(url.value.pathname, path),
-    navigate: move as Router["navigate"],
+    navigate: move as Router<Route>["navigate"],
     refresh: () => go(new URL(win.location.href), undefined),
     back: () => win.history.back(),
     forward: () => win.history.forward(),

@@ -1,9 +1,9 @@
 import type { UiView } from "@efkit/ui-platform";
-import type { Router } from "./ui-router.js";
+import type { Route, Router } from "./ui-router.js";
 import { isCurrent } from "./is-current.js";
 
 /** The router a page reads while the server renders it: where the request is, and no way to move. */
-export function serverRouter(view: UiView): Router {
+export function serverRouter(view: UiView): Router<Route> {
   const { context, params, search } = view.page.props;
   const url = new URL(context.url);
   const moves = () => {

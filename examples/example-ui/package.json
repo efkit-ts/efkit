@@ -5,6 +5,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
+    "routes": "efkit-routes",
     "start": "node dist/server/main.js"
   },
   "dependencies": {

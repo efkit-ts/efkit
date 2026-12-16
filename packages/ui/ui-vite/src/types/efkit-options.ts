@@ -25,6 +25,12 @@ export interface EfkitOptions {
    * runtime connects from `main` with `DevTools.layer()`.
    */
   readonly devtools?: boolean | { readonly url?: string };
+  /**
+   * Where `@efkit/vite` writes the declaration file that registers the application's routes with
+   * the router, so `useRouter().route` is typed. Default `routes.gen.ts` beside the root module;
+   * `false` writes none. `efkit-routes` writes it without the dev server.
+   */
+  readonly routeTypes?: string | false;
   /** Global stylesheets, such as Tailwind's entry, linked by the page and imported by the browser. */
   readonly styles?: readonly string[];
 }
@@ -38,5 +44,6 @@ export interface ResolvedEfkitOptions {
   readonly serverOnly: readonly string[];
   readonly browserSafe: readonly string[];
   readonly devtools: string | undefined;
+  readonly routeTypes: string | undefined;
   readonly styles: readonly string[];
 }

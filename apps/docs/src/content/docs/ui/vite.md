@@ -36,17 +36,18 @@ depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 
 Every path is relative to the Vite root.
 
-| Option        | Default       | Meaning                                                                                                                                                              |
-| ------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `renderer`    | required      | The renderer's plugin set, such as `ripple()`.                                                                                                                       |
-| `main`        | `src/main.ts` | The server entry that creates and runs the application.                                                                                                              |
-| `app`         | `src/app.ts`  | The module that exports the root module, which the browser entry mounts.                                                                                             |
-| `appExport`   | `AppModule`   | The root module's export name.                                                                                                                                       |
-| `client`      | generated     | Your own browser entry, when the generated one is not enough.                                                                                                        |
-| `serverOnly`  | none          | More packages whose decorators the browser build removes, beside the `@efkit/*` server packages.                                                                     |
-| `browserSafe` | none          | Packages whose decorators the browser build keeps, though it would remove them.                                                                                      |
-| `devtools`    | off           | Streams the browser runtime's spans and metrics to the Effect devtools while `vite` serves; see [the recipe](/ui/recipes/#watch-the-runtime-in-the-effect-devtools). |
-| `styles`      | none          | Global stylesheets, such as Tailwind's entry; see [styles](#styles-and-tailwind).                                                                                    |
+| Option        | Default         | Meaning                                                                                                                                                                                    |
+| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `renderer`    | required        | The renderer's plugin set, such as `ripple()`.                                                                                                                                             |
+| `main`        | `src/main.ts`   | The server entry that creates and runs the application.                                                                                                                                    |
+| `app`         | `src/app.ts`    | The module that exports the root module, which the browser entry mounts.                                                                                                                   |
+| `appExport`   | `AppModule`     | The root module's export name.                                                                                                                                                             |
+| `client`      | generated       | Your own browser entry, when the generated one is not enough.                                                                                                                              |
+| `serverOnly`  | none            | More packages whose decorators the browser build removes, beside the `@efkit/*` server packages.                                                                                           |
+| `browserSafe` | none            | Packages whose decorators the browser build keeps, though it would remove them.                                                                                                            |
+| `devtools`    | off             | Streams the browser runtime's spans and metrics to the Effect devtools while `vite` serves; see [the recipe](/ui/recipes/#watch-the-runtime-in-the-effect-devtools).                       |
+| `routeTypes`  | `routes.gen.ts` | Where the declaration file that registers the pages' routes with the router is written, beside the root module; `false` writes none. See [the router](/ui/server-and-browser/#navigation). |
+| `styles`      | none            | Global stylesheets, such as Tailwind's entry; see [styles](#styles-and-tailwind).                                                                                                          |
 
 ## Development
 

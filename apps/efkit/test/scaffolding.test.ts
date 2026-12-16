@@ -167,6 +167,7 @@ describe("scaffolding", () => {
         "src/main.ts",
         "src/assets/styles.css",
         "src/assets/logo.svg",
+        "src/routes.gen.ts",
         "src/shared/components/not-found.tsrx",
         "src/modules/site/components/app-shell.tsrx",
         "src/modules/counter/actions/bump.actions.ts",

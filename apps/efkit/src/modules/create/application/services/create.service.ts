@@ -162,6 +162,7 @@ export class CreateService {
     return this.manifest(input, devDependencies, dependencies, {
       dev: "vite",
       build: "vite build",
+      routes: "efkit-routes",
       // Vite builds and serves in development on Node; the built server runs on the chosen runtime.
       start: `${input.runtime} dist/server/main.js`,
     });

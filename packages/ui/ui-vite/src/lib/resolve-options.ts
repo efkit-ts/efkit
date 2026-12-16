@@ -1,3 +1,4 @@
+import { dirname } from "node:path/posix";
 import type { EfkitOptions, ResolvedEfkitOptions } from "../types/efkit-options.js";
 
 /** A root-relative URL, the form Vite resolves against its root: `./src/a.ts` becomes `/src/a.ts`. */
@@ -21,6 +22,10 @@ export function resolveOptions(options: EfkitOptions): ResolvedEfkitOptions {
         : options.devtools === true
           ? defaultDevtools
           : (options.devtools.url ?? defaultDevtools),
+    routeTypes:
+      options.routeTypes === false
+        ? undefined
+        : rootUrl(options.routeTypes ?? `${dirname(options.app ?? "src/app.ts")}/routes.gen.ts`),
     styles: (options.styles ?? []).map(rootUrl),
   };
 }

@@ -73,6 +73,9 @@ const double = (base: string) =>
       body: "[[],1]",
     },
   );
+const routesCli = join(example, "../../packages/ui/ui-vite/dist/routes-cli.js");
+const routesFile = join(example, "src/routes.gen.ts");
+const routesBefore = readFileSync(routesFile, "utf8");
 const visits = (html: string) => Number(/Visit #(\d+)/.exec(html)?.[1]);
 
 afterAll(async () => {
@@ -82,11 +85,15 @@ afterAll(async () => {
   await new Promise((resolve) => setTimeout(resolve, 1000));
   rmSync(join(example, "src/restart-probe.ts"), { force: true });
   rmSync(join(example, "src/modules/counter/pages/added.pages.ts"), { force: true });
+  // The page this test added is registered in the file `vite` writes: put it back as it was.
+  writeFileSync(routesFile, routesBefore);
 });
 
 describe("@efkit/vite on the UI example", () => {
   it("builds the browser and the server, and the built application serves both", async () => {
     await run(process.execPath, [vite, "build"], { cwd: example });
+    // The file that registers the routes is what the pages declare, as `efkit-routes --check` says.
+    await run(process.execPath, [routesCli, "--check"], { cwd: example });
     const manifest = JSON.parse(
       readFileSync(join(example, "dist/client/.vite/manifest.json"), "utf8"),
     ) as Record<string, { file: string; css?: string[]; isEntry?: boolean }>;

@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Route as EffectRoute } from "effect/ui";
 import { describe, expectTypeOf, it } from "vitest";
-import type { Route } from "../../src/router/index.js";
+import type { Route, RouteOf } from "../../src/router/index.js";
 import { href, useRouter } from "../../src/router/index.js";
 
 const Dashboard = EffectRoute.make("/dashboard/:id", {
@@ -45,5 +45,22 @@ describe("the route the router reports", () => {
       router.isCurrent("/users");
     };
     expectTypeOf(check).toBeFunction();
+  });
+
+  it("is a union of the registered routes that narrows by path", () => {
+    type Registry = { readonly routes: readonly ["/", "/users/:id", typeof Dashboard] };
+    type Current = RouteOf<Registry>;
+    expectTypeOf<Current["path"]>().toEqualTypeOf<"/" | "/users/:id" | "/dashboard/:id">();
+    expectTypeOf<Extract<Current, { path: "/users/:id" }>["params"]>().toEqualTypeOf<{
+      readonly id: string;
+    }>();
+    expectTypeOf<Extract<Current, { path: "/dashboard/:id" }>["params"]>().toEqualTypeOf<{
+      readonly id: number;
+    }>();
+    expectTypeOf<Extract<Current, { path: "/dashboard/:id" }>["search"]>().toEqualTypeOf<{
+      readonly range: "day" | "week";
+    }>();
+    // Nothing registered: any route, loosely.
+    expectTypeOf<RouteOf<{}>>().toEqualTypeOf<Route>();
   });
 });
