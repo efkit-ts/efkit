@@ -144,6 +144,20 @@ constructed component tree. Prefix matching uses path-segment boundaries:
 `/users` wraps `/users/2`, not `/users-old`. Paths for layouts are static;
 they cannot contain route parameters.
 
+## What a layout loads, and when
+
+A layout stays mounted while the pages under it change, with its state. Its
+`load()` runs for each request, so a navigation shows what the server holds now.
+The layout begins again, with everything inside it, when its own data changed; a
+slot whose data changed shows the new data in place, and the layout around it
+stays.
+
+`load()` is what the route needs, delivered in one round trip. Data that is
+costly and rarely changes belongs in the layout's component instead, read with a
+query: a layout that stays mounted keeps its component, so the query runs once,
+when the layout is first rendered, and not for the navigations after it. A layout
+is not a guard: a page checks what it needs itself.
+
 ## Exact layouts
 
 Use `exact: true` when a shell belongs only to a page at that path:

@@ -11,14 +11,14 @@ export function clientView(
 ): UiView {
   const definition = plan.pages.get(match.route.page)!;
   const hosts = [...(plan.chains.get(match.route.page) ?? []), match.route.page];
+  const parents = payload.parents;
   return {
     layouts: hosts.slice(0, -1).map((layout, index) => ({
       component: plan.layouts.get(layout)!.component,
       environment,
       props: {
-        data: payload.parents[index],
-        parents: payload.parents.slice(0, index),
-        params: payload.params,
+        data: parents[index],
+        parents: parents.slice(0, index),
         children: undefined,
         slots: clientSlots(plan, layout, index, payload, environment),
       },
@@ -30,7 +30,7 @@ export function clientView(
         params: payload.params,
         ...(payload.search === undefined ? {} : { search: payload.search }),
         data: payload.data,
-        parents: payload.parents,
+        parents,
         context: payload.context,
         slots: clientSlots(plan, match.route.page, hosts.length - 1, payload, environment),
       },

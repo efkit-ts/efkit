@@ -30,7 +30,6 @@ export function clientErrorView(
         props: {
           data: payload.parents[index],
           parents: payload.parents.slice(0, index),
-          params: payload.params,
           children: undefined,
           slots: clientSlots(plan, layout, index, payload, environment),
         },

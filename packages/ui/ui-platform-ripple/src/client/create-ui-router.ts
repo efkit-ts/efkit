@@ -1,7 +1,7 @@
 import type { Environment, UiPlan } from "@efkit/ui-platform";
 import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
-import { createRoutes, matchRoute } from "@efkit/ui-platform";
+import { createRoutes, matchRoute, navigationHeader, payloadNavigation } from "@efkit/ui-platform";
 import { tracked } from "ripple/internal/client";
 import type { NavigateOptions, Route, Router } from "../services/ui-router.js";
 import type { MountedRoute } from "./ui-route.js";
@@ -47,16 +47,26 @@ export function createUiRouter(
   /** Fetches the page at `target`: the swap to run once the address has moved, or `undefined` when only a full load can show it. */
   async function load(target: URL, signal: AbortSignal): Promise<(() => void) | undefined> {
     const fetcher = options.fetch ?? globalThis.fetch;
+    // The browser renders the page itself, so it asks for the payload alone; a server that answers
+    // with the whole document is read as before.
     const response = await fetcher(target, {
-      headers: { accept: "text/html" },
+      headers: { accept: "text/html", [navigationHeader]: payloadNavigation },
       credentials: "same-origin",
       signal,
     });
-    if (!response.ok || !(response.headers.get("content-type") ?? "").includes("text/html")) {
+    const type = response.headers.get("content-type") ?? "";
+    if (!response.ok || !(type.includes("application/json") || type.includes("text/html"))) {
       return undefined;
     }
-    const page = new win.DOMParser().parseFromString(await response.text(), "text/html");
-    const payload = readUiPayload(page);
+    let payload: Payload;
+    let title: string | undefined;
+    if (type.includes("application/json")) {
+      payload = (await response.json()) as Payload;
+    } else {
+      const page = new win.DOMParser().parseFromString(await response.text(), "text/html");
+      payload = readUiPayload(page);
+      title = page.title;
+    }
     const match = payload.error ? undefined : matchRoute(routes, payload.path);
     if (!match) {
       return undefined;
@@ -64,7 +74,10 @@ export function createUiRouter(
     return () => {
       route.set(clientView(plan, match, payload, environment));
       shown.value = shownOf(payload);
-      win.document.title = page.title;
+      // The page's own `<head>` sets the title when the browser renders it.
+      if (title !== undefined) {
+        win.document.title = title;
+      }
     };
   }
 

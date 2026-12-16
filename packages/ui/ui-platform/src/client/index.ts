@@ -8,6 +8,8 @@ export { Layout } from "../decorators/layout.js";
 export { Slot } from "../decorators/slot.js";
 export { ErrorPage } from "../decorators/error-page.js";
 export { actionsPath } from "../lib/ui-actions-path.js";
+export { navigationHeader } from "../lib/navigation-header.js";
+export { payloadNavigation } from "../lib/payload-navigation.js";
 export { pageHeader } from "../lib/ui-page-header.js";
 export { PageEnvironment } from "../services/page-environment.js";
 export { metadataTokens } from "../services/ui-metadata.js";
@@ -24,6 +26,7 @@ export type {
   ErrorMatch,
   ErrorPageProps,
   Environment,
+  LayoutInput,
   LayoutModule,
   LayoutOptions,
   LayoutProps,

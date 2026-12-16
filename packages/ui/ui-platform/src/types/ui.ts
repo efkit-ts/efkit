@@ -95,8 +95,9 @@ export interface PageProps<
 }
 
 /**
- * A layout's component: its own data, the outer layouts', the route's params, the level inside
- * it, and its slots.
+ * A layout's component: its own data, the outer layouts', the level inside it, and its slots. A
+ * layout is shared by every page under its path, so it is given no page's params: it reads the
+ * page it is on through `useRouter()`.
  */
 export interface LayoutProps<
   Data = unknown,
@@ -107,7 +108,6 @@ export interface LayoutProps<
   readonly data: Data;
   /** What each outer layout's `load()` returned, outermost first. */
   readonly parents: Parents;
-  readonly params: Readonly<Record<string, string>>;
   /** The page, or the layout inside this one; the runtime renders it. */
   readonly children: unknown;
   readonly slots: SlotsOf<Slots>;
@@ -183,7 +183,21 @@ export interface PageInput {
   readonly parents: readonly unknown[];
 }
 
-/** What a slot's `load()` learns: the host's params, the request, and the handler's context. */
+/** What the `load()` of a layout learns: its path, the request, and what the layouts above it loaded. */
+export interface LayoutInput {
+  /** The layout's path, as declared. */
+  readonly path: string;
+  readonly request: Request;
+  /** The handler's context, on the server only: the event, what middleware set, the store. */
+  readonly event: HttpEventContext;
+  /** What each outer layout's `load()` returned, outermost first; undefined for one without. */
+  readonly parents: readonly unknown[];
+}
+
+/**
+ * What a slot's `load()` learns: the params of the page that hosts it (none for a slot of a
+ * layout), the request, and the handler's context.
+ */
 export interface SlotInput {
   readonly params: Readonly<Record<string, string>>;
   readonly request: Request;
@@ -196,7 +210,9 @@ export interface PageModule<Data = unknown> extends ModuleLifecycle {
 }
 
 /** A layout module: a module that pairs one component with a route prefix and an optional `load()`. */
-export type LayoutModule<Data = unknown> = PageModule<Data>;
+export interface LayoutModule<Data = unknown> extends ModuleLifecycle {
+  load?(input: LayoutInput): InvocationResult<Data>;
+}
 
 /** A slot module: a module that pairs one component with an optional `load()`, rendered by its host. */
 export interface SlotModule<Data = unknown> extends ModuleLifecycle {
@@ -256,7 +272,7 @@ export interface LayoutOptions {
 export interface UiLayoutDefinition extends LayoutOptions {
   readonly component: UiComponent;
   /** The layout module's own container view; Efkit binds it when it constructs the layout. */
-  readonly container: (layout: PageModule) => DIContainer;
+  readonly container: (layout: LayoutModule) => DIContainer;
 }
 
 export interface SlotOptions {

@@ -70,6 +70,13 @@ and error branches are Ripple UI, not HTTP error handlers. The
 [example dashboard](https://github.com/efkit-ts/efkit/blob/main/examples/example-ui/src/modules/dashboard/components/dashboard.tsrx)
 uses this pattern with its action.
 
+A query runs again when a tracked value (Ripple's `track`) that it reads changes.
+The tracking covers what the function reads before its first `yield`, because
+Ripple follows the part that runs synchronously; a read after a `yield` is not
+followed. Changes made together rerun it once, with the latest value. A query
+must not write a tracked value that it reads, or it reruns without end. To run
+work only when asked, use `useEffectCallback` from an event handler.
+
 On the server, work runs in the owning module's environment. In the browser,
 it runs in the Layer the browser entry provides, which has none of the
 module's services. Reach a service through a [server action](/ui/server-and-browser/#server-actions),
