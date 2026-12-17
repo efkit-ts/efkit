@@ -141,6 +141,9 @@ Commands and tooling: see [Development](./docs/development.md).
 - Treat a warning from a build, type-check, lint, test or documentation check
   like an error: resolve it, and report it only when it cannot be resolved,
   with the reason. Read the full output, not only the lines that say `error`.
+  An unstable Effect API is accepted: suppress its warning in
+  `allowedUnstableApis`. Fix any other warning, such as a code smell, at its
+  cause; never silence it with a diagnostics directive.
 - Use Conventional Commits. The commit-msg hook validates messages with
   commitlint; the pre-commit hook fixes and formats staged files. Releases
   follow [releasing](./docs/releasing.md).
