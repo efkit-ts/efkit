@@ -13,8 +13,9 @@ shows what `vite` and `vite build` do differently.
 | `handle()` of pages, layouts, slots and actions      |  yes   |   no    |
 | Services a module provides, read by those `handle()` |  yes   |   no    |
 | Components                                           |  yes   |   yes   |
-| The call of `useServerAction`                        |   no   |   yes   |
+| The request `useDispatcher` compiles to              |   no   |   yes   |
 | `src/main.ts`, the HTTP server, the dispatcher       |  yes   |   no    |
+| The server function that dispatches an action        |  yes   |   no    |
 
 The server runs the whole application. The browser runs the components of the
 page it shows, with the [Layer you give the browser host](/ui/server-and-browser/#hydration).
@@ -44,9 +45,13 @@ through a [server action](/ui/server-and-browser/#server-actions).
    page's components for the browser, and hydrates the root element. Event
    handlers work from here on.
 8. A click on a button that calls a [server action](/ui/server-and-browser/#server-actions)
-   posts the input as JSON to `/_$_efkit_ui_$_/call/<name>`. The server validates
-   it with the definition's Schema, runs the handler as an event of the module
-   that lists it, and returns the result.
+   (`useDispatcher`) sends Ripple's server-function request to
+   `/_$_efkit_ui_$_/actions/<hash>`, tagged with the page. The server function,
+   which stayed on the server, manually dispatches the action through the
+   dispatcher (an action is an event; see
+   [manual dispatch](/fundamentals/events/#manual-dispatch)): the action's Schema
+   decodes the input, the handler runs as an event of the module that lists it, and
+   its value is the answer.
 
 ## In development
 
@@ -81,7 +86,8 @@ after its routes. There is no second server and no hot-update code.
 
 The plugin generates these; you import only the first.
 
-| Module                 | Used by                  | Contents                                           |
-| ---------------------- | ------------------------ | -------------------------------------------------- |
-| `virtual:efkit/assets` | your layout and `app.ts` | `head` (asset tags) and `files` (the built folder) |
-| `virtual:efkit/client` | the browser              | The entry that mounts the root module              |
+| Module                  | Used by                  | Contents                                           |
+| ----------------------- | ------------------------ | -------------------------------------------------- |
+| `virtual:efkit/assets`  | your layout and `app.ts` | `head` (asset tags) and `files` (the built folder) |
+| `virtual:efkit/client`  | the browser              | The entry that mounts the root module              |
+| `virtual:efkit/actions` | the server entry         | The server functions the components compiled to    |

@@ -4,7 +4,6 @@ import { UseModule } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { DispatcherLifecycle, EventModule, UseDispatcher } from "@efkit/events";
 import { Get, UseHttp } from "@efkit/http";
-import type { ActionDefinition } from "../services/server-action.js";
 import type { UiClass } from "../types/ui.js";
 import { metadataTokens } from "../services/ui-metadata.js";
 import { UiRouteHandler } from "../services/ui-route-handler.js";
@@ -50,7 +49,7 @@ export const UseUi = makeUseUi({
         UseDispatcher({
           handlers: actions.map((handler) => ({
             handler,
-            schema: (metadata.get(metadataTokens.action, handler) as ActionDefinition).input,
+            schema: metadata.get(metadataTokens.action, handler)!,
           })) as never,
         })(target);
       }

@@ -44,13 +44,21 @@ namespaces of files in `routes`, as a unit test does.
 A page declared with an `effect/ui` `Route` carries the route's own path, so its
 module's prefix is `/`. Mount it from a module with `@UseUi("/", { routes })`.
 
-## `The action "users.find" failed with status 404`
+## `Server function call failed with status 404`
 
-A call of `useServerAction` rejects with the response's status. `404` is an action
-no `@UseUi` lists in `actions`, `403` a request from another origin, and an
-error status is an input the action's Schema did not accept or a handler that
-failed. A handler class needs `@Action(Definition)` and its module needs the class
-in `@UseUi`'s `actions`.
+A call of `useDispatcher` rejects with the server's error or the response's
+status. `404` is a call that names no page, `403` a request from another origin,
+and an error status is an input the action's Schema did not accept, a handler that
+failed, or an action the page's module did not list
+(`No dispatcher handler registered for users.find`). A handler class needs
+`@Action(FindUser)`, where `FindUser` is a class made with `Schema.TaggedClass`,
+and its module needs the class in `@UseUi`'s `actions`.
+
+## `useDispatcher needs the Vite plugin`
+
+`useDispatcher(Action)` only works in a component that the Vite plugin compiled:
+add `efkit({ renderer: ripple() })` to `vite.config.ts` and import `useDispatcher`
+from `@efkit/ui-platform-ripple` (or its `/client` entry).
 
 ## `refresh() is for a server action, called while it runs`
 

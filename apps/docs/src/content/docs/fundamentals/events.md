@@ -8,6 +8,13 @@ Registration is explicit. A route decorator alone does not make an HTTP
 handler available. The [HTTP tutorial](/get-started/first-http/) registers a
 route with `@UseHttp({ handlers: [GreetingHandler] })`.
 
+An event reaches a handler in one of two ways. A transport (HTTP, messaging, the
+CLI) dispatches it: the transport receives something and decides when to run the
+handler that declared it. Your code dispatches it manually: it calls a handler
+through the `Dispatcher` and decides when. Both run the handler in the same event
+lifecycle, with the same middleware, schema validation and error handlers; see
+[Manual dispatch](#manual-dispatch).
+
 ## Handler methods
 
 `handle` can return a plain value, a Promise, an Effect, or a generator.
@@ -90,10 +97,19 @@ class EffectGreet {
 }
 ```
 
-## Typed local dispatch
+## Manual dispatch
 
-`UseDispatcher` registers a handler with an Effect schema. `Dispatcher` selects
-the handler by class and returns its typed result:
+`Dispatcher` is how code dispatches an event manually: it calls a handler
+registered with `UseDispatcher` in the same process, without a transport, and the
+handler still runs through its lifecycle, middleware, schema validation and error
+handlers exactly like a transport-dispatched one. The registration pairs the
+handler with an Effect schema: the `validate` stage decodes the input into
+`context.payload` before `handle()` runs, and a failure reaches the configured
+error handlers.
+
+### By class
+
+`Dispatcher` selects the handler by class and returns its typed result:
 
 ```ts
 import type { ModuleContext } from "@efkit/core";
@@ -121,15 +137,31 @@ class OrdersModule {
 }
 ```
 
-The `validate` stage decodes `context.input` into `context.payload`.
 `dispatchEffect` is lazy and runs in the caller's Effect context. For a Promise,
 use `await dispatcher.dispatch(FindOrder, { id: "42" })`. Handle its rejection
 even when starting work without waiting; configured error handlers also
 receive failures.
 
+### By declared event name
+
+A handler that declares its event with `@On("orders:find")` can also be given by
+that exact name, as in `dispatcher.dispatchEffect("orders:find", { id: "42" })`.
+The name form validates and runs the handler as the class form does and returns
+`unknown`. A name no registered handler declares fails with
+`No dispatcher handler registered for orders:find`, and two registered handlers
+that declare one name fail at startup.
+
+### Lifecycle
+
 The default `DispatcherLifecycle` has a `validate` before stage. Supply
 `lifecycle` to `UseDispatcher` to choose another lifecycle with a `validate`
 before stage. Use `middleware` for its stage hooks.
+
+### Where it is used
+
+- `@UseUi`'s `actions` register `@Action` handlers with `UseDispatcher`, and a
+  component's `useDispatcher` dispatches them manually on the server: an action
+  is an event named by its class's tag. See [server actions](/ui/server-and-browser/#server-actions).
 
 ## Lifecycle and middleware
 

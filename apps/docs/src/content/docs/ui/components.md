@@ -59,25 +59,25 @@ runs on the server, so a component reads no service itself.
 
 ## Call the server from a component
 
-`useServerAction(Definition)` turns a [server action](/ui/server-and-browser/#server-actions)
-into a plain function, `(input) => Promise<output>`, that a component uses as
+`useDispatcher(Action)` turns a [server action](/ui/server-and-browser/#server-actions)
+into a plain function, `(action) => Promise<result>`, that a component uses as
 it wants: in an event handler, an effect, or both. It is the only way a
 component reaches the server:
 
 ```ts
-import { useServerAction } from "@efkit/ui-platform-ripple";
+import { useDispatcher } from "@efkit/ui-platform-ripple";
 import { track } from "ripple";
 import { Bump } from "../actions/bump.actions";
 
 export function Counter({ data }) @{
   const count = track(data);
-  const bump = useServerAction(Bump);
-  <button onClick={async () => { count.value = await bump({ delta: 1 }); }}>{count.value}</button>
+  const bump = useDispatcher(Bump);
+  <button onClick={async () => { count.value = await bump(new Bump({ delta: 1 })); }}>{count.value}</button>
 }
 ```
 
-Handle a failed call in the handler that awaits it: the Promise rejects with the
-response's status. To show what the action changed in the page itself, the
+Handle a failed call in the handler that awaits it: the Promise rejects with an
+`Error`. To show what the action changed in the page itself, the
 action calls `refresh()`; see
 [showing the page again](/ui/server-and-browser/#showing-the-page-again-with-the-answer).
 For hydration and the current limits of navigation, continue to

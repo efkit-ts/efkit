@@ -29,7 +29,7 @@ export const RippleBrowser = {
       return { target, layer: options.services ?? Layer.empty };
     });
   },
-  /** Hydrates the root module's page, tags server-action calls with the page, and unmounts on interrupt. */
+  /** Hydrates the root module's page, routes server-action calls to the platform, and unmounts on interrupt. */
   mount(root: ModuleClass) {
     return Effect.scoped(
       Effect.gen(function* () {

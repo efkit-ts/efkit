@@ -2,6 +2,7 @@ import type { PluginOption } from "vite";
 import { efkitCompiler } from "@efkit/compiler";
 import type { EfkitOptions } from "../types/efkit-options.js";
 import { resolveOptions } from "../lib/resolve-options.js";
+import { efkitActions } from "./efkit-actions.js";
 import { efkitBrowser } from "./efkit-browser.js";
 import { efkitBuild } from "./efkit-build.js";
 import { efkitDev } from "./efkit-dev.js";
@@ -34,6 +35,7 @@ export function efkit(options: EfkitOptions): PluginOption[] {
     efkitRouteTypes(resolved),
     efkitBrowser(resolved),
     efkitModules(resolved),
+    efkitActions(resolved),
     efkitDev(resolved),
     ...options.renderer.plugins,
     ...efkitCompiler().map(serverOnlyInjection),

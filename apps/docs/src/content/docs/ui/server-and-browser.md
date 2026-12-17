@@ -24,7 +24,27 @@ By default the document is sent once the render has finished. Pass
 RippleUiPlatform.layer({ streaming: true });
 ```
 
-The shell is sent as soon as it is built. A component that throws while the
+The shell is sent as soon as it is built. A component can wait for a
+[server action](#server-actions) inside a `@try` block: the shell carries its
+`@pending` branch, and the settled block follows in a later chunk.
+
+```ts
+function Owner() @{
+  const whoAmI = useDispatcher(WhoAmI);
+  @try {
+    const user = trackAsync(() => {
+      const abortController = new AbortController();
+      return { promise: whoAmI(new WhoAmI({}), { signal: abortController.signal }), abortController };
+    });
+    <p>{user.value}</p>
+  } @pending {
+    <p>waiting</p>
+  }
+}
+```
+
+While the server renders, the call runs in process; in the browser it is a
+request. A component that throws while the
 shell is built still gets the error page and its status, because nothing has
 been sent yet. A request the client abandons stops the render and releases the
 request's values.
@@ -54,53 +74,47 @@ the program and interrupts it when the document is discarded, as
 `NodeRuntime.runMain` does for the server; a page restored from the browser's
 back-forward cache is not interrupted.
 
-Services of the browser are separate from the server's. A component's
-`RippleUiEnvironment` context holds the environment it runs Effects in, with
-`run(work)`; in the browser that environment is built once per page from the Layer
-`RippleBrowser.layer({ services })` takes. `@efkit/vite` passes it the devtools'
-tracer in development. To give it more, write the entry yourself, name it in the plugin's
-`client` option and import your stylesheets there:
-
-```ts
-import { RippleBrowser } from "@efkit/ui-platform-ripple/client";
-import { Effect, Layer } from "effect";
-import { Analytics } from "./analytics.js";
-import { AppModule } from "./app.js";
-
-const host = RippleBrowser.layer({ services: Layer.succeed(Analytics, new Analytics()) });
-
-Effect.runFork(RippleBrowser.mount(AppModule).pipe(Effect.provide(host)));
-```
+Code that only the browser runs, such as an analytics client or a formatter, is
+plain JavaScript: a component imports it like any module. The browser build
+leaves out what only the server uses: the `handle()` of pages, layouts, slots and
+actions, the providers a module lists with `@UseLayer`, and the imports only they
+used.
 
 `RippleBrowser.layer({ target })` hydrates another element than the UI's root.
 
 ## Server actions
 
-A **server action** is how a component changes something on the server. It is
-the only way a component reaches the server: what a component shows comes
-from its handler's `handle()`, as `data`, and a service a handler reads never
-reaches the browser (see [data and services](/ui/data-and-services/#services-stay-on-the-server)).
+A **server action** is how a component changes something on the server. A
+component manually dispatches an action on the server with `useDispatcher`: what
+a component shows comes from its handler's `handle()`, as `data`, and a service a
+handler reads never reaches the browser (see
+[data and services](/ui/data-and-services/#services-stay-on-the-server)).
+
+An action is an event, and the dispatcher is the events mechanism's [manual
+dispatch](/fundamentals/events/#manual-dispatch): `@Action(Class)` is `@On(<tag>)`
+plus the class's schema, `@UseUi`'s `actions` register the handlers with
+`UseDispatcher`, and the server function the Vite plugin compiles yields the
+`Dispatcher` and dispatches the action.
 
 Define the action once, in a file that both the browser and the server import,
-with `ServerAction.make`. Its `input` Schema, and its `output` Schema when it
-answers with a value, give the call its types:
+as a message class made with `Schema.TaggedClass`. Its tag is the action's name
+and is unique in the application; its fields are the input. The `"~result"`
+declaration types the answer, so the browser needs nothing of the handler:
 
 ```ts
-import { ServerAction } from "@efkit/ui-platform";
 import { Schema } from "effect";
 
-export const FindUser = ServerAction.make("users.find", {
-  input: Schema.Struct({ id: Schema.String }),
-  output: Schema.Struct({ name: Schema.String, city: Schema.String }),
-});
+export class FindUser extends Schema.TaggedClass<FindUser>()("users.find", {
+  id: Schema.String,
+}) {
+  declare readonly "~result": { readonly name: string; readonly city: string };
+}
 ```
 
-The name is letters, digits, `_`, `.` and `-`, and unique in the application.
-
-The server side is a handler class marked `@Action(Definition)`. Its `handle()`
-receives an `ActionContext`, with the input the Schema decoded as `payload`. List
-the handler in the `actions` of the `@UseUi` of the module it belongs to; the
-module provides the services the handler reads:
+The server side is a handler class marked `@Action(FindUser)`. Its `handle()`
+receives an `ActionContext`, with the action, an instance of `FindUser` decoded
+from the input, as `payload`. List the handler in the `actions` of the `@UseUi`
+of the module it belongs to; the module provides the services the handler reads:
 
 ```ts
 import type { ActionContext } from "@efkit/ui-platform";
@@ -127,35 +141,76 @@ export class FindUserAction {
 export class UsersModule {}
 ```
 
-A component calls it with `useServerAction` from `@efkit/ui-platform-ripple`:
+A component calls it with `useDispatcher` from `@efkit/ui-platform-ripple`:
 
 ```ts
-import { useServerAction } from "@efkit/ui-platform-ripple";
+import { useDispatcher } from "@efkit/ui-platform-ripple";
 import { FindUser } from "../actions/find-user.actions";
 
 export function UserDetail({ data }) @{
-  const findUser = useServerAction(FindUser);
-  <button onClick={async () => { const found = await findUser({ id: data.id }); }}>Ask</button>
+  const findUser = useDispatcher(FindUser);
+  <button onClick={async () => { const found = await findUser(new FindUser({ id: data.id })); }}>Ask</button>
 }
 ```
 
-`useServerAction(Definition)` returns a plain function, `(input) => Promise<output>`.
-Use it as you want: in an event handler, as above, or in an effect. How it works:
+`useDispatcher(FindUser)` returns a plain function,
+`(action, { signal }?) => Promise<result>`, where the result is the type the class
+declares as `"~result"`. Use it as you want: in an event handler, as above, in an
+effect, or inside `trackAsync` while the server renders. How it works:
 
-- The call is a same-origin JSON `POST` to `/_$_efkit_ui_$_/call/<name>`; it is
-  the only route by which the browser reaches an action.
-- The server validates the input with the definition's Schema, then runs the
-  handler as an event of the module that lists it, so that module's providers
-  and the handler's own middleware apply.
-- The answer is JSON, decoded by the definition's output Schema when it has one.
-- A failed call rejects with the response's status.
+- The Vite plugin compiles the call into a server function. Its body yields the
+  dispatcher and dispatches the action by its tag, and it stays on the server;
+  the browser gets a request in its place, so the dispatcher never reaches the
+  browser.
+- In the browser the call is Ripple's server-function request: a same-origin
+  `POST` to `/_$_efkit_ui_$_/actions/<hash>`, tagged with the page the browser is
+  on. It sends the action in its encoded form, a plain object, and the server
+  function dispatches it in the environment of that page.
+- The dispatcher of the module that lists the action runs the handler as an
+  event of that module, so that module's providers and the handler's own
+  middleware apply. A page calls the actions of its own module; an action its
+  module did not list fails. The action's Schema decodes the input before the
+  handler runs, and an input it cannot decode fails.
+- The answer is the value the handler returned. Ripple's transport carries
+  values such as `Date` and `Map`, so the caller receives them as they are.
+- A failed call rejects with the response's message. A `signal` aborts the request.
+- While the server renders, the same function runs in process, in the page's
+  environment, and no request is made.
 - The route accepts same-origin requests only. This is not authentication or
   authorization: enforce your application's access policy before performing a
   mutation.
 
-The example's counter shows the whole path: `Bump` takes `{ delta }` and answers
-the new count, its handler changes a service of the counter module, and the
-component keeps the answer in a tracked value.
+The example's counter shows the whole path: `Bump` takes `{ delta }` and declares
+a number as its result, its handler changes a service of the counter module, and
+the component keeps the answer in a tracked value.
+
+<details>
+<summary>Writing your own server function</summary>
+
+A component may also keep a function of its own on the server:
+`useServerAction(function* (…) { "use server"; … })` takes one function
+expression, a generator or an async function, whose body starts with the
+`"use server"` directive. It returns `(...args) => Promise<result>`; the Vite
+plugin keeps the body on the server and gives the browser a request, and the body
+cannot read the component's variables, so it takes them as arguments. A
+generator reads the page's module services with `yield*`:
+
+```ts
+import { serviceKey } from "@efkit/core";
+import { useServerAction } from "@efkit/ui-platform-ripple";
+import { CounterService } from "../services/counter.service";
+
+export function BumpTwice() @{
+  const bump = useServerAction(function* (step) {
+    "use server";
+    const counter = yield* serviceKey(CounterService);
+    return counter.bump(step);
+  });
+  <button onClick={async () => { await bump(2); }}>Bump</button>
+}
+```
+
+</details>
 
 ### Showing the page again with the answer
 

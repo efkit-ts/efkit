@@ -62,6 +62,64 @@ describe("Dispatcher", () => {
     await Effect.runPromise(createApplication(Root));
   });
 
+  it("runs a handler by the event name its @On declares, validating as the class form does", async () => {
+    const calls: number[] = [];
+
+    @On("orders:find")
+    class FindOrder {
+      handle(context: DispatcherContext<typeof Input>) {
+        calls.push(context.payload.id);
+        return { id: context.payload.id };
+      }
+    }
+
+    @Module()
+    @UseDispatcher({ handlers: [{ handler: FindOrder, schema: Input }] })
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const dispatcher = module.get(Dispatcher);
+        expect(await dispatcher.dispatch("orders:find", { id: "42" })).toEqual({ id: 42 });
+        const invalid = await Effect.runPromiseExit(
+          dispatcher.dispatchEffect("orders:find", { id: "invalid" }),
+        );
+        expect(Exit.isFailure(invalid)).toBe(true);
+        if (Exit.isFailure(invalid)) {
+          expect(Schema.isSchemaError(Cause.squash(invalid.cause))).toBe(true);
+        }
+        const unknown = await Effect.runPromiseExit(dispatcher.dispatchEffect("orders:none", {}));
+        expect(Exit.isFailure(unknown) && String(Cause.squash(unknown.cause))).toContain(
+          "No dispatcher handler registered for orders:none",
+        );
+        expect(calls).toEqual([42]);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+  });
+
+  it("rejects one event name declared by two registered handlers at startup", async () => {
+    @On("orders:find")
+    class First {
+      handle(_context: DispatcherContext<typeof Input>) {}
+    }
+
+    @On("orders:find")
+    class Second {
+      handle(_context: DispatcherContext<typeof Input>) {}
+    }
+
+    @Module()
+    @UseDispatcher({
+      handlers: [
+        { handler: First, schema: Input },
+        { handler: Second, schema: Input },
+      ],
+    })
+    class Root {}
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      'Dispatcher event "orders:find" is registered more than once',
+    );
+  });
+
   it("runs a registration's custom lifecycle and middleware around validation", async () => {
     const lifecycle = {
       before: ["guard", "validate"],

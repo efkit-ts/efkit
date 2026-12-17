@@ -13,14 +13,14 @@ pnpm example:ui
 
 Then open <http://localhost:5173/>. For the production build, run `pnpm --filter @efkit/example-ui build` and `PORT=3000 pnpm --filter @efkit/example-ui start`.
 
-| URL                     | What it shows                                                                                                                                                                 |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                     | The home page, inside the app shell and the `exact` hero layout that wraps this page alone, with a client-side button.                                                        |
-| `/users`                | A section: a layout over `/users` with its own `handle()`, and a list page.                                                                                                   |
-| `/users/2`              | The same page with an id: the list stays and a slot shows the detail over it, with the slot's own load and data. A button calls the `FindUser` action with `useServerAction`. |
-| `/users/99`             | An id nobody has: the slot's own load says so.                                                                                                                                |
-| `/dashboard?range=week` | Stats loaded by the page's `handle()` in its module scope, and the request's query read as the Route's `search`.                                                              |
-| `/counter`              | Buttons whose clicks call the `Bump` action, which changes a service on the server and answers the new count.                                                                 |
+| URL                     | What it shows                                                                                                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                     | The home page, inside the app shell and the `exact` hero layout that wraps this page alone, with a client-side button.                                                      |
+| `/users`                | A section: a layout over `/users` with its own `handle()`, and a list page.                                                                                                 |
+| `/users/2`              | The same page with an id: the list stays and a slot shows the detail over it, with the slot's own load and data. A button calls the `FindUser` action with `useDispatcher`. |
+| `/users/99`             | An id nobody has: the slot's own load says so.                                                                                                                              |
+| `/dashboard?range=week` | Stats loaded by the page's `handle()` in its module scope, and the request's query read as the Route's `search`.                                                            |
+| `/counter`              | Buttons whose clicks call the `Bump` action, which changes a service on the server and answers the new count.                                                               |
 
 The footer on every page is a slot of the app layout: a visit count returned by the slot's `handle()` from a service shared by every request.
 

@@ -48,20 +48,20 @@ under it needs it; a page receives the layouts' results as `parents`.
 ## Handle a failing server action
 
 When a server action throws, fails its Schema or answers an error status, the
-Promise `useServerAction` returns rejects with an `Error` that names the
-response's status. Catch it where the call is awaited:
+Promise `useDispatcher` returns rejects with an `Error`, whose message is the
+server's error or the response's status. Catch it where the call is awaited:
 
 ```ts
 import { track } from "ripple";
-import { useServerAction } from "@efkit/ui-platform-ripple";
+import { useDispatcher } from "@efkit/ui-platform-ripple";
 import { Save } from "../actions/save.actions";
 
 export function SaveButton() @{
   const message = track("");
-  const save = useServerAction(Save);
+  const save = useDispatcher(Save);
   const run = async () => {
     try {
-      await save({ draft: true });
+      await save(new Save({ draft: true }));
       message.value = "Saved";
     } catch (error) {
       message.value = String(error.message);

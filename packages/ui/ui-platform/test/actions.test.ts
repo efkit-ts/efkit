@@ -1,30 +1,31 @@
-import type { ModuleClass } from "@efkit/core/contracts";
-import type { Scope } from "effect";
+import type { ModuleClass, ModuleContext } from "@efkit/core/contracts";
 import { createApplication } from "@efkit/app";
 import { Module, UseLayer, UseModule } from "@efkit/core";
-import { Cause, Context, Deferred, Effect, Exit, Fiber, Schema } from "effect";
-import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { Dispatcher } from "@efkit/events";
+import { Cause, Context, Effect, Exit, Fiber, Schema } from "effect";
+import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 import { describe, expect, it } from "vitest";
 import type { ActionContext } from "../src/index.js";
-import { Action, refreshHeader, refresh, ServerAction, UiPlatform, UseUi } from "../src/index.js";
+import { Action, refresh, UiPlatform, UseUi } from "../src/index.js";
 
 class Directory extends Context.Service<Directory, { readonly find: (id: string) => string }>()(
   "test/Directory",
 ) {}
 
-const FindUser = ServerAction.make("users.find", {
-  input: Schema.Struct({ id: Schema.String }),
-  output: Schema.Struct({ name: Schema.String }),
-});
+class FindUser extends Schema.TaggedClass<FindUser>()("users.find", { id: Schema.String }) {}
 
-const Rename = ServerAction.make("users.rename", {
-  input: Schema.Struct({ id: Schema.String, name: Schema.String }),
-});
+class Rename extends Schema.TaggedClass<Rename>()("users.rename", {
+  id: Schema.String,
+  name: Schema.String,
+}) {}
+
+const found: unknown[] = [];
 
 @Action(FindUser)
 class FindUserAction {
   *handle({ payload }: ActionContext<typeof FindUser>) {
+    found.push(payload);
     return { name: (yield* Directory).find(payload.id) };
   }
 }
@@ -37,10 +38,16 @@ class RenameAction {
   }
 }
 
+let announce: (dispatcher: Dispatcher) => void = () => {};
+
 @Module()
 @UseLayer({ token: Directory, use: { find: (id: string) => `user-${id}` } })
 @UseUi("/users", { routes: [], actions: [FindUserAction, RenameAction] })
-class UsersModule {}
+class UsersModule {
+  onApplicationExecute(module: ModuleContext) {
+    announce(module.get(Dispatcher));
+  }
+}
 
 @Module({ visibility: "global" })
 @UseLayer(UiPlatform, { render: async () => ({ head: "", body: "" }) })
@@ -52,100 +59,89 @@ class RendererModule {}
 @UseUi("/", { routes: [] })
 class AppModule {}
 
-type HttpApp = Effect.Effect<
-  HttpServerResponse.HttpServerResponse,
-  unknown,
-  HttpServerRequest.HttpServerRequest | Scope.Scope
->;
+const server = HttpServer.make({
+  address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
+  serve: () => Effect.void,
+});
 
-/** Serves the application in process, posts once, and returns the status, headers and body. */
-function post(
-  root: ModuleClass,
-  path: string,
-  body: unknown,
-  headers: Record<string, string> = {},
-) {
-  const served = Deferred.makeUnsafe<HttpApp, unknown>();
-  const server = HttpServer.make({
-    address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
-    serve: (app) => Deferred.succeed(served, app),
+/** Starts the application and hands the dispatcher of the module that lists the actions to `run`. */
+function withDispatcher<A>(run: (dispatcher: Dispatcher) => Promise<A>): Promise<A> {
+  const ready = new Promise<Dispatcher>((resolve) => {
+    announce = resolve;
   });
-  const request = HttpServerRequest.fromWeb(
-    new Request(`http://localhost${path}`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...headers },
-      body: JSON.stringify(body),
-    }),
-  );
-  const send = Effect.flatMap(Deferred.await(served), (app) =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const response = yield* Deferred.make<HttpServerResponse.HttpServerResponse>();
-        yield* Effect.exit(
-          HttpEffect.toHandled(app, (_, result) => Deferred.succeed(response, result)).pipe(
-            Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-          ),
-        );
-        const web = HttpServerResponse.toWeb(yield* Deferred.await(response));
-        return {
-          status: web.status,
-          headers: web.headers,
-          body: yield* Effect.promise(() => web.text()),
-        };
-      }),
-    ),
-  );
   return Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         const fiber = yield* Effect.forkScoped(
-          createApplication(root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
+          createApplication(AppModule).pipe(Effect.provideService(HttpServer.HttpServer, server)),
         );
-        const result = yield* send;
+        const result = yield* Effect.promise(async () => run(await ready));
         yield* Fiber.interrupt(fiber);
-        const exit = yield* Fiber.await(fiber);
-        if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
-          return yield* Effect.failCause(exit.cause);
-        }
         return result;
       }),
     ),
   );
 }
 
-const call = "/_$_efkit_ui_$_/call/";
+const dispatch = (name: string, input: unknown) =>
+  withDispatcher((dispatcher) => Effect.runPromiseExit(dispatcher.dispatchEffect(name, input)));
 
 describe("@UseUi actions", () => {
-  it("runs the handler in its module with the input its Schema decoded, and answers its value", async () => {
-    const response = await post(AppModule, `${call}users.find`, { id: "7" });
-    expect(response.status).toBe(200);
-    expect(JSON.parse(response.body)).toEqual({ name: "user-7" });
+  it("runs the handler in its module with the plain input decoded into the action's class, and answers its value", async () => {
+    found.length = 0;
+    const exit = await dispatch("users.find", { _tag: "users.find", id: "7" });
+    expect(exit).toEqual(Exit.succeed({ name: "user-7" }));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toBeInstanceOf(FindUser);
   });
 
   it("refuses an input its Schema cannot decode before the handler runs", async () => {
-    const response = await post(AppModule, `${call}users.find`, { id: 7 });
-    expect(response.status).not.toBe(200);
+    found.length = 0;
+    const exit = await dispatch("users.find", { _tag: "users.find", id: 7 });
+    expect(Exit.isFailure(exit) && Schema.isSchemaError(Cause.squash(exit.cause))).toBe(true);
+    expect(found).toEqual([]);
   });
 
-  it("answers 404 for an action nobody declared, and 403 to a cross-site call", async () => {
-    expect((await post(AppModule, `${call}users.none`, {})).status).toBe(404);
-    const cross = await post(
-      AppModule,
-      `${call}users.find`,
-      { id: "7" },
-      { origin: "http://evil.test" },
+  it("fails an action nobody declared", async () => {
+    const exit = await dispatch("users.none", {});
+    expect(Exit.isFailure(exit) && String(Cause.squash(exit.cause))).toContain(
+      "No dispatcher handler registered for users.none",
     );
-    expect(cross.status).toBe(403);
   });
 
-  it("says in its answer that the action asked for the page to refresh", async () => {
-    const response = await post(AppModule, `${call}users.rename`, { id: "7", name: "Ada" });
-    expect(response.status).toBe(200);
-    expect(response.headers.get(refreshHeader)).toBe("1");
+  it("asks for a refresh only while the actions route runs it", async () => {
+    const exit = await dispatch("users.rename", { _tag: "users.rename", id: "7", name: "Ada" });
+    expect(Exit.isFailure(exit)).toBe(true);
   });
 
-  it("rejects an action that is not defined with ServerAction.make, and a name that is not a name", () => {
-    expect(() => Action(undefined as never)).toThrow("ServerAction.make");
-    expect(() => ServerAction.make("bad name", { input: Schema.String })).toThrow("letters");
+  it("rejects a handler that is not an action class made with Schema.TaggedClass", () => {
+    expect(() => Action(undefined as never)).toThrow("Schema.TaggedClass");
+    expect(() => Action(Schema.Struct({ id: Schema.String }))).toThrow("Schema.TaggedClass");
+  });
+
+  it("fails at startup when two actions share one tag", async () => {
+    @Action(FindUser)
+    class Again {
+      handle(_context: ActionContext<typeof FindUser>) {}
+    }
+
+    @Module()
+    @UseUi("/other", { routes: [], actions: [Again] })
+    class OtherModule {}
+
+    @Module()
+    @UseModule(RendererModule)
+    @UseModule(UsersModule)
+    @UseModule(OtherModule)
+    @UseUi("/", { routes: [] })
+    class Clash {}
+
+    await expect(
+      Effect.runPromise(
+        createApplication(Clash as ModuleClass).pipe(
+          Effect.provideService(HttpServer.HttpServer, server),
+        ),
+      ),
+    ).rejects.toThrow(/declared twice|registered more than once/);
   });
 });

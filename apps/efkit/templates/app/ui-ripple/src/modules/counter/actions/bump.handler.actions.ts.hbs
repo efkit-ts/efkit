@@ -4,7 +4,7 @@ import { Action } from "@efkit/ui-platform";
 import { CounterService } from "../services/counter.service.js";
 import { Bump } from "./bump.actions.js";
 
-/** Runs in the counter module, with the input already decoded by the action's Schema. */
+/** Runs in the counter module, with the action decoded from the plain input the browser sent. */
 @Action(Bump)
 export class BumpAction {
   *handle({ payload }: ActionContext<typeof Bump>) {

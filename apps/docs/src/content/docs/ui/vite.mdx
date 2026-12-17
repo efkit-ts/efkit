@@ -245,7 +245,7 @@ global stylesheet for Tailwind rules needed before that entry runs.
 
 The browser entry mounts the pages of the root module, so the browser bundle
 contains the modules the root module imports: pages, layouts, slots, their
-components and the providers those modules declare.
+components and the imports they use.
 
 The browser build removes the server's wiring from them:
 
@@ -258,7 +258,11 @@ The browser build removes the server's wiring from them:
 - the `handle()` of a class marked `@Page`, `@Layout`, `@Slot` or `@Action` is
   removed, with the imports only it used, so the services a handler reads stay
   out of the bundle too. The browser reaches the server only through
-  `useServerAction`, and the dispatcher and event machinery are not in the bundle.
+  `useDispatcher`, which the Vite plugin compiles into a request, and the
+  dispatcher and event machinery are not in the bundle;
+- a decorator a package lists in `server`, such as `@UseLayer(...)` from
+  `@efkit/core`, is removed from your files with the imports only it used, so the
+  providers a module lists stay out of the bundle.
 
 Packages say how they behave in the browser in the `efkit` field of their
 `package.json`, which the plugin reads; no list of packages lives in the plugin:
@@ -266,7 +270,7 @@ Packages say how they behave in the browser in the `efkit` field of their
 ```json
 {
   "name": "@acme/ui-widgets",
-  "efkit": { "browser": true, "pure": ["left-pad"] }
+  "efkit": { "browser": true, "pure": ["left-pad"], "server": ["Provide"] }
 }
 ```
 
@@ -276,6 +280,7 @@ Packages say how they behave in the browser in the `efkit` field of their
 - An `@efkit/*` package that does not say `browser` is a server package, so its
   decorators are removed from your files. `serverOnly` and `browserSafe` in the
   plugin's options decide the same for packages that are not Efkit's.
+- `"server"` names the package's decorators that only the server needs.
 - `"pure"` names dependencies with no effect when nothing uses them, which the
   browser build then drops.
 

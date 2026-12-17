@@ -221,8 +221,12 @@ The rule for module authors is in [AGENTS.md](../AGENTS.md#architecture-and-owne
 
 `UseDispatcher` registers local handlers and schema validation with `EventModule`.
 `DispatcherModule` collects those handler identities and the application metadata
-snapshot; `Dispatcher` uses the resulting plan to dispatch through `EventBus`.
-Validation runs in the selected lifecycle's `validate` stage.
+snapshot, and indexes the handlers by the exact name their `@On` declares;
+`Dispatcher` uses the resulting plan to dispatch manually through `EventBus`, given
+a handler class or a declared event name. Validation runs in the selected
+lifecycle's `validate` stage. UI actions are handlers registered this way: `@Action`
+is `@On(<tag>)` plus the class's schema, and a compiled server function dispatches
+them manually (see [Manual dispatch](../apps/docs/src/content/docs/fundamentals/events.md#manual-dispatch)).
 
 **Selection.** `@On(name)` records one declaration: a unique symbol key, a matcher and an order. A handler without a declaration is keyed by its class. Group selection checks priority tiers from highest to lowest. Within a tier, symbol identity and exact names are indexed lookups, and patterns use a compiled trie per namespace. [Event routing](./lifecycles.md#event) describes precedence and ambiguous matches.
 

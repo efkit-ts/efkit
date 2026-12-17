@@ -34,7 +34,7 @@ import { readHave } from "../lib/read-have.js";
 import { reuseHeader } from "../lib/reuse-header.js";
 import { streamPage } from "../lib/stream-page.js";
 import { trackReads } from "../lib/track-reads.js";
-import { callsPath } from "../lib/ui-calls-path.js";
+import { actionsPath } from "../lib/ui-actions-path.js";
 import { layoutChains } from "../lib/ui-chains.js";
 import { uiDocument } from "../lib/ui-document.js";
 import { compileUi } from "./compile-ui.js";
@@ -86,7 +86,7 @@ const pageLevel = (
 
 /**
  * The serving side, over the plan compiled at startup: a request reads its page's entry, runs
- * each `load()` through its module's view, renders, and writes the document.
+ * each `handle()` as an event of its module, renders, and writes the document.
  */
 export function createUiServer(
   plan: UiPlan,
@@ -116,7 +116,7 @@ export function createUiServer(
     }));
   /**
    * Renders one compiled page, with the layouts above it and the page behind it when it is a slot page: each
-   * `load()`, the slots, the view, the document. `status` is the response's.
+   * `handle()`, the slots, the view, the document. `status` is the response's.
    */
   const renderUncancelled = (
     context: HttpEventContext,
@@ -290,7 +290,7 @@ export function createUiServer(
             }),
       };
       const [behind] = compiled.background ? levels : [];
-      // Data the browser holds under the same validator is not sent again, even when its `load()`
+      // Data the browser holds under the same validator is not sent again, even when its `handle()`
       // had to run because it reads the request.
       const sent = [...data];
       const sentParents = [...parents];
@@ -454,7 +454,7 @@ export function createUiServer(
         return undefined;
       }
       const { pathname } = new URL(request.url);
-      if (pathname.startsWith(callsPath)) {
+      if (pathname.startsWith(actionsPath)) {
         return undefined;
       }
       const status =
@@ -490,8 +490,19 @@ export function createUiServer(
         Effect.catch(() => Effect.succeed(undefined)),
       );
     });
-  const hasAction = (name: string) => plan.actions.has(name);
-  const act = (name: string, input: unknown) =>
-    Effect.suspend(() => loadOf(plan.actions.get(name)!.handler, input));
-  return UiServer.of({ page, serve, error, hasAction, act });
+  const scope = (pathname: string) =>
+    Effect.gen(function* () {
+      const match = matchRoute(routes, pathname);
+      const compiled = match && compiledUi.pages.get(match.route.page);
+      if (!match || !compiled) {
+        return undefined;
+      }
+      const projected = yield* Effect.context<never>();
+      return PageEnvironment.server(
+        { context: projected, container: compiled.view },
+        operations,
+        compiled.module.name,
+      );
+    });
+  return UiServer.of({ page, serve, scope, error });
 }

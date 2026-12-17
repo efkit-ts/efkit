@@ -50,12 +50,18 @@ the module, and `handle()` reads them. A service never reaches the browser:
 - the browser build removes the `handle()` of every class marked `@Page`,
   `@Layout`, `@Slot` or `@Action`, and the imports only those bodies used, so a
   service a handler reads leaves the bundle with it;
+- the browser build removes the `@UseLayer` of every module, with the imports only
+  it used, so the providers a module lists are not in the bundle either;
 - the dispatcher and event machinery are not in the browser bundle;
-- the browser reaches the server only through `useServerAction`, a JSON `POST`
-  to one action, which the server validates and runs as an event of its module.
+- the browser reaches the server only through `useDispatcher`, which the Vite plugin
+  compiles into a request to a server function that manually dispatches one action
+  (an action is an event; see
+  [manual dispatch](/fundamentals/events/#manual-dispatch)), which the server
+  validates and runs as an event of its module.
 
 A component therefore shows what `handle()` returned and calls an action for
-anything else. See [server and browser](/ui/server-and-browser/) for the call
+anything else. Code that only the browser runs is plain JavaScript that the
+component imports. See [server and browser](/ui/server-and-browser/) for the call
 and [what the browser receives](/ui/vite/#what-the-browser-receives) for the
 build.
 

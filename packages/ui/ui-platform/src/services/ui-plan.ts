@@ -7,8 +7,8 @@ import type {
   UiPageDefinition,
   UiSlotDefinition,
 } from "../types/ui.js";
-import type { ActionDefinition } from "./server-action.js";
 import type { UiPlan } from "./ui-server.js";
+import { actionTag } from "../lib/action-tag.js";
 import { checkSlots } from "../lib/check-slots.js";
 import { joinPath } from "../lib/join-path.js";
 import { slotHosts } from "../lib/slot-hosts.js";
@@ -39,14 +39,15 @@ export function readPlan(
       throw new TypeError("UiModule prefix must start with /");
     }
     for (const handler of declared) {
-      const definition: ActionDefinition | undefined = metadata.get(metadataTokens.action, handler);
-      if (!definition) {
+      const message = metadata.get(metadataTokens.action, handler);
+      if (!message) {
         throw new TypeError(`${handler.name} must be marked with @Action()`);
       }
-      if (actions.has(definition.name)) {
-        throw new Error(`The action "${definition.name}" is declared twice`);
+      const tag = actionTag(message);
+      if (actions.has(tag)) {
+        throw new Error(`The action "${tag}" is declared twice`);
       }
-      actions.set(definition.name, { handler, definition, owner });
+      actions.set(tag, { handler, owner });
     }
     for (const handler of mounted) {
       const page = metadata.get(metadataTokens.page, handler);

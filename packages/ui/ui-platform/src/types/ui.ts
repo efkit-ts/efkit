@@ -3,7 +3,6 @@ import type { DispatcherContext, EventContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import type { Effect, Schema } from "effect";
 import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route";
-import type { ActionDefinition } from "../services/server-action.js";
 
 /**
  * What runs as one operation: an Effect, a generator that yields what it reads, or a promise
@@ -51,7 +50,7 @@ export type SlotsOf<Names extends string> = { readonly [K in Names]: unknown };
  */
 /**
  * What a page's component learns about the request beyond its params, the same on the server
- * and in the browser: the request's URL and its query. Anything else a `load()` needs from the
+ * and in the browser: the request's URL and its query. Anything else a `handle()` needs from the
  * handler's context stays on the server, through `event`.
  */
 export interface PageContext {
@@ -63,7 +62,7 @@ export interface PageContext {
 
 /**
  * A page's props when its route is an `effect/ui` `Route`: `params` and `search` are what the
- * route's Schemas decode, and `load()` reads them the same way.
+ * route's Schemas decode, and `handle()` reads them the same way.
  */
 export type PageRouteProps<
   Route extends AnyRoute,
@@ -81,9 +80,9 @@ export interface PageProps<
   Parents extends readonly unknown[] = [],
 > {
   readonly params: Readonly<Record<string, string>>;
-  /** What this page's `load()` returned. */
+  /** What this page's `handle()` returned. */
   readonly data: Data;
-  /** What each layout's `load()` returned, outermost layout first. */
+  /** What each layout's `handle()` returned, outermost layout first. */
   readonly parents: Parents;
   readonly context: PageContext;
   /** What the route's Schemas decode from the query, when the page's route is an `effect/ui` `Route`. */
@@ -101,9 +100,9 @@ export interface LayoutProps<
   Slots extends string = never,
   Parents extends readonly unknown[] = [],
 > {
-  /** What this layout's `load()` returned. */
+  /** What this layout's `handle()` returned. */
   readonly data: Data;
-  /** What each outer layout's `load()` returned, outermost first. */
+  /** What each outer layout's `handle()` returned, outermost first. */
   readonly parents: Parents;
   /** The page, or the layout inside this one; the runtime renders it. */
   readonly children: unknown;
@@ -172,8 +171,9 @@ export interface UiDocument {
 }
 
 /**
- * What a component runtime gives the UI, as the host provides it: how it renders a page. Pages,
- * routes, `load()` and nesting are the UI's own.
+ * What a component runtime gives the UI, as the host provides it: how it renders a page, and
+ * how it serves the server functions its browser code calls. Pages, routes, `handle()` and
+ * nesting are the UI's own.
  */
 export interface UiPlatformContract {
   render(view: UiView, signal: AbortSignal): Promise<UiDocument>;
@@ -184,9 +184,14 @@ export interface UiPlatformContract {
    * `signal` aborts the rendering, which the platform does when the client goes away.
    */
   stream?(view: UiView, template: UiStreamTemplate, signal: AbortSignal): Promise<UiStream>;
+  /**
+   * Serves one server function: the hash the browser posted, its request, and the environment of
+   * the page the browser is on, when it named one.
+   */
+  call?(hash: string, request: Request, environment: Environment | undefined): Promise<Response>;
 }
 
-/** What the `load()` of a page or a layout learns about the request. */
+/** What the `handle()` of a page or a layout learns about the request. */
 export interface PageInput {
   /** The page's route, as declared. */
   readonly path: string;
@@ -197,23 +202,23 @@ export interface PageInput {
   readonly request: Request;
   /** The handler's context, on the server only: the event, what middleware set, the store. */
   readonly event: HttpEventContext;
-  /** What each outer layout's `load()` returned, outermost first; undefined for one without. */
+  /** What each outer layout's `handle()` returned, outermost first; undefined for one without. */
   readonly parents: readonly unknown[];
 }
 
-/** What the `load()` of a layout learns: its path, the request, and what the layouts above it loaded. */
+/** What the `handle()` of a layout learns: its path, the request, and what the layouts above it loaded. */
 export interface LayoutInput {
   /** The layout's path, as declared. */
   readonly path: string;
   readonly request: Request;
   /** The handler's context, on the server only: the event, what middleware set, the store. */
   readonly event: HttpEventContext;
-  /** What each outer layout's `load()` returned, outermost first; undefined for one without. */
+  /** What each outer layout's `handle()` returned, outermost first; undefined for one without. */
   readonly parents: readonly unknown[];
 }
 
 /**
- * What a slot's `load()` learns: the params of the page that hosts it (none for a slot of a
+ * What a slot's `handle()` learns: the params of the page that hosts it (none for a slot of a
  * layout), the request, and the handler's context.
  */
 export interface SlotInput {
@@ -346,12 +351,12 @@ export interface UiRouteMatch {
 /** The namespace of a file: its exports, from which the pages and layouts are taken. */
 export type UiRouteNamespace = Readonly<Record<string, unknown>>;
 
-/** What an action's `handle()` receives: its input as the browser sent it, and decoded as `payload`. */
-export type ActionContext<Action extends ActionDefinition> = DispatcherContext<Action["input"]>;
+/** What an action's `handle()` receives: its input as the browser sent it, and decoded as `payload`, an instance of the action's class. */
+export type ActionContext<Action extends Schema.Constraint> = DispatcherContext<Action>;
 
 /** What `@UseUi` takes: the pages, layouts and slots to mount under its prefix, and its actions. */
 export interface UiOptions {
-  /** The handlers marked `@Action`, which the browser calls with `useServerAction`. */
+  /** The handlers marked `@Action`, which a component calls with `useDispatcher`. */
   readonly actions?: readonly UiClass[];
   /**
    * The pages, layouts and slots: their handler classes, or the namespaces of the files that

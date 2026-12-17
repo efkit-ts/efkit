@@ -13,6 +13,11 @@ const scripts = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 /** Type declarations, generated files, tests and tool configuration (`vite.config.ts`) are not application modules. */
 const skippedFiles = /\.(?:d|test|spec|config|gen)\.[a-z]+$/;
 
+interface ListOptions {
+  /** The kinds of file that count as modules: scripts, and a renderer's components when it asks for them. */
+  readonly extensions?: readonly string[];
+}
+
 /**
  * The application's module files under `root` whose path from the root, written with a leading `/`
  * as Vite writes it (`/src/modules/users/pages/users.pages.ts`), the pattern matches; sorted, so the
@@ -21,8 +26,12 @@ const skippedFiles = /\.(?:d|test|spec|config|gen)\.[a-z]+$/;
  * folder), dot folders and files, tests and configuration, and anything that is not a script, are never listed, whatever
  * the pattern says.
  */
-export function listSourceFiles(root: string, pattern: RegExp): string[] {
-  const modules = new RegExp(`\\.(?:${scripts.join("|")})$`);
+export function listSourceFiles(
+  root: string,
+  pattern: RegExp,
+  { extensions = scripts }: ListOptions = {},
+): string[] {
+  const modules = new RegExp(`\\.(?:${extensions.join("|")})$`);
   const found: string[] = [];
   const walk = (directory: string, inherited: readonly GitIgnore[]) => {
     const own = readGitIgnore(root, directory);

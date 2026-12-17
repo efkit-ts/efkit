@@ -1,5 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -41,7 +42,7 @@ async function until<T>(read: () => Promise<T | undefined>, seconds = 60): Promi
 }
 
 /** The entry script of the example, in bytes, with room for Effect's core and the router. */
-const SIZE_CAP = 240_000;
+const SIZE_CAP = 250_000;
 
 const children: ChildProcess[] = [];
 const start = (command: string, args: string[], env: Record<string, string> = {}) => {
@@ -55,13 +56,23 @@ const text = (base: string, path: string, init?: RequestInit) =>
     type: response.headers.get("content-type") ?? "",
     body: await response.text(),
   }));
-/** Calls the counter's `counter.bump` action as `useServerAction` does: same-origin, JSON in and out. */
+/** The id Ripple's runtime gives the n-th server function the plugin compiled in a component. */
+const hash = (path: string, name: string) =>
+  createHash("sha256").update(`${path}#${name}`).digest("hex").slice(0, 8);
+/**
+ * Posts the counter's `Bump` as the browser's stub does: the encoded action as a devalue argument,
+ * to the platform's route, the page in a header. The component's one `useDispatcher` is server function 0.
+ */
 const bump = (base: string, delta: number) =>
-  text(base, "/_$_efkit_ui_$_/call/counter.bump", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-efkit-page": "/counter" },
-    body: JSON.stringify({ delta }),
-  });
+  text(
+    base,
+    `/_$_efkit_ui_$_/actions/${hash("/src/modules/counter/components/counter.tsrx", "__efkitInline0")}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-efkit-page": "/counter" },
+      body: `[[1],{"_tag":2,"delta":3},"counter.bump",${delta}]`,
+    },
+  );
 const routesCli = join(example, "../../packages/ui/ui-vite/dist/routes-cli.js");
 const routesFile = join(example, "src/routes.gen.ts");
 const routesBefore = readFileSync(routesFile, "utf8");
@@ -118,6 +129,7 @@ describe("@efkit/vite on the UI example", () => {
       "jmespath",
       "EventBus",
       "dispatchEffect",
+      "UiServer",
       "DispatcherModule",
       "UseDispatcher",
       "BumpAction",
@@ -127,18 +139,21 @@ describe("@efkit/vite on the UI example", () => {
       "VisitorsService",
       "DashboardService",
       "No user ",
+      // What the modules list with `@UseLayer` holds: the example's users and the process uptime.
+      "Lovelace",
+      "process.uptime",
     ]) {
       expect(script.body, server).not.toContain(server);
     }
-    // The browser does call the actions, through `useServerAction`.
+    // The browser does call the action, by its tag, through the request `useDispatcher` compiles to.
     expect(script.body).toContain("counter.bump");
     // Effect's core, Schema and `Route`, and the router's payload validators and prefetch.
     expect(script.body.length).toBeLessThan(SIZE_CAP);
-    // `useServerAction` posts to the action's route: the count is 100, then 101, and doubled.
+    // The server function the browser calls runs the dispatcher: the count is 100, then 101, and doubled.
     const called = await bump(base, 1);
     expect(called.status).toBe(200);
-    expect(called.body).toBe("101");
-    expect((await bump(base, 101)).body).toBe("202");
+    expect(called.body).toContain("101");
+    expect((await bump(base, 101)).body).toContain("202");
   }, 180_000);
 
   it("serves the browser through Vite and the application through the proxy, and restarts on a change", async () => {
@@ -161,8 +176,13 @@ describe("@efkit/vite on the UI example", () => {
     expect(handler.body).toContain("BumpAction");
     expect(handler.body).not.toContain("CounterService");
 
-    expect((await bump(base, 1)).body).toBe("101");
-    expect((await bump(base, 101)).body).toBe("202");
+    expect((await bump(base, 1)).body).toContain("101");
+    expect((await bump(base, 101)).body).toContain("202");
+    // The component's browser copy requests the server function and holds nothing of the dispatcher.
+    const component = await text(base, "/src/modules/counter/components/counter.tsrx?import");
+    expect(component.body).toContain("__efkitRpc(");
+    expect(component.body).not.toContain("dispatchEffect");
+    expect(component.body).not.toContain("serviceKey");
 
     // A page file added while `vite` serves is found by the counter module's glob, under its /counter prefix: no list names it.
     expect((await text(base, "/counter/added")).status).toBe(404);

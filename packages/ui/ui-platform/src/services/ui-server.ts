@@ -5,6 +5,7 @@ import { Context } from "effect";
 import { HttpServerResponse } from "effect/http";
 import type { UiClass } from "../types/ui.js";
 import type {
+  Environment,
   UiLayoutDefinition,
   UiMounted,
   UiPageDefinition,
@@ -12,7 +13,6 @@ import type {
   UiSlotDefinition,
   UiSlotHost,
 } from "../types/ui.js";
-import type { ActionDefinition } from "./server-action.js";
 import type { UiRouteHandler } from "./ui-route-handler.js";
 
 /** What `UiModule` builds from the routes every module's `@UseUi` mounts. */
@@ -27,12 +27,11 @@ export interface UiPlan {
   readonly chains: ReadonlyMap<UiClass, readonly UiClass[]>;
   /** Where every slot page renders. */
   readonly hosts: ReadonlyMap<UiClass, UiSlotHost>;
-  /** Every mounted action, by name. */
+  /** Every mounted action, by tag. */
   readonly actions: ReadonlyMap<
     string,
     {
       readonly handler: UiClass;
-      readonly definition: ActionDefinition;
       readonly owner: ModuleClass;
     }
   >;
@@ -45,7 +44,7 @@ export interface UiPlan {
 export class UiServer extends Context.Service<
   UiServer,
   {
-    /** Renders one matched page: each `load()` reading through its module's own view. */
+    /** Renders one matched page: each `handle()` as an event of its module. */
     page(
       context: HttpEventContext,
       route: UiRouteHandler,
@@ -58,10 +57,11 @@ export class UiServer extends Context.Service<
       context: HttpEventContext,
       request: Request,
     ): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown>;
-    /** Whether an action of this name is mounted. */
-    hasAction(name: string): boolean;
-    /** Runs one action as an event of its module: its Schema validates `input`, its middleware applies. */
-    act(name: string, input: unknown): Effect.Effect<unknown, unknown, unknown>;
+    /**
+     * The environment of the page a pathname matches, for work the browser asks the server for;
+     * undefined when no page matches.
+     */
+    scope(pathname: string): Effect.Effect<Environment | undefined, unknown, unknown>;
     /**
      * The page the `@ErrorPage` declarations of a root module choose for a failure; undefined
      * when none answers it, the request does not ask for HTML, or the page cannot be written.

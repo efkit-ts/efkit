@@ -399,11 +399,11 @@ describe("UI routes", () => {
       expect(section.body).toContain('<layout title="Users" data="users:data">');
     });
 
-    it("leave a request that does not ask for HTML, and an action call, with the plain response", async () => {
+    it("leave a request that does not ask for HTML, and a server action, with the plain response", async () => {
       const data = await get(ErrorsApp, "/nothing/here", { accept: "application/json" });
       expect(data.status).toBe(404);
       expect(data.body).not.toContain("not-found");
-      const action = await get(ErrorsApp, "/_$_efkit_ui_$_/call/missing", html);
+      const action = await get(ErrorsApp, "/_$_efkit_ui_$_/actions/aaaaaaaa", html);
       expect(action.body).not.toContain("not-found");
     });
 

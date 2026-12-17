@@ -23,6 +23,8 @@ const packageName = (specifier: string) =>
  * - an `@efkit/*` package that does not say it runs in the browser is a server package, and the
  *   decorators imported from it (`@UseHttp`, `@OnMessage`…) are removed from the application's
  *   files, with the imports only they used, so what they register and import stays out;
+ * - a decorator a package lists in `server` (`@UseLayer`) provides what only the server uses, so it
+ *   is removed with the imports only it used;
  * - the `handle()` of a class marked with a decorator a package lists in `handlers` (`@Page`,
  *   `@Action`…) runs on the server only, so it is removed too, with the imports only it used;
  * - a dependency a package calls `pure` has no effect when nothing uses it.
@@ -32,6 +34,7 @@ const packageName = (specifier: string) =>
 export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
   const verdicts = new Map<string, boolean>();
   const handlers = new Map<string, readonly string[]>();
+  const servers = new Map<string, readonly string[]>();
   return {
     name: "efkit:browser",
     enforce: "pre",
@@ -79,7 +82,9 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
           for (const source of decoratorSources(program)) {
             if (!handlers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
               const file = await this.resolve(source, id).then((found) => found?.id);
-              handlers.set(source, (file ? packageOf(file)?.efkit.handlers : undefined) ?? []);
+              const efkit = file ? packageOf(file)?.efkit : undefined;
+              handlers.set(source, efkit?.handlers ?? []);
+              servers.set(source, efkit?.server ?? []);
             }
             if (!verdicts.has(source)) {
               verdicts.set(
@@ -97,6 +102,7 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
             program,
             (source) => verdicts.get(source) ?? false,
             (source, name) => handlers.get(source)?.includes(name) ?? false,
+            (source, name) => servers.get(source)?.includes(name) ?? false,
           );
           return stripped === undefined ? null : { code: stripped, map: null };
         } catch (error) {

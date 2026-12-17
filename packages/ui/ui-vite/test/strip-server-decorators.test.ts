@@ -9,6 +9,7 @@ const strip = (source: string, packages = ["@efkit/http", "@efkit/events"]) =>
     parseAst(source, { lang: "ts" }) as unknown as SyntaxNode,
     (specifier) => packages.includes(specifier),
     (specifier, name) => specifier === "@efkit/ui-platform" && ["Page", "Action"].includes(name),
+    (specifier, name) => specifier === "@efkit/core" && name === "UseLayer",
   );
 
 describe("the browser's copy of a module", () => {
@@ -98,5 +99,24 @@ export class Shell {
     expect(
       strip(`import { Page } from "./mine";\n@Page() class A { handle() {} }\n`),
     ).toBeUndefined();
+  });
+
+  it("loses the providers a module lists with a decorator its package declares server-only", () => {
+    const code = strip(`import { Module, UseLayer as Provide } from "@efkit/core";
+import { UsersService } from "./users.service";
+import { format } from "./format";
+
+@Module()
+@Provide(UsersService)
+export class UsersModule {
+  label() {
+    return format("users");
+  }
+}
+`)!;
+    expect(code).not.toContain("Provide");
+    expect(code).not.toContain("UsersService");
+    expect(code).toContain('import { Module } from "@efkit/core";');
+    expect(code).toContain('import { format } from "./format";');
   });
 });

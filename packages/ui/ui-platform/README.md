@@ -37,10 +37,11 @@ reads them, so they stay on the server: the browser build removes the `handle()`
 every `@Page`, `@Layout`, `@Slot` and `@Action` class, with the imports only it used. The root module only imports those modules with `@UseModule` and
 declares `@ErrorPage(Component, matcher?)`, which renders a
 failure (a status, `"4xx"`/`"5xx"`, an error class, or any) inside the matching layouts.
-`ServerAction.make(name, { input, output })` defines an action the browser calls with
-`useServerAction` from `@efkit/ui-platform-ripple`, the only way a component reaches the
-server. The `@Action` handler listed in `actions` runs it on the server, validates the
-input with the definition's Schema, and may call `refresh()` to show the page again.
+An action is a class made with `Schema.TaggedClass`, shared by the browser and the server;
+its tag is its name. A component calls it with `useDispatcher` from
+`@efkit/ui-platform-ripple`, the way it reaches the server. The `@Action(Class)` handler
+listed in `actions` runs on the server as an event of its module, with the class's Schema
+decoding the input into `payload`, and may call `refresh()` to show the page again.
 
 The host provides `RippleUiPlatform.layer()` from
 `@efkit/ui-platform-ripple` alongside an Effect HTTP server layer. See the

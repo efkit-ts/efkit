@@ -51,7 +51,7 @@ export class PageEnvironment implements Environment {
 
   run<A>(work: () => Work<A>, signal?: AbortSignal): Promise<A> {
     // A span, so a tracer such as the Effect devtools shows what a page runs: a query, a callback,
-    // a stream, a server function, a `load()`. Without a tracer it records nothing.
+    // a server action, a `handle()`. Without a tracer it records nothing.
     const effect = Effect.withSpan(
       Effect.scoped(this.effect(work)) as Effect.Effect<A, unknown>,
       "efkit.ui.run",

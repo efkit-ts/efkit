@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "../syntax/index.js";
 import { walk } from "../syntax/index.js";
 import { decoratorName } from "./decorator-name.js";
+import { importedNames } from "./imported-names.js";
 
 /**
  * The `handle()` of every class marked with a decorator `isHandler` accepts, by the module and
@@ -10,19 +11,7 @@ export function handlerMethods(
   program: SyntaxNode,
   isHandler: (source: string, name: string) => boolean,
 ): SyntaxNode[] {
-  const imported = new Map<string, { source: string; name: string }>();
-  for (const statement of program.body as SyntaxNode[]) {
-    if (statement.type === "ImportDeclaration" && statement.importKind !== "type") {
-      for (const specifier of statement.specifiers as SyntaxNode[]) {
-        if (specifier.type === "ImportSpecifier" && specifier.importKind !== "type") {
-          imported.set(specifier.local.name, {
-            source: statement.source.value,
-            name: specifier.imported.name ?? specifier.imported.value,
-          });
-        }
-      }
-    }
-  }
+  const imported = importedNames(program);
   const methods: SyntaxNode[] = [];
   walk(program, (node) => {
     if (node.type !== "ClassDeclaration" && node.type !== "ClassExpression") {

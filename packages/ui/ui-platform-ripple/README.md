@@ -5,8 +5,10 @@
 
 `@efkit/ui-platform-ripple` is the Ripple runtime for Efkit UI. It renders
 `.tsrx` components on the server and hydrates pages in the browser; a component
-calls a server action with `useServerAction(Definition)`, which returns a function
-`(input) => Promise<output>` to use in event handlers or effects. The server data of a
+calls the dispatcher with `useDispatcher(Action)`, which returns a function
+`(action) => Promise<result>` to use in event handlers or effects; the Vite plugin
+compiles it into a server function that dispatches the action, and the browser gets a
+request to it. The server data of a
 component is the result of its page, layout or slot handler's `handle()`, passed as `data`.
 
 The application host supplies the runtime alongside its HTTP server:

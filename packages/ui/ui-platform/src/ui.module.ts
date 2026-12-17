@@ -11,7 +11,7 @@ import { EventBus } from "@efkit/events";
 import { UseHttp } from "@efkit/http";
 import type { UiModuleOptions, UiPlatformContract } from "./types/ui.js";
 import { createUiServer } from "./services/render-page.js";
-import { UiCallHandler } from "./services/ui-call-handler.js";
+import { UiActionsHandler } from "./services/ui-actions-handler.js";
 import { UiPayloadHandler } from "./services/ui-payload-handler.js";
 import { readPlan } from "./services/ui-plan.js";
 import { UiPlatform } from "./services/ui-platform.js";
@@ -23,7 +23,7 @@ import { UiServer } from "./services/ui-server.js";
  * handlers read `UiServer` and every `@UseUi` is one registration of this module.
  */
 @Module({ visibility: "global" })
-@UseHttp({ handlers: [UiPayloadHandler, UiCallHandler] })
+@UseHttp({ handlers: [UiPayloadHandler, UiActionsHandler] })
 export class UiModule implements ModuleLifecycle<UiModuleOptions> {
   static configure(options: UiModuleOptions): ConfiguredModule<typeof UiModule, UiModuleOptions> {
     return { module: UiModule, options };
