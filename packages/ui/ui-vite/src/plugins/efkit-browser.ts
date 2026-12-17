@@ -33,7 +33,6 @@ const packageName = (specifier: string) =>
  */
 export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
   const verdicts = new Map<string, boolean>();
-  const handlers = new Map<string, readonly string[]>();
   const servers = new Map<string, readonly string[]>();
   return {
     name: "efkit:browser",
@@ -80,10 +79,9 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
         try {
           const program = this.parse(code, { lang: "ts" }) as unknown as SyntaxNode;
           for (const source of decoratorSources(program)) {
-            if (!handlers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
+            if (!servers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
               const file = await this.resolve(source, id).then((found) => found?.id);
               const efkit = file ? packageOf(file)?.efkit : undefined;
-              handlers.set(source, efkit?.handlers ?? []);
               servers.set(source, efkit?.server ?? []);
             }
             if (!verdicts.has(source)) {
@@ -101,7 +99,6 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
             code,
             program,
             (source) => verdicts.get(source) ?? false,
-            (source, name) => handlers.get(source)?.includes(name) ?? false,
             (source, name) => servers.get(source)?.includes(name) ?? false,
           );
           return stripped === undefined ? null : { code: stripped, map: null };

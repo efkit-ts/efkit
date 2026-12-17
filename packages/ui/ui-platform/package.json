@@ -37,12 +37,6 @@
     "effect": "^4.2.0"
   },
   "efkit": {
-    "browser": "./client",
-    "handlers": [
-      "Page",
-      "Layout",
-      "Slot",
-      "Action"
-    ]
+    "browser": "./client"
   }
 }

@@ -13,21 +13,20 @@ const startOf = (node: SyntaxNode): number =>
  * The browser builds a module graph for the pages and never serves one, so a decorator imported
  * from a server-only module, such as `@UseHttp`, has nothing to do there. Removes each of them and
  * the imports only they used, so the server's handlers and what they import leave the bundle. The
- * `handle()` of a page, layout, slot or action runs on the server only: it goes too, with what only
- * it imported, and so does a decorator a package declares server-only (`@UseLayer`). `isServerOnly` says which import specifiers are server-only, and `isHandler` which
- * decorator of which module marks a class whose `handle()` that is. Returns `undefined` when the
- * file has nothing to remove.
+ * `handle()` of a class that carries a decorator of an `@efkit/*` package, such as a page, layout,
+ * slot or action, runs on the server only: it goes too, with what only it imported, and so does a
+ * decorator a package declares server-only (`@UseLayer`). `isServerOnly` says which import
+ * specifiers are server-only. Returns `undefined` when the file has nothing to remove.
  */
 export function stripServerDecorators(
   source: string,
   program: SyntaxNode,
   isServerOnly: (specifier: string) => boolean,
-  isHandler: (specifier: string, name: string) => boolean = () => false,
   isServerDecorator: (specifier: string, name: string) => boolean = () => false,
 ): string | undefined {
   const names = importedFrom(program);
   const named = importedNames(program);
-  const methods = handlerMethods(program, isHandler);
+  const methods = handlerMethods(program);
   const removed: SyntaxNode[] = [...methods];
   walk(program, (node) => {
     if (node.type !== "Decorator") {

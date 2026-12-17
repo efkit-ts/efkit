@@ -256,8 +256,8 @@ The browser build removes the server's wiring from them:
 - a decorator imported from a server package, such as `@UseHttp(...)` from
   `@efkit/http`, is removed from your files, with the imports only it used, so the
   handlers behind it and what they import stay out of the bundle;
-- the `handle()` of a class marked `@Page`, `@Layout`, `@Slot` or `@Action` is
-  removed, with the imports only it used, so the services a handler reads stay
+- the `handle()` of a class that carries a decorator of an `@efkit/*` package, such
+  as `@Page`, `@Layout`, `@Slot` or `@Action`, is removed, with the imports only it used, so the services a handler reads stay
   out of the bundle too. The browser reaches the server only through
   `useDispatcher`, which the Vite plugin compiles into a request, and the
   dispatcher and event machinery are not in the bundle;
@@ -281,10 +281,6 @@ Packages say how they behave in the browser in the `efkit` field of their
 - An `@efkit/*` package that does not say `browser` is a server package, so its
   decorators are removed from your files. `serverOnly` and `browserSafe` in the
   plugin's options decide the same for packages that are not Efkit's.
-- `"handlers"` names the package's decorators whose class has a `handle()` that
-  only the server runs, such as `@Action`, which `@efkit/events` and
-  `@efkit/ui-platform` both list: the browser build removes that `handle()`,
-  with the imports only it used.
 - `"server"` names the package's decorators that only the server needs.
 - `"pure"` names dependencies with no effect when nothing uses them, which the
   browser build then drops.

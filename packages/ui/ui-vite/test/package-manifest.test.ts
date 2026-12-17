@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseAst } from "vite";
 import { afterAll, describe, expect, it } from "vitest";
 import type { SyntaxNode } from "../src/syntax/index.js";
@@ -30,15 +29,6 @@ describe("what a package says to @efkit/vite", () => {
       name: "@acme/lib",
       efkit: { browser: "./client", pure: ["left"] },
     });
-  });
-
-  it("lists @Action as a handler decorator of @efkit/events and of @efkit/ui-platform", () => {
-    for (const manifest of ["core/events", "ui/ui-platform"]) {
-      expect(
-        packageOf(fileURLToPath(new URL(`../../../${manifest}/package.json`, import.meta.url)))
-          ?.efkit.handlers,
-      ).toContain("Action");
-    }
   });
 
   it("is empty for a package that says nothing", () => {

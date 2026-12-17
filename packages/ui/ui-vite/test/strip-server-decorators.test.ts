@@ -8,9 +8,6 @@ const strip = (source: string, packages = ["@efkit/http", "@efkit/events"]) =>
     source,
     parseAst(source, { lang: "ts" }) as unknown as SyntaxNode,
     (specifier) => packages.includes(specifier),
-    (specifier, name) =>
-      ["@efkit/ui-platform", "@efkit/events"].includes(specifier) &&
-      ["Page", "Action"].includes(name),
     (specifier, name) => specifier === "@efkit/core" && name === "UseLayer",
   );
 
@@ -93,8 +90,8 @@ export class Shell {
     expect(code).toContain('import { Users } from "../users.tsrx";');
     expect(code).toContain("other() {}");
     expect(code).toContain("static handle() {}");
-    // A layout is not one of the decorators this module's handlers name here.
-    expect(code).toContain("handle() {\n    return 1;");
+    // A decorated class is the browser's whichever decorator it carries: Layout loses its handle() too.
+    expect(code).not.toContain("return 1;");
   });
 
   it("loses an @Action imported from the server package @efkit/events, with its handle()", () => {
@@ -117,10 +114,11 @@ export class FindAction {
     expect(code).toContain("export class FindAction");
   });
 
-  it("leaves a handle() alone when the decorator is not the handlers' module's", () => {
+  it("leaves a handle() alone when no decorator of an @efkit package marks the class", () => {
     expect(
       strip(`import { Page } from "./mine";\n@Page() class A { handle() {} }\n`),
     ).toBeUndefined();
+    expect(strip(`class A { handle() {} }\n`)).toBeUndefined();
   });
 
   it("loses the providers a module lists with a decorator its package declares server-only", () => {
