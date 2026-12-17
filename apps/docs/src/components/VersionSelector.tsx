@@ -102,8 +102,7 @@ function newestFirst(options: VersionOption[]) {
   );
 }
 
-// An alpha is listed beside the latest stable release only when it is a later version.
-// With equal numbers the alpha is the earlier release, so comparing the numbers is enough.
+// With equal numbers an alpha is earlier than the stable release.
 function isLater(alpha: VersionOption, stable: VersionOption) {
   const numbers = (option: VersionOption) => option.version.split("-")[0].split(".").map(Number);
   const [a, b] = [numbers(alpha), numbers(stable)];
