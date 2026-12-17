@@ -19,6 +19,7 @@ import { anchorTarget } from "./anchor-target.js";
 import { haveOf } from "./have-of.js";
 import { linkTarget } from "./link-target.js";
 import { clientView } from "./ui-client-view.js";
+import { closedPayload } from "./ui-closed-payload.js";
 import { heldLevels } from "./ui-held-levels.js";
 import { type Payload } from "./ui-payload.js";
 import { reusedPayload } from "./ui-reused-payload.js";
@@ -112,12 +113,26 @@ export function createUiRouter(
   >();
   const prefetchLifetime = 5000;
 
+  /** Shows `payload`: the swap a navigation runs once the address has moved. */
+  const swapTo = (payload: Payload, match: UiRouteMatch) => () => {
+    prefetched.clear();
+    shownPayload = payload;
+    route.set(clientView(plan, match, payload, environment));
+    shown.value = shownOf(payload);
+  };
+
   /** Fetches the page at `target`: the swap to run once the address has moved, `null` when the page is kept, or `undefined` when only a full load can show it. */
   async function load(
     target: URL,
     signal: AbortSignal,
     reuse: boolean,
   ): Promise<(() => void) | null | undefined> {
+    // Closing a slot page shows the page behind it, which the browser holds: no request.
+    const closed = reuse ? closedPayload(routes, shownPayload, target) : undefined;
+    const behind = closed && matchRoute(routes, closed.path);
+    if (closed && behind) {
+      return swapTo(closed, behind);
+    }
     const hit = prefetched.get(target.href);
     prefetched.delete(target.href);
     const ready =
@@ -131,13 +146,7 @@ export function createUiRouter(
     if (outcome.kind === "reload") {
       return undefined;
     }
-    const { payload, match } = outcome;
-    return () => {
-      prefetched.clear();
-      shownPayload = payload;
-      route.set(clientView(plan, match, payload, environment));
-      shown.value = shownOf(payload);
-    };
+    return swapTo(outcome.payload, outcome.match);
   }
 
   async function go(
@@ -174,7 +183,13 @@ export function createUiRouter(
     const anchor = (event.target as Element | null)?.closest?.("a[href]");
     const target = anchor && anchorTarget(anchor, win.location);
     const saving = (win.navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (!target || saving || target.href === win.location.href || prefetched.has(target.href)) {
+    if (
+      !target ||
+      saving ||
+      target.href === win.location.href ||
+      prefetched.has(target.href) ||
+      closedPayload(routes, shownPayload, target)
+    ) {
       return;
     }
     const base = shownPayload;

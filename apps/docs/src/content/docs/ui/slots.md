@@ -124,7 +124,9 @@ The detail can be styled as a modal. A complete modal also needs accessible
 dialog behavior such as focus management and a way to close it. The example
 uses a close link to `/users`; its page is not a complete modal component.
 
-Moving between `/users`, `/users/2` and `/users/3` keeps `UsersList` mounted,
+Closing the slot page, from `/users/2` back to `/users`, shows the page behind it
+from what the browser holds, with no request, as long as that page's `handle()`
+did not read the request. Moving between `/users`, `/users/2` and `/users/3` keeps `UsersList` mounted,
 with its state, and loads only the slot page. The list's data is held by the
 browser, so the server does not load it again; see
 [Server and browser](/ui/server-and-browser/#what-a-navigation-loads). The slot
