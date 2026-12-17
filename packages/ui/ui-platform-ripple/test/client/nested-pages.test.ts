@@ -96,6 +96,7 @@ const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
+const loads: string[] = [];
 let unmount: (() => void) | undefined;
 
 async function start(path: string, payload: object, app: typeof AppModule = AppModule) {
@@ -105,6 +106,7 @@ async function start(path: string, payload: object, app: typeof AppModule = AppM
     target: document.getElementById(rootId)!,
     layer: Layer.empty,
     fetch: fetcher,
+    fullLoad: (target) => void loads.push(target.pathname),
   });
   await settle();
 }

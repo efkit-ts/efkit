@@ -1,10 +1,10 @@
 import type { UiDocument, UiPlatformContract, UiView } from "@efkit/ui-platform";
+import { serverFunctionRegistry } from "@efkit/ui-platform";
 import { getCss, render } from "ripple/server";
 import type { RippleServerFunctions } from "./ripple-actions.js";
 import { rippleActions } from "./ripple-actions.js";
 import { rippleRoot } from "./ripple-root.js";
 import { rippleStream } from "./ripple-stream.js";
-import { serverFunctionRegistry } from "./server-function-registry.js";
 
 /** What the Ripple platform takes, beside the server functions the build registered. */
 export interface RippleUiPlatformOptions {

@@ -1,8 +1,8 @@
 import type { SyntaxNode } from "@efkit/vite/syntax";
+import { actionHash, inlineActions } from "@efkit/vite";
 import { parse } from "ripple/compiler";
 import { describe, expect, it } from "vitest";
-import { actionHash } from "../../src/vite/action-hash.js";
-import { inlineActions } from "../../src/vite/inline-actions.js";
+import { inlineActionsRenderer } from "../../src/vite/inline-actions-renderer.js";
 
 const path = "/src/counter.tsrx";
 const component = (call: string, imported = "useDispatcher") => `import { track } from "ripple";
@@ -32,6 +32,7 @@ const run = (source: string, client: boolean) =>
     program: parse(source, "x.tsrx") as unknown as SyntaxNode,
     path,
     client,
+    renderer: inlineActionsRenderer,
   });
 
 describe("useDispatcher compiled", () => {

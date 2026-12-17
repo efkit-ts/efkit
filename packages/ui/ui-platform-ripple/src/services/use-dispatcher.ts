@@ -1,8 +1,6 @@
-import type { Work } from "@efkit/ui-platform";
+import { runAnswered, type Answered, type Work } from "@efkit/ui-platform";
 import { Schema } from "effect";
-import type { Answered } from "./run-answered.js";
 import { RippleUiEnvironment } from "./ripple-environment.js";
-import { runAnswered } from "./run-answered.js";
 
 /** An action: a class made with `Schema.TaggedClass`, shared by the browser and the server. */
 type ActionClass = Schema.Constraint &

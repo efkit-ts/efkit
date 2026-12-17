@@ -1,5 +1,5 @@
+import type { Route, Router } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
-import type { Route, Router } from "../services/ui-router.js";
 import { RouterContext } from "../services/ui-router-context.js";
 
 /**

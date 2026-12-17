@@ -1,7 +1,7 @@
 import type { UiPageView, UiView } from "@efkit/ui-platform";
 import type { Component, Renderable } from "ripple";
+import { serverRouter } from "@efkit/ui-platform/router";
 import { rippleElement } from "../lib/ripple-element.js";
-import { serverRouter } from "./server-router.js";
 import { slotsOf } from "./slots-of.js";
 import { RouterContext } from "./ui-router-context.js";
 import { within } from "./within.js";

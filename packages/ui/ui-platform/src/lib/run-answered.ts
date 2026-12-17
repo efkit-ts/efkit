@@ -1,5 +1,5 @@
-import type { Environment, Work } from "@efkit/ui-platform";
 import { Stream } from "effect";
+import type { Environment, Work } from "../types/ui.js";
 
 /** What a call answers: an Effect `Stream` becomes an `AsyncIterable` of its elements, anything else stays. */
 export type Answered<Result> =

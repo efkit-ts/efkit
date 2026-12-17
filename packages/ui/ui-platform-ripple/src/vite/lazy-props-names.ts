@@ -1,6 +1,5 @@
 import type { SyntaxNode } from "@efkit/vite/syntax";
-import { walk } from "@efkit/vite/syntax";
-import { patternNames } from "./pattern-names.js";
+import { patternNames, walk } from "@efkit/vite/syntax";
 
 /** Every name a function's body declares or takes anywhere: variables, parameters, classes, catches. */
 export function declaredIn(body: SyntaxNode): Set<string> {

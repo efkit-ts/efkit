@@ -1,7 +1,5 @@
-import type { Work } from "@efkit/ui-platform";
-import type { Answered } from "./run-answered.js";
+import { runAnswered, type Answered, type Work } from "@efkit/ui-platform";
 import { RippleUiEnvironment } from "./ripple-environment.js";
-import { runAnswered } from "./run-answered.js";
 
 /**
  * A call of a server function the component writes: a function expression whose body starts with

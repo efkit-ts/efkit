@@ -8,6 +8,8 @@ export { UiModule } from "./ui.module.js";
 export { UiRouteHandler } from "./services/ui-route-handler.js";
 export { UiActionsHandler } from "./services/ui-actions-handler.js";
 export { UiPlatform } from "./services/ui-platform.js";
+export { runAnswered } from "./lib/run-answered.js";
+export type { Answered } from "./lib/run-answered.js";
 export { actionsPath } from "./lib/ui-actions-path.js";
 export { reuseHeader } from "./lib/reuse-header.js";
 export { levelKey } from "./lib/level-key.js";
@@ -26,6 +28,8 @@ export { refresh } from "./lib/refresh.js";
 export { pageHeader } from "./lib/ui-page-header.js";
 export { PageEnvironment } from "./services/page-environment.js";
 export { UiServer } from "./services/ui-server.js";
+export { registerServerFunctions } from "./services/register-server-functions.js";
+export { serverFunctionRegistry } from "./services/server-function-registry.js";
 export { metadataTokens } from "./services/ui-metadata.js";
 export { payloadId } from "./lib/ui-payload-id.js";
 export { rootId } from "./lib/ui-root-id.js";
@@ -68,6 +72,7 @@ export type {
   UiRouteMatch,
   UiRouteNamespace,
   UiStream,
+  ServerFunctions,
   UiStreamTemplate,
   UiRouteSource,
   UiSlotDefinition,

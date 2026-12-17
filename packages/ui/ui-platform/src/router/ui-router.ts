@@ -1,7 +1,8 @@
-import type { Href, PathParams, RouteOptions, RoutePath } from "@efkit/ui-platform/router";
 import type { Schema } from "effect";
 import type { Any as AnyRoute, ParamFields, SearchFields, Union } from "effect/ui/Route";
-import type { Register, RegisteredRoute } from "../router/register.js";
+import type { Register, RouteOptions, RoutePath } from "./register.js";
+import type { Href } from "./ui-href.js";
+import type { PathParams } from "./ui-path-params.js";
 
 type PathsOf<Registry> = Registry extends { readonly routes: readonly (infer Entry)[] }
   ? Entry extends string
@@ -50,6 +51,16 @@ export interface Route<R extends AnyRoute | string = AnyRoute, Registry = Regist
   /** The query as the route's Schemas decode it. */
   readonly search: RouteSearch<R, Registry>;
 }
+
+/** The routes of a registry as one union of `Route`s that narrows by `path`; loose when none is registered. */
+export type RouteOf<Registry> = Registry extends { readonly routes: readonly (infer Entry)[] }
+  ? Entry extends AnyRoute | string
+    ? Route<Entry, Registry>
+    : never
+  : Route;
+
+/** Every route the application registered. */
+export type RegisteredRoute = RouteOf<Register>;
 
 /** How a navigation changes the history. */
 export interface NavigateOptions {

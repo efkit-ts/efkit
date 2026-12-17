@@ -1,7 +1,7 @@
-import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
-import { routePattern } from "@efkit/ui-platform";
+import type { RouteOptions } from "./register.js";
 import type { CurrentOptions } from "./ui-router.js";
+import { routePattern } from "../lib/ui-route-pattern.js";
 import { targetHref } from "./target-href.js";
 
 /** The pathname an address names, without its query or fragment. */

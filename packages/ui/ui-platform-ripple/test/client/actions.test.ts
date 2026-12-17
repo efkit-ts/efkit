@@ -1,10 +1,10 @@
 import { createClientEnvironment, pageHeader, trackPage } from "@efkit/ui-platform-ripple/client";
+import { actionHash } from "@efkit/vite";
 import { parse, stringify } from "devalue";
 import { Layer } from "effect";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
 import { within } from "../../src/services/within.js";
-import { actionHash } from "../../src/vite/action-hash.js";
 import { Cancelled, Describe, Press } from "../fixtures/server-action.tsrx";
 
 /** The root-relative path the plugin hashes the fixture's server functions under. */

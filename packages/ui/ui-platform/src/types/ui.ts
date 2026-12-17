@@ -152,11 +152,16 @@ export interface UiView {
   readonly slotted?: UiSlottedPage;
 }
 
+/** The server functions a build compiled out of components, by root-relative module path, and each module's exports by name. */
+export type ServerFunctions = Record<string, Record<string, (...args: never[]) => unknown>>;
+
 /** The document around a streamed render: what comes before the head content, between it and the body, and after the body. */
 export interface UiStreamTemplate {
   readonly before: string;
   readonly between: string;
   readonly after: string;
+  /** The payload script the document carries in its head, for a runtime that writes the whole document itself. */
+  readonly payloadScript: string;
 }
 
 /** A streamed render: the bytes as they are written, and the error the shell failed with, if it did. */

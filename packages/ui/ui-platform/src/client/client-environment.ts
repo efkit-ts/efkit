@@ -1,5 +1,5 @@
-import { PageEnvironment } from "@efkit/ui-platform";
 import { Layer, ManagedRuntime } from "effect";
+import { PageEnvironment } from "../services/page-environment.js";
 
 /** The browser's environment, with the way to release what its Layer acquired. */
 export type ClientEnvironment = PageEnvironment & { dispose(): Promise<void> };

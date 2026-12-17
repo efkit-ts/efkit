@@ -1,6 +1,6 @@
-import type { PageContext } from "@efkit/ui-platform";
 import type { Layer } from "effect";
-import { payloadId } from "@efkit/ui-platform";
+import type { PageContext } from "../types/ui.js";
+import { payloadId } from "../lib/ui-payload-id.js";
 
 /** The page behind a slot page: what it read of the route, and what its `handle()` returned. */
 interface LevelPayload {
@@ -40,6 +40,8 @@ export interface HydrateOptions {
   readonly layer: Layer.Layer<never, unknown, never>;
   /** Fetches the pages a navigation shows; by default the browser's `fetch`. */
   readonly fetch?: typeof globalThis.fetch;
+  /** Shows a page by a full load; by default the window's `location.assign`. */
+  readonly fullLoad?: (target: URL) => void;
   /** Called once with the router, for what needs to move the page from outside a component. */
   readonly onRouter?: (router: { refresh(): Promise<void> }) => void;
 }

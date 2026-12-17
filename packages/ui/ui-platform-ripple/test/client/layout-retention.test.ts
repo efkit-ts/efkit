@@ -62,6 +62,7 @@ const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
+const loads: string[] = [];
 let unmount: (() => void) | undefined;
 afterEach(() => {
   asked.length = 0;
@@ -80,6 +81,7 @@ async function start(id: string) {
     target: document.getElementById(rootId)!,
     layer: Layer.empty,
     fetch: fetcher,
+    fullLoad: (target) => void loads.push(target.pathname),
   });
   await settle();
 }

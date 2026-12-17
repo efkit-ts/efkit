@@ -1,5 +1,5 @@
-import type { UiPlan } from "@efkit/ui-platform";
-import type { Payload } from "./ui-payload.js";
+import type { UiPlan } from "../services/ui-server.js";
+import type { Payload } from "./payload.js";
 
 /** The layouts of the page a payload shows, outermost first. */
 export function layoutsOf(plan: UiPlan, payload: Payload) {

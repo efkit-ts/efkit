@@ -1,20 +1,22 @@
-import type { UiPlatformContract, Work } from "@efkit/ui-platform";
 import type {
   AsyncContext,
   HandleRpcOptions,
   RpcEntry,
   RuntimePrimitives,
 } from "@ripple-ts/adapter/rpc";
+import {
+  runAnswered,
+  type ServerFunctions,
+  type UiPlatformContract,
+  type Work,
+} from "@efkit/ui-platform";
 import { runtime as node } from "@ripple-ts/adapter-node";
 import { build_rpc_lookup, handle_rpc_request } from "@ripple-ts/adapter/rpc";
 import { executeServerFunction } from "ripple/server";
 import { rippleRpcPath } from "../lib/ripple-rpc-path.js";
-import { runAnswered } from "./run-answered.js";
-
-type ServerFunction = (...args: never[]) => unknown;
 
 /** The `__efkitInline` exports of each `.tsrx` module the build compiled, by root-relative path. */
-export type RippleServerFunctions = Record<string, Record<string, ServerFunction>>;
+export type RippleServerFunctions = ServerFunctions;
 
 type Call = NonNullable<UiPlatformContract["call"]>;
 

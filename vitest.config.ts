@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { efkitCompiler } from "./packages/core/compiler/src/compiler/efkit-compiler.js";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
-import { inlineActionsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/inline-actions-plugin.js";
 import { lazyPropsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/lazy-props-plugin.js";
+import { rippleInlineActions } from "./packages/ui/ui-platform-ripple/src/vite/ripple-inline-actions.js";
 import { ripple as rippleRenderer } from "./packages/ui/ui-platform-ripple/src/vite/ripple.js";
 import { svgComponentsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/svg-components-plugin.js";
 import { resolveOptions } from "./packages/ui/ui-vite/src/lib/resolve-options.js";
@@ -379,7 +379,7 @@ export default defineConfig({
           // The plugins of `@efkit/vite` that find what the application holds, as the build does.
           efkitRoutes(uiOptions),
           svgComponentsPlugin(),
-          inlineActionsPlugin(),
+          rippleInlineActions(),
           lazyPropsPlugin(),
           ...ripple({ ...rippleOptions, ssr: true }),
           // The example's handlers read class services, as the application's build wires them.
@@ -415,7 +415,7 @@ export default defineConfig({
       },
       {
         plugins: [
-          inlineActionsPlugin(),
+          rippleInlineActions(),
           lazyPropsPlugin(),
           ...ripple(rippleOptions),
           tsrsTransform(),
@@ -425,6 +425,7 @@ export default defineConfig({
           name: "ui-ripple-client",
           include: ["packages/ui/ui-platform-ripple/test/client/**/*.test.ts"],
           environment: "jsdom",
+          setupFiles: ["packages/ui/ui-platform-ripple/test/jsdom.test-setup.ts"],
         },
       },
     ],

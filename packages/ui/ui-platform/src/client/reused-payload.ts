@@ -1,7 +1,7 @@
-import type { UiPlan } from "@efkit/ui-platform";
-import { levelKey } from "@efkit/ui-platform";
-import type { HeldLevel } from "./ui-held-levels.js";
-import type { Payload } from "./ui-payload.js";
+import type { UiPlan } from "../services/ui-server.js";
+import type { HeldLevel } from "./held-levels.js";
+import type { Payload } from "./payload.js";
+import { levelKey } from "../lib/level-key.js";
 import { layoutKey } from "./layout-key.js";
 import { layoutsOf } from "./layouts-of.js";
 

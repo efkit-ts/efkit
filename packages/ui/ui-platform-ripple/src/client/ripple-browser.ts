@@ -38,6 +38,7 @@ export const RippleBrowser = {
         let refresh: (() => Promise<void>) | undefined;
         const restore = trackPage(undefined, () => refresh?.() ?? Promise.resolve());
         yield* Effect.addFinalizer(() => Effect.sync(restore));
+        // @effect-diagnostics-next-line unknownInEffectCatch:off
         const unmount = yield* Effect.tryPromise({
           try: () =>
             mountUi(

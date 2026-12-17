@@ -1,7 +1,8 @@
-import type { UiClass } from "@efkit/ui-platform";
-import type { Environment, UiPlan, UiSlotView } from "@efkit/ui-platform";
-import type { Payload } from "./ui-payload.js";
-import { slotNamesOf } from "./ui-slot-names.js";
+import type { UiPlan } from "../services/ui-server.js";
+import type { UiClass } from "../types/ui.js";
+import type { Environment, UiSlotView } from "../types/ui.js";
+import type { Payload } from "./payload.js";
+import { slotNamesOf } from "./slot-names.js";
 
 /**
  * The `@Slot`s of a page or layout, under the names it listed, in the one client environment.
