@@ -304,13 +304,11 @@ and the element your page renders into.
 
 ### Register the page
 
-Create `src/app.ts`:
+A module owns its pages. Create `src/site.module.ts`:
 
 ```ts
 import { Module } from "@efkit/core";
-import { UseHttp } from "@efkit/http";
 import { Layout, Page, UseUi } from "@efkit/ui-platform";
-import { files } from "virtual:efkit/assets";
 import { Home } from "./home.tsrx";
 import { Shell } from "./shell.tsrx";
 
@@ -321,16 +319,30 @@ class ShellLayout {}
 class HomePage {}
 
 @Module()
-@UseHttp({ handlers: [] }, { static: files })
 @UseUi("/", { routes: [ShellLayout, HomePage] })
-export class AppModule {}
+export class SiteModule {}
 ```
 
 `@Page` associates the component with a route and `@Layout` wraps the pages
 below a path; both are plain handler classes. `@UseUi` mounts them under its
-prefix, `/` here, in the module it decorates. A larger application gives each
-section its own module with its own `@UseUi` and imports the modules into the
-root with `@UseModule`. `files` is the folder of built browser files in
+prefix, `/` here, in the module it decorates.
+
+The root module only composes. Create `src/app.ts`:
+
+```ts
+import { Module, UseModule } from "@efkit/core";
+import { UseHttp } from "@efkit/http";
+import { files } from "virtual:efkit/assets";
+import { SiteModule } from "./site.module.js";
+
+@Module()
+@UseModule(SiteModule)
+@UseHttp({ handlers: [] }, { static: files })
+export class AppModule {}
+```
+
+Each further section of the application is a module with its own `@UseUi`,
+imported here with `@UseModule`. `files` is the folder of built browser files in
 production, which Efkit's HTTP module then serves; in development Vite serves
 them and `files` is undefined.
 

@@ -115,8 +115,8 @@ Serve the built files from the application with `static`:
 
 ```ts
 @Module()
+@UseModule(SiteModule)
 @UseHttp({ handlers: [] }, { static: files })
-@UseUi("/", { routes: [AppLayout, HomePage] })
 export class AppModule {}
 ```
 

@@ -112,8 +112,12 @@ Pages and HTTP handlers share one application. List handlers in the same
 
 ```ts
 @Module()
-@UseHttp({ handlers: [HealthHandler] }, { static: files })
 @UseUi("/", { routes: [AppLayout, HomePage] })
+export class SiteModule {}
+
+@Module()
+@UseModule(SiteModule)
+@UseHttp({ handlers: [HealthHandler] }, { static: files })
 export class AppModule {}
 ```
 
