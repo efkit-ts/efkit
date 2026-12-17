@@ -5,9 +5,10 @@ import { Bump } from "./bump.action";
 import { Stats } from "./stats.action";
 import { Touch } from "./touch.action";
 import { CounterService } from "./counter-service";
+import type { PageProps } from "@efkit/ui-platform";
 
 /** Three calls of `useDispatcher` and one `useServerAction`, which the plugin compiles into server functions 0, 1, 2 and 3. */
-export function CounterButton({ data }) @{
+export function CounterButton({ data }: PageProps<number>) @{
 	const count = track(data);
 	const bump = useDispatcher(Bump);
 	const stats = useDispatcher(Stats);

@@ -2,16 +2,17 @@ import { Schema } from "effect";
 import { Route } from "effect/ui";
 import { track } from "ripple";
 import { href, useRouter } from "@efkit/ui-platform-ripple/router";
+import type { ErrorPageProps, LayoutProps, PageProps, SlotProps } from "@efkit/ui-platform";
 
-export function Greeting({ name }) @{
+export function Greeting({ name }: { readonly name: string }) @{
 	<h1 class="greeting">{`Hi ${name}`}</h1>
 }
 
-export function HydrateLayout({ children }) @{
+export function HydrateLayout({ children }: LayoutProps) @{
 	<div class="hydrate"><nav>Hydrate</nav>{children}</div>
 }
 
-export function HydratePage({ data }) @{
+export function HydratePage({ data }: PageProps<number>) @{
 	const count = track(data);
 	<>
 		<Greeting name="world" />
@@ -19,7 +20,7 @@ export function HydratePage({ data }) @{
 	</>
 }
 
-export function ErrorFixture({ status }) @{
+export function ErrorFixture({ status }: ErrorPageProps) @{
 	<p class="error-page">{`Error ${status}`}</p>
 }
 
@@ -57,11 +58,11 @@ export function RouterTwo() @{
 	</>
 }
 
-export function DataShell({ data, children }) @{
+export function DataShell({ data, children }: LayoutProps) @{
 	<div class="shell" data-v={String(data)}>{children}</div>
 }
 
-export function NoticeHost({ slots, children }) @{
+export function NoticeHost({ slots, children }: LayoutProps<unknown, "Notice">) @{
 	<div class="host">{slots.Notice}{children}</div>
 }
 
@@ -70,14 +71,14 @@ export function NoticeText() @{
 }
 
 /** A layout with a slot: the slot's data is part of what the layout was given. */
-export function NoteShell({ children, slots }) @{
+export function NoteShell({ children, slots }: LayoutProps<unknown, "Note">) @{
 	<div class="note-shell">
 		{slots.Note}
 		{children}
 	</div>
 }
 
-export function Note({ data }) @{
+export function Note({ data }: SlotProps) @{
 	<i class="note">{String(data)}</i>
 }
 

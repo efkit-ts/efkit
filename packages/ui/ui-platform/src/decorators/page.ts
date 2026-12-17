@@ -2,6 +2,7 @@ import { SetMetadata } from "@efkit/core";
 import type { UiClass } from "../types/ui.js";
 import type { UiComponent, PageOptions, RouteDefinition } from "../types/ui.js";
 import { checkSlotNames } from "../lib/check-slot-names.js";
+import { defineSlotName } from "../lib/define-slot-name.js";
 import { metadataTokens } from "../services/ui-metadata.js";
 
 /** An `effect/ui` `Route` is marked by its type id, which is compared here without importing it. */
@@ -13,7 +14,8 @@ const isRoute = (value: unknown): value is RouteDefinition =>
 /**
  * Makes a handler the page of one component, served on its route under its module's `@UseUi`
  * prefix. It renders inside every layout whose path is a prefix of that route, with its optional
- * server-side `handle()` and its slots.
+ * server-side `handle()` and its slots. With `asSlot` the class also gets a static `slot()` that
+ * returns that name.
  */
 export function Page(
   component: UiComponent,
@@ -31,8 +33,14 @@ export function Page(
   ) {
     throw new TypeError("@Page asSlot must be a non-empty slot name");
   }
-  return SetMetadata(
+  const record = SetMetadata(
     metadataTokens.page,
     Object.freeze({ ...options, path: options.path, component }),
   );
+  return (target) => {
+    if (options.asSlot !== undefined) {
+      defineSlotName(target, options.asSlot);
+    }
+    record(target);
+  };
 }

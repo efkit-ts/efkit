@@ -92,10 +92,11 @@ The plugin generates `virtual:efkit/assets`:
 Place `head` in the root layout:
 
 ```ts
+import type { LayoutProps } from "@efkit/ui-platform";
 import { Fragment } from "ripple";
 import { head } from "virtual:efkit/assets";
 
-export function AppShell({ children }) @{
+export function AppShell({ children }: LayoutProps) @{
   <>
     <head>
       <meta charset="utf-8" />

@@ -6,7 +6,7 @@ description: Render one page inside another, or give a page or layout content of
 A slot is content a page or layout renders under a name. Two things can be a
 slot: a `@Slot` handler, and a page declared `asSlot`. A page or layout lists the
 names it renders in `slots`, and reads each under `props.slots`. A name is a
-plain string, so a host never imports what fills it.
+string; the class that provides it returns it from [`slot()`](#name-a-slot-with-its-class).
 
 Use a `@Slot` when a part of a page needs its own data or services whenever the
 host renders: a navigation menu, or a footer shared by pages. Use a slot page when
@@ -23,10 +23,11 @@ their paths are `/` and `/:id`:
 import { serviceKey } from "@efkit/core";
 import { Page, type PageHandler } from "@efkit/ui-platform";
 import type { UserDto } from "./user.dto.js";
+import { UserDetailPage } from "./user-detail.pages.js";
 import { UsersList } from "./users-list.tsrx";
 import { UsersService } from "./users.service.js";
 
-@Page(UsersList, { path: "/", slots: ["details"] })
+@Page(UsersList, { path: "/", slots: [UserDetailPage.slot()] })
 export class UsersPage implements PageHandler<readonly UserDto[]> {
   *handle() {
     const users = yield* serviceKey(UsersService);
@@ -44,6 +45,8 @@ import { UsersService } from "./users.service.js";
 
 @Page(UserDetail, { path: "/:id", asSlot: "details" })
 export class UserDetailPage implements PageHandler<UserDto | undefined> {
+  declare static slot: () => string;
+
   *handle({ input }: PageEvent) {
     const users = yield* serviceKey(UsersService);
     return users.find(input.params.id!);
@@ -61,6 +64,21 @@ export class UsersModule {}
 `asSlot: "details"` makes the page a slot page. The page is still an ordinary
 page: it has a route, params, a `handle()`, its own slots and the services of its
 module. Only where it renders differs.
+
+## Name a slot with its class
+
+A class that provides a slot, a `@Slot` or a page declared `asSlot`, has a static
+`slot()` that returns its name. List `Provider.slot()` in `slots` instead of the
+name, so a typo is a compile error rather than a name nobody provides. TypeScript
+cannot see what a decorator adds to a class, so the class declares it once; the
+line emits nothing at runtime:
+
+```ts
+declare static slot: () => string;
+```
+
+A bare string stays accepted in `slots`. A class that already has its own static
+`slot` cannot provide a slot.
 
 A URL matches one page. `/users` is `UsersPage` and `/users/2` is
 `UserDetailPage`, the deeper and clearer match. Because `UserDetailPage` is a
@@ -80,7 +98,10 @@ The owner reads the slot by its name, and it is `undefined` when the route has n
 slot page. This Ripple component renders it conditionally:
 
 ```ts
-export function UsersList({ data, slots }) @{
+import type { PageProps } from "@efkit/ui-platform";
+import type { UserDto } from "./user.dto.js";
+
+export function UsersList({ data, slots }: PageProps<readonly UserDto[], "details">) @{
   <>
     <ul>
       @for (const user of data; key user.id) {
@@ -133,6 +154,8 @@ import { Visitors } from "./visitors.tsrx";
 
 @Slot(Visitors, "visitors")
 export class VisitorsSlot implements SlotHandler<number> {
+  declare static slot: () => string;
+
   *handle() {
     const stats = yield* serviceKey(StatsService);
     return stats.visitors();
@@ -146,7 +169,7 @@ A slot's name is unique in the application. Mount the handler with its module's
 served as a route. A page or layout then lists the name:
 
 ```ts
-@Page(Home, { path: "/", slots: ["visitors"] })
+@Page(Home, { path: "/", slots: [VisitorsSlot.slot()] })
 ```
 
 and reads `slots.visitors`. A `@Slot` loads whenever a host that lists it renders,
@@ -160,7 +183,7 @@ return secrets.
 A layout can host slots the same way:
 
 ```ts
-@Layout(AppShell, { path: "/", slots: ["visitors"] })
+@Layout(AppShell, { path: "/", slots: [VisitorsSlot.slot()] })
 class AppLayout {}
 ```
 

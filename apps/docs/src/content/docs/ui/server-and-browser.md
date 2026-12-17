@@ -144,10 +144,12 @@ export class UsersModule {}
 A component calls it with `useDispatcher` from `@efkit/ui-platform-ripple`:
 
 ```ts
+import type { PageProps } from "@efkit/ui-platform";
 import { useDispatcher } from "@efkit/ui-platform-ripple";
 import { FindUser } from "../actions/find-user.actions";
+import type { UserDto } from "./user.dto.js";
 
-export function UserDetail({ data }) @{
+export function UserDetail({ data }: PageProps<UserDto>) @{
   const findUser = useDispatcher(FindUser);
   <button onClick={async () => { const found = await findUser(new FindUser({ id: data.id })); }}>Ask</button>
 }

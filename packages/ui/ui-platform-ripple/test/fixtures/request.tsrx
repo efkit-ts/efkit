@@ -1,8 +1,9 @@
 import { trackAsync } from "ripple";
 import { useDispatcher } from "@efkit/ui-platform-ripple";
 import { WhoAmI } from "./who-am-i.action";
+import type { PageProps } from "@efkit/ui-platform";
 
-export function RequestFacts({ data }) @{
+export function RequestFacts({ data }: PageProps) @{
 	<p class="load">{data}</p>
 }
 

@@ -388,6 +388,37 @@ describe("UI routes", () => {
     expect(() => Layout(RootLayoutComponent, "/x/:id")(class {})).toThrow("static absolute path");
   });
 
+  describe("static slot()", () => {
+    it("returns the name of a @Slot class and of a page with asSlot, and is absent from other pages", () => {
+      @Slot(SlotComponent, "stats")
+      class StatsSlot {
+        declare static slot: () => string;
+      }
+      @Page(PageComponent, { path: "/:id", asSlot: "details" })
+      class DetailPage {
+        declare static slot: () => string;
+      }
+      @Page(PageComponent, "/plain")
+      class PlainPage {}
+      expect(StatsSlot.slot()).toBe("stats");
+      expect(DetailPage.slot()).toBe("details");
+      expect(Object.hasOwn(PlainPage, "slot")).toBe(false);
+      expect(Object.keys(StatsSlot)).toEqual([]);
+    });
+
+    it("rejects a class that already has its own static slot", () => {
+      class Taken {
+        static slot() {
+          return "mine";
+        }
+      }
+      expect(() => Slot(SlotComponent, "a")(Taken)).toThrow("Taken already has a static slot");
+      expect(() => Page(PageComponent, { path: "/x", asSlot: "a" })(Taken)).toThrow(
+        "already has a static slot",
+      );
+    });
+  });
+
   describe("error pages", () => {
     it("write the page of a status inside the layouts above the request's path", async () => {
       const root = await get(ErrorsApp, "/nothing/here", html);

@@ -27,9 +27,11 @@ generated browser entry does that, as
 
 ## Render data
 
-Use the props supplied by the page, layout, or slot. The
-[list and detail example](/ui/slots/#render-a-slot-page) renders a list and a
-named slot.
+Use the props supplied by the page, layout, or slot. A component types its
+props with the matching interface from `@efkit/ui-platform`: `PageProps` for a
+page, `LayoutProps` for a layout, `SlotProps` for a slot and `ErrorPageProps`
+for an error page. The [list and detail example](/ui/slots/#render-a-slot-page)
+renders a list and a named slot.
 
 In Ripple, the component body is inside `@{ ... }`. A component has one output
 root; a fragment (`<>...</>`) groups siblings. Use a fragment inside a
@@ -44,7 +46,11 @@ A component's server data is the result of its handler's `handle()`, passed as
 renders them:
 
 ```ts
-export function Dashboard({ data }) @{
+import type { PageProps } from "@efkit/ui-platform";
+
+type Stats = { uptimeSeconds: number; nodeVersion: string };
+
+export function Dashboard({ data }: PageProps<Stats>) @{
   <dl>
     <dt>Uptime</dt>
     <dd>{`${data.uptimeSeconds}s`}</dd>
@@ -66,10 +72,11 @@ component reaches the server:
 
 ```ts
 import { useDispatcher } from "@efkit/ui-platform-ripple";
+import type { PageProps } from "@efkit/ui-platform";
 import { track } from "ripple";
 import { Bump } from "../actions/bump.actions";
 
-export function Counter({ data }) @{
+export function Counter({ data }: PageProps<number>) @{
   const count = track(data);
   const bump = useDispatcher(Bump);
   <button onClick={async () => { count.value = await bump(new Bump({ delta: 1 })); }}>{count.value}</button>

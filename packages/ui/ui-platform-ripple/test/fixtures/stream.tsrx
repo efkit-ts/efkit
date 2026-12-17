@@ -6,7 +6,7 @@ import { live } from "./live";
 import { Ticks } from "./ticks.action";
 
 /** Follows what the server answers: each element replaces the shown value. */
-export function Following({ visits }) @{
+export function Following({ visits }: { readonly visits: (input: Ticks, options?: { readonly signal?: AbortSignal }) => Promise<AsyncIterable<number>> }) @{
 	@try {
 		const value = trackAsync(() => {
 			const abortController = new AbortController();

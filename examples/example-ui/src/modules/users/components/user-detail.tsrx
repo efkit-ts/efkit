@@ -1,8 +1,10 @@
 import { track } from "ripple";
+import type { PageProps } from "@efkit/ui-platform";
+import type { UserDto } from "@shared/contracts/dtos/user.dto.js";
 import { useDispatcher } from "@efkit/ui-platform-ripple";
 import { FindUser } from "../actions/find-user.actions";
 
-export function UserDetail({ data }) @{
+export function UserDetail({ data }: PageProps<UserDto | undefined>) @{
 	const findUser = useDispatcher(FindUser);
 	const where = track("");
 	<>

@@ -1,8 +1,9 @@
 import { track } from "ripple";
+import type { PageProps } from "@efkit/ui-platform";
 import { useDispatcher } from "@efkit/ui-platform-ripple";
 import { Bump } from "../actions/bump.actions";
 
-export function Counter({ data }) @{
+export function Counter({ data }: PageProps<number>) @{
 	const count = track(data);
 	const bump = useDispatcher(Bump);
 	<>

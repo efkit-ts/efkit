@@ -57,11 +57,13 @@ For a list with a detail, the list lists a slot name and the detail page fills i
 Both are mounted by a module whose prefix is `/users`:
 
 ```ts
-@Page(UsersList, { path: "/", slots: ["details"] })
-class UsersPage {}
-
 @Page(UserDetail, { path: "/:id", asSlot: "details" })
-class UserDetailPage {}
+class UserDetailPage {
+  declare static slot: () => string;
+}
+
+@Page(UsersList, { path: "/", slots: [UserDetailPage.slot()] })
+class UsersPage {}
 ```
 
 A URL matches one page. `/users/2` matches `UserDetailPage`, which renders as
@@ -114,7 +116,9 @@ A layout component receives `children`, the page or the next layout inside
 it. For example, a Ripple shell:
 
 ```ts
-export function AppShell({ children }) @{
+import type { LayoutProps } from "@efkit/ui-platform";
+
+export function AppShell({ children }: LayoutProps) @{
   <div>
     <header><a href="/">My application</a></header>
     <main>{children}</main>

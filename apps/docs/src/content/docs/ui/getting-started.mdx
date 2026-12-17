@@ -282,10 +282,11 @@ The page's `<head>` belongs to a layout, so you write the document you want.
 Create `src/shell.tsrx`:
 
 ```ts
+import type { LayoutProps } from "@efkit/ui-platform";
 import { Fragment } from "ripple";
 import { head } from "virtual:efkit/assets";
 
-export function Shell({ children }) @{
+export function Shell({ children }: LayoutProps) @{
   <>
     <head>
       <meta charset="utf-8" />

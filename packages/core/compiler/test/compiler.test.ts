@@ -175,6 +175,39 @@ describe("Efkit compiler", () => {
     );
   });
 
+  it("emits nothing for a `declare static` member of a decorated class", async () => {
+    let transformed = "";
+    await build(
+      `
+      function Named(name: string) {
+        return (target: object) => {
+          if (Object.hasOwn(target, "slot")) throw new Error("slot is already declared");
+          Object.defineProperty(target, "slot", { value: () => name });
+        };
+      }
+      @Named("details")
+      class Detail {
+        declare static slot: () => string;
+      }
+      export function run() {
+        return Detail.slot();
+      }
+      `,
+      async (exports) => {
+        if (typeof exports.run !== "function") {
+          throw new Error("Missing compiled entry");
+        }
+        expect(exports.run()).toBe("details");
+        expect(transformed).not.toMatch(/static\s+slot|slot\s*=|slot;/);
+      },
+      undefined,
+      undefined,
+      (code) => {
+        transformed = code;
+      },
+    );
+  });
+
   it.each(["rolldown", "tsdown"] as const)(
     "constructs runtime-selected services with %s and a custom capability",
     async (bundler) => {

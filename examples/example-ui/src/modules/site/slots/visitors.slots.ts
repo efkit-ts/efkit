@@ -7,6 +7,8 @@ import { VisitorsService } from "../services/visitors.service.js";
 /** An island in the footer: its own module, its own service, on every page. Each render is a visit. */
 @Slot(Visitors, "visitors")
 export class VisitorsSlot implements SlotHandler<number> {
+  declare static slot: () => string;
+
   *handle() {
     const visitors = yield* serviceKey(VisitorsService);
     return yield* visitors.next();

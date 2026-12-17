@@ -1,7 +1,8 @@
 import { track } from "ripple";
+import type { LayoutProps } from "@efkit/ui-platform";
 
 /** A shell with state of its own: what a navigation must keep. */
-export function Shell({ children }) @{
+export function Shell({ children }: LayoutProps) @{
 	const clicks = track(0);
 	<div class="shell">
 		<button class="count" onClick={() => clicks.value++}>{clicks.value}</button>
@@ -9,7 +10,7 @@ export function Shell({ children }) @{
 	</div>
 }
 
-export function Section({ children }) @{
+export function Section({ children }: LayoutProps) @{
 	<section class="section">{children}</section>
 }
 

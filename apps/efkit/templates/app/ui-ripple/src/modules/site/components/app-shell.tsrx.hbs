@@ -1,8 +1,9 @@
 import { Fragment } from "ripple";
 import Logo from "@assets/logo.svg";
 import { head as assets } from "virtual:efkit/assets";
+import type { LayoutProps } from "@efkit/ui-platform";
 
-export function AppShell({ children }) @{
+export function AppShell({ children }: LayoutProps) @{
 	<>
 		<head>
 			<meta charset="utf-8" />

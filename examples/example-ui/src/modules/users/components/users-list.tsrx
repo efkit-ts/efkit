@@ -1,6 +1,8 @@
+import type { PageProps } from "@efkit/ui-platform";
+import type { UserDto } from "@shared/contracts/dtos/user.dto.js";
 import { useRouter } from "@efkit/ui-platform-ripple/router";
 
-export function UsersList({ data, slots }) @{
+export function UsersList({ data, slots }: PageProps<readonly UserDto[], "details">) @{
 	const router = useRouter();
 	<>
 		<ul class="list">
