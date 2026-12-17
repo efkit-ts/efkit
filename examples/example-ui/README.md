@@ -22,7 +22,7 @@ Then open <http://localhost:5173/>. For the production build, run `pnpm --filter
 | `/dashboard?range=week` | Stats loaded by the page's `handle()` in its module scope, and the request's query read as the Route's `search`.                                                            |
 | `/counter`              | Buttons whose clicks call the `Bump` action, which changes a service on the server and answers the new count.                                                               |
 
-The footer on every page is a slot of the app layout: a visit count returned by the slot's `handle()` from a service shared by every request.
+The footer on every page is a slot of the app layout: its `handle()` counts a visit in a service shared by every request, the server renders the count, and the component follows every later visit in any open page through the `Visits` action, whose handler returns the service's `Stream`.
 
 ## What to read
 

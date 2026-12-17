@@ -1,6 +1,8 @@
 import type { Work } from "@efkit/ui-platform";
 import { Schema } from "effect";
+import type { Answered } from "./run-answered.js";
 import { RippleUiEnvironment } from "./ripple-environment.js";
+import { runAnswered } from "./run-answered.js";
 
 /** An action: a class made with `Schema.TaggedClass`, shared by the browser and the server. */
 type ActionClass = Schema.Constraint &
@@ -9,9 +11,13 @@ type ActionClass = Schema.Constraint &
 /** What the call takes: an instance of the action's class. */
 type InputOf<A extends ActionClass> = InstanceType<A>;
 
-/** What the call answers: what the action's class declares as `"~result"`, otherwise unknown. */
-type ResultOf<A extends ActionClass> =
-  InstanceType<A> extends { readonly "~result": infer R } ? R : unknown;
+/**
+ * What the call answers: what the action's class declares as `"~result"`, otherwise unknown. A
+ * declared `Stream.Stream<A>` is answered as an `AsyncIterable<A>`.
+ */
+type ResultOf<A extends ActionClass> = Answered<
+  InstanceType<A> extends { readonly "~result": infer R } ? R : unknown
+>;
 
 /** What a call may be given beside the action. */
 interface CallOptions {
@@ -28,7 +34,9 @@ type Send = (action: unknown, signal?: AbortSignal) => Work<unknown>;
  * dispatches the action, so the dispatcher stays on the server and the browser gets a request in
  * its place; the action crosses as its plain encoded form, and the handler's schema decodes it. While the
  * server renders, the function runs in the page's environment, so a component can await it inside
- * `trackAsync` and have the result streamed. The answer is what the handler returned.
+ * `trackAsync` and have the result streamed. The answer is what the handler returned; when the
+ * handler returns an Effect `Stream`, it is an `AsyncIterable` of the elements, which `trackAsync`
+ * follows: the server renders the first element, the browser each next one, until the component unmounts.
  */
 export function useDispatcher<A extends ActionClass>(
   action: A,
@@ -42,7 +50,9 @@ export function useDispatcher<A extends ActionClass>(
   }
   const encode = Schema.encodeSync(action as never) as unknown as (input: unknown) => unknown;
   return (input, options) =>
-    environment.run(() => send(encode(input), options?.signal), options?.signal) as Promise<
-      ResultOf<A>
-    >;
+    runAnswered(
+      environment,
+      () => send(encode(input), options?.signal),
+      options?.signal,
+    ) as Promise<ResultOf<A>>;
 }

@@ -212,6 +212,57 @@ export function BumpTwice() @{
 
 </details>
 
+### Live updates
+
+An action handler, or a `"use server"` function, may return an Effect `Stream`,
+such as `SubscriptionRef.changes` of a service's ref. Declare it as the action's
+result, and the call resolves to an `AsyncIterable` of the elements:
+
+```ts
+import type { Stream } from "effect";
+import { Schema } from "effect";
+
+export class Visits extends Schema.TaggedClass<Visits>()("site.visits", {}) {
+  declare readonly "~result": Stream.Stream<number>;
+}
+
+@Action(Visits)
+export class VisitsAction {
+  *handle(_context: ActionContext<typeof Visits>) {
+    return (yield* serviceKey(VisitorsService)).visits;
+  }
+}
+```
+
+A component passes the call to `trackAsync` inside `@try`, with an
+`AbortController` so that unmounting stops the stream:
+
+```ts
+import { trackAsync } from "ripple";
+import { useDispatcher } from "@efkit/ui-platform-ripple";
+import { Visits } from "../actions/visits.actions";
+
+export function Visitors() @{
+  const visits = useDispatcher(Visits);
+  @try {
+    const count = trackAsync(() => {
+      const abortController = new AbortController();
+      return { promise: visits(new Visits({}), { signal: abortController.signal }), abortController };
+    });
+    <p>{`Visit #${count.value}, followed live`}</p>
+  } @pending {
+    <p>Counting visits</p>
+  } @catch (error) {
+    <p>{error.message}</p>
+  }
+}
+```
+
+The server renders the first element in the page, and the browser then shows each
+next element as the server produces it. The server answers the call as a stream
+that runs with the services of the page the call came from; it ends when the
+component unmounts, the browser stops reading or the request aborts.
+
 ### Showing the page again with the answer
 
 After an action changed what the page shows, call `refresh()` from

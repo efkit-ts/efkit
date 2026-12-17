@@ -9,6 +9,6 @@ import { VisitorsService } from "../services/visitors.service.js";
 export class VisitorsSlot implements SlotHandler<number> {
   *handle() {
     const visitors = yield* serviceKey(VisitorsService);
-    return visitors.next();
+    return yield* visitors.next();
   }
 }

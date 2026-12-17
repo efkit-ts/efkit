@@ -9,6 +9,7 @@ import { runtime as node } from "@ripple-ts/adapter-node";
 import { build_rpc_lookup, handle_rpc_request } from "@ripple-ts/adapter/rpc";
 import { executeServerFunction } from "ripple/server";
 import { rippleRpcPath } from "../lib/ripple-rpc-path.js";
+import { runAnswered } from "./run-answered.js";
 
 type ServerFunction = (...args: never[]) => unknown;
 
@@ -20,6 +21,8 @@ type Call = NonNullable<UiPlatformContract["call"]>;
 /**
  * Serves the server functions of `useServerAction`: the functions indexed by the hash Ripple's runtime gives
  * them, each call decoded by Ripple and run in the environment of the page the browser named.
+ * A function that returns an Effect `Stream` is answered as a stream: Ripple sends each element
+ * as it is produced, and the stream ends when the browser stops reading or the request aborts.
  * A call that names no page, or a function nobody declared, is not found.
  */
 export function rippleActions(
@@ -36,7 +39,7 @@ export function rippleActions(
         const entry = lookup.get(hash);
         const fn = entry?.serverObj[entry.funcName];
         return typeof fn === "function" && environment
-          ? (...args: unknown[]) => environment.run(() => fn(...args) as Work<unknown>)
+          ? (...args: unknown[]) => runAnswered(environment, () => fn(...args) as Work<unknown>)
           : null;
       },
       executeServerFunction: executeServerFunction as HandleRpcOptions["executeServerFunction"],

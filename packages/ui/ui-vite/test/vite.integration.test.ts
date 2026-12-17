@@ -41,8 +41,8 @@ async function until<T>(read: () => Promise<T | undefined>, seconds = 60): Promi
   }
 }
 
-/** The entry script of the example, in bytes, with room for Effect's core and the router. */
-const SIZE_CAP = 250_000;
+/** The entry script of the example, in bytes, with room for Effect's core, the router and the reader of live streams. */
+const SIZE_CAP = 260_000;
 
 const children: ChildProcess[] = [];
 const start = (command: string, args: string[], env: Record<string, string> = {}) => {
@@ -73,6 +73,25 @@ const bump = (base: string, delta: number) =>
       body: `[[1],{"_tag":2,"delta":3},"counter.bump",${delta}]`,
     },
   );
+/**
+ * Posts the footer's `Visits` the same way and reads the first frame of the answer: the handler
+ * returns a `Stream`, so the server answers a stream of frames and not one JSON body, and the
+ * read stops it. The footer's one `useDispatcher` is server function 0.
+ */
+const followVisits = async (base: string) => {
+  const response = await fetch(
+    `${base}/_$_efkit_ui_$_/actions/${hash("/src/modules/site/components/visitors.tsrx", "__efkitInline0")}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-efkit-page": "/" },
+      body: `[[1],{"_tag":2},"site.visits"]`,
+    },
+  );
+  const reader = response.body!.getReader();
+  const first = new TextDecoder().decode((await reader.read()).value);
+  await reader.cancel();
+  return { status: response.status, type: response.headers.get("content-type") ?? "", first };
+};
 const routesCli = join(example, "../../packages/ui/ui-vite/dist/routes-cli.js");
 const routesFile = join(example, "src/routes.gen.ts");
 const routesBefore = readFileSync(routesFile, "utf8");
@@ -147,6 +166,7 @@ describe("@efkit/vite on the UI example", () => {
     }
     // The browser does call the action, by its tag, through the request `useDispatcher` compiles to.
     expect(script.body).toContain("counter.bump");
+    expect(script.body).toContain("site.visits");
     // Effect's core, Schema and `Route`, and the router's payload validators and prefetch.
     expect(script.body.length).toBeLessThan(SIZE_CAP);
     // The server function the browser calls runs the dispatcher: the count is 100, then 101, and doubled.
@@ -154,6 +174,11 @@ describe("@efkit/vite on the UI example", () => {
     expect(called.status).toBe(200);
     expect(called.body).toContain("101");
     expect((await bump(base, 101)).body).toContain("202");
+    // The footer's action answers a stream of frames, the first being the count the server has.
+    const followed = await followVisits(base);
+    expect(followed.status).toBe(200);
+    expect(followed.type).toContain("application/x-ripple-stream");
+    expect(followed.first).toMatch(/^\[1,0,"v","\[\d+\]"\]\n$/);
   }, 180_000);
 
   it("serves the browser through Vite and the application through the proxy, and restarts on a change", async () => {
