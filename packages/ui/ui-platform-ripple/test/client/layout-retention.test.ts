@@ -108,8 +108,10 @@ describe("a layout kept across navigations", () => {
     click(".to-c");
     await settle();
     expect(document.querySelector(".path")?.textContent).toBe("/note/c");
-    // New data: the slot shows it, in the layout that stayed.
+    // New data: the slot shows it, in the layout that stayed, and it is the same element: only what
+    // reads the data changed.
     expect(document.querySelector(".note")?.textContent).toBe("second");
+    expect(document.querySelector(".note")).toBe(note);
     expect(document.querySelector(".note-shell")).toBe(shell);
   });
 });

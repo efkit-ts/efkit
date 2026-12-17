@@ -376,7 +376,8 @@ are saved.
 ### What stays mounted
 
 A component stays mounted while the route keeps its place: each layout, the page,
-and a slot page, so long as it is the same component at that depth. A change to a
+a slot page and the `@Slot` of a layout or page, so long as it is the same component
+at that depth. A change to a
 prop it reads, such as `params`, `data` or a layout's `data`, updates the part
 of the component that reads it; its state stays. `/users/2` to
 `/users/3` shows the other user in the same elements, and the same page on a new
