@@ -38,22 +38,19 @@ export const RippleBrowser = {
         let refresh: (() => Promise<void>) | undefined;
         const restore = trackPage(undefined, () => refresh?.() ?? Promise.resolve());
         yield* Effect.addFinalizer(() => Effect.sync(restore));
-        // @effect-diagnostics-next-line unknownInEffectCatch:off
-        const unmount = yield* Effect.tryPromise({
-          try: () =>
-            mountUi(
-              root,
-              {
-                target,
-                layer,
-                onRouter: (router) => {
-                  refresh = () => router.refresh();
-                },
+        const unmount = yield* Effect.promise(() =>
+          mountUi(
+            root,
+            {
+              target,
+              layer,
+              onRouter: (router) => {
+                refresh = () => router.refresh();
               },
-              hydrate,
-            ),
-          catch: (error) => error,
-        });
+            },
+            hydrate,
+          ),
+        );
         yield* Effect.addFinalizer(() => Effect.sync(unmount));
         return yield* Effect.never;
       }),

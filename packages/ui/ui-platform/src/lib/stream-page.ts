@@ -10,19 +10,16 @@ import { uiDocumentTemplate } from "./ui-document-template.js";
 export const streamPage = (renderer: UiPlatformContract, view: UiView, payload: unknown) =>
   Effect.gen(function* () {
     const abort = new AbortController();
-    // @effect-diagnostics-next-line unknownInEffectCatch:off
-    const { body, error } = yield* Effect.tryPromise({
-      try: async () => {
-        const rendering = renderer.stream?.(view, uiDocumentTemplate(payload), abort.signal);
-        if (!rendering) {
-          throw new Error("The UI platform does not stream");
-        }
-        return await rendering;
-      },
-      catch: (cause) => cause,
+    // A component that throws is a defect: the failure keeps its identity for the error page to match.
+    const { body, error } = yield* Effect.promise(async () => {
+      const rendering = renderer.stream?.(view, uiDocumentTemplate(payload), abort.signal);
+      if (!rendering) {
+        throw new Error("The UI platform does not stream");
+      }
+      return await rendering;
     });
     if (error !== undefined) {
-      return yield* Effect.fail(error);
+      return yield* Effect.die(error);
     }
     // The client going away ends the stream, which aborts what the runtime still waits on.
     return HttpServerResponse.stream(

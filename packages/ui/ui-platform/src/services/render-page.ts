@@ -357,14 +357,7 @@ export function createUiServer(
       const response = renderer.stream
         ? yield* streamPage(renderer, view, payload)
         : HttpServerResponse.html(
-            uiDocument(
-              // @effect-diagnostics-next-line unknownInEffectCatch:off
-              yield* Effect.tryPromise({
-                try: (signal) => renderer.render(view, signal),
-                catch: (cause) => cause,
-              }),
-              payload,
-            ),
+            uiDocument(yield* Effect.promise((signal) => renderer.render(view, signal)), payload),
           );
       const cached = noStore(response);
       return status === undefined ? cached : HttpServerResponse.setStatus(cached, status);
@@ -487,8 +480,14 @@ export function createUiServer(
         });
       return yield* render(synthetic).pipe(
         // A layout that cannot load for this request must not hide the error page.
-        Effect.catch(() => render({ ...synthetic, layouts: [] })),
-        Effect.catch(() => Effect.succeed(undefined)),
+        Effect.catchCause((cause) =>
+          Cause.hasInterrupts(cause)
+            ? Effect.failCause(cause)
+            : render({ ...synthetic, layouts: [] }),
+        ),
+        Effect.catchCause((cause) =>
+          Cause.hasInterrupts(cause) ? Effect.failCause(cause) : Effect.succeed(undefined),
+        ),
       );
     });
   const scope = (pathname: string) =>
