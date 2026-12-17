@@ -1,5 +1,7 @@
 import type { ModuleClass } from "@efkit/core/contracts";
+import type { EventContext } from "@efkit/events";
 import type {
+  LayoutHandler,
   LayoutProps,
   ErrorPageProps,
   PageProps,
@@ -8,14 +10,14 @@ import type {
   UiComponent,
   Environment,
   PageInput,
-  PageModule,
+  PageHandler,
   UiPlatformContract,
-  SlotModule,
+  SlotHandler,
   UiView,
 } from "@efkit/ui-platform";
 import type { Scope } from "effect";
 import { createApplication } from "@efkit/app";
-import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
+import { Module, UseLayer, UseModule } from "@efkit/core";
 import { ErrorPage, Layout, Page, Slot, UiPlatform, UseUi } from "@efkit/ui-platform";
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Schema } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -23,11 +25,9 @@ import * as NetAddress from "effect/net/NetAddress";
 import { Route } from "effect/ui";
 import { describe, expect, it } from "vitest";
 
-class Greeting {
-  hello(name: string) {
-    return `Hello ${name}`;
-  }
-}
+class Greeting extends Context.Service<Greeting, { readonly hello: (name: string) => string }>()(
+  "test/Greeting",
+) {}
 
 class Title extends Context.Service<Title, string>()("test/Title") {}
 class SectionTitle extends Context.Service<SectionTitle, string>()("test/SectionTitle") {}
@@ -114,66 +114,86 @@ function SlotComponent(props: SlotProps<number>) {
 }
 
 @Layout(RootLayoutComponent, "/")
-@UseLayer(Title, "Efkit")
-class RootLayoutModule implements PageModule<string> {
-  *load() {
+class RootLayoutHandler implements LayoutHandler<string> {
+  *handle() {
     record.push("root");
     return "root:data";
   }
 }
 
-/** Layouts do not import each other: a nested layout provides what its component reads itself. */
-@Layout(SectionLayoutComponent, "/users")
-@UseLayer(SectionTitle, "Users")
-class UsersLayoutModule implements PageModule<string> {
-  *load() {
+@Page(PageComponent, "/")
+class HomePage {}
+
+/** Each module provides what the components and handlers it mounts read. */
+@Module()
+@UseLayer(Title, "Efkit")
+@UseUi("/", { routes: [RootLayoutHandler, HomePage] })
+class RootModule {}
+
+/** A shell for the home page alone: `exact` keeps it off the pages under `/`. */
+@Layout(HomeLayoutComponent, { path: "/", exact: true })
+class HomeLayoutHandler {}
+
+@Module()
+@UseLayer(HomeTitle, "Home")
+@UseUi("/", { routes: [HomeLayoutHandler] })
+class HomeShellModule {}
+
+@Layout(SectionLayoutComponent, "/")
+class UsersLayoutHandler implements LayoutHandler<string> {
+  *handle() {
     record.push("users");
     return "users:data";
   }
 }
 
-/** A shell for the home page alone: `exact` keeps it off the pages under `/`. */
-@Layout(HomeLayoutComponent, { path: "/", exact: true })
-@UseLayer(HomeTitle, "Home")
-class HomeLayoutModule {}
-
-@Page(PageComponent, "/")
-class HomeModule {}
-
 @Slot(SlotComponent, "counter")
-class CounterSlotModule implements SlotModule<number> {
-  *load() {
+class CounterSlotHandler implements SlotHandler<number> {
+  *handle() {
     record.push("counter");
     return 7;
   }
 }
 
 /** The list, with the detail as a slot: `/users` shows the list, `/users/:id` the list with it. */
-@Page(PageComponent, { path: "/users/:id?", slots: ["counter"] })
-@UseLayer(Greeting)
-class UsersModule implements PageModule<string> {
-  *load(input: PageInput) {
+@Page(PageComponent, { path: "/:id?", slots: ["counter"] })
+class UsersPage implements PageHandler<string> {
+  *handle({ input }: EventContext<PageInput>) {
     record.push("page");
-    const greeting = yield* serviceKey(Greeting);
+    const greeting = yield* Greeting;
     return `users:${greeting.hello(input.params.id ?? "all")}`;
   }
 }
 
+@Module()
+@UseLayer(SectionTitle, "Users")
+@UseLayer({ token: Greeting, use: { hello: (name: string) => `Hello ${name}` } })
+@UseUi("/users", { routes: [UsersLayoutHandler, UsersPage, CounterSlotHandler] })
+class UsersModule {}
+
 /** Reads a service its module cannot see. */
-@Page(PageComponent, "/hidden")
-class HiddenModule implements PageModule<string> {
-  *load() {
-    yield* serviceKey(Title);
+@Page(PageComponent, "/")
+class HiddenPage implements PageHandler<string> {
+  *handle() {
+    yield* Title;
     return "hidden";
   }
 }
 
-@Page(PageComponent, "/fail")
-class FailModule implements PageModule<string> {
-  *load(): Generator<unknown, string, unknown> {
+@Module()
+@UseUi("/hidden", { routes: [HiddenPage] })
+class HiddenModule {}
+
+@Page(PageComponent, "/")
+class FailPage implements PageHandler<string> {
+  *handle(): Generator<unknown, string, unknown> {
     throw new Error("load failed");
   }
 }
+
+@Module()
+@UseUi("/fail", { routes: [FailPage] })
+class FailModule {}
 
 @Module({ visibility: "global" })
 @UseLayer(UiPlatform, stubRenderer)
@@ -181,24 +201,15 @@ class StubRendererModule {}
 
 @Module()
 @UseModule(StubRendererModule)
-@UseUi({
-  path: "/",
-  routes: [
-    RootLayoutModule,
-    HomeLayoutModule,
-    UsersLayoutModule,
-    HomeModule,
-    UsersModule,
-    CounterSlotModule,
-    HiddenModule,
-    FailModule,
-  ],
-})
+@UseModule(RootModule)
+@UseModule(HomeShellModule)
+@UseModule(UsersModule)
+@UseModule(HiddenModule)
+@UseModule(FailModule)
 class AppModule {}
 
 @Module()
-@UseModule(UsersLayoutModule)
-@UseUi({ path: "/", routes: [HomeModule] })
+@UseUi("/", { routes: [HomePage] })
 class NoRenderer {}
 
 /** An error a domain raises, with a page of its own. */
@@ -208,33 +219,31 @@ const errorPage = (name: string) => (props: ErrorPageProps) =>
   `<${name} status="${props.status}" path="${props.context.url}"/>`;
 
 @Page(PageComponent, "/teapot")
-class TeapotModule implements PageModule<string> {
-  *load(): Generator<unknown, string, unknown> {
+class TeapotPage implements PageHandler<string> {
+  *handle(): Generator<unknown, string, unknown> {
     throw new TeapotError("short and stout");
   }
 }
 
 /** A layout that cannot load for a request must not hide the error page. */
 @Layout((props: ShellProps) => `<broken>${String(props.children)}</broken>`, "/broken")
-class BrokenLayoutModule implements PageModule<string> {
-  *load(): Generator<unknown, string, unknown> {
+class BrokenLayoutHandler implements LayoutHandler<string> {
+  *handle(): Generator<unknown, string, unknown> {
     throw new Error("layout failed");
   }
 }
 
 @Module()
+@UseUi("/", { routes: [BrokenLayoutHandler, TeapotPage] })
+class BrokenModule {}
+
+/** The root only composes: its error pages answer for every module's failures. */
+@Module()
 @UseModule(StubRendererModule)
-@UseUi({
-  path: "/",
-  routes: [
-    RootLayoutModule,
-    UsersLayoutModule,
-    BrokenLayoutModule,
-    HomeModule,
-    FailModule,
-    TeapotModule,
-  ],
-})
+@UseModule(RootModule)
+@UseModule(UsersModule)
+@UseModule(FailModule)
+@UseModule(BrokenModule)
 @ErrorPage(errorPage("unexpected"))
 @ErrorPage(errorPage("teapot"), TeapotError, { status: 418 })
 @ErrorPage(errorPage("server-error"), "5xx")
@@ -311,7 +320,7 @@ function get(
 }
 
 describe("UI routes", () => {
-  it("renders a page inside the layouts its route sits under, each load() in its module", async () => {
+  it("renders a page inside the layouts its route sits under, each handle() in its module", async () => {
     record.length = 0;
     const response = await get(AppModule, "/users/42?x=1");
     expect(response.status).toBe(200);
@@ -366,7 +375,7 @@ describe("UI routes", () => {
 
   it("rejects a route that is neither a page, a layout nor a slot, and slot names that are not names", () => {
     class Plain {}
-    expect(() => UseUi({ routes: [Plain] })(class {})).toThrow(
+    expect(() => UseUi("/", { routes: [Plain] })(class {})).toThrow(
       "must be marked with @Page(), @Layout() or @Slot()",
     );
     expect(() => Page(PageComponent, { path: "/x", slots: [""] })(class {})).toThrow(
@@ -390,11 +399,11 @@ describe("UI routes", () => {
       expect(section.body).toContain('<layout title="Users" data="users:data">');
     });
 
-    it("leave a request that does not ask for HTML, and a server action, with the plain response", async () => {
+    it("leave a request that does not ask for HTML, and an action call, with the plain response", async () => {
       const data = await get(ErrorsApp, "/nothing/here", { accept: "application/json" });
       expect(data.status).toBe(404);
       expect(data.body).not.toContain("not-found");
-      const action = await get(ErrorsApp, "/_$_efkit_ui_$_/actions/aaaaaaaa", html);
+      const action = await get(ErrorsApp, "/_$_efkit_ui_$_/call/missing", html);
       expect(action.body).not.toContain("not-found");
     });
 
@@ -447,15 +456,15 @@ function ItemComponent({ params, search, data }: ItemProps) {
 }
 
 @Page(ItemComponent, AppRoute.routes.Item)
-class ItemModule implements PageModule<string> {
-  *load(input: PageInput) {
+class ItemPage implements PageHandler<string> {
+  *handle({ input }: EventContext<PageInput>) {
     return `${typeof input.params.id}:${input.params.id}/${JSON.stringify(input.search)}`;
   }
 }
 
 @Module()
 @UseModule(StubRendererModule)
-@UseUi({ routes: [ItemModule] })
+@UseUi("/", { routes: [ItemPage] })
 class TypedApp {}
 
 describe("a page declared with an effect/ui Route", () => {
@@ -484,10 +493,10 @@ describe("a page declared with an effect/ui Route", () => {
 describe("the routes @UseUi takes", () => {
   it("are the pages and layouts a file's namespace exports, and the rest of its exports are ignored", async () => {
     // What `import * as pages from "./pages"` is: the exports of a file.
-    const namespace = { ItemModule, label: "not a module", helper: () => 1, Plain: class {} };
+    const namespace = { ItemPage, label: "not a module", helper: () => 1, Plain: class {} };
     @Module()
     @UseModule(StubRendererModule)
-    @UseUi({ routes: [namespace] })
+    @UseUi("/", { routes: [namespace] })
     class NamespaceApp {}
     const response = await get(NamespaceApp, "/items/7", html);
     expect(response.status).toBe(200);
@@ -495,7 +504,7 @@ describe("the routes @UseUi takes", () => {
   });
 
   it("given as a glob or a RegExp need the Vite plugin, which lists the files", () => {
-    expect(() => UseUi({ routes: "./pages/*.ts" })(class {} as never)).toThrow("Vite plugin");
-    expect(() => UseUi({ routes: /\.pages\.ts$/ })(class {} as never)).toThrow("Vite plugin");
+    expect(() => UseUi("/", { routes: "./pages/*.ts" })(class {} as never)).toThrow("Vite plugin");
+    expect(() => UseUi("/", { routes: /\.pages\.ts$/ })(class {} as never)).toThrow("Vite plugin");
   });
 });

@@ -19,8 +19,7 @@ export default defineConfig({ plugins: [efkit({ renderer: ripple() })] });
 
 The renderer is the package that compiles your components. `ripple()` from
 `@efkit/ui-platform-ripple/vite` gives the plugin Ripple's compiler, the code
-that mounts the application in the browser, the calls that stand in for
-server actions, and the rewrite that lets a component follow new props in place;
+that mounts the application in the browser, and the rewrite that lets a component follow new props in place;
 `@efkit/vite` itself names no renderer.
 
 The generated browser entry imports `@effect/platform-browser`, so the application
@@ -31,8 +30,7 @@ depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 - lower Efkit's decorators and service-key reads, as `pnpm build` does for
   Efkit's own packages;
 - run `src/main.ts` in development and forward requests to it;
-- generate the browser entry, the document's asset tags and the registry of
-  server actions;
+- generate the browser entry and the document's asset tags;
 - build the browser bundle and then the server.
 
 ## Options
@@ -118,7 +116,7 @@ Serve the built files from the application with `static`:
 ```ts
 @Module()
 @UseHttp({ handlers: [] }, { static: files })
-@UseUi({ routes: [AppLayout, HomePage] })
+@UseUi("/", { routes: [AppLayout, HomePage] })
 export class AppModule {}
 ```
 
@@ -256,7 +254,11 @@ The browser build removes the server's wiring from them:
   the routes and serves nothing;
 - a decorator imported from a server package, such as `@UseHttp(...)` from
   `@efkit/http`, is removed from your files, with the imports only it used, so the
-  handlers behind it and what they import stay out of the bundle.
+  handlers behind it and what they import stay out of the bundle;
+- the `handle()` of a class marked `@Page`, `@Layout`, `@Slot` or `@Action` is
+  removed, with the imports only it used, so the services a handler reads stay
+  out of the bundle too. The browser reaches the server only through
+  `useServerAction`, and the dispatcher and event machinery are not in the bundle.
 
 Packages say how they behave in the browser in the `efkit` field of their
 `package.json`, which the plugin reads; no list of packages lives in the plugin:
@@ -280,10 +282,10 @@ Packages say how they behave in the browser in the `efkit` field of their
 What is left is your pages and their imports, the Effect runtime, the renderer
 and `@efkit/core`'s module graph. In the example this is 185 kB (59 kB gzip),
 of which Effect is 58 kB: its core runtime only. Keep code that must stay on
-the server, such as database clients, in a module that only `load()`, an
-[action](/ui/server-and-browser/#server-actions) or a decorator from a
-server-only package imports: the build replaces an action module with calls to
-the server, and its imports never reach the browser.
+the server, such as database clients, in a module that only a `handle()` of a
+page, layout, slot or [action](/ui/server-and-browser/#server-actions), or a
+decorator from a server-only package, imports: the build removes those bodies,
+and their imports never reach the browser.
 
 ## Assets and aliases
 

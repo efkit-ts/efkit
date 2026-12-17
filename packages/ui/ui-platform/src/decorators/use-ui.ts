@@ -1,56 +1,60 @@
-import type { ModuleClass, Token } from "@efkit/core/contracts";
+import type { ModuleClass } from "@efkit/core/contracts";
 import type { HandlerClass } from "@efkit/events";
-import { DIContainer } from "@efkit/core/contracts";
-import { metadata, methodDependency } from "@efkit/core/extension";
+import { UseModule } from "@efkit/core";
+import { metadata } from "@efkit/core/extension";
+import { DispatcherLifecycle, EventModule, UseDispatcher } from "@efkit/events";
 import { Get, UseHttp } from "@efkit/http";
-import type { PageModule } from "../types/ui.js";
-import { UiActionsHandler } from "../services/ui-actions-handler.js";
-import { uiErrorHandler } from "../services/ui-error-handler.js";
+import type { ActionDefinition } from "../services/server-action.js";
+import type { UiClass } from "../types/ui.js";
 import { metadataTokens } from "../services/ui-metadata.js";
-import { UiPayloadHandler } from "../services/ui-payload-handler.js";
 import { UiRouteHandler } from "../services/ui-route-handler.js";
 import { UiModule } from "../ui.module.js";
 import { makeUseUi } from "./make-use-ui.js";
 
 type Handler = Parameters<ReturnType<typeof Get>>[0];
 
-/** Binds what a handler method returns to the instance Efkit constructs. */
-const bind = <T>(klass: { prototype: object }, name: string, token: Token<T>) =>
-  methodDependency(Object.getOwnPropertyDescriptor(klass.prototype, name)!.value, token);
-
 /** One page's HTTP handler: `@Get` on the page's route, doing the prebuilt work of every page. */
-const routeHandler = (page: ModuleClass): HandlerClass => {
+const routeHandler = (page: UiClass): HandlerClass => {
   const definition = metadata.get(metadataTokens.page, page);
   if (!definition) {
     throw new TypeError(`${page.name} must be marked with @Page()`);
   }
   class Route extends UiRouteHandler {
-    override page(): PageModule {
-      return readPage(this);
-    }
-    override container(): DIContainer {
-      return readContainer(this);
+    override page(): UiClass {
+      return page;
     }
   }
-  const readPage = bind(Route, "page", page as Token<PageModule>);
-  const readContainer = bind(Route, "container", DIContainer);
   Object.defineProperty(Route, "name", { value: `${page.name}Route` });
   Get(definition.path as Parameters<typeof Get>[0])(Route as Handler);
   return Route as unknown as HandlerClass;
 };
 
 /**
- * Mounts the UI in the application module: imports the pages and layouts and serves each page
- * with one `UseHttp`, a `@Get` handler per page under `path`, beside the route of the runtime's
- * server actions.
+ * Mounts pages, layouts and slots under a prefix, in the module it decorates: each page is served
+ * as a `@Get` handler under `@UseHttp`'s `server.url`, and every page, layout and slot with a
+ * `handle()` is an event of this module, so it runs in this module's scope. The payload and
+ * action routes are the application's own, mounted once.
  */
 export const UseUi = makeUseUi({
   module: UiModule,
-  extra: ({ pages }) => [
-    (target: ModuleClass) =>
-      UseHttp({
-        handlers: [...pages.map(routeHandler), UiPayloadHandler, UiActionsHandler],
-        errorHandlers: [uiErrorHandler(target)],
-      })(target),
+  extra: ({ prefix, pages, handlers, actions }) => [
+    (target: ModuleClass) => {
+      const loaders = handlers.filter(
+        (handler) => typeof handler.prototype.handle === "function",
+      ) as HandlerClass[];
+      UseModule(EventModule.configure({ handlers: loaders, lifecycle: DispatcherLifecycle }), {
+        shared: true,
+      })(target);
+      if (actions.length > 0) {
+        // Each action's Schema validates what the browser sends before its handler runs.
+        UseDispatcher({
+          handlers: actions.map((handler) => ({
+            handler,
+            schema: (metadata.get(metadataTokens.action, handler) as ActionDefinition).input,
+          })) as never,
+        })(target);
+      }
+      UseHttp({ handlers: pages.map(routeHandler) }, { server: { url: prefix } })(target);
+    },
   ],
 });

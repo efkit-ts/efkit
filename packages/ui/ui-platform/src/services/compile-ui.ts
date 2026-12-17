@@ -1,37 +1,32 @@
 import type { DIContainer, ModuleClass } from "@efkit/core/contracts";
-import { Effect } from "effect";
+import type { UiClass } from "../types/ui.js";
 import type {
   UiLayoutDefinition,
+  UiMounted,
   UiPageDefinition,
-  LayoutModule,
-  PageModule,
   UiSlotDefinition,
-  SlotModule,
 } from "../types/ui.js";
 import type { UiPlan } from "./ui-server.js";
 
-/** A slot as its host renders it: resolved once, with its own view. */
+/** A slot as its host renders it, with the view of the module that mounts it. */
 export interface CompiledSlot {
-  readonly module: ModuleClass;
-  readonly definition: UiSlotDefinition;
-  readonly instance: SlotModule;
+  readonly module: UiClass;
+  readonly definition: UiSlotDefinition & UiMounted;
   readonly view: DIContainer;
 }
 
-/** A layout of a page's chain, resolved once with its own view and slots. */
+/** A layout of a page's chain, with its module's view and its slots. */
 export interface CompiledLayout {
-  readonly module: ModuleClass;
-  readonly definition: UiLayoutDefinition;
-  readonly instance: LayoutModule;
+  readonly module: UiClass;
+  readonly definition: UiLayoutDefinition & UiMounted;
   readonly view: DIContainer;
   readonly slots: readonly CompiledSlot[];
 }
 
-/** A page, resolved once: its chain outermost first, its own slots, its view. */
+/** A page: its chain outermost first, its own slots, its module's view. */
 export interface CompiledPage {
-  readonly module: ModuleClass;
-  readonly definition: UiPageDefinition;
-  readonly instance: PageModule;
+  readonly module: UiClass;
+  readonly definition: UiPageDefinition & UiMounted;
   readonly view: DIContainer;
   readonly slots: readonly CompiledSlot[];
   readonly layouts: readonly CompiledLayout[];
@@ -41,77 +36,62 @@ export interface CompiledPage {
   readonly ownerLayout?: CompiledLayout;
 }
 
-/** The `@Slot` modules a host lists, resolved once; a name no `@Slot` has is a slot page's. */
-function* compileSlots(
+/** The `@Slot` handlers a host lists; a name no `@Slot` has is a slot page's. */
+function compileSlots(
   names: readonly string[] | undefined,
-  container: DIContainer,
-  definitions: ReadonlyMap<string, UiSlotDefinition>,
-): Generator<Effect.Effect<unknown, unknown, unknown>, CompiledSlot[]> {
+  definitions: UiPlan["slots"],
+  viewOf: (owner: ModuleClass) => DIContainer,
+): CompiledSlot[] {
   const compiled: CompiledSlot[] = [];
   for (const name of names ?? []) {
     const definition = definitions.get(name);
-    if (!definition) {
-      continue;
+    if (definition) {
+      compiled.push({ module: definition.module, definition, view: viewOf(definition.owner) });
     }
-    const instance = (yield* container.resolve(definition.module)) as SlotModule;
-    compiled.push({
-      module: definition.module,
-      definition,
-      instance,
-      view: definition.container(instance),
-    });
   }
   return compiled;
 }
 
-/** Everything resolved at startup: every page, and every layout by module. */
+/** Everything compiled at startup: every page, and every layout by handler class. */
 export interface CompiledUi {
-  readonly pages: ReadonlyMap<ModuleClass, CompiledPage>;
-  readonly layouts: ReadonlyMap<ModuleClass, CompiledLayout>;
+  readonly pages: ReadonlyMap<UiClass, CompiledPage>;
+  readonly layouts: ReadonlyMap<UiClass, CompiledLayout>;
 }
 
 /**
- * Resolves every page, layout and slot once, at startup, through the UI module's view: it
- * imports every route, so one view reaches all of them. A request then only reads.
+ * Pairs every page, layout and slot with the view of the module that mounts it, once, at startup:
+ * what its component runs in. A request then only reads.
  */
-export function compileUi(plan: UiPlan, container: DIContainer) {
-  return Effect.gen(function* (): Generator<Effect.Effect<unknown, unknown, unknown>, CompiledUi> {
-    const layouts = new Map<ModuleClass, CompiledLayout>();
-    for (const [module, definition] of plan.layouts) {
-      const instance = (yield* container.resolve(module)) as LayoutModule;
-      const view = definition.container(instance);
-      layouts.set(module, {
-        module,
-        definition,
-        instance,
-        view,
-        slots: yield* compileSlots(definition.slots, container, plan.slots),
+export function compileUi(plan: UiPlan, viewOf: (owner: ModuleClass) => DIContainer): CompiledUi {
+  const layouts = new Map<UiClass, CompiledLayout>();
+  for (const [module, definition] of plan.layouts) {
+    layouts.set(module, {
+      module,
+      definition,
+      view: viewOf(definition.owner),
+      slots: compileSlots(definition.slots, plan.slots, viewOf),
+    });
+  }
+  const pages = new Map<UiClass, CompiledPage>();
+  for (const { page } of plan.routes) {
+    const definition = plan.pages.get(page)!;
+    pages.set(page, {
+      module: page,
+      definition,
+      view: viewOf(definition.owner),
+      slots: compileSlots(definition.slots, plan.slots, viewOf),
+      layouts: (plan.chains.get(page) ?? []).map((layout) => layouts.get(layout)!),
+    });
+  }
+  // What a slot page renders in is itself compiled, so the links are made once every page exists.
+  for (const [page, compiled] of pages) {
+    const host = plan.hosts.get(page);
+    if (host) {
+      Object.assign(compiled, {
+        ...(host.background ? { background: pages.get(host.background)! } : {}),
+        ...(host.owner.kind === "layout" ? { ownerLayout: layouts.get(host.owner.module)! } : {}),
       });
     }
-    const pages = new Map<ModuleClass, CompiledPage>();
-    for (const { page } of plan.routes) {
-      const definition = plan.pages.get(page)!;
-      const instance = (yield* container.resolve(page)) as PageModule;
-      const view = definition.container(instance);
-      pages.set(page, {
-        module: page,
-        definition,
-        instance,
-        view,
-        slots: yield* compileSlots(definition.slots, container, plan.slots),
-        layouts: (plan.chains.get(page) ?? []).map((layout) => layouts.get(layout)!),
-      });
-    }
-    // What a slot page renders in is itself compiled, so the links are made once every page exists.
-    for (const [page, compiled] of pages) {
-      const host = plan.hosts.get(page);
-      if (host) {
-        Object.assign(compiled, {
-          ...(host.background ? { background: pages.get(host.background)! } : {}),
-          ...(host.owner.kind === "layout" ? { ownerLayout: layouts.get(host.owner.module)! } : {}),
-        });
-      }
-    }
-    return { pages, layouts };
-  });
+  }
+  return { pages, layouts };
 }

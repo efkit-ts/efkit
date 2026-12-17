@@ -1,5 +1,5 @@
-import type { PageModule } from "@efkit/ui-platform";
-import { Module, UseLayer } from "@efkit/core";
+import type { PageHandler } from "@efkit/ui-platform";
+import { Module } from "@efkit/core";
 import { rootId } from "@efkit/ui-platform";
 import { Layout, Page, UseUi } from "@efkit/ui-platform";
 import { Layer } from "effect";
@@ -8,7 +8,6 @@ import { resolve } from "node:path";
 import { hydrate } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
-import { Greeter } from "../fixtures/greeter";
 import { HydrateLayout } from "../fixtures/hydration.tsrx";
 import { HydratePage } from "../fixtures/hydration.tsrx";
 
@@ -19,18 +18,17 @@ const document_ = readFileSync(
 );
 
 @Layout(HydrateLayout, "/")
-class HydrateLayoutModule {}
+class HydrateLayoutHandler {}
 
 @Page(HydratePage, "/hydrate")
-@UseLayer(Greeter, { hello: (name: string) => `Hi ${name}` })
-class HydrateModule implements PageModule<number> {
-  *load() {
+class HydratePageHandler implements PageHandler<number> {
+  *handle() {
     return 0;
   }
 }
 
 @Module()
-@UseUi({ path: "/", routes: [HydrateLayoutModule, HydrateModule] })
+@UseUi("/", { routes: [HydrateLayoutHandler, HydratePageHandler] })
 class AppModule {}
 
 /** Lets Ripple flush its effects. */
@@ -42,7 +40,7 @@ afterEach(() => {
 });
 
 describe("hydrating a server-rendered page", () => {
-  it("adopts the server's markup, reuses its query result and takes over its events", async () => {
+  it("adopts the server's markup and takes over its events", async () => {
     document.open();
     document.write(document_);
     document.close();
@@ -54,7 +52,7 @@ describe("hydrating a server-rendered page", () => {
       AppModule,
       {
         target: document.getElementById(rootId)!,
-        layer: Layer.succeed(Greeter, { hello: (name: string) => `Hi ${name}` }),
+        layer: Layer.empty,
       },
       hydrate,
     );
@@ -76,7 +74,7 @@ describe("hydrating a server-rendered page", () => {
     document.body.innerHTML = `<div id="${rootId}"></div>`;
     const unmount = await mountUi(AppModule, {
       target: document.getElementById(rootId)!,
-      layer: Layer.succeed(Greeter, { hello: (name: string) => `Hi ${name}` }),
+      layer: Layer.empty,
     });
     try {
       await settle();

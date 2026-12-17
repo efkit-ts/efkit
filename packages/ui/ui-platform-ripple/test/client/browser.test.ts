@@ -1,12 +1,11 @@
-import type { PageModule } from "@efkit/ui-platform";
-import { Module, UseLayer } from "@efkit/core";
+import type { PageHandler } from "@efkit/ui-platform";
+import { Module } from "@efkit/core";
 import { Layout, Page, UseUi, rootId } from "@efkit/ui-platform";
 import { RippleBrowser } from "@efkit/ui-platform-ripple/client";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { Greeter } from "../fixtures/greeter";
 import { HydrateLayout } from "../fixtures/hydration.tsrx";
 import { HydratePage } from "../fixtures/hydration.tsrx";
 
@@ -16,18 +15,17 @@ const document_ = readFileSync(
 );
 
 @Layout(HydrateLayout, "/")
-class BrowserLayoutModule {}
+class BrowserLayoutHandler {}
 
 @Page(HydratePage, "/hydrate")
-@UseLayer(Greeter, { hello: (name: string) => `Hi ${name}` })
-class BrowserPageModule implements PageModule<number> {
-  *load() {
+class BrowserPageHandler implements PageHandler<number> {
+  *handle() {
     return 0;
   }
 }
 
 @Module()
-@UseUi({ path: "/", routes: [BrowserLayoutModule, BrowserPageModule] })
+@UseUi("/", { routes: [BrowserLayoutHandler, BrowserPageHandler] })
 class AppModule {}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -44,13 +42,7 @@ describe("the browser host", () => {
     document.close();
     const button = document.querySelector<HTMLButtonElement>(".count")!;
     const fiber = Effect.runFork(
-      RippleBrowser.mount(AppModule).pipe(
-        Effect.provide(
-          RippleBrowser.layer({
-            services: Layer.succeed(Greeter, { hello: (name: string) => `Hi ${name}` }),
-          }),
-        ),
-      ),
+      RippleBrowser.mount(AppModule).pipe(Effect.provide(RippleBrowser.layer())),
     );
     await settle();
     button.click();
@@ -72,13 +64,10 @@ describe("the browser host", () => {
     document.write(document_);
     document.close();
     const events: string[] = [];
-    const services = Layer.merge(
-      Layer.succeed(Greeter, { hello: (name: string) => `Hi ${name}` }),
-      Layer.effectDiscard(
-        Effect.acquireRelease(
-          Effect.sync(() => events.push("acquire")),
-          () => Effect.sync(() => events.push("release")),
-        ),
+    const services = Layer.effectDiscard(
+      Effect.acquireRelease(
+        Effect.sync(() => events.push("acquire")),
+        () => Effect.sync(() => events.push("release")),
       ),
     );
     const fiber = Effect.runFork(

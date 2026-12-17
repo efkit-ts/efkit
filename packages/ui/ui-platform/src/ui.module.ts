@@ -5,46 +5,58 @@ import type {
   ModuleContext,
   ModuleLifecycle,
 } from "@efkit/core/contracts";
-import { Module, serviceKey, UseModule } from "@efkit/core";
-import { DIContainer, OperationScope } from "@efkit/core/contracts";
-import { applyDecorators } from "@efkit/core/extension";
-import { EventModule } from "@efkit/events";
+import { Module, serviceKey } from "@efkit/core";
+import { createToken, DIContainer, OperationScope } from "@efkit/core/contracts";
+import { EventBus } from "@efkit/events";
+import { UseHttp } from "@efkit/http";
 import type { UiModuleOptions, UiPlatformContract } from "./types/ui.js";
 import { createUiServer } from "./services/render-page.js";
+import { UiCallHandler } from "./services/ui-call-handler.js";
+import { UiPayloadHandler } from "./services/ui-payload-handler.js";
 import { readPlan } from "./services/ui-plan.js";
 import { UiPlatform } from "./services/ui-platform.js";
 import { UiServer } from "./services/ui-server.js";
 
 /**
- * Builds the serving side of the pages `@UseUi` mounts, through the application's renderer.
- * Global, so every module's handlers read `UiServer`; the configured module imports the pages,
- * so it resolves each page's instance.
+ * Builds the serving side of the pages every module's `@UseUi` mounts, through the application's
+ * renderer, and serves the payload and action routes once. Global, so every module's
+ * handlers read `UiServer` and every `@UseUi` is one registration of this module.
  */
 @Module({ visibility: "global" })
-@UseModule(EventModule.configure({}))
+@UseHttp({ handlers: [UiPayloadHandler, UiCallHandler] })
 export class UiModule implements ModuleLifecycle<UiModuleOptions> {
-  static configure({
-    routes,
-    ...options
-  }: UiModuleOptions): ConfiguredModule<typeof UiModule, UiModuleOptions> {
-    class Configured extends UiModule {}
-    applyDecorators(
-      Module({ visibility: "global" }),
-      UseModule(EventModule.configure({})),
-      ...routes.map((route: ModuleClass) => UseModule(route)),
-    )(Configured);
-    return { module: Configured, options: { ...options, routes } };
+  static configure(options: UiModuleOptions): ConfiguredModule<typeof UiModule, UiModuleOptions> {
+    return { module: UiModule, options };
   }
 
   onStartupInit(module: ModuleContext<UiModuleOptions>, app: ApplicationHookContext) {
-    const plan = readPlan(module.uses, app.metadata);
+    const uses = module.uses.filter((use) => use.options !== undefined);
+    const plan = readPlan(uses, app.metadata);
+    // Each mounting module's own container view, built in that module's scope.
+    const views = uses.map((use, index) => {
+      const token = createToken<DIContainer>(`ui:view:${index}`);
+      module.useLayer(
+        {
+          token,
+          *use() {
+            return yield* serviceKey(DIContainer);
+          },
+        },
+        use,
+      );
+      return { owner: use.owner as ModuleClass, token };
+    });
     module.useLayer({
       token: UiServer,
       *use() {
         const renderer: UiPlatformContract = yield* serviceKey(UiPlatform);
         const operations = yield* serviceKey(OperationScope);
-        const container = yield* serviceKey(DIContainer);
-        return createUiServer(plan, container, renderer, operations);
+        const bus = yield* serviceKey(EventBus);
+        const containers = new Map<ModuleClass, DIContainer>();
+        for (const { owner, token } of views) {
+          containers.set(owner, yield* serviceKey(token));
+        }
+        return createUiServer(plan, containers, bus, renderer, operations);
       },
     });
   }

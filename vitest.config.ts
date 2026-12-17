@@ -1,13 +1,13 @@
 import { ripple } from "@ripple-ts/vite-plugin";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
+import { efkitCompiler } from "./packages/core/compiler/src/compiler/efkit-compiler.js";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
 import { lazyPropsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/lazy-props-plugin.js";
 import { ripple as rippleRenderer } from "./packages/ui/ui-platform-ripple/src/vite/ripple.js";
 import { svgComponentsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/svg-components-plugin.js";
 import { resolveOptions } from "./packages/ui/ui-vite/src/lib/resolve-options.js";
 import { sourceAliases } from "./packages/ui/ui-vite/src/lib/source-aliases.js";
-import { efkitActions } from "./packages/ui/ui-vite/src/plugins/efkit-actions.js";
 import { efkitRoutes } from "./packages/ui/ui-vite/src/plugins/efkit-routes.js";
 
 const integration = process.env.EFKIT_TEST_INTEGRATION === "1";
@@ -377,11 +377,11 @@ export default defineConfig({
         plugins: [
           // The plugins of `@efkit/vite` that find what the application holds, as the build does.
           efkitRoutes(uiOptions),
-          efkitActions(uiOptions),
           svgComponentsPlugin(),
           lazyPropsPlugin(),
           ...ripple({ ...rippleOptions, ssr: true }),
-          tsrsTransform(),
+          // The example's handlers read class services, as the application's build wires them.
+          ...efkitCompiler({ tsconfig: "examples/example-ui/tsconfig.json" }),
         ],
         resolve: {
           alias: [

@@ -1,26 +1,10 @@
 import type { Plugin, ResolvedConfig } from "vite";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, relative, sep } from "node:path";
-import { parseAst } from "vite";
-import type { SyntaxNode } from "../syntax/index.js";
+import { dirname, join } from "node:path";
 import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
-import { globRegExp } from "../lib/glob-regexp.js";
-import { listSourceFiles } from "../lib/list-source-files.js";
 import { sourceAliases } from "../lib/source-aliases.js";
-import { pageRoutes } from "../services/page-routes.js";
-import { patternOf } from "../services/pattern-of.js";
+import { projectPages } from "../services/project-pages.js";
 import { routeTypes } from "../services/route-types.js";
-import { routesOptions } from "../services/routes-option.js";
-
-/** The glob as an address from the root: relative to the root module, from the root, or by an alias. */
-function rootGlob(glob: string, app: string, aliases: Record<string, string>, root: string) {
-  const alias = Object.keys(aliases).find((name) => glob.startsWith(`${name}/`));
-  if (alias) {
-    const folder = relative(root, aliases[alias]!).split(sep).join("/");
-    return `/${posix.join(folder, glob.slice(alias.length + 1))}`;
-  }
-  return glob.startsWith("/") ? glob : posix.join(posix.dirname(app), glob);
-}
 
 /** What generating the route types did: the file, and whether its content is not what was there. */
 export interface RouteTypesResult {
@@ -30,8 +14,8 @@ export interface RouteTypesResult {
 
 /**
  * Writes the declaration file that registers the application's routes with the router, from the
- * `routes` of its `@UseUi` (a glob or a RegExp) and what each page declares in `@Page`, so
- * `useRouter().route` is the union of the application's routes. It is written when the build or
+ * `routes` of every `@UseUi(prefix, { routes })` (a glob or a RegExp) and what each page declares
+ * in `@Page`, joined onto the prefix, so `useRouter().route` is the union of the application's routes. It is written when the build or
  * the dev server starts, and again when a file is added, removed or changed.
  */
 export function efkitRouteTypes(options: ResolvedEfkitOptions): Plugin {
@@ -43,24 +27,7 @@ export function efkitRouteTypes(options: ResolvedEfkitOptions): Plugin {
     if (options.routeTypes === undefined || !existsSync(absolute(options.app))) {
       return undefined;
     }
-    const app = readFileSync(absolute(options.app), "utf8");
-    const aliases = sourceAliases(config.root, options.app);
-    const files = routesOptions(parseAst(app, { lang: "ts" }) as unknown as SyntaxNode).flatMap(
-      (value) => {
-        const pattern =
-          value.type === "Literal" && typeof value.value === "string"
-            ? globRegExp(rootGlob(value.value, options.app, aliases, config.root))
-            : patternOf(value);
-        return pattern ? listSourceFiles(config.root, pattern) : [];
-      },
-    );
-    const pages = files.map((file) => {
-      const source = readFileSync(absolute(file), "utf8");
-      return {
-        file: absolute(file),
-        routes: pageRoutes(source, parseAst(source, { lang: "ts" }) as unknown as SyntaxNode),
-      };
-    });
+    const pages = projectPages(config.root, sourceAliases(config.root, options.app));
     const out = absolute(options.routeTypes);
     const content = routeTypes(pages, out, `${options.renderer.runtime}/router`);
     const changed = !existsSync(out) || readFileSync(out, "utf8") !== content;

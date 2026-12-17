@@ -1,6 +1,4 @@
-import { track, trackAsync } from "ripple";
-import { useEffectQuery } from "@efkit/ui-platform-ripple";
-import { slowQuery } from "./slow-query";
+import { track } from "ripple";
 
 /** A shell with state of its own: what a navigation must keep. */
 export function Shell({ children }) @{
@@ -15,17 +13,8 @@ export function Section({ children }) @{
 	<section class="section">{children}</section>
 }
 
-/** Mounts a query that acquires a resource; only unmounting ends it. */
 export function PageA() @{
-	@try {
-		trackAsync(useEffectQuery(function* () {
-			yield* slowQuery();
-			return "a";
-		}));
-		<p class="page-a">a</p>
-	} @pending {
-		<p class="page-a">pending</p>
-	}
+	<p class="page-a">a</p>
 }
 
 export function PageB() @{

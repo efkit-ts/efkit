@@ -10,8 +10,6 @@ const renderer: UiViteRenderer = {
   plugins: [],
   extension: "vue",
   runtime: "@acme/ui-runtime",
-  componentFunctions: "() => ({})",
-  stubs: () => "",
   mount: {
     imports: [`import { Acme } from "@acme/ui/client";`],
     program: (appExport, services) =>

@@ -10,7 +10,7 @@ import { Browser } from "./ui-browser.js";
 export interface RippleBrowserOptions {
   /** The element the server rendered the page into; by default the UI's root element. */
   readonly target?: HTMLElement;
-  /** The browser's services: what components read through `useEffectCallback` and queries. */
+  /** The browser's services: what components read from the environment. */
   readonly services?: Layer.Layer<never, unknown, never>;
 }
 
@@ -29,7 +29,7 @@ export const RippleBrowser = {
       return { target, layer: options.services ?? Layer.empty };
     });
   },
-  /** Hydrates the root module's page, routes server-action calls to the platform, and unmounts on interrupt. */
+  /** Hydrates the root module's page, tags server-action calls with the page, and unmounts on interrupt. */
   mount(root: ModuleClass) {
     return Effect.scoped(
       Effect.gen(function* () {

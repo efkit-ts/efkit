@@ -17,9 +17,9 @@ describe("trackPage", () => {
       events.push("refresh end");
     });
     try {
-      await globalThis.fetch("/_$_ripple_rpc_$_/touch");
+      await globalThis.fetch("/_$_efkit_ui_$_/call/touch");
       events.push("settled");
-      await globalThis.fetch("/_$_ripple_rpc_$_/other");
+      await globalThis.fetch("/_$_efkit_ui_$_/call/other");
       events.push("settled again");
     } finally {
       restore();

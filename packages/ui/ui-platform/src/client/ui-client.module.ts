@@ -1,6 +1,5 @@
-import type { ConfiguredModule, ModuleClass } from "@efkit/core/contracts";
-import { Module, UseModule } from "@efkit/core";
-import { applyDecorators } from "@efkit/core/extension";
+import type { ConfiguredModule } from "@efkit/core/contracts";
+import { Module } from "@efkit/core";
 import type { UiModuleOptions } from "../types/ui.js";
 
 /**
@@ -9,15 +8,9 @@ import type { UiModuleOptions } from "../types/ui.js";
  */
 @Module({ visibility: "global" })
 export class ClientModule {
-  static configure({
-    routes,
-    ...options
-  }: UiModuleOptions): ConfiguredModule<typeof ClientModule, UiModuleOptions> {
-    class Configured extends ClientModule {}
-    applyDecorators(
-      Module({ visibility: "global" }),
-      ...routes.map((route: ModuleClass) => UseModule(route)),
-    )(Configured);
-    return { module: Configured, options: { ...options, routes } };
+  static configure(
+    options: UiModuleOptions,
+  ): ConfiguredModule<typeof ClientModule, UiModuleOptions> {
+    return { module: ClientModule, options };
   }
 }

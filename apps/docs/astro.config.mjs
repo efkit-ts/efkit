@@ -269,7 +269,7 @@ export default defineConfig({
                 { label: "Pages and layouts", link: "/ui/pages-and-layouts/" },
                 { label: "Slots and detail views", link: "/ui/slots/" },
                 { label: "Data and services", link: "/ui/data-and-services/" },
-                { label: "Components and effects", link: "/ui/components/" },
+                { label: "Components", link: "/ui/components/" },
               ],
             },
             {

@@ -3,87 +3,108 @@ title: Data and services
 description: Load server data, read module services, and type component props.
 ---
 
-Pages, layouts, and slots can each define a `load()` method. Efkit calls it
+Pages, layouts, and slots can each define a `handle()` method. Efkit calls it
 on the server before rendering and passes its result to that component as
-`data`.
+`data`. A component's server data comes only from its handler's `handle()`;
+to change something on the server from a component, call a
+[server action](/ui/server-and-browser/#server-actions).
 
 ## Load a page
 
-The UI example keeps users in an ordinary service. Its `UsersModule`
-registers that service; the page imports the module and reads the service:
+The UI example keeps users in an ordinary service. Its `UsersModule` provides
+that service and mounts the page, so the page's `handle()` reads the service:
 
 ```ts
-import { serviceKey, UseModule } from "@efkit/core";
-import { Page, type PageInput, type PageModule } from "@efkit/ui-platform";
+import { serviceKey } from "@efkit/core";
+import { Page, type PageEvent, type PageHandler } from "@efkit/ui-platform";
 import type { UserDto } from "./user.dto.js";
 import { UsersList } from "./users-list.tsrx";
-import { UsersModule } from "./users.module.js";
 import { UsersService } from "./users.service.js";
 
-@Page(UsersList, "/users/:id?")
-@UseModule(UsersModule)
-class UsersPage implements PageModule<readonly UserDto[]> {
-  *load(input: PageInput) {
+@Page(UsersList, "/:id?")
+class UsersPage implements PageHandler<readonly UserDto[]> {
+  *handle({ input }: PageEvent) {
     const users = yield* serviceKey(UsersService);
     return users.list();
   }
 }
 ```
 
-`input.params.id` is the matched route parameter. `PageInput` also contains
-the declared route as `path`, the web `request`, the HTTP handler's `event`,
-and `parents`: data from outer layouts.
+The module mounts it with `@UseUi("/users", { routes: [UsersPage] })`, so the
+route is `/users/:id?`. `input.params.id` is the matched route parameter.
+`PageInput` also contains the declared route as `path`, the web `request`, the
+HTTP handler's `event`, `search` for a page declared with a `Route`, and
+`parents`: data from outer layouts.
 
-`load()` is optional. It can return a value, a Promise, or an Effect, or use
-a generator as above. The generator form can read visible class services with
-`yield* serviceKey(...)`. Perform the class-service read in the outer
-generator of `load()`: a nested generator does not receive that module view.
+`handle()` is optional. It can return a value, a Promise, or an Effect, or use
+a generator as above. The generator form reads class services with
+`yield* serviceKey(Token)` and Effect-key services with `yield* Service`. The
+build's compiler wires the `serviceKey` calls; a unit test that runs a handler
+without it needs Effect-key services.
+
+## Services stay on the server
+
+The module that owns the handlers provides their services, with `@UseLayer` on
+the module, and `handle()` reads them. A service never reaches the browser:
+
+- the browser build removes the `handle()` of every class marked `@Page`,
+  `@Layout`, `@Slot` or `@Action`, and the imports only those bodies used, so a
+  service a handler reads leaves the bundle with it;
+- the dispatcher and event machinery are not in the browser bundle;
+- the browser reaches the server only through `useServerAction`, a JSON `POST`
+  to one action, which the server validates and runs as an event of its module.
+
+A component therefore shows what `handle()` returned and calls an action for
+anything else. See [server and browser](/ui/server-and-browser/) for the call
+and [what the browser receives](/ui/vite/#what-the-browser-receives) for the
+build.
 
 ## Module visibility
 
-Each page, layout, and slot loads through its **own** module. A page does
-not gain a sibling layout's or slot's services merely because they render
-together.
+A page, layout, or slot runs as an event of the module whose `@UseUi` mounts it.
+Its `handle()` reads that module's providers, and the handler's own `@UseMiddleware` and other event
+decorators apply. A handler does not gain the services of a module that mounts
+a different layout or slot merely because they render together.
 
-When multiple parts need a service, put it in an ordinary module and import
-that module in each part with `@UseModule`. A provider that is not visible
-to the loading module fails the request. The HTTP error pipeline handles the
-failure; see [Modules and providers](/fundamentals/modules/) for visibility.
+When multiple modules need a service, put it in an ordinary module and import
+that module in each mounting module with `@UseModule`. A provider that is not
+visible to the mounting module fails the request. The HTTP error pipeline
+handles the failure; see [Modules and providers](/fundamentals/modules/) for
+visibility.
 
 ## Layout data and parents
 
 A layout can load data just like a page:
 
 ```ts
-import { serviceKey, UseModule } from "@efkit/core";
-import { Layout, type LayoutModule } from "@efkit/ui-platform";
+import { serviceKey } from "@efkit/core";
+import { Layout, type LayoutHandler } from "@efkit/ui-platform";
 import { UsersShell } from "./users-shell.tsrx";
-import { UsersModule } from "./users.module.js";
 import { UsersService } from "./users.service.js";
 
-@Layout(UsersShell, "/users")
-@UseModule(UsersModule)
-class UsersLayout implements LayoutModule<{ total: number }> {
-  *load() {
+@Layout(UsersShell, "/")
+class UsersLayout implements LayoutHandler<{ total: number }> {
+  *handle() {
     const users = yield* serviceKey(UsersService);
     return { total: users.list().length };
   }
 }
 ```
 
-For a request, Efkit loads the outer layouts first, one after another, then the
+Mounted under `/users`, this layout wraps `/users`. For a request, Efkit loads the
+outer layouts first, one after another, then the
 page and the active slots of all the hosts together. A page receives the layout
 results as `parents`, outermost first. A layout receives only its outer
-layouts' results as `parents`. A layout without `load()` contributes `undefined`
+layouts' results as `parents`. A layout without `handle()` contributes `undefined`
 on the server.
 
-A layout is shared by every page under its path, so its `load()` takes a
-`LayoutInput`: its own `path`, the `request`, the `event` and `parents`, and no
-page's `params`. The layout component gets its own `data`, `parents`,
-`children`, and `slots`. Read the page it is on with `useRouter()`, which is
-reactive: a layout that kept its place across a navigation sees the new page.
-Unlike `PageProps`, `LayoutProps` does not expose `context`; use the layout's
-server-side `load()` if it needs the request.
+A layout is shared by every page under its path, so its `handle()` takes a
+`LayoutEvent` whose `input` is a `LayoutInput`: its own `path`, the `request`,
+the `event` and `parents`, and no page's `params`. The layout component gets its
+own `data`, `parents`, `children`, and `slots`. Read the page it is on with
+`useRouter()`, which is reactive: a layout that kept its place across a
+navigation sees the new page. Unlike `PageProps`, `LayoutProps` does not expose
+`context`; use the layout's server-side `handle()` if it needs the request.
 
 ## Page, layout, and slot props
 
@@ -139,9 +160,9 @@ For `/dashboard?range=week`, a page can read `context.query.range`. The
 renders that value.
 
 This context is a small, serializable view for the component. The web
-`request` and Efkit HTTP `event` belong to `load()` on the server; they are
-not fields on `PageProps.context`. A slot's `load()` receives
-`SlotInput`, containing `params`, `request`, and `event`.
+`request` and Efkit HTTP `event` belong to `handle()` on the server; they are
+not fields on `PageProps.context`. A slot's `handle()` receives a `SlotEvent`
+whose `input` is a `SlotInput`, containing `params`, `request`, and `event`.
 
 ## Serialization and safety
 
@@ -152,9 +173,5 @@ secrets in a return value or URL query string.
 
 Use values that can be represented in JSON. For example, circular objects
 and `BigInt` cannot be serialized by `JSON.stringify`. JSON also turns an
-`undefined` array element into `null`, so a layout without `load()` appears
+`undefined` array element into `null`, so a layout without `handle()` appears
 as `null` in the browser payload's `parents` array.
-
-The current proof does not project Effect service keys registered by module
-hooks into `load()`. Class services registered through module providers are
-the demonstrated path.

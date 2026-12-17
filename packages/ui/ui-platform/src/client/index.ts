@@ -6,8 +6,11 @@ export { UseUi } from "./use-ui.js";
 export { Page } from "../decorators/page.js";
 export { Layout } from "../decorators/layout.js";
 export { Slot } from "../decorators/slot.js";
-export { ErrorPage } from "../decorators/error-page.js";
-export { actionsPath } from "../lib/ui-actions-path.js";
+export { Action } from "../decorators/action.js";
+export { ServerAction } from "../services/server-action.js";
+export type { ActionDefinition } from "../services/server-action.js";
+export { callsPath } from "../lib/ui-calls-path.js";
+export { declareErrorPage as ErrorPage } from "../decorators/declare-error-page.js";
 export { reuseHeader } from "../lib/reuse-header.js";
 export { levelKey } from "../lib/level-key.js";
 export { ownParams } from "../lib/own-params.js";
@@ -32,21 +35,26 @@ export { layoutChains } from "../lib/ui-chains.js";
 export { pageContext } from "../services/ui-page-context.js";
 export type { ErrorMatcher } from "../lib/error-match.js";
 export type {
+  ActionContext,
   ErrorMatch,
   ErrorPageProps,
   Environment,
+  UiClass,
   LayoutInput,
-  LayoutModule,
+  LayoutHandler,
   LayoutOptions,
   LayoutProps,
   PageContext,
+  PageEvent,
+  LayoutEvent,
+  SlotEvent,
   PageInput,
-  PageModule,
+  PageHandler,
   PageOptions,
   PageProps,
   PageRouteProps,
   SlotInput,
-  SlotModule,
+  SlotHandler,
   SlotProps,
   SlotsOf,
   Work,

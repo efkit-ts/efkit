@@ -1,56 +1,53 @@
-import type { PageModule } from "@efkit/ui-platform";
-import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
+import type { PageHandler } from "@efkit/ui-platform";
+import { Module, UseLayer, serviceKey } from "@efkit/core";
 import { Page, UseUi } from "@efkit/ui-platform";
 import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { requestResources } from "../fixtures/request-resources";
 import { RequestUser } from "../fixtures/request-user";
 import { requestUser } from "../fixtures/request-user-provider";
 import { Boom, Late } from "../fixtures/request.tsrx";
+import { serviceFacts } from "../fixtures/service-facts";
 import { serve } from "./serve";
 
 @Page(Late, "/late")
-@UseLayer(requestUser)
-class LateModule implements PageModule<string> {
-  *load() {
-    yield* serviceKey(RequestUser);
-    return "late";
+class LatePage implements PageHandler<string> {
+  *handle() {
+    const user = yield* serviceKey(RequestUser, this);
+    yield* Effect.sleep(150);
+    return `late:user-${user.id}`;
   }
 }
+serviceFacts(LatePage, RequestUser);
 
 @Page(Boom, "/boom")
-@UseModule(LateModule)
-class BoomModule implements PageModule<string> {
-  *load() {
-    yield* serviceKey(RequestUser);
+class BoomPage implements PageHandler<string> {
+  *handle() {
+    yield* serviceKey(RequestUser, this);
     return "never rendered";
   }
 }
+serviceFacts(BoomPage, RequestUser);
 
 @Module()
-@UseUi({ path: "/", routes: [LateModule, BoomModule] })
+@UseLayer(requestUser)
+@UseUi("/", { routes: [LatePage, BoomPage] })
 class AppModule {}
 
 const streaming = () => serve(AppModule, RippleUiPlatform.layer({ streaming: true }));
 
 describe("streamed pages", () => {
-  it("send the shell with a fallback first, and the settled block in a later chunk", async () => {
-    Object.assign(requestResources, { acquired: 0, released: 0, sequence: 0 });
+  it("send the complete document with what handle() loaded", async () => {
     const app = streaming();
     try {
       const response = await app.get("/late");
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toContain("text/html");
-      expect(response.chunks.length).toBeGreaterThan(1);
-      const [shell] = response.chunks;
-      expect(shell).toContain("<!doctype html>");
-      expect(shell).toContain('id="__efkit_ui__"');
-      expect(shell).toContain("shell");
-      expect(shell).toContain("waiting");
-      expect(shell).not.toContain("late:user-");
+      expect(response.body).toContain("<!doctype html>");
+      expect(response.body).toContain('id="__efkit_ui__"');
       expect(response.body).toMatch(/late:user-\d+/);
       expect(response.body.endsWith("</html>")).toBe(true);
-      expect(requestResources).toMatchObject({ acquired: 1, released: 1 });
     } finally {
       await app.close();
     }

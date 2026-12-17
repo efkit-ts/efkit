@@ -1,4 +1,4 @@
-import type { PageModule } from "@efkit/ui-platform";
+import type { PageHandler } from "@efkit/ui-platform";
 import { Module, UseLayer, UseModule, serviceKey } from "@efkit/core";
 import { Get, UseHttp } from "@efkit/http";
 import { Page, UseUi } from "@efkit/ui-platform";
@@ -10,6 +10,7 @@ import { requestResources } from "../fixtures/request-resources";
 import { RequestUser } from "../fixtures/request-user";
 import { requestUser } from "../fixtures/request-user-provider";
 import { Boom, RequestFacts } from "../fixtures/request.tsrx";
+import { serviceFacts } from "../fixtures/service-facts";
 import { serve } from "./serve";
 
 @Get("/api/users")
@@ -20,33 +21,38 @@ class ListUsers {
 }
 
 @Page(RequestFacts, "/request")
-@UseLayer(requestUser)
-class RequestModule implements PageModule<string> {
-  *load() {
-    const user = yield* serviceKey(RequestUser);
+class RequestPage implements PageHandler<string> {
+  *handle() {
+    const user = yield* serviceKey(RequestUser, this);
     return `load:user-${user.id}`;
   }
 }
+serviceFacts(RequestPage, RequestUser);
 
 @Page(RequestFacts, "/slow")
-@UseModule(RequestModule)
-class SlowModule implements PageModule<string> {
-  *load() {
-    yield* serviceKey(RequestUser);
+class SlowPage implements PageHandler<string> {
+  *handle() {
+    yield* serviceKey(RequestUser, this);
     yield* Effect.sleep(2000);
     return "slow";
   }
 }
+serviceFacts(SlowPage, RequestUser);
 
 /** Acquires a request value, then its component fails the render. */
 @Page(Boom, "/boom")
-@UseModule(RequestModule)
-class BoomModule implements PageModule<string> {
-  *load() {
-    yield* serviceKey(RequestUser);
+class BoomPage implements PageHandler<string> {
+  *handle() {
+    yield* serviceKey(RequestUser, this);
     return "never rendered";
   }
 }
+serviceFacts(BoomPage, RequestUser);
+
+@Module()
+@UseLayer(requestUser)
+@UseUi("/", { routes: [RequestPage, SlowPage, BoomPage] })
+class PagesModule {}
 
 @Module()
 @UseHttp({ handlers: [ListUsers] })
@@ -54,7 +60,7 @@ class ApiModule {}
 
 @Module()
 @UseModule(ApiModule)
-@UseUi({ path: "/", routes: [RequestModule, SlowModule, BoomModule] })
+@UseModule(PagesModule)
 class AppModule {}
 
 const counts = () => ({ ...requestResources });
@@ -65,13 +71,10 @@ describe("concurrent page requests", () => {
     const app = serve(AppModule, RippleUiPlatform.layer());
     try {
       const [first, second] = await Promise.all([app.get("/request"), app.get("/request")]);
-      const fact = (response: { body: string }, name: string) =>
-        new RegExp(`class="${name}"><!--\\[-->([^<]*)`).exec(response.body)![1]!;
-      const loads = [first, second].map((response) => fact(response, "load"));
-      const hooks = [first, second].map((response) => fact(response, "hook"));
+      const loads = [first, second].map(
+        (response) => new RegExp('class="load"><!--\\[-->([^<]*)').exec(response.body)![1]!,
+      );
       expect(new Set(loads).size).toBe(2);
-      // The component query shares the request's operation with load(): one value per request.
-      expect(hooks).toEqual(loads.map((load) => load.replace("load:", "hook:")));
       expect(counts()).toMatchObject({ acquired: 2, released: 2 });
     } finally {
       await app.close();

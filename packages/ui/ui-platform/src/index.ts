@@ -2,12 +2,15 @@ export { UseUi } from "./decorators/use-ui.js";
 export { Page } from "./decorators/page.js";
 export { Layout } from "./decorators/layout.js";
 export { Slot } from "./decorators/slot.js";
+export { Action } from "./decorators/action.js";
+export { ServerAction } from "./services/server-action.js";
+export type { ActionDefinition } from "./services/server-action.js";
+export { callsPath } from "./lib/ui-calls-path.js";
 export { ErrorPage } from "./decorators/error-page.js";
 export { UiModule } from "./ui.module.js";
 export { UiRouteHandler } from "./services/ui-route-handler.js";
-export { UiActionsHandler } from "./services/ui-actions-handler.js";
+export { UiCallHandler } from "./services/ui-call-handler.js";
 export { UiPlatform } from "./services/ui-platform.js";
-export { actionsPath } from "./lib/ui-actions-path.js";
 export { reuseHeader } from "./lib/reuse-header.js";
 export { levelKey } from "./lib/level-key.js";
 export { ownParams } from "./lib/own-params.js";
@@ -19,9 +22,9 @@ export { payloadUrl } from "./lib/payload-url.js";
 export { planId } from "./lib/plan-id.js";
 export { hashOf } from "./lib/hash-of.js";
 export { refreshHeader } from "./lib/refresh-header.js";
-export { cancelRender } from "./lib/cancel-render.js";
+export { cancel } from "./lib/cancel.js";
 export { RenderCancelled } from "./lib/render-cancelled.js";
-export { requestRefresh } from "./lib/request-refresh.js";
+export { refresh } from "./lib/refresh.js";
 export { pageHeader } from "./lib/ui-page-header.js";
 export { PageEnvironment } from "./services/page-environment.js";
 export { UiServer } from "./services/ui-server.js";
@@ -37,6 +40,7 @@ export { pageContext } from "./services/ui-page-context.js";
 export type { UiPlan } from "./services/ui-server.js";
 export type { ErrorMatcher } from "./lib/error-match.js";
 export type {
+  ActionContext,
   ErrorPageProps,
   PageRouteProps,
   LayoutProps,
@@ -46,17 +50,20 @@ export type {
   UiComponent,
   UiDocument,
   Environment,
+  UiClass,
   UiLayoutDefinition,
   LayoutInput,
-  LayoutModule,
+  LayoutHandler,
   LayoutOptions,
   UiModuleOptions,
-  UiRouteModule,
   UiOptions,
   UiPageDefinition,
   PageContext,
+  PageEvent,
+  LayoutEvent,
+  SlotEvent,
   PageInput,
-  PageModule,
+  PageHandler,
   PageOptions,
   UiPlatformContract,
   UiRoute,
@@ -67,7 +74,7 @@ export type {
   UiRouteSource,
   UiSlotDefinition,
   SlotInput,
-  SlotModule,
+  SlotHandler,
   UiPageView,
   UiSlotHost,
   UiSlottedPage,

@@ -1,8 +1,13 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseAst } from "vite";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import type { SyntaxNode } from "../src/syntax/index.js";
 import { globRegExp } from "../src/lib/glob-regexp.js";
+import { joinPath } from "../src/lib/join-path.js";
 import { pageRoutes } from "../src/services/page-routes.js";
+import { projectPages } from "../src/services/project-pages.js";
 import { routeTypes } from "../src/services/route-types.js";
 
 const routesOf = (source: string) =>
@@ -113,5 +118,59 @@ describe("globs over project paths", () => {
     expect(globRegExp("/src/**/*.pages.ts").test("/src/c.pages.ts")).toBe(true);
     expect(globRegExp("/src/?.ts").test("/src/a.ts")).toBe(true);
     expect(globRegExp("/src/?.ts").test("/src/ab.ts")).toBe(false);
+  });
+});
+
+describe("the pages of every @UseUi", () => {
+  const root = mkdtempSync(join(tmpdir(), "efkit-ui-pages-"));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  const files: Record<string, string> = {
+    "src/modules/users/users.module.ts": `import { UseUi } from "@efkit/ui-platform";
+@UseUi("/users", { routes: "./pages/*.ts" })
+export class UsersModule {}`,
+    "src/modules/users/pages/user.ts": `import { Page } from "@efkit/ui-platform";
+@Page(U, "/:id")
+export class UserPage {}
+@Page(L, "/")
+export class UsersPage {}`,
+    "src/modules/home/home.module.ts": `import { UseUi } from "@efkit/ui-platform";
+@UseUi("/", { routes: /\\.home\\.ts$/ })
+export class HomeModule {}`,
+    "src/modules/home/index.home.ts": `import { Page } from "@efkit/ui-platform";
+import { HomeRoute } from "./home.routes.js";
+@Page(H, "/")
+export class HomePage {}
+@Page(R, HomeRoute.routes.Home)
+export class RoutedPage {}`,
+    "src/plain.ts": "export const x = 1;",
+  };
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(join(root, file, ".."), { recursive: true });
+    writeFileSync(join(root, file), content);
+  }
+
+  it("join the prefix of each module onto its pages, and keep a Route expression as written", () => {
+    const pages = projectPages(root, {});
+    const paths = pages.flatMap((page) =>
+      page.routes.flatMap((route) => ("path" in route ? [route.path] : [])),
+    );
+    expect(paths.sort()).toEqual(["/", "/users", "/users/:id"]);
+    expect(pages.flatMap((page) => page.routes).some((route) => "expression" in route)).toBe(true);
+  });
+
+  it("joins as the server does", () => {
+    expect(joinPath("/users", "/:id")).toBe("/users/:id");
+    expect(joinPath("/users", "/")).toBe("/users");
+    expect(joinPath("/", "/")).toBe("/");
+    expect(joinPath("/", "/x")).toBe("/x");
+  });
+
+  it("fail, naming the file, when a prefix is not a string literal", () => {
+    mkdirSync(join(root, "src/bad"), { recursive: true });
+    writeFileSync(
+      join(root, "src/bad/bad.module.ts"),
+      `import { UseUi } from "@efkit/ui-platform";\nconst prefix = "/x";\n@UseUi(prefix, { routes: "./*.ts" })\nexport class Bad {}`,
+    );
+    expect(() => projectPages(root, {})).toThrow("/src/bad/bad.module.ts");
   });
 });

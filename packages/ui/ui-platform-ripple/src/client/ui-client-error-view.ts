@@ -1,4 +1,5 @@
 import type { ModuleClass } from "@efkit/core/contracts";
+import type { UiClass } from "@efkit/ui-platform";
 import type { Environment, UiPlan, UiView } from "@efkit/ui-platform";
 import { layoutChains, metadataTokens } from "@efkit/ui-platform";
 import type { Payload } from "./ui-payload.js";
@@ -18,9 +19,11 @@ export function clientErrorView(
   if (!declared) {
     throw new Error(`The page has no error page ${payload.error.page} to hydrate`);
   }
-  const chain = (
-    layoutChains([{ page: root, route: payload.path }], plan.layouts).get(root) ?? []
-  ).slice(0, payload.parents.length);
+  const page = root as UiClass;
+  const chain = (layoutChains([{ page, route: payload.path }], plan.layouts).get(page) ?? []).slice(
+    0,
+    payload.parents.length,
+  );
   return {
     layouts: chain.map((layout, index) => {
       const definition = plan.layouts.get(layout)!;

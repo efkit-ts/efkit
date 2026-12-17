@@ -1,4 +1,4 @@
-import type { ModuleClass } from "@efkit/core/contracts";
+import type { UiClass } from "@efkit/ui-platform";
 import type { Environment, UiPageView, UiPlan, UiRouteMatch, UiView } from "@efkit/ui-platform";
 import type { Payload } from "./ui-payload.js";
 import { clientSlots } from "./ui-client-slots.js";
@@ -16,7 +16,7 @@ export function clientView(
   const host = plan.hosts.get(matched);
   const parents = payload.parents;
   const pageView = (
-    module: ModuleClass,
+    module: UiClass,
     level: {
       readonly params: Payload["params"];
       readonly search?: Payload["search"] | undefined;

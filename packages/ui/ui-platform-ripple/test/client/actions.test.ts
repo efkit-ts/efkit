@@ -1,11 +1,8 @@
+import { ServerAction } from "@efkit/ui-platform";
+import { useServerAction } from "@efkit/ui-platform-ripple";
 import { trackPage, pageHeader } from "@efkit/ui-platform-ripple/client";
-import { parse, stringify } from "devalue";
-import { createHash } from "node:crypto";
+import { Schema } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
-import { press } from "../fixtures/actions.tsrx";
-
-/** The root-relative path Ripple's compiler hashes the fixture's server functions under. */
-const entry = "/packages/ui/ui-platform-ripple/test/fixtures/actions.tsrx";
 
 const original = globalThis.fetch;
 
@@ -16,39 +13,7 @@ afterEach(() => {
   globalThis.fetch = original;
 });
 
-describe("a Ripple server function in the browser", () => {
-  it("posts to the hash Ripple's compiler gives it, tagged with the page the browser is on", async () => {
-    const calls: { url: string; init?: RequestInit; headers: Headers }[] = [];
-    globalThis.fetch = (async (input, init) => {
-      // A browser resolves the relative path; Node's Request needs the origin.
-      const request = new Request(new URL(urlOf(input), "http://localhost"), init);
-      calls.push({
-        url: new URL(request.url).pathname,
-        ...(init ? { init } : {}),
-        headers: request.headers,
-      });
-      return new Response(stringify({ value: 7 }), {
-        headers: { "content-type": "application/json" },
-      });
-    }) as typeof fetch;
-    const restore = trackPage();
-    try {
-      const history = globalThis.history;
-      history.replaceState(null, "", "/counter");
-      const value = await press(1);
-      expect(value).toBe(7);
-    } finally {
-      restore();
-    }
-    const hash = createHash("sha256").update(`${entry}#bump`).digest("hex").slice(0, 8);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe(`/_$_efkit_ui_$_/actions/${hash}`);
-    expect(calls[0]!.headers.get(pageHeader)).toBe("/counter");
-    expect(calls[0]!.init?.method).toBe("POST");
-    const body = calls[0]!.init?.body;
-    expect(parse(typeof body === "string" ? body : "")).toEqual([1]);
-  });
-
+describe("trackPage", () => {
   it("leaves other requests alone", () => {
     const seen: string[] = [];
     globalThis.fetch = (async (input) => {
@@ -62,5 +27,42 @@ describe("a Ripple server function in the browser", () => {
       restore();
     }
     expect(seen).toEqual(["/api/users"]);
+  });
+});
+
+const Find = ServerAction.make("users.find", {
+  input: Schema.Struct({ id: Schema.String }),
+  output: Schema.Struct({ name: Schema.String, joined: Schema.DateFromString }),
+});
+
+describe("useServerAction in the browser", () => {
+  it("posts the input as JSON to the action's route, tagged with the page, and decodes the answer", async () => {
+    const calls: { url: string; headers: Headers; body: unknown }[] = [];
+    globalThis.fetch = (async (input, init) => {
+      const request = new Request(new URL(urlOf(input), "http://localhost"), init);
+      calls.push({
+        url: new URL(request.url).pathname,
+        headers: request.headers,
+        body: JSON.parse(await request.text()),
+      });
+      return Response.json({ name: "Ada", joined: "2020-01-02T00:00:00.000Z" });
+    }) as typeof fetch;
+    const restore = trackPage();
+    try {
+      globalThis.history.replaceState(null, "", "/users/1");
+      const found = await useServerAction(Find)({ id: "1" });
+      expect(found).toEqual({ name: "Ada", joined: new Date("2020-01-02T00:00:00.000Z") });
+    } finally {
+      restore();
+    }
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe("/_$_efkit_ui_$_/call/users.find");
+    expect(calls[0]!.headers.get(pageHeader)).toBe("/users/1");
+    expect(calls[0]!.body).toEqual({ id: "1" });
+  });
+
+  it("rejects with the status of a failed call", async () => {
+    globalThis.fetch = (async () => new Response("", { status: 500 })) as typeof fetch;
+    await expect(useServerAction(Find)({ id: "1" })).rejects.toThrow("status 500");
   });
 });

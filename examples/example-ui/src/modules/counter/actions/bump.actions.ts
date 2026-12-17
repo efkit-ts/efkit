@@ -1,10 +1,8 @@
-"use server";
+import { ServerAction } from "@efkit/ui-platform";
+import { Schema } from "effect";
 
-import { serviceKey } from "@efkit/core";
-import { CounterService } from "../services/counter.service.js";
-
-/** Runs on the server, in the page's module scope; the browser calls it through the platform. */
-export function* bump(delta: number) {
-  const counter = yield* serviceKey(CounterService);
-  return counter.bump(delta);
-}
+/** Shared by the browser, which calls it, and the server, whose handler runs it. */
+export const Bump = ServerAction.make("counter.bump", {
+  input: Schema.Struct({ delta: Schema.Number }),
+  output: Schema.Number,
+});

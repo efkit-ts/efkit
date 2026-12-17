@@ -176,6 +176,7 @@ describe("scaffolding", () => {
         "src/modules/site/components/app-shell.tsrx",
         "src/modules/site/components/theme.tsrx",
         "src/modules/counter/actions/bump.actions.ts",
+        "src/modules/counter/actions/bump.handler.actions.ts",
         "public/robots.txt",
       ]) {
         expect(files).toContain(file);

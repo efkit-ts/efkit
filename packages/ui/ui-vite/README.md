@@ -17,8 +17,8 @@ export default defineConfig({
 ```
 
 The renderer is the package that compiles the components: `ripple()` from
-`@efkit/ui-platform-ripple/vite`. It gives the plugin its compiler, the browser
-mount and the calls for server actions; the plugin itself names no renderer.
+`@efkit/ui-platform-ripple/vite`. It gives the plugin its compiler and the
+browser mount; the plugin itself names no renderer.
 
 `efkit()`:
 
@@ -26,13 +26,15 @@ mount and the calls for server actions; the plugin itself names no renderer.
 - runs `src/main.ts` in development in a child process that restarts when a
   source file changes, with Vite serving the browser's modules, hot updates
   and assets, and forwarding every other request to the application;
-- generates the browser entry that hydrates the root module's pages,
+- generates the browser entry that hydrates the root module's pages and
   `virtual:efkit/assets` (the document's head tags, and the built files for
-  `UseHttp({ static })`), and the registry of `"use server"` action modules;
+  `UseHttp({ static })`);
 - builds the browser bundle, then the server, with `vite build`; the browser build
-  resolves the platform to its browser entries and removes the decorators of
-  the server packages (`@efkit/http`, `@efkit/messaging`…) from your files, as the
-  `efkit` field of each package's `package.json` says, so the server's wiring stays out.
+  resolves the platform to its browser entries, removes the decorators of
+  the server packages (`@efkit/http`, `@efkit/messaging`…) from your files, and removes
+  the `handle()` of every class marked `@Page`, `@Layout`, `@Slot` or `@Action`, with the
+  imports only it used, as the `efkit` field of each package's `package.json` says, so the
+  server's wiring and the services a handler reads stay out.
 
 Options (`renderer`, `main`, `app`, `appExport`, `client`, `serverOnly`, `browserSafe`, `devtools`, `styles`) and the document,
 styles and build behavior are in the

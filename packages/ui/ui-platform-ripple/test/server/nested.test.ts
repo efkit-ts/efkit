@@ -1,4 +1,5 @@
-import type { LayoutModule, PageInput, PageModule } from "@efkit/ui-platform";
+import type { EventContext } from "@efkit/events";
+import type { LayoutHandler, PageHandler, PageInput } from "@efkit/ui-platform";
 import { Module } from "@efkit/core";
 import {
   Layout,
@@ -19,8 +20,8 @@ const loads: string[] = [];
 const inputs: Record<string, PageInput> = {};
 
 @Page(ListHost, { path: "/list", slots: ["detail"] })
-class ListPage implements PageModule<string> {
-  *load(input: PageInput) {
+class ListPage implements PageHandler<string> {
+  *handle({ input }: EventContext<PageInput>) {
     loads.push("list");
     inputs.list = input;
     return "rows";
@@ -28,15 +29,15 @@ class ListPage implements PageModule<string> {
 }
 
 @Page(Detail, { path: "/list/:id", asSlot: "detail" })
-class DetailPage implements PageModule<string> {
-  *load(input: PageInput) {
+class DetailPage implements PageHandler<string> {
+  *handle({ input }: EventContext<PageInput>) {
     loads.push(`detail:${input.params.id}`);
     return `detail ${input.params.id}`;
   }
 }
 
 @Module()
-@UseUi({ path: "/", routes: [ListPage, DetailPage] })
+@UseUi("/", { routes: [ListPage, DetailPage] })
 class AppModule {}
 
 const listKey = levelKey("/list", {}, "");
@@ -128,22 +129,22 @@ describe("a slot page, on the server", () => {
   });
 });
 
-describe("a page whose load reads the request", () => {
+describe("a page whose handle reads the request", () => {
   it("is reported as volatile, and the one that does not is not", async () => {
     @Page(ListHost, { path: "/list", slots: ["detail"] })
-    class Reading implements PageModule<string> {
-      *load({ request }: PageInput) {
+    class Reading implements PageHandler<string> {
+      *handle({ input: { request } }: EventContext<PageInput>) {
         return new URL(request.url).pathname;
       }
     }
     @Page(Detail, { path: "/list/:id", asSlot: "detail" })
-    class Slot implements PageModule<string> {
-      *load() {
+    class Slot implements PageHandler<string> {
+      *handle() {
         return "d";
       }
     }
     @Module()
-    @UseUi({ path: "/", routes: [Reading, Slot] })
+    @UseUi("/", { routes: [Reading, Slot] })
     class App {}
     const app = serve(App, RippleUiPlatform.layer());
     try {
@@ -159,31 +160,31 @@ describe("a page whose load reads the request", () => {
 
 describe("a slot page owned by a layout", () => {
   @Layout(DialogShell, { path: "/", slots: ["dialog"] })
-  class ShellLayout implements LayoutModule {}
+  class ShellLayout implements LayoutHandler {}
 
   @Page(Dialog, { path: "/login", asSlot: "dialog" })
-  class LoginPage implements PageModule<string> {
-    *load() {
+  class LoginPage implements PageHandler<string> {
+    *handle() {
       return "sign in";
     }
   }
 
   @Page(ListHost, "/board")
-  class BoardPage implements PageModule<string> {
-    *load() {
+  class BoardPage implements PageHandler<string> {
+    *handle() {
       return "board rows";
     }
   }
 
   @Page(Dialog, { path: "/board/share", asSlot: "dialog" })
-  class SharePage implements PageModule<string> {
-    *load() {
+  class SharePage implements PageHandler<string> {
+    *handle() {
       return "share it";
     }
   }
 
   @Module()
-  @UseUi({ path: "/", routes: [ShellLayout, LoginPage, BoardPage, SharePage] })
+  @UseUi("/", { routes: [ShellLayout, LoginPage, BoardPage, SharePage] })
   class DialogApp {}
 
   it("renders in the layout's slot, with nothing as the layout's children, when no page is behind it", async () => {
@@ -214,7 +215,7 @@ describe("a slot page owned by a layout", () => {
 describe("the slots a plan accepts", () => {
   const start = (...routes: unknown[]) => {
     @Module()
-    @UseUi({ path: "/", routes: routes as never })
+    @UseUi("/", { routes: routes as never })
     class App {}
     return serve(App, RippleUiPlatform.layer()).get("/");
   };
@@ -249,7 +250,7 @@ describe("the slots a plan accepts", () => {
     @Layout(DialogShell, { path: "/", slots: ["detail"] })
     class Outer {}
     @Module()
-    @UseUi({ path: "/", routes: [Outer, ListPage, DetailPage] })
+    @UseUi("/", { routes: [Outer, ListPage, DetailPage] })
     class Shadowed {}
     const app = serve(Shadowed, RippleUiPlatform.layer());
     try {

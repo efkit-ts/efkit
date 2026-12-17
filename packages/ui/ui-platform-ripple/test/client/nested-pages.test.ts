@@ -22,7 +22,7 @@ class ListPage {}
 class DetailPage {}
 
 @Module()
-@UseUi({ path: "/", routes: [ListPage, DetailPage] })
+@UseUi("/", { routes: [ListPage, DetailPage] })
 class AppModule {}
 
 @Layout(DialogShell, { path: "/board", slots: ["dialog"] })
@@ -35,7 +35,7 @@ class BoardPage {}
 class SharePage {}
 
 @Module()
-@UseUi({ path: "/", routes: [BoardShell, BoardPage, SharePage] })
+@UseUi("/", { routes: [BoardShell, BoardPage, SharePage] })
 class BoardApp {}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));

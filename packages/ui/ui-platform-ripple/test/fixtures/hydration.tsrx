@@ -1,24 +1,10 @@
 import { Schema } from "effect";
 import { Route } from "effect/ui";
-import { track, trackAsync } from "ripple";
-import { useEffectCallback, useEffectQuery } from "@efkit/ui-platform-ripple";
+import { track } from "ripple";
 import { href, useRouter } from "@efkit/ui-platform-ripple/router";
-import { Greeter } from "./greeter";
 
 export function Greeting({ name }) @{
-	@try {
-		const text = trackAsync(
-			useEffectQuery(function* () {
-				const greeter = yield* Greeter;
-				return greeter.hello(name);
-			}),
-		);
-		<h1 class="greeting">{text.value}</h1>
-	} @pending {
-		<h1 class="greeting">pending</h1>
-	} @catch (error) {
-		<h1 class="greeting error">{error.message}</h1>
-	}
+	<h1 class="greeting">{`Hi ${name}`}</h1>
 }
 
 export function HydrateLayout({ children }) @{
@@ -27,13 +13,9 @@ export function HydrateLayout({ children }) @{
 
 export function HydratePage({ data }) @{
 	const count = track(data);
-	const increment = useEffectCallback(function* () {
-		count.value = count.value + 1;
-		return count.value;
-	});
 	<>
 		<Greeting name="world" />
-		<button class="count" onClick={() => increment()}>{count.value}</button>
+		<button class="count" onClick={() => count.value++}>{count.value}</button>
 	</>
 }
 
@@ -63,7 +45,7 @@ export function RouterOne() @{
 
 export function RouterTwo() @{
 	const router = useRouter();
-	// Read while the page renders: the address a component sees as it starts, as a query's page header does.
+	// Read while the page renders: the address a component sees as it starts.
 	const address = globalThis.location.pathname;
 	<>
 		<p class="at">{address}</p>

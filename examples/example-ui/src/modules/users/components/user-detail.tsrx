@@ -1,10 +1,18 @@
+import { track } from "ripple";
+import { useServerAction } from "@efkit/ui-platform-ripple";
+import { FindUser } from "../actions/find-user.actions";
+
 export function UserDetail({ data }) @{
+	const findUser = useServerAction(FindUser);
+	const where = track("");
 	<>
 		<article class="card" role="dialog">
 			@if (data) {
 				<>
 					<h3>{data.name}</h3>
 					<p>{`${data.role} · ${data.city}`}</p>
+					<button class="where" onClick={async () => { const found = await findUser({ id: data.id }); where.value = `${found.name} lives in ${found.city}`; }}>Ask the server</button>
+					<p class="answer">{where.value}</p>
 				</>
 			} @else {
 				<>

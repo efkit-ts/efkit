@@ -8,6 +8,7 @@ const strip = (source: string, packages = ["@efkit/http", "@efkit/events"]) =>
     source,
     parseAst(source, { lang: "ts" }) as unknown as SyntaxNode,
     (specifier) => packages.includes(specifier),
+    (specifier, name) => specifier === "@efkit/ui-platform" && ["Page", "Action"].includes(name),
   );
 
 describe("the browser's copy of a module", () => {
@@ -47,5 +48,55 @@ export class A { static used = Handler; }
     const source = `import { OnMessage } from "@efkit/messaging";\n@OnMessage("a") class A {}\n`;
     expect(strip(source)).toBeUndefined();
     expect(strip(source, ["@efkit/messaging"])).not.toContain("OnMessage");
+  });
+
+  it("loses the handle() of a page or an action, and the imports only it used", () => {
+    const code = strip(`import { serviceKey } from "@efkit/core";
+import { Page as Screen, Action, Layout } from "@efkit/ui-platform";
+import { UsersService } from "../users.service";
+import { Users } from "../users.tsrx";
+import { Find } from "./find";
+
+@Screen(Users, "/users")
+export class UsersPage {
+  static handle() {}
+  *handle() {
+    const users = yield* serviceKey(UsersService);
+    return users.all();
+  }
+  other() {}
+}
+
+@Action(Find)
+export class FindAction {
+  @Get("/x")
+  *handle() {
+    return UsersService;
+  }
+}
+
+@Layout(Users, "/")
+export class Shell {
+  handle() {
+    return 1;
+  }
+}
+`)!;
+    expect(code).not.toContain("UsersService");
+    expect(code).not.toContain("serviceKey");
+    expect(code).not.toContain("@Get");
+    expect(code).not.toContain("users.all");
+    expect(code).toContain('import { Page as Screen, Action, Layout } from "@efkit/ui-platform";');
+    expect(code).toContain('import { Users } from "../users.tsrx";');
+    expect(code).toContain("other() {}");
+    expect(code).toContain("static handle() {}");
+    // A layout is not one of the decorators this module's handlers name here.
+    expect(code).toContain("handle() {\n    return 1;");
+  });
+
+  it("leaves a handle() alone when the decorator is not the handlers' module's", () => {
+    expect(
+      strip(`import { Page } from "./mine";\n@Page() class A { handle() {} }\n`),
+    ).toBeUndefined();
   });
 });

@@ -19,7 +19,7 @@ class HostPage {}
 Page(HydratePage, "/hydrate")(HostPage);
 
 @Module()
-@UseUi({ routes: [HostLayout, NoticeSlot, HostPage] })
+@UseUi("/", { routes: [HostLayout, NoticeSlot, HostPage] })
 class AppModule {}
 
 afterEach(() => {

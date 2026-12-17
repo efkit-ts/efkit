@@ -25,57 +25,85 @@ page.
 
 ## Read a cookie or a header
 
-`load()` receives the request:
+A page's `handle()` receives the request:
 
 ```ts
-import type { PageInput, PageModule } from "@efkit/ui-platform";
+import type { PageEvent, PageHandler } from "@efkit/ui-platform";
 import { Page } from "@efkit/ui-platform";
 import { Account } from "@modules/accounts/components/account.tsrx";
 
 @Page(Account, "/account")
-export class AccountPage implements PageModule<{ theme: string }> {
-  load({ request }: PageInput) {
-    const cookies = request.headers.get("cookie") ?? "";
+export class AccountPage implements PageHandler<{ theme: string }> {
+  handle({ input }: PageEvent) {
+    const cookies = input.request.headers.get("cookie") ?? "";
     return { theme: /(?:^|; )theme=(\w+)/.exec(cookies)?.[1] ?? "light" };
   }
 }
 ```
 
 `input.event` is the HTTP handler's context, with what middleware set. Read
-the signed-in user from there, and from a layout's `load()` when every page
+the signed-in user from there, and from a layout's `handle()` when every page
 under it needs it; a page receives the layouts' results as `parents`.
 
 ## Handle a failing server action
 
-When a server action throws or fails, the call rejects in the browser with an
-`Error` that carries the server's message. In a callback, handle the failure
-with Effect, because `try`/`catch` around a `yield*` does not see an Effect's
-failure:
+When a server action throws, fails its Schema or answers an error status, the
+Promise `useServerAction` returns rejects with an `Error` that names the
+response's status. Catch it where the call is awaited:
 
 ```ts
 import { track } from "ripple";
-import { Effect } from "effect";
-import { useEffectCallback } from "@efkit/ui-platform-ripple";
-import { save } from "../actions/save.action";
+import { useServerAction } from "@efkit/ui-platform-ripple";
+import { Save } from "../actions/save.actions";
 
 export function SaveButton() @{
   const message = track("");
-  const run = useEffectCallback(function* () {
-    message.value = yield* save().pipe(
-      Effect.as("Saved"),
-      Effect.catch((error) => Effect.succeed(String(error.message))),
-    );
-  });
+  const save = useServerAction(Save);
+  const run = async () => {
+    try {
+      await save({ draft: true });
+      message.value = "Saved";
+    } catch (error) {
+      message.value = String(error.message);
+    }
+  };
   <>
-    <button onClick={() => run()}>Save</button>
+    <button onClick={run}>Save</button>
     <p>{message.value}</p>
   </>
 }
 ```
 
-An uncaught failure rejects the promise `useEffectCallback` returns, which the
-browser reports as an unhandled rejection. Validate input in the action
-itself: a call arrives from the browser and is not trusted.
+An uncaught failure is an unhandled rejection in the browser. The action's input
+Schema validates what the browser sent before the handler runs, because a call
+arrives from the browser and is not trusted.
+
+## Show the page again after an action
+
+An action that changed what a page shows calls `refresh()` before it returns, and
+the browser shows the page again before the call settles:
+
+```ts
+import type { ActionContext } from "@efkit/ui-platform";
+import { Action, refresh } from "@efkit/ui-platform";
+import { Rename } from "./rename.actions.js";
+
+@Action(Rename)
+export class RenameAction {
+  *handle({ payload }: ActionContext<typeof Rename>) {
+    // …save payload.name…
+    refresh();
+  }
+}
+```
+
+See [showing the page again](/ui/server-and-browser/#showing-the-page-again-with-the-answer).
+
+## Leave a page from its handler
+
+A page, layout or slot `handle()` stops the render with `cancel()`: a document
+request is answered with `204` and a navigation leaves the page and the address as
+they are. See [Navigation](/ui/server-and-browser/#navigation).
 
 ## Serve an API beside the pages
 
@@ -85,7 +113,7 @@ Pages and HTTP handlers share one application. List handlers in the same
 ```ts
 @Module()
 @UseHttp({ handlers: [HealthHandler] }, { static: files })
-@UseUi({ routes: [AppLayout, HomePage] })
+@UseUi("/", { routes: [AppLayout, HomePage] })
 export class AppModule {}
 ```
 
@@ -152,36 +180,11 @@ component that subscribed, and derived atoms recompute. The registry here is
 module-level, so each browser tab has its own; it is not rendered by the
 server, so a page that reads an atom starts from the atom's initial value.
 
-## Follow data that changes
-
-A service holds a `SubscriptionRef`; its `changes` is a `Stream` that gives the
-current value and then each update. An action returns it, and a component follows
-it with `useEffectStream`, so every open page shows the change as it happens:
-
-```ts
-// visitors.service.ts: a service of the module
-import { Effect, SubscriptionRef } from "effect";
-
-export class VisitorsService {
-  readonly #visits = Effect.runSync(SubscriptionRef.make(0));
-  next() {
-    return SubscriptionRef.updateAndGet(this.#visits, (visits) => visits + 1);
-  }
-  get visits() {
-    return SubscriptionRef.changes(this.#visits);
-  }
-}
-```
-
-The module is `visibility: "global"` when a page other than its own calls the
-action. [Server and browser](/ui/server-and-browser/#streams) shows the action and
-the component.
-
 ## Watch the runtime in the Effect devtools
 
-Efkit opens a span for the lifecycle stages of the server and for the work a page
-runs, so the Effect devtools show a request from the server to the browser's
-queries, callbacks and streams. Connect the server from `main`:
+Efkit opens a span for the lifecycle stages of the server and for each `run` of a
+page's environment, so the Effect devtools show a request and the work run in it.
+Connect the server from `main`:
 
 ```ts
 import { DevTools } from "effect/devtools";

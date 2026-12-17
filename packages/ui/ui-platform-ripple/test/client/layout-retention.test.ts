@@ -26,7 +26,7 @@ class Shell {}
 class NoteRoute {}
 
 @Module()
-@UseUi({ path: "/", routes: [Shell, NoteSlot, NoteRoute] })
+@UseUi("/", { routes: [Shell, NoteSlot, NoteRoute] })
 class AppModule {}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 40));

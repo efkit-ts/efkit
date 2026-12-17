@@ -66,7 +66,7 @@ describe("the UI example", () => {
     expect(text(response.body)).toContain("No such user");
   });
 
-  it("runs an Effect query in the page's module scope and reads the request's query", async () => {
+  it("loads the dashboard in the page's module scope and reads the request's query", async () => {
     const response = await page("/dashboard?range=week");
     expect(response.status).toBe(200);
     expect(text(response.body)).toContain("Range: week");

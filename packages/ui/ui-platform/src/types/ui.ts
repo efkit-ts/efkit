@@ -1,12 +1,9 @@
-import type {
-  DIContainer,
-  InvocationResult,
-  ModuleClass,
-  ModuleLifecycle,
-} from "@efkit/core/contracts";
+import type { InvocationResult, ModuleClass } from "@efkit/core/contracts";
+import type { DispatcherContext, EventContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import type { Effect, Schema } from "effect";
 import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route";
+import type { ActionDefinition } from "../services/server-action.js";
 
 /**
  * What runs as one operation: an Effect, a generator that yields what it reads, or a promise
@@ -123,9 +120,9 @@ export type UiPageView = UiViewComponent & {
 /** Where a slot page renders: the page behind it, if any, and the page or layout that owns the slot. */
 export interface UiSlotHost {
   /** The page that stays on screen: the nearest page whose route is a prefix of the slot page's. */
-  readonly background?: ModuleClass;
+  readonly background?: UiClass;
   /** The page or layout that lists the slot's name and renders the slot page. */
-  readonly owner: { readonly kind: "page" | "layout"; readonly module: ModuleClass };
+  readonly owner: { readonly kind: "page" | "layout"; readonly module: UiClass };
 }
 
 /** A page that renders as a named slot of its host, as the renderer renders it. */
@@ -175,9 +172,8 @@ export interface UiDocument {
 }
 
 /**
- * What a component runtime gives the UI, as the host provides it: how it renders a page, and
- * how it serves the server actions its browser code calls. Pages, routes, `load()` and nesting
- * are the UI's own.
+ * What a component runtime gives the UI, as the host provides it: how it renders a page. Pages,
+ * routes, `load()` and nesting are the UI's own.
  */
 export interface UiPlatformContract {
   render(view: UiView, signal: AbortSignal): Promise<UiDocument>;
@@ -188,11 +184,6 @@ export interface UiPlatformContract {
    * `signal` aborts the rendering, which the platform does when the client goes away.
    */
   stream?(view: UiView, template: UiStreamTemplate, signal: AbortSignal): Promise<UiStream>;
-  /**
-   * Serves one server action: the hash the browser posted, its request, and the environment of
-   * the page the browser is on, when it named one.
-   */
-  call?(hash: string, request: Request, environment: Environment | undefined): Promise<Response>;
 }
 
 /** What the `load()` of a page or a layout learns about the request. */
@@ -231,19 +222,31 @@ export interface SlotInput {
   readonly event: HttpEventContext;
 }
 
-/** A page module: a module that pairs one component with a route and an optional server-side `load()`. */
-export interface PageModule<Data = unknown> extends ModuleLifecycle {
-  load?(input: PageInput): InvocationResult<Data>;
+/** A page, a layout, a slot or an action: the class Efkit mounts. */
+export type UiClass = ModuleClass;
+
+/** What a page's `handle()` receives: `input` is what it learns about the request. */
+export type PageEvent = EventContext<PageInput>;
+
+/** What a layout's `handle()` receives. */
+export type LayoutEvent = EventContext<LayoutInput>;
+
+/** What a slot's `handle()` receives. */
+export type SlotEvent = EventContext<SlotInput>;
+
+/** A page: a handler that pairs one component with a route; `handle` is its server-side load. */
+export interface PageHandler<Data = unknown> {
+  handle?(context: PageEvent): InvocationResult<Data>;
 }
 
-/** A layout module: a module that pairs one component with a route prefix and an optional `load()`. */
-export interface LayoutModule<Data = unknown> extends ModuleLifecycle {
-  load?(input: LayoutInput): InvocationResult<Data>;
+/** A layout: a handler that pairs one component with a route prefix; `handle` is its load. */
+export interface LayoutHandler<Data = unknown> {
+  handle?(context: LayoutEvent): InvocationResult<Data>;
 }
 
-/** A slot module: a module that pairs one component with an optional `load()`, rendered by its host. */
-export interface SlotModule<Data = unknown> extends ModuleLifecycle {
-  load?(input: SlotInput): InvocationResult<Data>;
+/** A slot: a handler that pairs one component with a name, rendered by its host; `handle` is its load. */
+export interface SlotHandler<Data = unknown> {
+  handle?(context: SlotEvent): InvocationResult<Data>;
 }
 
 /** An `effect/ui` `Route`: a path template and the Schemas of its params and search. */
@@ -284,10 +287,16 @@ export interface UiErrorPageDefinition {
   readonly status?: number | undefined;
 }
 
+/** What a mounted route knows of where it is mounted: its module, and the prefix of its path. */
+export interface UiMounted {
+  /** The module whose `@UseUi` mounts the route: its handlers run in this module's scope. */
+  readonly owner: ModuleClass;
+  /** The `@UseUi` prefix, already part of `path`. */
+  readonly prefix: string;
+}
+
 export interface UiPageDefinition extends PageOptions {
   readonly component: UiComponent;
-  /** The page module's own container view; Efkit binds it when it constructs the page. */
-  readonly container: (page: PageModule) => DIContainer;
 }
 
 export interface LayoutOptions {
@@ -304,23 +313,19 @@ export interface LayoutOptions {
 
 export interface UiLayoutDefinition extends LayoutOptions {
   readonly component: UiComponent;
-  /** The layout module's own container view; Efkit binds it when it constructs the layout. */
-  readonly container: (layout: LayoutModule) => DIContainer;
 }
 
 export interface UiSlotDefinition {
-  /** The slot's module. */
-  readonly module: ModuleClass;
+  /** The slot's handler class. */
+  readonly module: UiClass;
   /** The name a host lists in `slots` and reads under `props.slots`. */
   readonly name: string;
   readonly component: UiComponent;
-  /** The slot module's own container view; Efkit binds it when it constructs the slot. */
-  readonly container: (slot: SlotModule) => DIContainer;
 }
 
 /** A page to serve: its module and its route. */
 export interface UiRouteSource {
-  readonly page: ModuleClass;
+  readonly page: UiClass;
   readonly route: string;
 }
 
@@ -330,7 +335,7 @@ export interface UiRoute {
   readonly pattern: RegExp;
   readonly keys: readonly string[];
   readonly specificity: number;
-  readonly page: ModuleClass;
+  readonly page: UiClass;
 }
 
 export interface UiRouteMatch {
@@ -338,28 +343,29 @@ export interface UiRouteMatch {
   readonly params: Readonly<Record<string, string>>;
 }
 
-/** A page or a layout: a module with a path, which `@UseUi` serves or mounts. */
-export type UiRouteModule = PageModule | LayoutModule;
-
 /** The namespace of a file: its exports, from which the pages and layouts are taken. */
 export type UiRouteNamespace = Readonly<Record<string, unknown>>;
 
-/** What `@UseUi` takes: the pages and layouts to serve, and the path every route sits under. */
+/** What an action's `handle()` receives: its input as the browser sent it, and decoded as `payload`. */
+export type ActionContext<Action extends ActionDefinition> = DispatcherContext<Action["input"]>;
+
+/** What `@UseUi` takes: the pages, layouts and slots to mount under its prefix, and its actions. */
 export interface UiOptions {
-  /** The mount path; `/` when omitted. Each route must be under it. */
-  readonly path?: string;
+  /** The handlers marked `@Action`, which the browser calls with `useServerAction`. */
+  readonly actions?: readonly UiClass[];
   /**
-   * The pages and layouts: their modules, or the namespaces of the files that export them
-   * (`import * as pages from "./pages"`), where each exported module marked `@Page` or `@Layout` is
-   * taken. A glob string or a `RegExp` is replaced by the Vite plugin with the namespaces of the
-   * files it matches: a glob as `import.meta.glob` reads it, a `RegExp` against each file's path
-   * from the project root, such as `/src/modules/users/pages/users.pages.ts`.
+   * The pages, layouts and slots: their handler classes, or the namespaces of the files that
+   * export them (`import * as pages from "./pages"`), where each exported class marked `@Page`,
+   * `@Layout` or `@Slot` is taken. A glob string or a `RegExp` is replaced by the Vite plugin with
+   * the namespaces of the files it matches: a glob as `import.meta.glob` reads it, a `RegExp`
+   * against each file's path from the project root, such as `/src/users/users.pages.ts`.
    */
-  readonly routes: string | RegExp | readonly (ModuleClass | UiRouteNamespace)[];
+  readonly routes: string | RegExp | readonly (UiClass | UiRouteNamespace)[];
 }
 
-/** What `@UseUi` registers with `UiModule`: the routes it mounts, under `path`. */
+/** What `@UseUi` registers with `UiModule`: the routes it mounts, under `prefix`. */
 export interface UiModuleOptions {
-  readonly path?: string;
-  readonly routes: readonly ModuleClass[];
+  readonly prefix: string;
+  readonly routes: readonly UiClass[];
+  readonly actions?: readonly UiClass[];
 }

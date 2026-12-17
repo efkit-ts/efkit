@@ -1,6 +1,5 @@
 import type { ChildProcess } from "node:child_process";
 import { execFile, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -41,6 +40,9 @@ async function until<T>(read: () => Promise<T | undefined>, seconds = 60): Promi
   }
 }
 
+/** The entry script of the example, in bytes, with room for Effect's core and the router. */
+const SIZE_CAP = 240_000;
+
 const children: ChildProcess[] = [];
 const start = (command: string, args: string[], env: Record<string, string> = {}) => {
   const child = spawn(command, args, { cwd: example, env: { ...process.env, ...env } });
@@ -53,26 +55,13 @@ const text = (base: string, path: string, init?: RequestInit) =>
     type: response.headers.get("content-type") ?? "",
     body: await response.text(),
   }));
-/** Posts the counter's `bump(1)` as the browser's stub does: devalue arguments, the page in a header. */
-const bump = (base: string) =>
-  text(base, `/_$_efkit_ui_$_/actions/bada23f8`, {
+/** Calls the counter's `counter.bump` action as `useServerAction` does: same-origin, JSON in and out. */
+const bump = (base: string, delta: number) =>
+  text(base, "/_$_efkit_ui_$_/call/counter.bump", {
     method: "POST",
     headers: { "content-type": "application/json", "x-efkit-page": "/counter" },
-    body: "[[1],1]",
+    body: JSON.stringify({ delta }),
   });
-/** Posts the inline `"use server"` function of the counter component, which doubles the count. */
-const hash = (path: string, name: string) =>
-  createHash("sha256").update(`${path}#${name}`).digest("hex").slice(0, 8);
-const double = (base: string) =>
-  text(
-    base,
-    `/_$_efkit_ui_$_/actions/${hash("/src/modules/counter/components/counter.tsrx", "__efkitInline0")}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-efkit-page": "/counter" },
-      body: "[[],1]",
-    },
-  );
 const routesCli = join(example, "../../packages/ui/ui-vite/dist/routes-cli.js");
 const routesFile = join(example, "src/routes.gen.ts");
 const routesBefore = readFileSync(routesFile, "utf8");
@@ -119,18 +108,37 @@ describe("@efkit/vite on the UI example", () => {
     expect(script.status).toBe(200);
     expect(script.type).toContain("javascript");
     expect((await text(base, "/missing")).status).toBe(404);
-    // The browser reads the pages' module graph and serves nothing: the server's wiring stays out.
-    for (const server of ["HttpRouter", "UseHttp", "OnHttpError", "jmespath", "EventBus"]) {
+    // The browser reads the pages' module graph and serves nothing: the server's wiring, the
+    // action dispatcher and the handlers and services only the server runs stay out. A class name
+    // is minified, so a message only a handler's `handle()` holds stands for its body.
+    for (const server of [
+      "HttpRouter",
+      "UseHttp",
+      "OnHttpError",
+      "jmespath",
+      "EventBus",
+      "dispatchEffect",
+      "DispatcherModule",
+      "UseDispatcher",
+      "BumpAction",
+      "CounterService",
+      "FindUserAction",
+      "UsersService",
+      "VisitorsService",
+      "DashboardService",
+      "No user ",
+    ]) {
       expect(script.body, server).not.toContain(server);
     }
-    // Effect's core, Schema, `Route`, `Stream` and `SubscriptionRef` for the live counter, and the router's payload validators and prefetch: about 272 kB.
-    expect(script.body.length).toBeLessThan(276_000);
-    // The build registered the action module with the runtime: the host names no functions.
-    const called = await bump(base);
+    // The browser does call the actions, through `useServerAction`.
+    expect(script.body).toContain("counter.bump");
+    // Effect's core, Schema and `Route`, and the router's payload validators and prefetch.
+    expect(script.body.length).toBeLessThan(SIZE_CAP);
+    // `useServerAction` posts to the action's route: the count is 100, then 101, and doubled.
+    const called = await bump(base, 1);
     expect(called.status).toBe(200);
-    expect(called.body).toContain("101");
-    // The count is 101 and the inline function, which only the server holds, doubles it.
-    expect((await double(base)).body).toContain("202");
+    expect(called.body).toBe("101");
+    expect((await bump(base, 101)).body).toBe("202");
   }, 180_000);
 
   it("serves the browser through Vite and the application through the proxy, and restarts on a change", async () => {
@@ -147,32 +155,28 @@ describe("@efkit/vite on the UI example", () => {
     const client = await text(base, "/@id/virtual:efkit/client");
     expect(client.type).toContain("javascript");
     expect(client.body).toContain("BrowserRuntime.runMain(RippleBrowser.mount(AppModule)");
-    const stub = await text(base, "/src/modules/counter/actions/bump.actions.ts");
-    expect(stub.body).toContain("rpc(");
-    expect(stub.body).not.toContain("serviceKey");
+    const handler = await text(base, "/src/modules/counter/actions/bump.handler.actions.ts");
+    expect(handler.status).toBe(200);
+    // The browser's copy of an action handler keeps the class and drops what `handle()` read.
+    expect(handler.body).toContain("BumpAction");
+    expect(handler.body).not.toContain("CounterService");
 
-    expect((await bump(base)).body).toContain("101");
-    expect((await double(base)).body).toContain("202");
-    const inline = await text(base, "/src/modules/counter/components/counter.tsrx?import");
-    expect(inline.body).toContain("tryPromise");
-    expect(inline.body).not.toContain("CounterService");
+    expect((await bump(base, 1)).body).toBe("101");
+    expect((await bump(base, 101)).body).toBe("202");
 
-    // A page file added while `vite` serves is found by the app's glob: no list names it.
-    expect((await text(base, "/added")).status).toBe(404);
+    // A page file added while `vite` serves is found by the counter module's glob, under its /counter prefix: no list names it.
+    expect((await text(base, "/counter/added")).status).toBe(404);
     writeFileSync(
       join(example, "src/modules/counter/pages/added.pages.ts"),
       `import { Page } from "@efkit/ui-platform";
 import { Counter } from "../components/counter.tsrx";
-import { CounterModule } from "../counter.module.js";
-import { UseModule } from "@efkit/core";
 
 @Page(Counter, "/added")
-@UseModule(CounterModule)
 export class AddedPage {}
 `,
     );
     const added = await until(async () => {
-      const response = await text(base, "/added");
+      const response = await text(base, "/counter/added");
       return response.status === 200 ? response : undefined;
     });
     expect(added.body).toContain("Server counter");

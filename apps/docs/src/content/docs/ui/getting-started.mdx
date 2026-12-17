@@ -81,17 +81,17 @@ pnpm example:ui
 
 Open [http://localhost:5173/](http://localhost:5173/).
 
-| URL                     | What to look for                                       |
-| ----------------------- | ------------------------------------------------------ |
-| `/`                     | An application shell, a home-only layout, a button.    |
-| `/users`                | A user list inside a section layout.                   |
-| `/users/2`              | The same list, with the user's page in its slot.       |
-| `/users/99`             | The user's page, which reports an unknown user.        |
-| `/dashboard?range=week` | A component query and the page's query-string context. |
-| `/counter`              | A button whose click is a server action on a service.  |
+| URL                     | What to look for                                        |
+| ----------------------- | ------------------------------------------------------- |
+| `/`                     | An application shell, a home-only layout, a button.     |
+| `/users`                | A user list inside a section layout.                    |
+| `/users/2`              | The same list, with the user's page in its slot.        |
+| `/users/99`             | The user's page, which reports an unknown user.         |
+| `/dashboard?range=week` | Stats from the page's handler and the route's query.    |
+| `/counter`              | Buttons whose clicks call a server action on a service. |
 
-The footer is a slot of the root layout. Its visit counter comes from a
-service shared across requests.
+The footer is a slot of the root layout. Its visit count is what its handler
+returns, from a service shared across requests.
 
 ## The project layout
 
@@ -99,14 +99,14 @@ service shared across requests.
 public/                      files served as they are
 src/
   main.ts                    the server entry: HTTP server, component runtime
-  app.ts                     the root module: UseHttp, UseUi and its routes
+  app.ts                     the root module: the modules, UseHttp and the error pages
   assets/                    files an import names: styles, images, icons
   shared/                    what several modules use: components, hooks, lib, contracts
   modules/<name>/
-    <name>.module.ts         providers, when the module has any
-    pages/ layouts/ slots/   route modules
+    <name>.module.ts         providers, and UseUi with the module's routes
+    pages/ layouts/ slots/   page, layout and slot handlers
     components/              .tsrx components
-    services/ actions/       plain code: services, and "use server" modules
+    services/ actions/       plain code: services, and server action definitions and handlers
 vite.config.ts               efkit() and any other Vite plugin
 ```
 
@@ -125,8 +125,8 @@ editor; the plugin adds them to Vite. `shared` holds the kinds a module has,
 under the same names (`components`, `hooks`, `lib`, `contracts`, ...); shared
 code serves the modules and does not import one. Efkit finds nothing by folder
 name except the files you list: the routes are
-the page and layout modules `@UseUi` lists, and the plugin finds `main.ts`,
-`app.ts` and the action modules by the conventions in
+the page, layout and slot handlers each module's `@UseUi` lists, and the plugin finds `main.ts`,
+`app.ts` by the conventions in
 [Vite and assets](/ui/vite/).
 
 ## Create an application by hand
@@ -322,15 +322,17 @@ class HomePage {}
 
 @Module()
 @UseHttp({ handlers: [] }, { static: files })
-@UseUi({ routes: [ShellLayout, HomePage] })
+@UseUi("/", { routes: [ShellLayout, HomePage] })
 export class AppModule {}
 ```
 
-`@Page` associates the component with an absolute route and `@Layout` wraps
-the pages below a path. `@UseUi` registers them with the application.
-`files` is the folder of built browser files in production, which Efkit's
-HTTP module then serves; in development Vite serves them and `files` is
-undefined.
+`@Page` associates the component with a route and `@Layout` wraps the pages
+below a path; both are plain handler classes. `@UseUi` mounts them under its
+prefix, `/` here, in the module it decorates. A larger application gives each
+section its own module with its own `@UseUi` and imports the modules into the
+root with `@UseModule`. `files` is the folder of built browser files in
+production, which Efkit's HTTP module then serves; in development Vite serves
+them and `files` is undefined.
 
 ### Start the host
 

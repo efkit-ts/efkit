@@ -2,5 +2,4 @@
 export const virtualIds = {
   client: "virtual:efkit/client",
   assets: "virtual:efkit/assets",
-  actions: "virtual:efkit/actions",
 } as const;

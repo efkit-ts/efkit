@@ -1,25 +1,20 @@
 import type { UiDocument, UiPlatformContract, UiView } from "@efkit/ui-platform";
 import { getCss, render } from "ripple/server";
-import type { RippleServerFunctions } from "./ripple-actions.js";
-import { rippleActions } from "./ripple-actions.js";
 import { rippleRoot } from "./ripple-root.js";
 import { rippleStream } from "./ripple-stream.js";
-import { serverFunctionRegistry } from "./server-function-registry.js";
 
-/** What the Ripple platform takes, beside the server functions the build registered. */
+/** What the Ripple platform takes. */
 export interface RippleUiPlatformOptions {
   /**
-   * Stream each page: the shell goes out as soon as it is built, and a `@try` block still waiting
-   * on a query follows when it settles. Without it a page is sent once everything has settled.
+   * Stream each page: the shell goes out as soon as it is built, and a `@try` block still pending
+   * follows when it settles. Without it a page is sent once everything has settled.
    */
   readonly streaming?: boolean;
-  /** More server functions, by root-relative path: `_$_server_$_` of a `.tsrx` module with `module server`, or an action module. */
-  readonly serverFunctions?: RippleServerFunctions;
 }
 
 /**
- * The Ripple component runtime as a UI platform: `ripple/server` renders the page, `@try` blocks
- * give suspense, and Ripple's own handler decodes and runs the server functions.
+ * The Ripple component runtime as a UI platform: `ripple/server` renders the page and `@try` blocks
+ * give suspense.
  */
 export function rippleUiPlatform(options: RippleUiPlatformOptions = {}): UiPlatformContract {
   return {
@@ -36,6 +31,5 @@ export function rippleUiPlatform(options: RippleUiPlatformOptions = {}): UiPlatf
       });
     },
     ...(options.streaming ? { stream: rippleStream } : {}),
-    call: rippleActions({ ...serverFunctionRegistry.all(), ...options.serverFunctions }),
   };
 }

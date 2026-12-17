@@ -2194,12 +2194,6 @@ importers:
 
   packages/ui/ui-platform-ripple:
     dependencies:
-      '@ripple-ts/adapter':
-        specifier: 0.6.1
-        version: 0.6.1
-      '@ripple-ts/adapter-node':
-        specifier: 0.6.1
-        version: 0.6.1
       '@ripple-ts/vite-plugin':
         specifier: 0.6.1
         version: 0.6.1(typescript@7.1.0-beta)
@@ -2222,9 +2216,6 @@ importers:
       '@efkit/vite':
         specifier: workspace:*
         version: link:../ui-vite
-      devalue:
-        specifier: 6.0.4
-        version: 6.0.4
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -4682,9 +4673,6 @@ packages:
 
   '@repeaterjs/repeater@3.1.0':
     resolution: {integrity: sha512-TaoVksZRSx2KWYYpyLQtMQXXeS98VsgZImzW65xmiVgbYhXLk+aEsmzPLirqVuE4/XuUapH2iMtxUzaBNDzdSQ==}
-
-  '@ripple-ts/adapter-node@0.6.1':
-    resolution: {integrity: sha512-op5xw9dRWrNcKArDuhQ3p9krTeNzehgSbl88ufCnHmIywWj4/smPj0RfaxCf2LtWK5BN5yZ9t6IDevpZjUhQmA==}
 
   '@ripple-ts/adapter@0.6.1':
     resolution: {integrity: sha512-uIvC6RFAFNL8QFbT0faLx3Eaz9LpbLlphf/gZJPKXrhNxs7i5aWiQcWXI8gagO91jeKZHl0NQQj8tvr1nxIpHw==}
@@ -12469,10 +12457,6 @@ snapshots:
       yaml-ast-parser: 0.0.43
 
   '@repeaterjs/repeater@3.1.0': {}
-
-  '@ripple-ts/adapter-node@0.6.1':
-    dependencies:
-      '@ripple-ts/adapter': 0.6.1
 
   '@ripple-ts/adapter@0.6.1': {}
 
