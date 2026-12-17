@@ -49,7 +49,7 @@ module's prefix is `/`. Mount it from a module with `@UseUi("/", { routes })`.
 A call of `useDispatcher` rejects with the server's error or the response's
 status. `404` is a call that names no page, `403` a request from another origin,
 and an error status is an input the action's Schema did not accept, a handler that
-failed, or an action the page's module did not list
+failed, or an action no module lists
 (`No dispatcher handler registered for users.find`). A handler class needs
 `@Action(FindUser)`, where `FindUser` is a class made with `Schema.TaggedClass`,
 and its module needs the class in `@UseUi`'s `actions`.

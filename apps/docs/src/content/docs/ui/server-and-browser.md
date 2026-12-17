@@ -172,11 +172,12 @@ effect, or inside `trackAsync` while the server renders. How it works:
   `POST` to `/_$_efkit_ui_$_/actions/<hash>`, tagged with the page the browser is
   on. It sends the action in its encoded form, a plain object, and the server
   function dispatches it in the environment of that page.
-- The dispatcher of the module that lists the action runs the handler as an
-  event of that module, so that module's providers and the handler's own
-  middleware apply. A page calls the actions of its own module; an action its
-  module did not list fails. The action's Schema decodes the input before the
-  handler runs, and an input it cannot decode fails.
+- The handler runs as an event of the module that lists the action, so that
+  module's providers and the handler's own middleware apply. Every module that
+  mounts UI has the dispatcher, so a component calls any listed action from
+  whatever page it renders in, such as a layout's footer on every page. The
+  action's Schema decodes the input before the handler runs, and an input it
+  cannot decode fails.
 - The answer is the value the handler returned. Ripple's transport carries
   values such as `Date` and `Map`, so the caller receives them as they are.
 - A failed call rejects with the response's message. A `signal` aborts the request.

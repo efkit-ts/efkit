@@ -44,10 +44,10 @@ export const UseUi = makeUseUi({
       UseModule(EventModule.configure({ handlers: loaders, lifecycle: DispatcherLifecycle }), {
         shared: true,
       })(target);
-      if (actions.length > 0) {
-        // Each action's message class validates what the browser sends before its handler runs.
-        UseDispatcher({ handlers: actions as never })(target);
-      }
+      // Every module that mounts UI has the dispatcher, even one that lists no action: the
+      // components of a layout or slot call actions from whatever page they render in.
+      // Each action's message class validates what the browser sends before its handler runs.
+      UseDispatcher({ handlers: actions as never })(target);
       UseHttp({ handlers: pages.map(routeHandler) }, { server: { url: prefix } })(target);
     },
   ],
