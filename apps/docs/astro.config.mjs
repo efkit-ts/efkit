@@ -132,7 +132,7 @@ export default defineConfig({
           description:
             "Efkit is a TypeScript application toolkit. Modules register services and handlers; Efkit runs them with Effect and manages their resources. The host runs the application and chooses any network server.",
           details:
-            "Capabilities such as HTTP, events, messaging, RPC, GraphQL and UI are packages that plug into the module system. Code examples use standard decorators; a page shows Node and Bun tabs where the runtime changes the code, and the UI section uses Ripple. llms-small.txt is the way in: getting started, fundamentals, tooling and UI. Capabilities, extensions and guides have their own sets, and llms-full.txt holds every page. The generated API reference is not part of these files; the package index lists every package.",
+            "Capabilities such as HTTP, events, messaging, RPC, GraphQL and UI are packages that plug into the module system. Code examples use standard decorators; a page shows Node and Bun tabs where the runtime changes the code, and the UI section uses Ripple. llms-small.txt is the way in: getting started, fundamentals, tooling and the UI guides. The UI recipes and troubleshooting, capabilities, extensions and guides have their own sets, and llms-full.txt holds every page. The generated API reference is not part of these files; the package index lists every package.",
           optionalLinks: [
             {
               label: "GitHub",
@@ -140,9 +140,9 @@ export default defineConfig({
               description: "Source, issues and releases",
             },
           ],
-          // The abridged file is the way in: getting started, fundamentals, tooling and UI. The
-          // capability, extension and guide pages are in their own sets and in the full file, and
-          // the API reference is generated.
+          // The abridged file is the way in: getting started, fundamentals, tooling and the UI
+          // guides. The UI recipes and troubleshooting, and the capability, extension and guide
+          // pages are in their own sets and in the full file, and the API reference is generated.
           exclude: [
             "api/**",
             "capabilities/**",
@@ -151,6 +151,8 @@ export default defineConfig({
             "extensions/**",
             "guides/**",
             "reference/**",
+            "ui/recipes*",
+            "ui/troubleshooting*",
             ...versions.map(({ slug }) => `${slug}/**`),
           ],
           promote: ["index*", "get-started/**"],
