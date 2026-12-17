@@ -1,7 +1,12 @@
 {
   "name": "@efkit/rpc-jsonrpc",
-  "version": "1.0.0-alpha.0",
+  "version": "3.2.0-alpha.9",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/rpc/rpc-jsonrpc"
+  },
   "files": [
     "dist"
   ],
