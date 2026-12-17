@@ -23,7 +23,7 @@ for (const url of sets) {
 // The abridged file is the way in; the full file has every guide but not the generated API pages.
 const small = await read("llms-small.txt");
 const full = await read("llms-full.txt");
-assert.ok(small.length < 150_000, `llms-small.txt is ${small.length} characters`);
+assert.ok(small.length < 100_000, `llms-small.txt is ${small.length} characters`);
 assert.ok(full.length < 1_000_000, `llms-full.txt is ${full.length} characters`);
 assert.ok(small.length < full.length / 2, "llms-small.txt is much smaller than llms-full.txt");
 for (const text of [small, full]) {

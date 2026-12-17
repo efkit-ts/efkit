@@ -68,6 +68,8 @@ component imports. See [server and browser](/ui/server-and-browser/) for the cal
 and [what the browser receives](/ui/vite/#what-the-browser-receives) for the
 build.
 
+<div data-llms-full-only>
+
 ## Module visibility
 
 A page, layout, or slot runs as an event of the module whose `@UseUi` mounts it.
@@ -80,6 +82,8 @@ that module in each mounting module with `@UseModule`. A provider that is not
 visible to the mounting module fails the request. The HTTP error pipeline
 handles the failure; see [Modules and providers](/fundamentals/modules/) for
 visibility.
+
+</div>
 
 ## Layout data and parents
 
@@ -156,6 +160,8 @@ route-specific parameter types. Slot values are renderer values. The
 `params` type is a string record, so check an optional parameter before
 using it.
 
+<div data-llms-full-only>
+
 ## URL and query context
 
 `PageProps.context` contains:
@@ -172,6 +178,8 @@ This context is a small, serializable view for the component. The web
 `request` and Efkit HTTP `event` belong to `handle()` on the server; they are
 not fields on `PageProps.context`. A slot's `handle()` receives a `SlotEvent`
 whose `input` is a `SlotInput`, containing `params`, `request`, and `event`.
+
+</div>
 
 ## Serialization and safety
 

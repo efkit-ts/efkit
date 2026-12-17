@@ -70,6 +70,8 @@ A URL matches one page. `/users/2` matches `UserDetailPage`, which renders as
 the `details` slot of `UsersPage`, so the list stays.
 [Slots](/ui/slots/) builds the complete example.
 
+<div data-llms-full-only>
+
 ## Typed params and query with a Route
 
 A path gives strings. To receive numbers, enums or defaults, declare the page
@@ -109,6 +111,8 @@ available (`:id?` is a path pattern); declare the optional variant as a
 second route. A page declared with a `Route` carries the route's own path, so
 its module's prefix is `/`. Importing `Route` and `Schema` adds them to the
 browser bundle (about 54 kB, 18 kB gzip).
+
+</div>
 
 ## Wrap pages in a layout
 
@@ -178,6 +182,8 @@ that the layout's component calls: a layout that stays mounted keeps its
 component, so the call is made when the layout is first rendered, and not for the
 navigations after it. A layout is not a guard: a page checks what it needs itself.
 
+<div data-llms-full-only>
+
 ## Exact layouts
 
 Use `exact: true` when a shell belongs only to a page at that path:
@@ -198,6 +204,8 @@ matches, because removing the trailing optional parameter leaves `/users`.
 Layouts at shorter paths wrap longer paths. When two layouts have the same
 path, their order in `routes` determines their nesting; two layouts with the
 same path and the same `exact` are rejected at startup.
+
+</div>
 
 ## Mount under a prefix
 
@@ -281,9 +289,13 @@ the failure, or from `{ status }` in the third argument.
 Only a request that accepts `text/html` gets an error page; other requests,
 and server-action calls, keep the plain error response.
 
+<div data-llms-full-only>
+
 ## Add APIs
 
 Pages use the HTTP capability rather than a separate listener. Register
 ordinary HTTP handlers through `@UseHttp` in your application as well; the
 host supplies one HTTP server. See [HTTP](/capabilities/http/) for routes,
 validation, middleware, and error handling.
+
+</div>

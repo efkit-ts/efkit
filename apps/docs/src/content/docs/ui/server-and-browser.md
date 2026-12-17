@@ -49,6 +49,8 @@ shell is built still gets the error page and its status, because nothing has
 been sent yet. A request the client abandons stops the render and releases the
 request's values.
 
+<div data-llms-full-only>
+
 ## Hydration
 
 `@efkit/vite` generates the browser entry, so an application has no client
@@ -81,6 +83,8 @@ actions, the providers a module lists with `@UseLayer`, and the imports only the
 used.
 
 `RippleBrowser.layer({ target })` hydrates another element than the UI's root.
+
+</div>
 
 ## Server actions
 
@@ -214,6 +218,8 @@ export function BumpTwice() @{
 
 </details>
 
+<div data-llms-full-only>
+
 ### Live updates
 
 An action handler, or a `"use server"` function, may return an Effect `Stream`,
@@ -264,6 +270,8 @@ The server renders the first element in the page, and the browser then shows eac
 next element as the server produces it. The server answers the call as a stream
 that runs with the services of the page the call came from; it ends when the
 component unmounts, the browser stops reading or the request aborts.
+
+</div>
 
 ### Showing the page again with the answer
 
@@ -332,6 +340,8 @@ export class CheckoutPage {
 }
 ```
 
+<div data-llms-full-only>
+
 ### What a navigation loads
 
 A layout's `handle()` runs on every navigation. A page's `handle()` runs when the
@@ -352,6 +362,10 @@ holds, and the server leaves out data that is the same: a layout's data, or the
 data of a page whose `handle()` reads the request, is not sent again when it did not
 change. The load still ran, so the data is as fresh as the request; only the bytes
 are saved.
+
+</div>
+
+<div data-llms-full-only>
 
 ### What stays mounted
 
@@ -464,6 +478,10 @@ with no change of address: it loads every layout and page again, and each
 component follows the new data in place. Use it after a server action changed
 what a page or layout shows.
 
+</div>
+
+<div data-llms-full-only>
+
 ## Testing
 
 Run the existing proofs and the example from a checkout:
@@ -478,3 +496,5 @@ server actions, concurrent requests, and browser-like mounting. The
 integration test runs `vite build` and `vite` over the example and calls
 the built and the proxied application. The example's page tests serve
 requests in process rather than binding a socket.
+
+</div>
