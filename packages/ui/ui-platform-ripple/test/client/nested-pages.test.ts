@@ -150,6 +150,42 @@ describe("a slot page", () => {
     expect(document.querySelector(".modal")).toBeNull();
   });
 
+  it("shows the page behind without asking the server when the slot page closes", async () => {
+    await start("/list", listPage());
+    click(".count");
+    click(".to-two");
+    await settle();
+    const host = document.querySelector(".host");
+    asked.length = 0;
+
+    // Hovering the link does not ask for a page the browser already shows.
+    document
+      .querySelector(".close")!
+      .dispatchEvent(new MouseEvent("pointerover", { bubbles: true, cancelable: true }));
+    await settle();
+    click(".close");
+    await settle();
+    expect(asked).toEqual([]);
+    expect(location.pathname).toBe("/list");
+    expect(document.querySelector(".modal")).toBeNull();
+    expect(document.querySelector(".host")).toBe(host);
+    expect(text(".count")).toBe("1");
+    expect(text(".rows")).toBe("rows");
+    expect(JSON.parse(text(".route")!)[0]).toMatchObject({ path: "/list", pathname: "/list" });
+  });
+
+  it("asks the server again when the page behind read the request", async () => {
+    await start("/list/2", {
+      ...detailPage("2", new Set()),
+      volatile: [levelKey("/list", {}, "")],
+    });
+    asked.length = 0;
+    click(".close");
+    await settle();
+    expect(asked.map(({ path }) => path)).toEqual(["/list"]);
+    expect(document.querySelector(".modal")).toBeNull();
+  });
+
   it("follows the slot page's new params and data in place", async () => {
     await start("/list/2", { ...detailPage("2", new Set()), context: context("/list/2") });
     const detail = document.querySelector(".detail");

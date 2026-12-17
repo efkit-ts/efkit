@@ -133,11 +133,21 @@ describe("useDispatcher compiled into a server function", () => {
     }
   });
 
-  it("fails when the page's module lists no such action, and for a name nobody declared", async () => {
+  it("dispatches an action another module lists, from a page whose module lists none", async () => {
     const app = serve(AppModule, layer);
     try {
+      // A layout or slot component calls its action from whatever page it renders in.
       const elsewhere = await call(app, bump, [{ _tag: "counter.bump", delta: 1 }], "/elsewhere");
-      expect(elsewhere.status).toBe(500);
+      expect(elsewhere.status).toBe(200);
+      expect(parse(elsewhere.body)).toEqual({ value: 101 });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("fails for a name nobody declared", async () => {
+    const app = serve(AppModule, layer);
+    try {
       const missing = await call(app, bump, [{ _tag: "counter.missing" }], "/counter");
       expect(missing.status).toBe(500);
       expect(JSON.parse(missing.body).error).toContain(

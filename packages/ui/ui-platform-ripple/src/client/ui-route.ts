@@ -11,7 +11,6 @@ import {
 import type { Router } from "../services/ui-router.js";
 import { isLazyProps } from "../lib/is-lazy-props.js";
 import { rippleElement } from "../lib/ripple-element.js";
-import { slotElement } from "../services/slot-element.js";
 import { RouterContext } from "../services/ui-router-context.js";
 import { within } from "../services/within.js";
 
@@ -77,8 +76,8 @@ const restartToken = ({ slots: _slots, children: _children, ...props }: Level["p
  * state and its queries stay, and the props it reads are followed in place, so only what reads a
  * changed prop renders again. A component Efkit's Ripple plugin could not make follow its props
  * starts again when they differ. A slot page is the slot of its host's name, which follows the
- * route as the page does, and is empty when the route has no slot page. A slot renders again when
- * its own data has changed.
+ * route as the page does, and is empty when the route has no slot page. A `@Slot` is mounted like a
+ * level: it reads its `data` and `params` in the current view, so new data updates what reads it.
  */
 export function mountedRoute(initial: UiView): MountedRoute {
   const current = tracked(initial);
@@ -87,24 +86,41 @@ export function mountedRoute(initial: UiView): MountedRoute {
     { component: unknown; token: string | undefined; element: object }
   >();
   const children = new Map<number, object>();
-  /** The element of each slot of a level, kept while its component and data are the same. */
-  const slotCache = new Map<string, { data: string; component: unknown; element: object }>();
+  /** The element of each slot of a level, kept while its component is the same and can follow its props. */
+  const slotCache = new Map<
+    string,
+    { token: string | undefined; component: unknown; element: object }
+  >();
   let slotPage: { component: unknown; token: string | undefined; element: object } | undefined;
   const levelAt = (depth: number) => levelsOf(current.value)[depth];
-  /** The slot of a level or of the slot page: an element that follows its own data. */
+  /**
+   * The slot of a level or of the slot page: an element mounted once for its component, which
+   * reads its `data` and `params` in the current view, so a new count or detail updates what reads
+   * it and nothing else. A slot whose component cannot follow its props starts again when its
+   * data differs.
+   */
   const slotAt = (scope: string, name: string, get: () => Level | undefined): object => {
     const slot = get()?.props.slots[name];
     if (!slot) {
       return rippleElement(() => undefined);
     }
     const key = `${scope}:${name}`;
-    const data = JSON.stringify(slot.props.data);
+    const token = isLazyProps(slot.component) ? undefined : JSON.stringify(slot.props.data);
     const hit = slotCache.get(key);
-    if (hit?.data === data && hit.component === slot.component) {
+    if (hit && hit.token === token && hit.component === slot.component) {
       return hit.element;
     }
-    const element = slotElement(slot);
-    slotCache.set(key, { data, component: slot.component, element });
+    const element = rippleElement(() => {
+      const props: Record<string, unknown> = {};
+      for (const prop of ["data", "params"] as const) {
+        Object.defineProperty(props, prop, {
+          enumerable: true,
+          get: () => get()?.props.slots[name]?.props[prop],
+        });
+      }
+      return within(slot.component, slot.environment)(props);
+    });
+    slotCache.set(key, { token, component: slot.component, element });
     return element;
   };
   /** The props of a component, each a getter over the route's current view. */

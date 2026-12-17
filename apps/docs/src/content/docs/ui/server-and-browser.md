@@ -172,11 +172,12 @@ effect, or inside `trackAsync` while the server renders. How it works:
   `POST` to `/_$_efkit_ui_$_/actions/<hash>`, tagged with the page the browser is
   on. It sends the action in its encoded form, a plain object, and the server
   function dispatches it in the environment of that page.
-- The dispatcher of the module that lists the action runs the handler as an
-  event of that module, so that module's providers and the handler's own
-  middleware apply. A page calls the actions of its own module; an action its
-  module did not list fails. The action's Schema decodes the input before the
-  handler runs, and an input it cannot decode fails.
+- The handler runs as an event of the module that lists the action, so that
+  module's providers and the handler's own middleware apply. Every module that
+  mounts UI has the dispatcher, so a component calls any listed action from
+  whatever page it renders in, such as a layout's footer on every page. The
+  action's Schema decodes the input before the handler runs, and an input it
+  cannot decode fails.
 - The answer is the value the handler returned. Ripple's transport carries
   values such as `Date` and `Map`, so the caller receives them as they are.
 - A failed call rejects with the response's message. A `signal` aborts the request.
@@ -242,34 +243,39 @@ export class VisitsAction {
 }
 ```
 
-A component passes the call to `trackAsync` inside `@try`, with an
-`AbortController` so that unmounting stops the stream:
+A component renders the count its handler loaded and follows the stream from an
+effect, which runs in the browser only. The `AbortController` stops the stream when
+the component unmounts:
 
 ```ts
-import { trackAsync } from "ripple";
+import type { SlotProps } from "@efkit/ui-platform";
+import { effect, track } from "ripple";
 import { useDispatcher } from "@efkit/ui-platform-ripple";
 import { Visits } from "../actions/visits.actions";
 
-export function Visitors() @{
+export function Visitors({ data }: SlotProps<number>) @{
   const visits = useDispatcher(Visits);
-  @try {
-    const count = trackAsync(() => {
-      const abortController = new AbortController();
-      return { promise: visits(new Visits({}), { signal: abortController.signal }), abortController };
-    });
-    <p>{`Visit #${count.value}, followed live`}</p>
-  } @pending {
-    <p>Counting visits</p>
-  } @catch (error) {
-    <p>{error.message}</p>
-  }
+  const count = track(data);
+  effect(() => {
+    const abort = new AbortController();
+    void (async () => {
+      for await (const next of await visits(new Visits({}), { signal: abort.signal })) {
+        count.value = next;
+      }
+    })().catch(() => {});
+    return () => abort.abort();
+  });
+  <p>{`Visit #${count.value}, followed live`}</p>
 }
 ```
 
-The server renders the first element in the page, and the browser then shows each
-next element as the server produces it. The server answers the call as a stream
-that runs with the services of the page the call came from; it ends when the
-component unmounts, the browser stops reading or the request aborts.
+The server renders the count in the page, and the browser then shows each next
+element as the server produces it. The server answers the call as a stream that
+runs with the services of the page the call came from; it ends when the component
+unmounts, the browser stops reading or the request aborts. A component can also
+pass the call to `trackAsync` inside `@try`, so that the server renders the first
+element; the editor cannot map a file that contains `@try` (see
+[getting started](/ui/getting-started/)).
 
 </div>
 
@@ -370,7 +376,8 @@ are saved.
 ### What stays mounted
 
 A component stays mounted while the route keeps its place: each layout, the page,
-and a slot page, so long as it is the same component at that depth. A change to a
+a slot page and the `@Slot` of a layout or page, so long as it is the same component
+at that depth. A change to a
 prop it reads, such as `params`, `data` or a layout's `data`, updates the part
 of the component that reads it; its state stays. `/users/2` to
 `/users/3` shows the other user in the same elements, and the same page on a new

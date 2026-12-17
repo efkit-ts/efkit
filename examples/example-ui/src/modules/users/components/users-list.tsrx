@@ -7,7 +7,7 @@ export function UsersList({ data, slots }: PageProps<readonly UserDto[], "detail
 	<>
 		<ul class="list">
 			@for (const user of data; key user.id) {
-				<li class={router.route?.params.id === user.id ? 'current' : ''}>
+				<li class={router.isCurrent('/users/:id', { params: { id: user.id } }) ? 'current' : ''}>
 					<a href={`/users/${user.id}`}>{user.name}</a>
 					<span>{user.role}</span>
 				</li>
