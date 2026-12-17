@@ -1,10 +1,8 @@
 <p align="center">
   <a href="https://efkit-ts.github.io/efkit/">
-    <img src="./apps/docs/public/logo.svg" alt="Efkit logo" width="72" />
+    <img src="./apps/docs/public/social-preview.png" alt="Efkit: a TypeScript application toolkit built on Effect" width="640" />
   </a>
 </p>
-
-<h1 align="center">Efkit</h1>
 
 [![npm](https://img.shields.io/npm/v/@efkit/core)](https://www.npmjs.com/package/@efkit/core)
 [![Documentation](https://img.shields.io/badge/documentation-efkit--ts.github.io%2Fefkit-2563eb?logo=astro&logoColor=white)](https://efkit-ts.github.io/efkit/)

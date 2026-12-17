@@ -1119,7 +1119,7 @@ try {
       "Pages and layouts",
       "Slots and detail views",
       "Data and services",
-      "Components and effects",
+      "Components",
       "Server and browser",
       "How it works",
       "Recipes",
