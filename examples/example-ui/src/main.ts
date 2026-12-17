@@ -8,7 +8,7 @@ import { AppModule } from "./app.js";
 const port = Number(process.env.PORT ?? 3000);
 
 // The host provides the HTTP server and the component runtime, side by side. Pages stream: the
-// shell goes out first, and a block still waiting on a query follows when it settles.
+// shell goes out first, and a block still waiting on a server action follows when it settles.
 NodeRuntime.runMain(
   createApplication(AppModule, { app: { name: "ui-example", logger: { level: "Info" } } }).pipe(
     Effect.provide([

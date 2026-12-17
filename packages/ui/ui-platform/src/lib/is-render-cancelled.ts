@@ -1,6 +1,6 @@
 import { RenderCancelled } from "./render-cancelled.js";
 
-/** Whether a failure is `cancelRender`'s. */
+/** Whether a failure is `cancel`'s. */
 export const isRenderCancelled = (error: unknown): error is RenderCancelled =>
   error instanceof RenderCancelled ||
   (typeof error === "object" &&

@@ -4,7 +4,6 @@ import { Layer } from "effect";
 import { mount } from "ripple";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { PageA, PageB, Section, Shell } from "../fixtures/navigation.tsrx";
-import { resources } from "../fixtures/resources";
 
 /** Lets Ripple flush its effects. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -33,8 +32,6 @@ afterEach(() => {
     element.remove();
   }
   document.head.innerHTML = "";
-  resources.acquired = 0;
-  resources.released = 0;
 });
 
 function view(page: UiComponent, layouts: readonly UiComponent[] = [Shell]): UiView {
@@ -69,7 +66,6 @@ describe("a client route", () => {
     count.click();
     await settle();
     expect(count.textContent).toBe("2");
-    expect(resources.acquired).toBe(1);
 
     route.set(view(PageB));
     await settle();
@@ -78,8 +74,6 @@ describe("a client route", () => {
     expect(count.textContent).toBe("2");
     expect(document.querySelector(".page-a")).toBeNull();
     expect(document.querySelector(".page-b")?.textContent).toBe("b");
-    // Leaving the page aborted its query, which released what it had acquired.
-    expect(resources.released).toBe(1);
 
     count.click();
     await settle();
@@ -102,6 +96,5 @@ describe("a client route", () => {
     expect(document.querySelector(".shell")).toBe(shell);
     expect(document.querySelector(".section")).toBeNull();
     expect(document.querySelector(".page-a")).not.toBeNull();
-    expect(resources.acquired).toBe(1);
   });
 });

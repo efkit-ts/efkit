@@ -23,12 +23,17 @@ const packageName = (specifier: string) =>
  * - an `@efkit/*` package that does not say it runs in the browser is a server package, and the
  *   decorators imported from it (`@UseHttp`, `@OnMessage`…) are removed from the application's
  *   files, with the imports only they used, so what they register and import stays out;
+ * - a decorator a package lists in `server` (`@UseLayer`) provides what only the server uses, so it
+ *   is removed with the imports only it used;
+ * - the `handle()` of a class marked with a decorator a package lists in `handlers` (`@Page`,
+ *   `@Action`…) runs on the server only, so it is removed too, with the imports only it used;
  * - a dependency a package calls `pure` has no effect when nothing uses it.
  *
  * `serverOnly` and `browserSafe` of the plugin's options add to and override that, by package.
  */
 export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
   const verdicts = new Map<string, boolean>();
+  const servers = new Map<string, readonly string[]>();
   return {
     name: "efkit:browser",
     enforce: "pre",
@@ -74,6 +79,11 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
         try {
           const program = this.parse(code, { lang: "ts" }) as unknown as SyntaxNode;
           for (const source of decoratorSources(program)) {
+            if (!servers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
+              const file = await this.resolve(source, id).then((found) => found?.id);
+              const efkit = file ? packageOf(file)?.efkit : undefined;
+              servers.set(source, efkit?.server ?? []);
+            }
             if (!verdicts.has(source)) {
               verdicts.set(
                 source,
@@ -89,6 +99,7 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
             code,
             program,
             (source) => verdicts.get(source) ?? false,
+            (source, name) => servers.get(source)?.includes(name) ?? false,
           );
           return stripped === undefined ? null : { code: stripped, map: null };
         } catch (error) {

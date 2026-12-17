@@ -2,10 +2,11 @@ import { actionsPath, pageHeader, refreshHeader } from "@efkit/ui-platform";
 import { rippleRpcPath } from "../lib/ripple-rpc-path.js";
 
 /**
- * Routes Ripple's server-function calls to the platform's route and tags them with the page the
- * browser is on; returns what restores fetch. Other requests pass through. An action that called
- * `requestRefresh` has its answer held until `refresh` has shown the page again, so what the
- * action changed and what the page shows agree when the call settles.
+ * Routes the calls of `useServerAction`, which Ripple sends to its own path, to the platform's
+ * route, and tags them with the page the browser is on; returns what restores fetch. Other
+ * requests pass through. An action that called `refresh` has its answer held until `refresh` has
+ * shown the page again, so what the action changed and what the page shows agree when the call
+ * settles.
  */
 export function trackPage(
   fetcher: typeof globalThis.fetch = globalThis.fetch,

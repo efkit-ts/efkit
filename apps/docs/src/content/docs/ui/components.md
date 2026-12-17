@@ -1,11 +1,10 @@
 ---
-title: Components and effects
-description: Write UI components and run work in their Efkit environment.
+title: Components
+description: Write UI components, show server data and call server actions.
 ---
 
 Efkit UI components are native to their renderer. Efkit supplies the page,
-layout, or slot props and the environment in which that component runs
-supported work.
+layout, or slot props, including the `data` its handler loaded.
 
 Ripple is the current runtime, so the component examples use Ripple syntax.
 
@@ -28,9 +27,11 @@ generated browser entry does that, as
 
 ## Render data
 
-Use the props supplied by the page, layout, or slot. The
-[list and detail example](/ui/slots/#render-a-slot-page) renders a list and a
-named slot.
+Use the props supplied by the page, layout, or slot. A component types its
+props with the matching interface from `@efkit/ui-platform`: `PageProps` for a
+page, `LayoutProps` for a layout, `SlotProps` for a slot and `ErrorPageProps`
+for an error page. The [list and detail example](/ui/slots/#render-a-slot-page)
+renders a list and a named slot.
 
 In Ripple, the component body is inside `@{ ... }`. A component has one output
 root; a fragment (`<>...</>`) groups siblings. Use a fragment inside a
@@ -38,74 +39,53 @@ conditional branch too when the branch needs multiple sibling nodes.
 Ripple supports a component-local `<style>` block. The example application's
 shell uses one, and uses `:global(body)` for a body-wide rule.
 
-## Load data in a component
+## Show server data
 
-`useEffectQuery` runs a value, Promise, generator, or Effect in the
-component's environment. Call Ripple's `trackAsync` directly in the `.tsrx`
-component so its compiler can identify the query:
+A component's server data is the result of its handler's `handle()`, passed as
+`data`. The example dashboard's page handler loads its stats and the component
+renders them:
 
 ```ts
-import { useEffectQuery } from "@efkit/ui-platform-ripple";
-import { trackAsync } from "ripple";
-import { stats as readStats } from "./stats.actions";
+import type { PageProps } from "@efkit/ui-platform";
 
-export function Stats() @{
-  @try {
-    const stats = trackAsync(
-      useEffectQuery(function* () {
-        return yield* readStats();
-      }),
-    );
-    <p>{`Uptime: ${stats.value.uptimeSeconds}s`}</p>
-  } @pending {
-    <p>Loading</p>
-  } @catch (error) {
-    <p>{error.message}</p>
-  }
+type Stats = { uptimeSeconds: number; nodeVersion: string };
+
+export function Dashboard({ data }: PageProps<Stats>) @{
+  <dl>
+    <dt>Uptime</dt>
+    <dd>{`${data.uptimeSeconds}s`}</dd>
+    <dt>Node</dt>
+    <dd>{data.nodeVersion}</dd>
+  </dl>
 }
 ```
 
-In this form the `@try` block is the component's single output. Its pending
-and error branches are Ripple UI, not HTTP error handlers. The
-[example dashboard](https://github.com/efkit-ts/efkit/blob/main/examples/example-ui/src/modules/dashboard/components/dashboard.tsrx)
-uses this pattern with its action.
+See [data and services](/ui/data-and-services/) for loading it. The handler
+runs on the server, so a component reads no service itself.
 
-A query runs again when a tracked value (Ripple's `track`) that it reads changes.
-The tracking covers what the function reads before its first `yield`, because
-Ripple follows the part that runs synchronously; a read after a `yield` is not
-followed. Changes made together rerun it once, with the latest value. A query
-must not write a tracked value that it reads, or it reruns without end. To run
-work only when asked, use `useEffectCallback` from an event handler.
+## Call the server from a component
 
-On the server, work runs in the owning module's environment. In the browser,
-it runs in the Layer the browser entry provides, which has none of the
-module's services. Reach a service through a [server action](/ui/server-and-browser/#server-actions),
-as above: it works on the server, on hydration, and when the browser navigates
-to the page, where the component runs in the browser. A query that the server
-already answered is not run again in the browser. An in-flight query is
-aborted when its component unmounts.
-
-## Run work from a callback
-
-`useEffectCallback` creates an event callback whose work runs in the
-component's environment. It returns a Promise:
+`useDispatcher(Action)` turns a [server action](/ui/server-and-browser/#server-actions)
+into a plain function, `(action) => Promise<result>`, that a component uses as
+it wants: in an event handler, an effect, or both. It is the only way a
+component reaches the server:
 
 ```ts
-import { useEffectCallback } from "@efkit/ui-platform-ripple";
+import { useDispatcher } from "@efkit/ui-platform-ripple";
+import type { PageProps } from "@efkit/ui-platform";
 import { track } from "ripple";
+import { Bump } from "../actions/bump.actions";
 
-export function Counter() @{
-  const count = track(0);
-  const increment = useEffectCallback(function* () {
-    count.value = count.value + 1;
-    return count.value;
-  });
-  <button onClick={() => increment()}>{count.value}</button>
+export function Counter({ data }: PageProps<number>) @{
+  const count = track(data);
+  const bump = useDispatcher(Bump);
+  <button onClick={async () => { count.value = await bump(new Bump({ delta: 1 })); }}>{count.value}</button>
 }
 ```
 
-Handle failures from application work in the callback or its caller. To run
-work on the server from an event, call a
-[server action](/ui/server-and-browser/#server-actions). For hydration and the
-current limits of navigation, continue to
+Handle a failed call in the handler that awaits it: the Promise rejects with an
+`Error`. To show what the action changed in the page itself, the
+action calls `refresh()`; see
+[showing the page again](/ui/server-and-browser/#showing-the-page-again-with-the-answer).
+For hydration and the current limits of navigation, continue to
 [Server and browser](/ui/server-and-browser/).

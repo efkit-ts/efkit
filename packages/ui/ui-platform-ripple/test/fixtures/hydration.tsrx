@@ -1,43 +1,26 @@
 import { Schema } from "effect";
 import { Route } from "effect/ui";
-import { track, trackAsync } from "ripple";
-import { useEffectCallback, useEffectQuery } from "@efkit/ui-platform-ripple";
+import { track } from "ripple";
 import { href, useRouter } from "@efkit/ui-platform-ripple/router";
-import { Greeter } from "./greeter";
+import type { ErrorPageProps, LayoutProps, PageProps, SlotProps } from "@efkit/ui-platform";
 
-export function Greeting({ name }) @{
-	@try {
-		const text = trackAsync(
-			useEffectQuery(function* () {
-				const greeter = yield* Greeter;
-				return greeter.hello(name);
-			}),
-		);
-		<h1 class="greeting">{text.value}</h1>
-	} @pending {
-		<h1 class="greeting">pending</h1>
-	} @catch (error) {
-		<h1 class="greeting error">{error.message}</h1>
-	}
+export function Greeting({ name }: { readonly name: string }) @{
+	<h1 class="greeting">{`Hi ${name}`}</h1>
 }
 
-export function HydrateLayout({ children }) @{
+export function HydrateLayout({ children }: LayoutProps) @{
 	<div class="hydrate"><nav>Hydrate</nav>{children}</div>
 }
 
-export function HydratePage({ data }) @{
+export function HydratePage({ data }: PageProps<number>) @{
 	const count = track(data);
-	const increment = useEffectCallback(function* () {
-		count.value = count.value + 1;
-		return count.value;
-	});
 	<>
 		<Greeting name="world" />
-		<button class="count" onClick={() => increment()}>{count.value}</button>
+		<button class="count" onClick={() => count.value++}>{count.value}</button>
 	</>
 }
 
-export function ErrorFixture({ status }) @{
+export function ErrorFixture({ status }: ErrorPageProps) @{
 	<p class="error-page">{`Error ${status}`}</p>
 }
 
@@ -63,7 +46,7 @@ export function RouterOne() @{
 
 export function RouterTwo() @{
 	const router = useRouter();
-	// Read while the page renders: the address a component sees as it starts, as a query's page header does.
+	// Read while the page renders: the address a component sees as it starts.
 	const address = globalThis.location.pathname;
 	<>
 		<p class="at">{address}</p>
@@ -75,11 +58,11 @@ export function RouterTwo() @{
 	</>
 }
 
-export function DataShell({ data, children }) @{
+export function DataShell({ data, children }: LayoutProps) @{
 	<div class="shell" data-v={String(data)}>{children}</div>
 }
 
-export function NoticeHost({ slots, children }) @{
+export function NoticeHost({ slots, children }: LayoutProps<unknown, "Notice">) @{
 	<div class="host">{slots.Notice}{children}</div>
 }
 
@@ -88,14 +71,14 @@ export function NoticeText() @{
 }
 
 /** A layout with a slot: the slot's data is part of what the layout was given. */
-export function NoteShell({ children, slots }) @{
+export function NoteShell({ children, slots }: LayoutProps<unknown, "Note">) @{
 	<div class="note-shell">
 		{slots.Note}
 		{children}
 	</div>
 }
 
-export function Note({ data }) @{
+export function Note({ data }: SlotProps) @{
 	<i class="note">{String(data)}</i>
 }
 

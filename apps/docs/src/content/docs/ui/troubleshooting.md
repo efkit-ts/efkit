@@ -28,21 +28,43 @@ writes the outer document; put the asset tags in `<head>` with
 The browser entry hydrates the element the server rendered. The page was not
 rendered by Efkit UI, or `RippleBrowser.layer({ target })` names another element.
 
-## A click on an action returns `RPC function not found`
+## `UseUi prefix must start with /`
 
-The server could not find the function for that page. Check that:
+Every `@UseUi` takes the module's prefix first: `@UseUi("/", { routes })`, or
+`@UseUi("/users", { routes })`. A page's path is relative to it.
 
-- the file's first statement is `"use server"` (comments may come first); the
-  plugin finds action modules by that directive, wherever they are and
-  whatever they are called;
-- the page the browser is on is one `@UseUi` lists, because an action runs in
-  the page's module scope;
-- the server was restarted after you added the file (`vite` does it for you).
+## `UseUi routes given as a glob or a RegExp need the Vite plugin`
 
-## `a "use server" module exports named functions only`
+A glob or a `RegExp` in `routes` is replaced by the plugin with the files it
+finds. Run the code through `efkit()`, or list the handler classes or the
+namespaces of files in `routes`, as a unit test does.
 
-An action module cannot have a default export, `export *`, or a re-export,
-because the browser needs one call per name. Export each function by name.
+## `... is declared with a Route, which a @UseUi under /users cannot prefix`
+
+A page declared with an `effect/ui` `Route` carries the route's own path, so its
+module's prefix is `/`. Mount it from a module with `@UseUi("/", { routes })`.
+
+## `Server function call failed with status 404`
+
+A call of `useDispatcher` rejects with the server's error or the response's
+status. `404` is a call that names no page, `403` a request from another origin,
+and an error status is an input the action's Schema did not accept, a handler that
+failed, or an action the page's module did not list
+(`No dispatcher handler registered for users.find`). A handler class needs
+`@Action(FindUser)`, where `FindUser` is a class made with `Schema.TaggedClass`,
+and its module needs the class in `@UseUi`'s `actions`.
+
+## `useDispatcher needs the Vite plugin`
+
+`useDispatcher(Action)` only works in a component that the Vite plugin compiled:
+add `efkit({ renderer: ripple() })` to `vite.config.ts` and import `useDispatcher`
+from `@efkit/ui-platform-ripple` (or its `/client` entry).
+
+## `refresh() is for a server action, called while it runs`
+
+`refresh()` marks the answer of the action that is running, so call it inside an
+`@Action` handler's `handle()`, not from a component, a page handler or code that
+runs later.
 
 ## `Cannot find module 'virtual:efkit/assets'` from TypeScript
 
@@ -53,11 +75,13 @@ Under Vitest, alias it to a stand-in as the [recipe](/ui/recipes/#test-a-page-wi
 ## `Module "node:..." has been externalized for browser compatibility`
 
 A module reachable from the root module imports server-only code. The browser
-bundle contains what the root module imports, so move that code behind a
-[server action](/ui/server-and-browser/#server-actions): the build replaces an
-action module with calls, and its imports stay on the server. If the code is
-only used by a decorator from another server-only package, list the package in
-the plugin's `serverOnly` option.
+bundle contains what the root module imports, minus the `handle()` of every class
+marked `@Page`, `@Layout`, `@Slot` or `@Action` and the imports only those bodies
+used. Read server-only code from a `handle()`, and from a component call a
+[server action](/ui/server-and-browser/#server-actions). A component or
+another module that imports a service directly keeps it in the bundle. If the
+code is only used by a decorator from another server-only package, list the
+package in the plugin's `serverOnly` option.
 
 ## A rebuilt application shows old assets, or `404` for a script
 

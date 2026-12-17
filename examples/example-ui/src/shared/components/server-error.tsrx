@@ -1,4 +1,6 @@
-export function ServerError({ status }) @{
+import type { ErrorPageProps } from "@efkit/ui-platform";
+
+export function ServerError({ status }: ErrorPageProps) @{
 	<>
 		<head>
 			<title>Something went wrong</title>

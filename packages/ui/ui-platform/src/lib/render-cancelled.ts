@@ -1,4 +1,4 @@
-/** What `cancelRender` throws: a render that stops with no status and changes nothing. */
+/** What `cancel` throws: a render that stops with no status and changes nothing. */
 export class RenderCancelled extends Error {
   readonly _tag = "RenderCancelled";
   constructor() {

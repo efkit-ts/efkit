@@ -2,6 +2,7 @@ export { UseUi } from "./decorators/use-ui.js";
 export { Page } from "./decorators/page.js";
 export { Layout } from "./decorators/layout.js";
 export { Slot } from "./decorators/slot.js";
+export { Action } from "@efkit/events";
 export { ErrorPage } from "./decorators/error-page.js";
 export { UiModule } from "./ui.module.js";
 export { UiRouteHandler } from "./services/ui-route-handler.js";
@@ -19,9 +20,9 @@ export { payloadUrl } from "./lib/payload-url.js";
 export { planId } from "./lib/plan-id.js";
 export { hashOf } from "./lib/hash-of.js";
 export { refreshHeader } from "./lib/refresh-header.js";
-export { cancelRender } from "./lib/cancel-render.js";
+export { cancel } from "./lib/cancel.js";
 export { RenderCancelled } from "./lib/render-cancelled.js";
-export { requestRefresh } from "./lib/request-refresh.js";
+export { refresh } from "./lib/refresh.js";
 export { pageHeader } from "./lib/ui-page-header.js";
 export { PageEnvironment } from "./services/page-environment.js";
 export { UiServer } from "./services/ui-server.js";
@@ -36,6 +37,7 @@ export { layoutChains } from "./lib/ui-chains.js";
 export { pageContext } from "./services/ui-page-context.js";
 export type { UiPlan } from "./services/ui-server.js";
 export type { ErrorMatcher } from "./lib/error-match.js";
+export type { ActionContext } from "@efkit/events";
 export type {
   ErrorPageProps,
   PageRouteProps,
@@ -46,17 +48,20 @@ export type {
   UiComponent,
   UiDocument,
   Environment,
+  UiClass,
   UiLayoutDefinition,
   LayoutInput,
-  LayoutModule,
+  LayoutHandler,
   LayoutOptions,
   UiModuleOptions,
-  UiRouteModule,
   UiOptions,
   UiPageDefinition,
   PageContext,
+  PageEvent,
+  LayoutEvent,
+  SlotEvent,
   PageInput,
-  PageModule,
+  PageHandler,
   PageOptions,
   UiPlatformContract,
   UiRoute,
@@ -67,7 +72,7 @@ export type {
   UiRouteSource,
   UiSlotDefinition,
   SlotInput,
-  SlotModule,
+  SlotHandler,
   UiPageView,
   UiSlotHost,
   UiSlottedPage,

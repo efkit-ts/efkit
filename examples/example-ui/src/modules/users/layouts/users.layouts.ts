@@ -1,15 +1,13 @@
-import type { LayoutModule } from "@efkit/ui-platform";
-import { serviceKey, UseModule } from "@efkit/core";
+import type { LayoutHandler } from "@efkit/ui-platform";
+import { serviceKey } from "@efkit/core";
 import { Layout } from "@efkit/ui-platform";
 import { UsersShell } from "../components/users-shell.tsrx";
 import { UsersService } from "../services/users.service.js";
-import { UsersModule } from "../users.module.js";
 
 /** A shell over `/users`: the section's heading, with data of its own. */
-@Layout(UsersShell, "/users")
-@UseModule(UsersModule)
-export class UsersLayout implements LayoutModule<{ total: number }> {
-  *load() {
+@Layout(UsersShell, "/")
+export class UsersLayout implements LayoutHandler<{ total: number }> {
+  *handle() {
     const users = yield* serviceKey(UsersService);
     return { total: users.list().length };
   }

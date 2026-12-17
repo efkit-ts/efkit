@@ -38,6 +38,9 @@
     "effect": "^4.2.0"
   },
   "efkit": {
-    "browser": true
+    "browser": true,
+    "server": [
+      "UseLayer"
+    ]
   }
 }

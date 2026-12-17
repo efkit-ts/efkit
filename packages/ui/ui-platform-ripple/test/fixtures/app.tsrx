@@ -1,9 +1,6 @@
-import { serviceKey } from "@efkit/core";
-import { track, trackAsync } from "ripple";
-import { useEffectCallback, useEffectQuery } from "@efkit/ui-platform-ripple";
-import { DashboardService } from "./dashboard-service";
+import type { LayoutProps, PageProps, SlotProps } from "@efkit/ui-platform";
 
-export function AppLayout({ data, children, slots }) @{
+export function AppLayout({ data, children, slots }: LayoutProps<unknown, "MottoSlot">) @{
 	<div class="app">
 		<h1>Users {data}</h1>
 		{slots.MottoSlot}
@@ -11,14 +8,14 @@ export function AppLayout({ data, children, slots }) @{
 	</div>
 }
 
-export function UserLayout({ data, children }) @{
+export function UserLayout({ data, children }: LayoutProps) @{
 	<section class="users">
 		<h2>{data}</h2>
 		{children}
 	</section>
 }
 
-export function UserPage({ params, data, parents, context, slots }) @{
+export function UserPage({ params, data, parents, context, slots }: PageProps<unknown, "UserDetailSlot", [unknown, unknown]>) @{
 	<article class="user">
 		<h3>{data}</h3>
 		<p class="section">{parents[1]}</p>
@@ -29,31 +26,13 @@ export function UserPage({ params, data, parents, context, slots }) @{
 }
 
 /** The detail, shown by the list page as a slot when its route has an id. */
-export function UserDetail({ data }) @{
+export function UserDetail({ data }: SlotProps) @{
 	<div class="modal">{data}</div>
 }
 
-/** The `@try` block is this component's one output: a fragment around it would re-run the query. */
-export function DashboardStatus() @{
-	@try {
-		const status = trackAsync(
-			useEffectQuery(function* () {
-				const dashboard = yield* serviceKey(DashboardService);
-				return dashboard.status();
-			}),
-		);
-		<p class="status">{status.value}</p>
-	} @pending {
-		<p class="status">pending</p>
-	} @catch (error) {
-		<p class="status error">{error.message}</p>
-	}
-}
-
-export function DashboardPage({ data, context }) @{
+export function DashboardPage({ data, context }: PageProps) @{
 	<>
 		<main class="data">{data}</main>
-		<DashboardStatus />
 		<p class="path">{context.url}</p>
 	</>
 }

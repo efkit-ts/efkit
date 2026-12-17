@@ -1,10 +1,7 @@
-"use server";
+import { Schema } from "effect";
 
-import { serviceKey } from "@efkit/core";
-import { CounterService } from "../services/counter.service.js";
-
-/** Runs on the server in the page's module scope; the browser calls it through the platform. */
-export function* bump(delta: number) {
-  const counter = yield* serviceKey(CounterService);
-  return counter.bump(delta);
+/** Shared by the browser, which calls it, and the server, whose handler runs it. */
+export class Bump extends Schema.TaggedClass<Bump>()("counter.bump", { delta: Schema.Number }) {
+  /** What the handler answers: the new count. */
+  declare readonly "~result": number;
 }

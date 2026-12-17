@@ -1,34 +1,24 @@
-import { useEffectQuery } from "@efkit/ui-platform-ripple";
-import { trackAsync } from "ripple";
-import { stats as readStats } from "../actions/stats.actions";
+import type { PageRouteProps } from "@efkit/ui-platform";
+import type { DashboardRoute } from "../routes/dashboard.routes.js";
+import type { DashboardService } from "../services/dashboard.service.js";
 
-/** The `@try` block is this component's one output: Ripple stamps the query it holds. */
-function Stats() @{
-	@try {
-		const stats = trackAsync(
-			useEffectQuery(function* () {
-				return yield* readStats();
-			}),
-		);
-		<dl>
-			<dt>Uptime</dt>
-			<dd>{`${stats.value.uptimeSeconds}s`}</dd>
-			<dt>Node</dt>
-			<dd>{stats.value.nodeVersion}</dd>
-		</dl>
-	} @pending {
-		<p>Loading</p>
-	} @catch (error) {
-		<p>{error.message}</p>
-	}
-}
+type DashboardProps = PageRouteProps<
+	typeof DashboardRoute.routes.Dashboard,
+	ReturnType<DashboardService["stats"]>
+>;
 
-export function Dashboard({ search }) @{
+/** What the page's handler loaded is `data`; the route's query is `search`. */
+export function Dashboard({ data, search }: DashboardProps) @{
 	<>
 		<section>
 			<h2>Dashboard</h2>
 			<p class="range">{`Range: ${search.range} (from the request's query)`}</p>
-			<Stats />
+			<dl>
+				<dt>Uptime</dt>
+				<dd>{`${data.uptimeSeconds}s`}</dd>
+				<dt>Node</dt>
+				<dd>{data.nodeVersion}</dd>
+			</dl>
 		</section>
 		<style>
 			h2 {

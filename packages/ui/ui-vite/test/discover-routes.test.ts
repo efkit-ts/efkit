@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { parseAst } from "vite";
 import { afterAll, describe, expect, it } from "vitest";
 import type { SyntaxNode } from "../src/syntax/index.js";
-import { listActionFiles } from "../src/lib/list-action-files.js";
 import { listSourceFiles } from "../src/lib/list-source-files.js";
 import { discoverRoutes } from "../src/services/discover-routes.js";
 
@@ -16,7 +15,7 @@ const discover = (source: string, files: string[] = []) =>
   });
 
 const app = (routes: string) => `import { UseUi } from "@efkit/ui-platform";
-@UseUi({ path: "/", routes: ${routes} })
+@UseUi("/", { routes: ${routes} })
 export class AppModule {}
 `;
 
@@ -51,10 +50,19 @@ describe("discovering the routes of @UseUi", () => {
     expect(seen?.flags).toBe("i");
   });
 
+  it("reads the routes of the options, the second argument, in every module", () => {
+    const found = discover(
+      'import { UseUi } from "@efkit/ui-platform";\n@UseUi("/users", { routes: "./pages/*.ts" })\nclass Users {}',
+    )!;
+    expect(found.code).toContain(
+      '@UseUi("/users", { routes: Object.values(import.meta.glob("./pages/*.ts"',
+    );
+  });
+
   it("leaves a list of modules, another call and a UseUi from elsewhere alone", () => {
     expect(discover(app("[HomePage]"))).toBeUndefined();
     expect(
-      discover('import { UseUi } from "other";\n@UseUi({ routes: "./x" })\nclass A {}'),
+      discover('import { UseUi } from "other";\n@UseUi("/", { routes: "./x" })\nclass A {}'),
     ).toBeUndefined();
     expect(
       discover(
@@ -146,31 +154,5 @@ describe("listing the files of a project", () => {
 
   it("do not depend on where a global pattern stopped", () => {
     expect(listSourceFiles(root, /\.pages\.ts$/g)).toHaveLength(4);
-  });
-});
-
-describe("listing the action files of a project", () => {
-  const project = mkdtempSync(join(tmpdir(), "efkit-actions-"));
-  afterAll(() => rmSync(project, { recursive: true, force: true }));
-  const files: Record<string, string> = {
-    "src/anywhere/bump.ts": '"use server";\nexport function bump() {}',
-    "lib/quoted.mjs": "'use server'\nexport const x = 1",
-    "src/commented.ts": '// the server\n/* more */\n"use server";\nexport function a() {}',
-    "src/not-first.ts": 'import "x";\n"use server";\nexport function a() {}',
-    "src/plain.ts": "export function a() {}",
-    "src/types.d.ts": '"use server";\nexport {};',
-    "node_modules/x/server.ts": '"use server";',
-  };
-  for (const [file, content] of Object.entries(files)) {
-    mkdirSync(join(project, file, ".."), { recursive: true });
-    writeFileSync(join(project, file), content);
-  }
-
-  it("are the files whose first statement is the directive, wherever they are and whatever they are called", () => {
-    expect(listActionFiles(project)).toEqual([
-      "/lib/quoted.mjs",
-      "/src/anywhere/bump.ts",
-      "/src/commented.ts",
-    ]);
   });
 });

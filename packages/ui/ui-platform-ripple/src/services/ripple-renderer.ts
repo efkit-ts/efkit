@@ -9,16 +9,16 @@ import { serverFunctionRegistry } from "./server-function-registry.js";
 /** What the Ripple platform takes, beside the server functions the build registered. */
 export interface RippleUiPlatformOptions {
   /**
-   * Stream each page: the shell goes out as soon as it is built, and a `@try` block still waiting
-   * on a query follows when it settles. Without it a page is sent once everything has settled.
+   * Stream each page: the shell goes out as soon as it is built, and a `@try` block still waiting on a server action
+   * follows when it settles. Without it a page is sent once everything has settled.
    */
   readonly streaming?: boolean;
-  /** More server functions, by root-relative path: `_$_server_$_` of a `.tsrx` module with `module server`, or an action module. */
+  /** More server functions, by root-relative path: the `__efkitInline` exports of compiled `.tsrx` modules. */
   readonly serverFunctions?: RippleServerFunctions;
 }
 
 /**
- * The Ripple component runtime as a UI platform: `ripple/server` renders the page, `@try` blocks
+ * The Ripple component runtime as a UI platform: `ripple/server` renders the page and `@try` blocks
  * give suspense, and Ripple's own handler decodes and runs the server functions.
  */
 export function rippleUiPlatform(options: RippleUiPlatformOptions = {}): UiPlatformContract {

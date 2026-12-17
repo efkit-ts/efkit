@@ -5,6 +5,7 @@ export { DispatcherLifecycle } from "./events/dispatcher-lifecycle.js";
 export { UseDispatcher } from "./decorators/use-dispatcher.js";
 export { MessageLifecycle } from "./events/message-lifecycle.js";
 export { On } from "./decorators/on.js";
+export { Action } from "./decorators/action.js";
 export { eventMetadata } from "./metadata/metadata-keys.js";
 export { eventName } from "./events/event-name.js";
 export { eventRoutingKey } from "./events/event-routing-key.js";
@@ -59,6 +60,7 @@ export type {
 } from "./types/events.js";
 export { Middleware } from "./decorators/middleware.js";
 export type {
+  ActionContext,
   DispatcherContext,
   DispatcherInput,
   DispatcherOptions,

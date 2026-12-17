@@ -6,13 +6,13 @@ import { mountUi } from "../../src/client/mount-ui.js";
 import { ErrorFixture, HydrateLayout, HydratePage } from "../fixtures/hydration.tsrx";
 
 @Layout(HydrateLayout, "/")
-class ErrorLayoutModule {}
+class ErrorLayoutHandler {}
 
 @Page(HydratePage, "/hydrate")
 class ErrorHostPage {}
 
 @Module()
-@UseUi({ path: "/", routes: [ErrorLayoutModule, ErrorHostPage] })
+@UseUi("/", { routes: [ErrorLayoutHandler, ErrorHostPage] })
 @ErrorPage(ErrorFixture, "5xx")
 @ErrorPage(ErrorFixture, 404)
 class AppModule {}

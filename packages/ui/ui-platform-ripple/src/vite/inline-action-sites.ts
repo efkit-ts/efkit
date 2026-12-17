@@ -1,27 +1,53 @@
 import type { SyntaxNode } from "@efkit/vite/syntax";
 import { walk } from "@efkit/vite/syntax";
 
-const functions = new Set(["FunctionExpression", "ArrowFunctionExpression", "FunctionDeclaration"]);
+/** The modules a component imports its hooks from. */
+const sources = new Set(["@efkit/ui-platform-ripple", "@efkit/ui-platform-ripple/client"]);
 
-const startsWithDirective = (node: SyntaxNode): boolean => {
-  const first = node.body?.type === "BlockStatement" ? node.body.body[0] : node.body?.body?.[0];
-  return first?.type === "ExpressionStatement" && first.directive === "use server";
-};
+type InlineActionKind = "useDispatcher" | "useServerAction";
 
 export interface InlineActionSite {
+  readonly kind: InlineActionKind;
+  /** The call of the hook. */
   readonly node: SyntaxNode;
-  /** The nodes from the program down to the site. */
+  /** The nodes from the program down to the call. */
   readonly parents: readonly SyntaxNode[];
 }
 
-/** The functions in a component file whose body starts with `"use server"`, outermost only. */
+/** The hooks a module imports, by the name it gives them, whatever the alias. */
+function importedHooks(program: SyntaxNode): Map<string, InlineActionKind> {
+  const hooks = new Map<string, InlineActionKind>();
+  for (const declaration of program.body as SyntaxNode[]) {
+    if (declaration.type !== "ImportDeclaration" || !sources.has(declaration.source.value)) {
+      continue;
+    }
+    for (const specifier of declaration.specifiers as SyntaxNode[]) {
+      const imported = specifier.imported?.name ?? specifier.imported?.value;
+      if (
+        specifier.type === "ImportSpecifier" &&
+        (imported === "useDispatcher" || imported === "useServerAction")
+      ) {
+        hooks.set(specifier.local.name, imported);
+      }
+    }
+  }
+  return hooks;
+}
+
+/** The calls of `useDispatcher` and `useServerAction` in a component file, in source order. */
 export function inlineActionSites(program: SyntaxNode): InlineActionSite[] {
+  const hooks = importedHooks(program);
   const sites: InlineActionSite[] = [];
+  if (hooks.size === 0) {
+    return sites;
+  }
   walk(program, (node, parents) => {
-    if (!functions.has(node.type) || !startsWithDirective(node)) {
+    const kind = node.type === "CallExpression" ? hooks.get(node.callee.name) : undefined;
+    if (!kind || node.callee.type !== "Identifier") {
       return;
     }
-    sites.push({ node, parents });
+    sites.push({ kind, node, parents });
+    // A server function's body is the server's: a hook inside it is not a call of the component.
     return false;
   });
   return sites;

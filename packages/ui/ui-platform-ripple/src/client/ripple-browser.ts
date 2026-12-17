@@ -10,7 +10,7 @@ import { Browser } from "./ui-browser.js";
 export interface RippleBrowserOptions {
   /** The element the server rendered the page into; by default the UI's root element. */
   readonly target?: HTMLElement;
-  /** The browser's services: what components read through `useEffectCallback` and queries. */
+  /** The browser's services: what components read from the environment. */
   readonly services?: Layer.Layer<never, unknown, never>;
 }
 

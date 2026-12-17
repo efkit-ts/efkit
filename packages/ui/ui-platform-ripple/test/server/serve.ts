@@ -19,9 +19,26 @@ interface Served {
   readonly headers: Headers;
 }
 
+interface OpenInit {
+  readonly headers?: Record<string, string>;
+  /** Aborts the request, as a browser that went away does. */
+  readonly signal?: AbortSignal;
+}
+
+interface Opened {
+  readonly status: number;
+  readonly headers: Headers;
+  /** The next chunk of the body, or `undefined` once it ended. */
+  read(): Promise<string | undefined>;
+  /** Stops reading and releases the request. */
+  close(): Promise<void>;
+}
+
 export interface Serving {
   get(path: string, headers?: Record<string, string>): Promise<Served>;
   post(path: string, body: string, headers?: Record<string, string>): Promise<Served>;
+  /** Posts a request and answers once its headers are known, leaving the body to read: a body that never ends. */
+  open(path: string, body: string, init?: OpenInit): Promise<Opened>;
   /** Sends a request and abandons it after `ms`; returns once its scope closed. */
   abandon(path: string, ms: number): Promise<void>;
   /** Stops the application and releases its providers. */
@@ -65,39 +82,71 @@ export function serve(root: ModuleClass, layer?: Layer.Layer<never, unknown, nev
       throw error;
     }
   };
-  const send = (request: Request) =>
+  /** The response once its headers are known; the scope of the request stays open for the caller. */
+  const respond = (request: Request) =>
     Effect.flatMap(Deferred.await(served), (app) =>
+      Effect.gen(function* () {
+        const response = yield* Deferred.make<HttpServerResponse.HttpServerResponse>();
+        yield* Effect.exit(
+          HttpEffect.toHandled(app, (_, result) => Deferred.succeed(response, result)).pipe(
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              HttpServerRequest.fromWeb(request),
+            ),
+            Effect.provide(host),
+          ),
+        );
+        return HttpServerResponse.toWeb(yield* Deferred.await(response));
+      }),
+    );
+  const send = (request: Request) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const web = yield* respond(request);
+        const chunks = yield* Effect.promise(async () => {
+          const read: string[] = [];
+          const decoder = new TextDecoder();
+          for await (const chunk of web.body ?? []) {
+            read.push(decoder.decode(chunk, { stream: true }));
+          }
+          return read;
+        });
+        return {
+          status: web.status,
+          headers: web.headers,
+          body: chunks.join(""),
+          chunks,
+        } satisfies Served;
+      }),
+    );
+  const open = (request: Request): Promise<Opened> => {
+    const released = Deferred.makeUnsafe<void>();
+    const opened = Deferred.makeUnsafe<Opened, unknown>();
+    const running = Effect.runFork(
       Effect.scoped(
         Effect.gen(function* () {
-          const response = yield* Deferred.make<HttpServerResponse.HttpServerResponse>();
-          yield* Effect.exit(
-            HttpEffect.toHandled(app, (_, result) => Deferred.succeed(response, result)).pipe(
-              Effect.provideService(
-                HttpServerRequest.HttpServerRequest,
-                HttpServerRequest.fromWeb(request),
-              ),
-              Effect.provide(host),
-            ),
-          );
-          const result = yield* Deferred.await(response);
-          const web = HttpServerResponse.toWeb(result);
-          const chunks = yield* Effect.promise(async () => {
-            const read: string[] = [];
-            const decoder = new TextDecoder();
-            for await (const chunk of web.body ?? []) {
-              read.push(decoder.decode(chunk, { stream: true }));
-            }
-            return read;
-          });
-          return {
+          const web = yield* respond(request);
+          const reader = web.body?.getReader();
+          const decoder = new TextDecoder();
+          yield* Deferred.succeed(opened, {
             status: web.status,
             headers: web.headers,
-            body: chunks.join(""),
-            chunks,
-          } satisfies Served;
+            read: async () => {
+              const next = await reader?.read();
+              return next && !next.done ? decoder.decode(next.value, { stream: true }) : undefined;
+            },
+            close: async () => {
+              await reader?.cancel().catch(() => undefined);
+              await Effect.runPromise(Deferred.succeed(released, undefined));
+              await Effect.runPromise(Fiber.await(running));
+            },
+          });
+          yield* Deferred.await(released);
         }),
-      ),
+      ).pipe(Effect.onError((cause) => Deferred.failCause(opened, cause))),
     );
+    return Effect.runPromise(Deferred.await(opened));
+  };
   return {
     abandon: async (path, ms) => {
       await start();
@@ -115,6 +164,17 @@ export function serve(root: ModuleClass, layer?: Layer.Layer<never, unknown, nev
           send(new Request(`http://localhost${path}`, { method: "POST", body, headers })),
         ),
       ),
+    open: async (path, body, init = {}) => {
+      await start();
+      return open(
+        new Request(`http://localhost${path}`, {
+          method: "POST",
+          body,
+          headers: init.headers ?? {},
+          ...(init.signal ? { signal: init.signal } : {}),
+        }),
+      );
+    },
     close,
   };
 }

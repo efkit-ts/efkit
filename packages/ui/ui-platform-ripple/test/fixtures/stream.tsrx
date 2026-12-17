@@ -1,23 +1,34 @@
 import { trackAsync } from "ripple";
-import { useEffectStream } from "@efkit/ui-platform-ripple";
-import { Stream, SubscriptionRef } from "effect";
+import { Stream } from "effect";
+import { useDispatcher } from "../../src/services/use-dispatcher.js";
+import { useServerAction } from "../../src/services/use-server-action.js";
 import { live } from "./live";
+import { Ticks } from "./ticks.action";
 
-/** Follows a stream of the environment: each element replaces the shown value. */
-export function Live() @{
+/** Follows what the server answers: each element replaces the shown value. */
+export function Following({ visits }: { readonly visits: (input: Ticks, options?: { readonly signal?: AbortSignal }) => Promise<AsyncIterable<number>> }) @{
 	@try {
-		const value = trackAsync(
-			useEffectStream(function* () {
-				return Stream.ensuring(
-					SubscriptionRef.changes(live.ref),
-					live.closed(),
-				);
-			}),
-		);
+		const value = trackAsync(() => {
+			const abortController = new AbortController();
+			return { promise: visits(new Ticks({}), { signal: abortController.signal }), abortController };
+		});
 		<p class="live">{`value ${value.value}`}</p>
 	} @pending {
 		<p class="live">pending</p>
 	} @catch (error) {
 		<p class="live">{error.message}</p>
 	}
+}
+
+/** `useDispatcher` with the send the plugin would compile: the answer is an Effect `Stream`, as on the server. */
+export function Dispatched() @{
+	const visits = useDispatcher(Ticks, () => live.changes());
+	<Following {visits} />
+}
+
+/** `useServerAction` over the answer of the browser's request: an async iterable, which passes through. */
+export function Requested() @{
+	const request = useServerAction(async () => Stream.toAsyncIterable(live.changes()));
+	const visits = () => request();
+	<Following {visits} />
 }

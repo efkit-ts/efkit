@@ -11,6 +11,19 @@ import { efkitRouteTypes } from "./efkit-route-types.js";
 import { efkitRoutes } from "./efkit-routes.js";
 
 /**
+ * The compiler's service-key analysis wires the server's DI, which the browser never plans, and
+ * reads the files as they are on disk, not as `efkitBrowser` leaves them: it runs for the server only.
+ */
+const serverOnlyInjection = (plugin: ReturnType<typeof efkitCompiler>[number]) =>
+  plugin.name === "efkit:injection"
+    ? {
+        ...plugin,
+        applyToEnvironment: (environment: { config: { consumer: string } }) =>
+          environment.config.consumer !== "client",
+      }
+    : plugin;
+
+/**
  * The Vite plugins of an Efkit UI application: the renderer's compiler for its components, Efkit's
  * compiler for the decorators, the browser entry and assets, the dev server that runs `main`, and the build.
  */
@@ -25,6 +38,6 @@ export function efkit(options: EfkitOptions): PluginOption[] {
     efkitActions(resolved),
     efkitDev(resolved),
     ...options.renderer.plugins,
-    ...efkitCompiler(),
+    ...efkitCompiler().map(serverOnlyInjection),
   ] as PluginOption[];
 }

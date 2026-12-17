@@ -6,8 +6,8 @@ import { rootUrl } from "../lib/root-url.js";
 import { discoverRoutes } from "../services/discover-routes.js";
 
 /**
- * Finds the pages and layouts for `@UseUi({ routes: "./pages/**" })` and `@UseUi({ routes: /\.pages\.ts$/ })`,
- * in the server and in the browser build alike, so the root module lists nothing by hand. A RegExp
+ * Finds the pages and layouts for `@UseUi("/", { routes: "./pages/**" })` and `@UseUi("/", { routes: /\.pages\.ts$/ })`,
+ * in the server and in the browser build alike, so a module lists nothing by hand. A RegExp
  * never finds the module that holds it, the server entry or the application's root module.
  */
 export function efkitRoutes(options: Pick<ResolvedEfkitOptions, "main" | "app">): Plugin {

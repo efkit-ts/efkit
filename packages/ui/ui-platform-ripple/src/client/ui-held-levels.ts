@@ -5,11 +5,11 @@ import { layoutKey } from "./layout-key.js";
 import { layoutsOf } from "./layouts-of.js";
 import { slotNamesOf } from "./ui-slot-names.js";
 
-/** What the browser holds of one page or layout: what its `load()` returned, and its slots'. */
+/** What the browser holds of one page or layout: what its `handle()` returned, and its slots'. */
 export interface HeldLevel {
   readonly data: unknown;
   readonly slots: Readonly<Record<string, unknown>>;
-  /** Its `load()` read the request: the server must run it again, but may leave out equal data. */
+  /** Its `handle()` read the request: the server must run it again, but may leave out equal data. */
   readonly volatile: boolean;
 }
 

@@ -20,7 +20,7 @@ component runtime; the page, layout, and slot model is renderer-independent.
 3. [Build pages and layouts](/ui/pages-and-layouts/), and compose a
    path-based detail view with [slots](/ui/slots/).
 4. [Load data and use services](/ui/data-and-services/) on the server.
-5. [Write components](/ui/components/) and use Ripple's Effect hooks.
+5. [Write components](/ui/components/) that show server data and call server actions.
 6. Learn [hydration and server actions](/ui/server-and-browser/) and the
    current limits of navigation.
 7. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
@@ -31,22 +31,23 @@ where the runtime changes the code. Your selection is remembered across pages.
 
 ## The model
 
-| Concept    | Responsibility                                                                  |
-| ---------- | ------------------------------------------------------------------------------- |
-| Page       | A component and a route. A request to that route renders the page.              |
-| Layout     | A component that wraps pages below a static path prefix.                        |
-| Slot       | A component hosted by a page or layout, with its own optional server-side load. |
-| UI runtime | Turns the page, its layouts, and its slots into rendered output.                |
+| Concept    | Responsibility                                                                        |
+| ---------- | ------------------------------------------------------------------------------------- |
+| Page       | A component and a route. A request to that route renders the page.                    |
+| Layout     | A component that wraps pages below a static path prefix.                              |
+| Slot       | A component hosted by a page or layout, with its own optional server-side `handle()`. |
+| UI runtime | Turns the page, its layouts, and its slots into rendered output.                      |
 
-Routing is flat: `@UseUi` lists page and layout modules; their paths determine
-which layouts wrap a page. Slots belong to their host rather than having
-routes of their own. An optional `load()` on each module supplies data for
-its component.
+Pages, layouts and slots are plain handler classes. A module mounts them with
+`@UseUi(prefix, { routes })`, which serves its pages under `prefix`; their paths
+determine which layouts wrap a page. Slots belong to their host rather than
+having routes of their own. An optional `handle()` on each handler supplies data
+for its component, and a handler reads the services of the module that mounts it.
 
 For example, `/users` can show a list, while `/users/2` renders the same
 page with the user's page in its `details` slot. A root layout supplies a shared shell, and a
 `/users` layout supplies a section shell. The page and layouts can each read
-services visible to their own modules.
+services visible to the module that mounts them.
 
 ## Try the example
 

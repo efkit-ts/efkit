@@ -5,10 +5,16 @@ import { importedFrom } from "./imported-from.js";
 const keyName = (property: SyntaxNode): string | undefined =>
   property.key?.type === "Identifier" ? property.key.name : property.key?.value;
 
-/** The value of the `routes` property of each `@UseUi({ routes })` in a module. */
-export function routesOptions(program: SyntaxNode): SyntaxNode[] {
+/** The `routes` of a `@UseUi(prefix, { routes })`, and its prefix when it is a string literal. */
+export interface UiRoutes {
+  readonly routes: SyntaxNode;
+  readonly prefix: string | undefined;
+}
+
+/** The `routes` property of the options of each `@UseUi(prefix, { routes })` in a module. */
+export function routesOptions(program: SyntaxNode): UiRoutes[] {
   const sources = importedFrom(program);
-  const found: SyntaxNode[] = [];
+  const found: UiRoutes[] = [];
   walk(program, (node) => {
     if (
       node.type !== "CallExpression" ||
@@ -18,7 +24,7 @@ export function routesOptions(program: SyntaxNode): SyntaxNode[] {
     ) {
       return;
     }
-    const options = node.arguments?.[0] as SyntaxNode | undefined;
+    const [prefix, options] = (node.arguments ?? []) as (SyntaxNode | undefined)[];
     if (options?.type !== "ObjectExpression") {
       return false;
     }
@@ -26,7 +32,11 @@ export function routesOptions(program: SyntaxNode): SyntaxNode[] {
       (property) => property.type === "Property" && keyName(property) === "routes",
     );
     if (routes?.value) {
-      found.push(routes.value as SyntaxNode);
+      found.push({
+        routes: routes.value as SyntaxNode,
+        prefix:
+          prefix?.type === "Literal" && typeof prefix.value === "string" ? prefix.value : undefined,
+      });
     }
     return false;
   });

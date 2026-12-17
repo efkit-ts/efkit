@@ -1,4 +1,6 @@
-export function NotFound({ status }) @{
+import type { ErrorPageProps } from "@efkit/ui-platform";
+
+export function NotFound({ status }: ErrorPageProps) @{
 	<section>
 		<h1>{`${status}: nothing here`}</h1>
 		<a href="/">Back to the home page</a>

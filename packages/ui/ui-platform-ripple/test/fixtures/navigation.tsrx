@@ -1,9 +1,8 @@
-import { track, trackAsync } from "ripple";
-import { useEffectQuery } from "@efkit/ui-platform-ripple";
-import { slowQuery } from "./slow-query";
+import { track } from "ripple";
+import type { LayoutProps } from "@efkit/ui-platform";
 
 /** A shell with state of its own: what a navigation must keep. */
-export function Shell({ children }) @{
+export function Shell({ children }: LayoutProps) @{
 	const clicks = track(0);
 	<div class="shell">
 		<button class="count" onClick={() => clicks.value++}>{clicks.value}</button>
@@ -11,21 +10,12 @@ export function Shell({ children }) @{
 	</div>
 }
 
-export function Section({ children }) @{
+export function Section({ children }: LayoutProps) @{
 	<section class="section">{children}</section>
 }
 
-/** Mounts a query that acquires a resource; only unmounting ends it. */
 export function PageA() @{
-	@try {
-		trackAsync(useEffectQuery(function* () {
-			yield* slowQuery();
-			return "a";
-		}));
-		<p class="page-a">a</p>
-	} @pending {
-		<p class="page-a">pending</p>
-	}
+	<p class="page-a">a</p>
 }
 
 export function PageB() @{

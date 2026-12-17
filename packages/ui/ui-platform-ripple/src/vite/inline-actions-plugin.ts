@@ -5,8 +5,9 @@ import { parse } from "ripple/compiler";
 import { inlineActions } from "./inline-actions.js";
 
 /**
- * Inline server actions: a function whose body starts with `"use server"`, inside a component,
- * stays on the server and is called from the browser through the platform's action route.
+ * Server functions: `useDispatcher(Action)` in a component compiles into a server function that
+ * dispatches the action, and `useServerAction(function* () { "use server"; … })` keeps its function
+ * on the server. The browser calls them through the platform's action route.
  */
 export function inlineActionsPlugin(): Plugin {
   let config: ResolvedConfig;
@@ -17,7 +18,10 @@ export function inlineActionsPlugin(): Plugin {
       config = resolved;
     },
     transform: {
-      filter: { id: { include: /\.tsrx$/, exclude: /node_modules/ }, code: "use server" },
+      filter: {
+        id: { include: /\.tsrx$/, exclude: /node_modules/ },
+        code: /useDispatcher|useServerAction/,
+      },
       handler(code, id) {
         try {
           const path = `/${relative(config.root, id).split(sep).join("/")}`;

@@ -1,4 +1,6 @@
-export function UsersShell({ data, children }) @{
+import type { LayoutProps } from "@efkit/ui-platform";
+
+export function UsersShell({ data, children }: LayoutProps<{ total: number }>) @{
 	<>
 		<section class="users">
 			<h2>

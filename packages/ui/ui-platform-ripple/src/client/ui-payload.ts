@@ -2,7 +2,7 @@ import type { PageContext } from "@efkit/ui-platform";
 import type { Layer } from "effect";
 import { payloadId } from "@efkit/ui-platform";
 
-/** The page behind a slot page: what it read of the route, and what its `load()` returned. */
+/** The page behind a slot page: what it read of the route, and what its `handle()` returned. */
 interface LevelPayload {
   readonly path: string;
   readonly params: Readonly<Record<string, string>>;
@@ -10,7 +10,7 @@ interface LevelPayload {
   readonly data?: unknown;
 }
 
-/** What the server rendered into the page: the route, its params, and what each `load()` returned. */
+/** What the server rendered into the page: the route, its params, and what each `handle()` returned. */
 export interface Payload {
   readonly path: string;
   readonly params: Readonly<Record<string, string>>;
@@ -25,11 +25,11 @@ export interface Payload {
   readonly reused?: readonly string[];
   /** The paths of the layouts whose data the browser held under the same validator. */
   readonly sameLayouts?: readonly string[];
-  /** The keys of the pages whose `load()` read the request: the browser must not hold them for the next one. */
+  /** The keys of the pages whose `handle()` read the request: the browser must not hold them for the next one. */
   readonly volatile?: readonly string[];
   readonly parents: readonly unknown[];
   readonly context: PageContext;
-  /** What each `@Slot`'s `load()` returned, by name. */
+  /** What each `@Slot`'s `handle()` returned, by name. */
   readonly slots: Readonly<Record<string, unknown>>;
   /** Present on an error page: its status, and its place among the root's `@ErrorPage` declarations. */
   readonly error?: { readonly status: number; readonly page: number };

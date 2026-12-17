@@ -101,8 +101,9 @@ The `effect/<name>` subpaths (`effect/ui`, `effect/reactivity`,
 `effect/devtools`, `effect/encoding`) are not tracked for tree-shaking, and
 Efkit imports them wherever a feature needs one: `effect/ui/Route` types a
 page's params and query, and the router's typed `route`, `isCurrent` and `navigate`
-(`@efkit/vite` registers each page's Route in `src/routes.gen.ts`), `SubscriptionRef` holds the example's live visitor
-count and its `changes` stream reaches the browser through `useEffectStream`,
+(`@efkit/vite` registers each page's Route in `src/routes.gen.ts`),
+`SubscriptionRef` holds the example's live visitor count and its `changes` stream
+reaches the browser through `useDispatcher`,
 and `effect/devtools` is the `devtools` option of `@efkit/vite`, in development
 only. The modules left at `helpful` or `unsure` need a spike against Ripple
 before an adoption decision.

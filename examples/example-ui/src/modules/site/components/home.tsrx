@@ -1,14 +1,10 @@
 import { track } from "ripple";
-import { useEffectCallback } from "@efkit/ui-platform-ripple";
 import { theme } from "./theme.tsrx";
 
 export function Home() @{
 	const clicks = track(0);
-	const click = useEffectCallback(function* () {
-		clicks.value = clicks.value + 1;
-	});
 	<>
-		<button class="clicks mb-4 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700" onClick={() => click()}>{`Clicked ${clicks.value} times in the browser`}</button>
+		<button class="clicks mb-4 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700" onClick={() => clicks.value++}>{`Clicked ${clicks.value} times in the browser`}</button>
 		<p class="theme-note">A shared Ripple theme, <span class="accent">composed with Tailwind CSS</span>.</p>
 		<ul class="tour">
 			<li>
@@ -25,7 +21,7 @@ export function Home() @{
 			</li>
 			<li>
 				<a href="/dashboard?range=week">/dashboard?range=week</a>
-				<span>An Effect query run in the page's module scope, and the request's query as context.</span>
+				<span>Stats loaded by the page's handler in its module scope, and the request's query as context.</span>
 			</li>
 		</ul>
 		<style apply={theme}>

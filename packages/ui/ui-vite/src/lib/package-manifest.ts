@@ -5,11 +5,14 @@ import { dirname, join } from "node:path";
  * What a package says about itself to `@efkit/vite`, in the `efkit` field of its `package.json`:
  * `browser` is `true` when the package runs in the browser as it is, or the subpath of its
  * browser entry (`"./client"`), which the browser build resolves its main entry to; `pure` names
- * the dependencies that have no effect when nothing uses them, so the browser build may drop them.
+ * the dependencies that have no effect when nothing uses them, so the browser build may drop them;
+ * `server` names the package's decorators that only the server needs (`UseLayer`), which the
+ * browser build removes with the imports only they used.
  */
 interface EfkitManifest {
   readonly browser?: boolean | string;
   readonly pure?: readonly string[];
+  readonly server?: readonly string[];
 }
 
 export interface PackageManifest {

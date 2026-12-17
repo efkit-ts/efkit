@@ -1,9 +1,5 @@
-export class DashboardService {
-  title() {
-    return "Dashboard";
-  }
+import { Context } from "effect";
 
-  status() {
-    return "ok";
-  }
-}
+export class DashboardService extends Context.Service<DashboardService, { title(): string }>()(
+  "test/DashboardService",
+) {}

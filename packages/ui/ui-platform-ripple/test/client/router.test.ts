@@ -15,12 +15,12 @@ class OnePage {}
 class TwoPage {}
 
 @Module()
-@UseUi({ path: "/", routes: [ShellLayout, OnePage, TwoPage] })
+@UseUi("/", { routes: [ShellLayout, OnePage, TwoPage] })
 class AppModule {}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
-/** What each layout's load() returns, by path: the server's answer to a request, as the test sets it. */
+/** What each layout's handle() returns, by path: the server's answer to a request, as the test sets it. */
 const layoutData: Record<string, string> = {};
 
 const payload = (path: string, params: Record<string, string> = {}) => ({

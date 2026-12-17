@@ -8,6 +8,7 @@ const strip = (source: string, packages = ["@efkit/http", "@efkit/events"]) =>
     source,
     parseAst(source, { lang: "ts" }) as unknown as SyntaxNode,
     (specifier) => packages.includes(specifier),
+    (specifier, name) => specifier === "@efkit/core" && name === "UseLayer",
   );
 
 describe("the browser's copy of a module", () => {
@@ -47,5 +48,95 @@ export class A { static used = Handler; }
     const source = `import { OnMessage } from "@efkit/messaging";\n@OnMessage("a") class A {}\n`;
     expect(strip(source)).toBeUndefined();
     expect(strip(source, ["@efkit/messaging"])).not.toContain("OnMessage");
+  });
+
+  it("loses the handle() of a page or an action, and the imports only it used", () => {
+    const code = strip(`import { serviceKey } from "@efkit/core";
+import { Page as Screen, Action, Layout } from "@efkit/ui-platform";
+import { UsersService } from "../users.service";
+import { Users } from "../users.tsrx";
+import { Find } from "./find";
+
+@Screen(Users, "/users")
+export class UsersPage {
+  static handle() {}
+  *handle() {
+    const users = yield* serviceKey(UsersService);
+    return users.all();
+  }
+  other() {}
+}
+
+@Action(Find)
+export class FindAction {
+  @Get("/x")
+  *handle() {
+    return UsersService;
+  }
+}
+
+@Layout(Users, "/")
+export class Shell {
+  handle() {
+    return 1;
+  }
+}
+`)!;
+    expect(code).not.toContain("UsersService");
+    expect(code).not.toContain("serviceKey");
+    expect(code).not.toContain("@Get");
+    expect(code).not.toContain("users.all");
+    expect(code).toContain('import { Page as Screen, Action, Layout } from "@efkit/ui-platform";');
+    expect(code).toContain('import { Users } from "../users.tsrx";');
+    expect(code).toContain("other() {}");
+    expect(code).toContain("static handle() {}");
+    // A decorated class is the browser's whichever decorator it carries: Layout loses its handle() too.
+    expect(code).not.toContain("return 1;");
+  });
+
+  it("loses an @Action imported from the server package @efkit/events, with its handle()", () => {
+    const code = strip(`import { serviceKey } from "@efkit/core";
+import { Action } from "@efkit/events";
+import { UsersService } from "../users.service";
+import { Find } from "./find";
+
+@Action(Find)
+export class FindAction {
+  *handle() {
+    return yield* serviceKey(UsersService);
+  }
+}
+`)!;
+    expect(code).not.toContain("@efkit/events");
+    expect(code).not.toContain("@Action");
+    expect(code).not.toContain("UsersService");
+    expect(code).not.toContain("serviceKey");
+    expect(code).toContain("export class FindAction");
+  });
+
+  it("leaves a handle() alone when no decorator of an @efkit package marks the class", () => {
+    expect(
+      strip(`import { Page } from "./mine";\n@Page() class A { handle() {} }\n`),
+    ).toBeUndefined();
+    expect(strip(`class A { handle() {} }\n`)).toBeUndefined();
+  });
+
+  it("loses the providers a module lists with a decorator its package declares server-only", () => {
+    const code = strip(`import { Module, UseLayer as Provide } from "@efkit/core";
+import { UsersService } from "./users.service";
+import { format } from "./format";
+
+@Module()
+@Provide(UsersService)
+export class UsersModule {
+  label() {
+    return format("users");
+  }
+}
+`)!;
+    expect(code).not.toContain("Provide");
+    expect(code).not.toContain("UsersService");
+    expect(code).toContain('import { Module } from "@efkit/core";');
+    expect(code).toContain('import { format } from "./format";');
   });
 });

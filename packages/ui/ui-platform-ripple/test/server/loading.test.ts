@@ -1,10 +1,11 @@
+import type { EventContext } from "@efkit/events";
 import type {
+  LayoutHandler,
   LayoutInput,
-  LayoutModule,
+  PageHandler,
   PageInput,
-  PageModule,
+  SlotHandler,
   SlotInput,
-  SlotModule,
 } from "@efkit/ui-platform";
 import { Module } from "@efkit/core";
 import {
@@ -12,7 +13,7 @@ import {
   Page,
   Slot,
   UseUi,
-  cancelRender,
+  cancel,
   hashOf,
   levelKey,
   payloadUrl,
@@ -30,8 +31,8 @@ const events: string[] = [];
 const seen: { layout?: LayoutInput } = {};
 
 @Layout(AppLayout, "/")
-class RootLayout implements LayoutModule<string> {
-  *load(input: LayoutInput) {
+class RootLayout implements LayoutHandler<string> {
+  *handle({ input }: EventContext<LayoutInput>) {
     events.push("layout");
     seen.layout = input;
     return "layout";
@@ -39,8 +40,8 @@ class RootLayout implements LayoutModule<string> {
 }
 
 @Slot(UserDetail, "UserDetailSlot")
-class UserDetailSlot implements SlotModule<string> {
-  *load({ params }: SlotInput) {
+class UserDetailSlot implements SlotHandler<string> {
+  *handle({ input: { params } }: EventContext<SlotInput>) {
     events.push("slot:start");
     yield* Effect.sleep(40);
     events.push("slot:end");
@@ -49,8 +50,8 @@ class UserDetailSlot implements SlotModule<string> {
 }
 
 @Page(UserPage, { path: "/users/:id?", slots: ["UserDetailSlot"] })
-class UsersPage implements PageModule<string> {
-  *load(input: PageInput) {
+class UsersPage implements PageHandler<string> {
+  *handle({ input }: EventContext<PageInput>) {
     events.push("page:start");
     yield* Effect.sleep(40);
     events.push("page:end");
@@ -62,16 +63,16 @@ class UsersPage implements PageModule<string> {
 @Page(Boom, "/boom")
 class BoomPage {}
 
-/** Stops its render from its load: nothing is written, and nothing changes in the browser. */
+/** Stops its render from its handle(): nothing is written, and nothing changes in the browser. */
 @Page(Boom, "/cancel")
 class CancelPage {
-  *load() {
-    return cancelRender();
+  *handle() {
+    return cancel();
   }
 }
 
 @Module()
-@UseUi({ path: "/", routes: [RootLayout, UsersPage, UserDetailSlot, BoomPage, CancelPage] })
+@UseUi("/", { routes: [RootLayout, UsersPage, UserDetailSlot, BoomPage, CancelPage] })
 class AppModule {}
 
 describe("what a request loads", () => {

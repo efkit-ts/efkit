@@ -4,9 +4,9 @@ description: Render one page inside another, or give a page or layout content of
 ---
 
 A slot is content a page or layout renders under a name. Two things can be a
-slot: a `@Slot` module, and a page declared `asSlot`. A page or layout lists the
+slot: a `@Slot` handler, and a page declared `asSlot`. A page or layout lists the
 names it renders in `slots`, and reads each under `props.slots`. A name is a
-plain string, so a host never imports what fills it.
+string; the class that provides it returns it from [`slot()`](#name-a-slot-with-its-class).
 
 Use a `@Slot` when a part of a page needs its own data or services whenever the
 host renders: a navigation menu, or a footer shared by pages. Use a slot page when
@@ -16,20 +16,20 @@ the content is a route of its own: a user detail beside a list.
 
 The [UI example](https://github.com/efkit-ts/efkit/tree/main/examples/example-ui)
 declares `/users` as a page that renders a slot named `details`, and `/users/:id`
-as the page that fills it:
+as the page that fills it. The module mounts them under the prefix `/users`, so
+their paths are `/` and `/:id`:
 
 ```ts
-import { serviceKey, UseModule } from "@efkit/core";
-import { Page, type PageModule } from "@efkit/ui-platform";
+import { serviceKey } from "@efkit/core";
+import { Page, type PageHandler } from "@efkit/ui-platform";
 import type { UserDto } from "./user.dto.js";
+import { UserDetailPage } from "./user-detail.pages.js";
 import { UsersList } from "./users-list.tsrx";
-import { UsersModule } from "./users.module.js";
 import { UsersService } from "./users.service.js";
 
-@Page(UsersList, { path: "/users", slots: ["details"] })
-@UseModule(UsersModule)
-export class UsersPage implements PageModule<readonly UserDto[]> {
-  *load() {
+@Page(UsersList, { path: "/", slots: [UserDetailPage.slot()] })
+export class UsersPage implements PageHandler<readonly UserDto[]> {
+  *handle() {
     const users = yield* serviceKey(UsersService);
     return users.list();
   }
@@ -37,26 +37,48 @@ export class UsersPage implements PageModule<readonly UserDto[]> {
 ```
 
 ```ts
-import { serviceKey, UseModule } from "@efkit/core";
-import { Page, type PageInput, type PageModule } from "@efkit/ui-platform";
+import { serviceKey } from "@efkit/core";
+import { Page, type PageEvent, type PageHandler } from "@efkit/ui-platform";
 import type { UserDto } from "./user.dto.js";
 import { UserDetail } from "./user-detail.tsrx";
-import { UsersModule } from "./users.module.js";
 import { UsersService } from "./users.service.js";
 
-@Page(UserDetail, { path: "/users/:id", asSlot: "details" })
-@UseModule(UsersModule)
-export class UserDetailPage implements PageModule<UserDto | undefined> {
-  *load({ params }: PageInput) {
+@Page(UserDetail, { path: "/:id", asSlot: "details" })
+export class UserDetailPage implements PageHandler<UserDto | undefined> {
+  declare static slot: () => string;
+
+  *handle({ input }: PageEvent) {
     const users = yield* serviceKey(UsersService);
-    return users.find(params.id!);
+    return users.find(input.params.id!);
   }
 }
 ```
 
+```ts
+@Module()
+@UseLayer(UsersService)
+@UseUi("/users", { routes: [UsersPage, UserDetailPage] })
+export class UsersModule {}
+```
+
 `asSlot: "details"` makes the page a slot page. The page is still an ordinary
-page: it has a route, params, a `load()`, its own slots and its own services.
-Only where it renders differs.
+page: it has a route, params, a `handle()`, its own slots and the services of its
+module. Only where it renders differs.
+
+## Name a slot with its class
+
+A class that provides a slot, a `@Slot` or a page declared `asSlot`, has a static
+`slot()` that returns its name. List `Provider.slot()` in `slots` instead of the
+name, so a typo is a compile error rather than a name nobody provides. TypeScript
+cannot see what a decorator adds to a class, so the class declares it once; the
+line emits nothing at runtime:
+
+```ts
+declare static slot: () => string;
+```
+
+A bare string stays accepted in `slots`. A class that already has its own static
+`slot` cannot provide a slot.
 
 A URL matches one page. `/users` is `UsersPage` and `/users/2` is
 `UserDetailPage`, the deeper and clearer match. Because `UserDetailPage` is a
@@ -67,7 +89,7 @@ nearest renders the slot page and the others get nothing for that URL. That page
 when there is one, stays on screen behind it. The slot page does not name its
 owner; the owner names the slot.
 
-On `/users` only `UsersPage.load()` runs; `UserDetailPage.load()` runs only when
+On `/users` only `UsersPage.handle()` runs; `UserDetailPage.handle()` runs only when
 the URL is a user's.
 
 ## Render a slot page
@@ -76,7 +98,10 @@ The owner reads the slot by its name, and it is `undefined` when the route has n
 slot page. This Ripple component renders it conditionally:
 
 ```ts
-export function UsersList({ data, slots }) @{
+import type { PageProps } from "@efkit/ui-platform";
+import type { UserDto } from "./user.dto.js";
+
+export function UsersList({ data, slots }: PageProps<readonly UserDto[], "details">) @{
   <>
     <ul>
       @for (const user of data; key user.id) {
@@ -116,22 +141,22 @@ Startup reports these mistakes:
 - two components that render together listing the same `@Slot`, whose data
   travels under its name.
 
-## A `@Slot` module
+## A `@Slot` handler
 
-A `@Slot` is declared on its own, with its name. It has a component, an optional
-`load()`, and its own module visibility:
+A `@Slot` is declared on its own, with its name. It has a component and an
+optional `handle()`, and it reads the services of the module that mounts it:
 
 ```ts
-import { serviceKey, UseModule } from "@efkit/core";
-import { Slot, type SlotInput, type SlotModule } from "@efkit/ui-platform";
-import { StatsModule } from "./stats.module.js";
+import { serviceKey } from "@efkit/core";
+import { Slot, type SlotHandler } from "@efkit/ui-platform";
 import { StatsService } from "./stats.service.js";
 import { Visitors } from "./visitors.tsrx";
 
 @Slot(Visitors, "visitors")
-@UseModule(StatsModule)
-export class VisitorsSlot implements SlotModule<number> {
-  *load(_input: SlotInput) {
+export class VisitorsSlot implements SlotHandler<number> {
+  declare static slot: () => string;
+
+  *handle() {
     const stats = yield* serviceKey(StatsService);
     return stats.visitors();
   }
@@ -139,18 +164,18 @@ export class VisitorsSlot implements SlotModule<number> {
 ```
 
 The component receives `SlotProps<number>`, which contains `data` and `params`.
-A slot's name is unique in the application. Mount the module with the
-application's `routes`, which find it by its folder (`slots/`) or list it. A page
-or layout then lists the name:
+A slot's name is unique in the application. Mount the handler with its module's
+`@UseUi` `routes`, which find it by its folder (`slots/`) or list it; it is not
+served as a route. A page or layout then lists the name:
 
 ```ts
-@Page(Home, { path: "/", slots: ["visitors"] })
+@Page(Home, { path: "/", slots: [VisitorsSlot.slot()] })
 ```
 
 and reads `slots.visitors`. A `@Slot` loads whenever a host that lists it renders,
-together with the host's own `load()`. For data that is costly and needed only
-sometimes, read it in the component with a query instead, so it runs when the
-component renders. Slot data is included in the serialized page payload; do not
+together with the host's own `handle()`. For data that is costly and needed only
+sometimes, have the component call a [server action](/ui/server-and-browser/#server-actions)
+instead, so it runs when it is needed. Slot data is included in the serialized page payload; do not
 return secrets.
 
 ## Slots on layouts
@@ -158,7 +183,7 @@ return secrets.
 A layout can host slots the same way:
 
 ```ts
-@Layout(AppShell, { path: "/", slots: ["visitors"] })
+@Layout(AppShell, { path: "/", slots: [VisitorsSlot.slot()] })
 class AppLayout {}
 ```
 
@@ -167,6 +192,6 @@ by the layout gets that slot. A layout can be exact if the slot and shell
 belong only to one route. A slot of a layout is shared by every page under the
 layout, so its `params` is empty; read the page with `useRouter()`.
 
-The host chooses when to render a slot; the slot itself owns its data and the
-services it reads. Import the service module on the slot if its `load()`
-needs those providers.
+The host chooses when to render a slot; the slot itself owns its data. Its
+`handle()` runs in the module that mounts the slot, so it reads that module's
+services: provide them in that module.

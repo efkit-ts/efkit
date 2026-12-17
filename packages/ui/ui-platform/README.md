@@ -9,24 +9,43 @@ the application host provides a component runtime. The packages are a proof
 of concept, with Ripple as the current runtime.
 
 ```ts
-import { Module } from "@efkit/core";
+import { Module, UseModule } from "@efkit/core";
 import { Page, UseUi } from "@efkit/ui-platform";
 import { Home } from "./home.tsrx";
 
 @Page(Home, "/")
-class HomePage {}
+export class HomePage {}
 
 @Module()
-@UseUi({ routes: [HomePage] })
+@UseUi("/", { routes: [HomePage] })
+export class SiteModule {}
+
+@Module()
+@UseModule(SiteModule)
 export class AppModule {}
 ```
 
 `@Page` pairs a component and a route; `@Page(C, { path, asSlot: "name" })` renders
 the page as the slot of that name of a page or layout that lists it in `slots`. `@Layout` wraps pages under a static
-path, and `@Slot` supplies content hosted by a page or layout. Each can
-define a server-side `load()`; the component receives its result as `data`.
-`@UseUi` registers the page and layout modules with HTTP. `@ErrorPage(Component, matcher?)`
-on the same class renders a failure (a status, `"4xx"`/`"5xx"`, an error class, or any) inside the matching layouts.
+path, and `@Slot` supplies content hosted by a page or layout. Each is a plain
+handler class with an optional server-side `handle()`; the component receives its
+result as `data`, and `cancel()` inside `handle()` stops the render with a 204.
+A class that provides a slot has a static `slot()` that returns its name: declare it once
+with `declare static slot: () => string;` and list `Provider.slot()` in `slots`, so a typo does
+not compile.
+`@UseUi(prefix, { routes, actions })` goes on each module that
+owns pages: it mounts them under `prefix` with HTTP, and every handler runs in that
+module's scope. The module provides its services with `@UseLayer`, and `handle()`
+reads them, so they stay on the server: the browser build removes the `handle()` of
+every `@Page`, `@Layout`, `@Slot` and `@Action` class, with the imports only it used. The root module only imports those modules with `@UseModule` and
+declares `@ErrorPage(Component, matcher?)`, which renders a
+failure (a status, `"4xx"`/`"5xx"`, an error class, or any) inside the matching layouts.
+An action is a class made with `Schema.TaggedClass`, shared by the browser and the server;
+its tag is its name. A component calls it with `useDispatcher` from
+`@efkit/ui-platform-ripple`, the way it reaches the server. The `@Action(Class)` handler
+(the dispatcher's decorator from `@efkit/events`, re-exported here) listed in `actions` runs
+on the server as an event of its module, with the class's Schema
+decoding the input into `payload`, and may call `refresh()` to show the page again.
 
 The host provides `RippleUiPlatform.layer()` from
 `@efkit/ui-platform-ripple` alongside an Effect HTTP server layer. See the

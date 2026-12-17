@@ -16,7 +16,7 @@ export interface DiscoveredRoutes {
 }
 
 /**
- * Replaces the `routes` of `@UseUi({ routes })` given as a glob or a RegExp with the namespaces of
+ * Replaces the `routes` of `@UseUi(prefix, { routes })` given as a glob or a RegExp with the namespaces of
  * the files it finds, which `@UseUi` takes the pages and layouts from. A glob is left to
  * `import.meta.glob`, which reads it relative to the file or from the project root, as Vite does
  * everywhere; a RegExp is tested against each file's path from the root, so it imports them by name.
@@ -26,7 +26,7 @@ export function discoverRoutes(input: DiscoverRoutesInput): DiscoveredRoutes | u
   const edits: SourceEdit[] = [];
   const imports: string[] = [];
   let listsFiles = false;
-  for (const value of routesOptions(program)) {
+  for (const { routes: value } of routesOptions(program)) {
     if (value.type === "Literal" && typeof value.value === "string") {
       edits.push({
         start: value.start,

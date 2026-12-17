@@ -1,4 +1,4 @@
-import type { ModuleClass } from "@efkit/core/contracts";
+import type { UiClass } from "@efkit/ui-platform";
 import type { Environment, UiPlan, UiSlotView } from "@efkit/ui-platform";
 import type { Payload } from "./ui-payload.js";
 import { slotNamesOf } from "./ui-slot-names.js";
@@ -9,7 +9,7 @@ import { slotNamesOf } from "./ui-slot-names.js";
  */
 export function clientSlots(
   plan: UiPlan,
-  host: ModuleClass,
+  host: UiClass,
   params: Readonly<Record<string, string>>,
   payload: Payload,
   environment: Environment,

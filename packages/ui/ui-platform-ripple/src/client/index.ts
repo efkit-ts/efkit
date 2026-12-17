@@ -1,8 +1,7 @@
 export { hydrate } from "ripple";
 export { RippleUiEnvironment } from "../services/ripple-environment.js";
-export { useEffectCallback } from "../services/use-effect-callback.js";
-export { useEffectQuery } from "../services/use-effect-query.js";
-export { useEffectStream } from "../services/use-effect-stream.js";
+export { useDispatcher } from "../services/use-dispatcher.js";
+export { useServerAction } from "../services/use-server-action.js";
 export { RippleBrowser } from "./ripple-browser.js";
 export { Browser } from "./ui-browser.js";
 export { createClientEnvironment } from "./ui-client-environment.js";

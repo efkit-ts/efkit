@@ -14,8 +14,8 @@ const scripts = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 const skippedFiles = /\.(?:d|test|spec|config|gen)\.[a-z]+$/;
 
 interface ListOptions {
+  /** The kinds of file that count as modules: scripts, and a renderer's components when it asks for them. */
   readonly extensions?: readonly string[];
-  readonly tests?: boolean;
 }
 
 /**
@@ -24,14 +24,12 @@ interface ListOptions {
  * order of what the application discovers does not depend on the file system. What a `.gitignore`
  * ignores (the root's, which starts from defaults for dependencies and build output, and any in a
  * folder), dot folders and files, tests and configuration, and anything that is not a script, are never listed, whatever
- * the pattern says. `extensions` are the kinds of file that count as modules:
- * scripts, and a renderer's components when it asks for them. `tests` lets in the folders tests
- * live in, for what only registers the server's functions.
+ * the pattern says.
  */
 export function listSourceFiles(
   root: string,
   pattern: RegExp,
-  { extensions = scripts, tests = false }: ListOptions = {},
+  { extensions = scripts }: ListOptions = {},
 ): string[] {
   const modules = new RegExp(`\\.(?:${extensions.join("|")})$`);
   const found: string[] = [];
@@ -47,7 +45,7 @@ export function listSourceFiles(
         continue;
       }
       if (entry.isDirectory()) {
-        if (tests || !testDirectories.has(entry.name)) {
+        if (!testDirectories.has(entry.name)) {
           walk(`${path}/`, rules);
         }
       } else if (modules.test(entry.name) && !skippedFiles.test(entry.name)) {

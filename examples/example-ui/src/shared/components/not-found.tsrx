@@ -1,4 +1,6 @@
-export function NotFound({ status, context }) @{
+import type { ErrorPageProps } from "@efkit/ui-platform";
+
+export function NotFound({ status, context }: ErrorPageProps) @{
 	<>
 		<head>
 			<title>Page not found</title>

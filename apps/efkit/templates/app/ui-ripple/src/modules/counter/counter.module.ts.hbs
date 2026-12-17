@@ -1,0 +1,10 @@
+import { Module, UseLayer } from "@efkit/core";
+import { UseUi } from "@efkit/ui-platform";
+import { BumpAction } from "./actions/bump.handler.actions.js";
+import { CounterService } from "./services/counter.service.js";
+
+/** Provides the counter service to the pages and server actions it mounts under `/counter`. */
+@Module()
+@UseLayer(CounterService)
+@UseUi("/counter", { routes: "./pages/*.ts", actions: [BumpAction] })
+export class CounterModule {}

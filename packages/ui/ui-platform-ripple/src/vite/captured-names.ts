@@ -1,8 +1,13 @@
 import type { SyntaxNode } from "@efkit/vite/syntax";
 import { references, walk } from "@efkit/vite/syntax";
-import type { InlineActionSite } from "./inline-action-sites.js";
 import { patternNames } from "./pattern-names.js";
 import { statementNames } from "./statement-names.js";
+
+/** A function and the nodes from the program down to it. */
+interface FunctionSite {
+  readonly node: SyntaxNode;
+  readonly parents: readonly SyntaxNode[];
+}
 
 /** What the function declares itself, wherever it nests: its own names shadow the component's. */
 function localNames(site: SyntaxNode): Set<string> {
@@ -23,7 +28,7 @@ function localNames(site: SyntaxNode): Set<string> {
 }
 
 /** The names each enclosing function scope declares, from the outermost function in. */
-function enclosingNames({ parents }: InlineActionSite): Set<string> {
+function enclosingNames({ parents }: FunctionSite): Set<string> {
   const names = new Set<string>();
   let inside = false;
   for (const parent of parents) {
@@ -54,7 +59,7 @@ function enclosingNames({ parents }: InlineActionSite): Set<string> {
  * The variables of the enclosing component or functions that the body reads. They live in the
  * browser, so the body, which runs on the server, cannot reach them: it takes them as arguments.
  */
-export function capturedNames(site: InlineActionSite): string[] {
+export function capturedNames(site: FunctionSite): string[] {
   const local = localNames(site.node);
   const outer = enclosingNames(site);
   return [...references(site.node)].filter((name) => outer.has(name) && !local.has(name));

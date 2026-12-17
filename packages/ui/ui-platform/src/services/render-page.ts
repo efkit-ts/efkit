@@ -1,7 +1,10 @@
 import type { DIContainer, ModuleClass, OperationScope } from "@efkit/core/contracts";
+import type { EventBus } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
+import { EventModule } from "@efkit/events";
 import { Cause, Effect, Option } from "effect";
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { UiClass } from "../types/ui.js";
 import type {
   Environment,
   LayoutInput,
@@ -37,29 +40,16 @@ import { uiDocument } from "../lib/ui-document.js";
 import { compileUi } from "./compile-ui.js";
 import { decodeRoute } from "./decode-route.js";
 import { PageEnvironment } from "./page-environment.js";
-import { uiHost } from "./ui-host.js";
 import { metadataTokens } from "./ui-metadata.js";
 import { pageContext } from "./ui-page-context.js";
 import { UiServer } from "./ui-server.js";
-import { uiWork } from "./ui-work.js";
 
 /** A runtime response is the request's own: no cache keeps it for another. */
 const noStore = (response: HttpServerResponse.HttpServerResponse) =>
   HttpServerResponse.setHeader(response, "cache-control", "private, no-store");
 
-/** Runs one `load()` through its module's own view, as the module reads its services. */
-const loadOf = (
-  instance: { load?(input: never): unknown },
-  view: DIContainer,
-  input: unknown,
-  subject: string,
-): Effect.Effect<unknown, unknown, unknown> =>
-  Effect.scoped(
-    uiWork<unknown>(
-      () => (instance.load as ((input: unknown) => unknown) | undefined)!(input),
-      uiHost(view, subject),
-    ),
-  );
+/** Whether a page, layout or slot handler loads anything: it has a `handle()`. */
+const loads = (handler: UiClass) => typeof handler.prototype.handle === "function";
 
 /** What a render is told about the route it serves. */
 interface RenderRoute {
@@ -96,27 +86,37 @@ const pageLevel = (
 
 /**
  * The serving side, over the plan compiled at startup: a request reads its page's entry, runs
- * each `load()` through its module's view, renders, and writes the document.
+ * each `handle()` as an event of its module, renders, and writes the document.
  */
 export function createUiServer(
   plan: UiPlan,
-  container: DIContainer,
+  views: ReadonlyMap<ModuleClass, DIContainer>,
+  bus: EventBus,
   renderer: UiPlatformContract,
   operations: OperationScope,
 ): UiServer["Service"] {
   const routes = createRoutes(plan.routes);
   const identity = planId(plan);
-  // Module instances exist only after init, so the plan is compiled by the first request, once.
-  let compiled: CompiledUi | undefined;
-  const pages = () =>
-    Effect.suspend(() =>
-      compiled
-        ? Effect.succeed(compiled)
-        : Effect.map(compileUi(plan, container), (result) => (compiled = result)),
-    );
+  const viewOf = (owner: ModuleClass) => {
+    const view = views.get(owner);
+    if (!view) {
+      throw new Error(`${owner.name} has no UI view`);
+    }
+    return view;
+  };
+  const compiledUi: CompiledUi = compileUi(plan, viewOf);
+  /** Runs one `handle()` as an event of its own module: its middleware, its scope, its services. */
+  const loadOf = (handler: UiClass, input: unknown): Effect.Effect<unknown, unknown, unknown> =>
+    bus.dispatchContextEffect(EventModule.getEvent(handler, plan.metadata) ?? handler, (store) => ({
+      handler,
+      input,
+      payload: undefined,
+      store,
+      result: undefined,
+    }));
   /**
    * Renders one compiled page, with the layouts above it and the page behind it when it is a slot page: each
-   * `load()`, the slots, the view, the document. `status` is the response's.
+   * `handle()`, the slots, the view, the document. `status` is the response's.
    */
   const renderUncancelled = (
     context: HttpEventContext,
@@ -128,7 +128,7 @@ export function createUiServer(
       const { params, status, declaredIndex, search } = route;
       const payloadOnly = status === undefined && route.payload === true;
       const projected = yield* Effect.context<never>();
-      const environment = (owner: ModuleClass, view: DIContainer): Environment =>
+      const environment = (owner: UiClass, view: DIContainer): Environment =>
         PageEnvironment.server({ context: projected, container: view }, operations, owner.name);
       const queryString = new URL(request.url).search;
       // A browser that renders the page itself says what it holds: those loads may be skipped, and
@@ -140,18 +140,13 @@ export function createUiServer(
       // layouts above it loaded, and no page's params.
       for (const layout of compiled.layouts) {
         parents.push(
-          layout.instance.load
-            ? yield* loadOf(
-                layout.instance,
-                layout.view,
-                {
-                  path: layout.definition.path,
-                  request,
-                  event: context,
-                  parents: Object.freeze([...parents]),
-                } satisfies LayoutInput,
-                `${layout.module.name}.load`,
-              )
+          loads(layout.module)
+            ? yield* loadOf(layout.module, {
+                path: layout.definition.path,
+                request,
+                event: context,
+                parents: Object.freeze([...parents]),
+              } satisfies LayoutInput)
             : undefined,
         );
       }
@@ -219,18 +214,13 @@ export function createUiServer(
       const loaded = yield* Effect.all(
         [
           ...levels.map((entry) =>
-            entry.level.instance.load && !entry.reused
-              ? loadOf(
-                  entry.level.instance,
-                  entry.level.view,
-                  inputOf(entry),
-                  `${entry.level.module.name}.load`,
-                )
+            loads(entry.level.module) && !entry.reused
+              ? loadOf(entry.level.module, inputOf(entry))
               : Effect.succeed(undefined),
           ),
           ...active.map(({ params, key, reused, slot }) =>
-            slot.instance.load && !reused
-              ? loadOf(slot.instance, slot.view, slotInput(params, key), `${slot.module.name}.load`)
+            loads(slot.module) && !reused
+              ? loadOf(slot.module, slotInput(params, key))
               : Effect.succeed(undefined),
           ),
         ],
@@ -238,7 +228,7 @@ export function createUiServer(
       );
       const data = loaded.slice(0, levels.length);
       const slotData: Record<string, unknown> = {};
-      const slotViews = new Map<ModuleClass, UiSlotView>();
+      const slotViews = new Map<UiClass, UiSlotView>();
       // What each page or layout's own slots loaded: part of what a validator stands for.
       const levelSlots = new Map<CompiledPage | CompiledLayout, Record<string, unknown>>();
       active.forEach(({ host, params, reused, slot }, index) => {
@@ -300,7 +290,7 @@ export function createUiServer(
             }),
       };
       const [behind] = compiled.background ? levels : [];
-      // Data the browser holds under the same validator is not sent again, even when its `load()`
+      // Data the browser holds under the same validator is not sent again, even when its `handle()`
       // had to run because it reads the request.
       const sent = [...data];
       const sentParents = [...parents];
@@ -378,7 +368,7 @@ export function createUiServer(
       const cached = noStore(response);
       return status === undefined ? cached : HttpServerResponse.setStatus(cached, status);
     });
-  /** A load that calls `cancelRender` stops the render: 204, and the browser keeps what it shows. */
+  /** A load that calls `cancel` stops the render: 204, and the browser keeps what it shows. */
   const renderCompiled = (...args: Parameters<typeof renderUncancelled>) =>
     renderUncancelled(...args).pipe(
       Effect.catchCause((cause) =>
@@ -417,10 +407,10 @@ export function createUiServer(
     });
   const page = (context: HttpEventContext, route: UiRouteHandler) =>
     Effect.gen(function* () {
-      const instance = route.page();
-      const found = (yield* pages()).pages.get(instance.constructor as ModuleClass);
+      const handler = route.page();
+      const found = compiledUi.pages.get(handler);
       if (!found) {
-        throw new Error(`${instance.constructor.name} is not a mounted page`);
+        throw new Error(`${handler.name} is not a mounted page`);
       }
       const params = (yield* HttpRouter.params) as Record<string, string>;
       const request = yield* HttpServerRequest.toWeb(context.request);
@@ -430,7 +420,7 @@ export function createUiServer(
   const serve = (context: HttpEventContext, request: Request) =>
     Effect.gen(function* () {
       const match = matchRoute(routes, new URL(request.url).pathname);
-      const found = match && (yield* pages()).pages.get(match.route.page);
+      const found = match && compiledUi.pages.get(match.route.page);
       if (!match || !found) {
         return yield* new HttpServerError.HttpServerError({
           reason: new HttpServerError.RouteNotFound({ request: context.request }),
@@ -472,15 +462,20 @@ export function createUiServer(
         (declared.match.kind === "status" ? declared.match.status : undefined) ??
         failureStatus(error) ??
         500;
-      const compiledUi = yield* pages();
-      const chain = layoutChains([{ page: root, route: pathname }], plan.layouts);
+      const chain = layoutChains([{ page: root as UiClass, route: pathname }], plan.layouts);
       const synthetic: CompiledPage = {
-        module: root,
-        definition: { path: pathname, component: declared.component, container: () => container },
-        instance: {},
-        view: container,
+        module: root as UiClass,
+        definition: {
+          path: pathname,
+          component: declared.component,
+          owner: root,
+          prefix: "/",
+        },
+        view: viewOf(root),
         slots: [],
-        layouts: (chain.get(root) ?? []).map((layout) => compiledUi.layouts.get(layout)!),
+        layouts: (chain.get(root as UiClass) ?? []).map((layout) =>
+          compiledUi.layouts.get(layout)!,
+        ),
       };
       const render = (compiled: CompiledPage) =>
         renderCompiled(failure as HttpEventContext, request, compiled, {
@@ -498,7 +493,7 @@ export function createUiServer(
   const scope = (pathname: string) =>
     Effect.gen(function* () {
       const match = matchRoute(routes, pathname);
-      const compiled = match && (yield* pages()).pages.get(match.route.page);
+      const compiled = match && compiledUi.pages.get(match.route.page);
       if (!match || !compiled) {
         return undefined;
       }

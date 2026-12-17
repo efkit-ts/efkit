@@ -1,6 +1,5 @@
 import type { UiViteRenderer } from "@efkit/vite";
 import { ripple as rippleCompiler } from "@ripple-ts/vite-plugin";
-import { actionStubs } from "./action-stubs.js";
 import { inlineActionPrefix } from "./inline-action-name.js";
 import { inlineActionsPlugin } from "./inline-actions-plugin.js";
 import { lazyPropsPlugin } from "./lazy-props-plugin.js";
@@ -8,8 +7,8 @@ import { svgComponentsPlugin } from "./svg-components-plugin.js";
 
 /**
  * Ripple as the renderer of an Efkit UI application: `efkit({ renderer: ripple() })` in
- * `vite.config.ts`. It compiles `.tsrx`, keeps each `"use server"` function on the server, and
- * mounts the application with `RippleBrowser`.
+ * `vite.config.ts`. It compiles `.tsrx`, compiles `useDispatcher` and `useServerAction` calls into server functions that
+ * stay on the server, and mounts the application with `RippleBrowser`.
  */
 export function ripple(): UiViteRenderer {
   return {
@@ -21,12 +20,8 @@ export function ripple(): UiViteRenderer {
     ],
     extension: "tsrx",
     runtime: "@efkit/ui-platform-ripple",
-    // Ripple's `module server` functions, and the functions `"use server"` took out of a component.
-    componentFunctions: `(module) => ({
-  ...module._$_server_$_,
-  ...Object.fromEntries(Object.entries(module).filter(([name]) => name.startsWith(${JSON.stringify(inlineActionPrefix)}))),
-})`,
-    stubs: actionStubs,
+    // The server functions the hooks compiled into each component.
+    componentFunctions: `(module) => Object.fromEntries(Object.entries(module).filter(([name]) => name.startsWith(${JSON.stringify(inlineActionPrefix)})))`,
     mount: {
       imports: [
         `import { RippleBrowser } from "@efkit/ui-platform-ripple/client";`,

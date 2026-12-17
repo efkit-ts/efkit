@@ -1,6 +1,7 @@
 import type { ConfiguredModule, ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
-import { createDecorator, metadata } from "@efkit/core/extension";
+import { applyDecorators, metadata } from "@efkit/core/extension";
+import type { UiClass } from "../types/ui.js";
 import type { UiModuleOptions, UiOptions, UiRouteNamespace } from "../types/ui.js";
 import { metadataTokens } from "../services/ui-metadata.js";
 
@@ -10,92 +11,69 @@ export interface UiMount {
   readonly module: {
     configure(options: UiModuleOptions): ConfiguredModule<ModuleClass, UiModuleOptions>;
   };
-  /** More decorators for the application module, from the pages and layouts it serves. */
+  /** More decorators for the module that mounts, from the routes it serves. */
   readonly extra?: (served: {
-    readonly pages: readonly ModuleClass[];
-    readonly layouts: readonly ModuleClass[];
+    readonly prefix: string;
+    readonly pages: readonly UiClass[];
+    readonly handlers: readonly UiClass[];
+    readonly actions: readonly UiClass[];
   }) => readonly ((target: ModuleClass) => void)[];
 }
 
-const isModule = (value: unknown): value is ModuleClass => typeof value === "function";
+const isClass = (value: unknown): value is UiClass => typeof value === "function";
 
-const isRouteModule = (value: unknown): value is ModuleClass =>
-  isModule(value) &&
+const isRoute = (value: unknown): boolean =>
+  isClass(value) &&
   (metadata.get(metadataTokens.page, value) !== undefined ||
     metadata.get(metadataTokens.layout, value) !== undefined ||
     metadata.get(metadataTokens.slot, value) !== undefined);
 
-/** A route given as a module, or as the namespace of a file: the pages, layouts and slots it exports. */
-function expand(route: ModuleClass | UiRouteNamespace): ModuleClass[] {
-  if (isModule(route)) {
+/** A route given as a class, or as the namespace of a file: the pages, layouts and slots it exports. */
+function expand(route: UiClass | UiRouteNamespace): UiClass[] {
+  if (isClass(route)) {
     return [route];
   }
   if (typeof route === "object" && route !== null) {
-    return Object.values(route).filter(isRouteModule);
+    return Object.values(route).filter(isClass).filter(isRoute);
   }
   throw new TypeError(
-    "UseUi routes must be page, layout and slot modules, or the namespaces of their files",
+    "UseUi routes must be page, layout and slot classes, or the namespaces of their files",
   );
 }
 
-/** Splits the routes into the pages to serve and the layouts they render inside; slots are only mounted. */
-const served = (routes: readonly ModuleClass[]) => {
-  const pages: ModuleClass[] = [];
-  const layouts: ModuleClass[] = [];
-  for (const route of routes) {
-    if (metadata.get(metadataTokens.page, route)) {
-      pages.push(route);
-    } else if (metadata.get(metadataTokens.layout, route)) {
-      layouts.push(route);
-    } else if (!metadata.get(metadataTokens.slot, route)) {
+/** Makes `@UseUi`: the routes are recorded under the prefix, and `extra` adds what serves them. */
+export function makeUseUi(mount: UiMount) {
+  return (prefix: string, options: UiOptions): ((target: ModuleClass) => void) => {
+    if (typeof prefix !== "string" || !prefix.startsWith("/")) {
+      throw new TypeError("UseUi prefix must start with /");
+    }
+    const { routes } = options ?? {};
+    if (!Array.isArray(routes)) {
       throw new TypeError(
-        `${route.name} must be marked with @Page(), @Layout() or @Slot() to be a UI route`,
+        typeof routes === "string" || routes instanceof RegExp
+          ? "UseUi routes given as a glob or a RegExp need the Vite plugin, which lists the files"
+          : "UseUi routes must be an array of page, layout and slot classes, a glob or a RegExp",
       );
     }
-  }
-  return { pages, layouts };
-};
-
-/** Makes `@UseUi`: the routes are imported and recorded, and `extra` adds what serves them. */
-export function makeUseUi(mount: UiMount) {
-  return createDecorator<UiOptions>({
-    name: "UseUi",
-    input: "options-first",
-    defaults: { routes: [] },
-    check: (options) => {
-      const { path = "/", routes } = options;
-      if (typeof path !== "string" || !path.startsWith("/")) {
-        throw new TypeError("UseUi path must start with /");
+    const actions = [...(options.actions ?? [])];
+    const handlers = routes.flatMap(expand);
+    const pages: UiClass[] = [];
+    for (const handler of handlers) {
+      if (metadata.get(metadataTokens.page, handler)) {
+        pages.push(handler);
       }
-      if (!Array.isArray(routes) && typeof routes !== "string" && !(routes instanceof RegExp)) {
+    }
+    for (const handler of handlers) {
+      if (!isRoute(handler)) {
         throw new TypeError(
-          "UseUi routes must be an array of page and layout modules, a glob or a RegExp",
+          `${handler.name} must be marked with @Page(), @Layout() or @Slot() to be a UI route`,
         );
       }
-      return { path, routes: Array.isArray(routes) ? [...routes] : routes };
-    },
-    decorate: (options) => {
-      const known = options.known?.value;
-      if (!known) {
-        throw new TypeError("UseUi takes its routes as an array, not a generator");
-      }
-      if (typeof known.routes === "string" || known.routes instanceof RegExp) {
-        throw new TypeError(
-          "UseUi routes given as a glob or a RegExp need the Vite plugin, which lists the files",
-        );
-      }
-      const routes = known.routes.flatMap(expand);
-      const { pages, layouts } = served(routes);
-      return [
-        ...routes.map((route) => UseModule(route)),
-        UseModule(
-          mount.module.configure({
-            routes: [...routes, ...layouts],
-            path: known.path ?? "/",
-          }),
-        ),
-        ...(mount.extra?.({ pages, layouts }) ?? []),
-      ];
-    },
-  });
+    }
+    return (target) =>
+      applyDecorators(
+        UseModule(mount.module.configure({ prefix, routes: handlers, actions })),
+        ...(mount.extra?.({ prefix, pages, handlers, actions }) ?? []),
+      )(target);
+  };
 }
