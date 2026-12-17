@@ -1,9 +1,11 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import type { UiClass } from "@efkit/ui-platform";
-import type { Environment, UiPlan, UiView } from "@efkit/ui-platform";
-import { layoutChains, metadataTokens } from "@efkit/ui-platform";
-import type { Payload } from "./ui-payload.js";
-import { clientSlots } from "./ui-client-slots.js";
+import type { UiPlan } from "../services/ui-server.js";
+import type { UiClass } from "../types/ui.js";
+import type { Environment, UiView } from "../types/ui.js";
+import type { Payload } from "./payload.js";
+import { layoutChains } from "../lib/ui-chains.js";
+import { metadataTokens } from "../services/ui-metadata.js";
+import { clientSlots } from "./client-slots.js";
 
 /**
  * The browser's view of an error page the server wrote: the declaration it names, inside as many

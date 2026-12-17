@@ -1,5 +1,5 @@
-import type { RouteOptions } from "@efkit/ui-platform/router";
-import { href } from "@efkit/ui-platform/router";
+import type { RouteOptions } from "./register.js";
+import { href } from "./href.js";
 
 /** The address `navigate` and `isCurrent` take from a path and its options: a path parameter wins over a query field of its name. */
 export function targetHref(target: string, options?: RouteOptions<string>): string {

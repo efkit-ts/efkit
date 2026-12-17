@@ -1,4 +1,5 @@
 import type { UiSlotView, UiView, UiViewComponent } from "@efkit/ui-platform";
+import type { Router } from "@efkit/ui-platform/router";
 import type { Component } from "ripple";
 import {
   UNINITIALIZED,
@@ -8,7 +9,6 @@ import {
   render_tsrx_element,
   tracked,
 } from "ripple/internal/client";
-import type { Router } from "../services/ui-router.js";
 import { isLazyProps } from "../lib/is-lazy-props.js";
 import { rippleElement } from "../lib/ripple-element.js";
 import { RouterContext } from "../services/ui-router-context.js";

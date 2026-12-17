@@ -46,6 +46,7 @@ const pages: Record<string, () => object> = {
   "/skewed": () => ({ ...payload("/one"), plan: "another-shape" }),
 };
 const requested: string[] = [];
+const loads: string[] = [];
 const fetcher = (async (input: RequestInfo | URL) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
   const address = `/${url.pathname.slice(payloadPath.length)}`;
@@ -68,6 +69,7 @@ async function start(path: string) {
     target: document.getElementById(rootId)!,
     layer: Layer.empty,
     fetch: fetcher,
+    fullLoad: (target) => void loads.push(target.pathname),
   });
   await settle();
 }
@@ -77,6 +79,7 @@ afterEach(() => {
   unmount = undefined;
   document.body.innerHTML = "";
   requested.length = 0;
+  loads.length = 0;
   localStorage.removeItem("return-to");
   for (const path of Object.keys(layoutData)) {
     delete layoutData[path];
@@ -181,18 +184,24 @@ describe("the browser router", () => {
 
   it("leaves what the browser must handle to the browser", async () => {
     await start("/one");
-    const modified = new MouseEvent("click", {
-      bubbles: true,
-      cancelable: true,
-      button: 0,
-      ctrlKey: true,
-    });
-    document.querySelector(".to-two")!.dispatchEvent(modified);
-    expect(modified.defaultPrevented).toBe(false);
+    // Seen after the router's own listener; it then stops jsdom, which cannot follow a link.
+    const left: boolean[] = [];
+    const observe = (event: Event) => {
+      left.push(!event.defaultPrevented);
+      event.preventDefault();
+    };
+    window.addEventListener("click", observe);
+    document
+      .querySelector(".to-two")!
+      .dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ctrlKey: true }),
+      );
     // Another origin is not the router's.
-    const away = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
-    document.querySelector(".away")!.dispatchEvent(away);
-    expect(away.defaultPrevented).toBe(false);
+    document
+      .querySelector(".away")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    window.removeEventListener("click", observe);
+    expect(left).toEqual([true, true]);
     expect(requested).toEqual([]);
   });
 
@@ -246,6 +255,7 @@ describe("the browser router", () => {
     await settle();
     // The payload was not used: the address did not move, a full load was asked for.
     expect(requested).toEqual(["/skewed"]);
+    expect(loads).toEqual(["/skewed"]);
     expect(location.pathname).toBe("/one");
     expect(history.length).toBe(before);
   });

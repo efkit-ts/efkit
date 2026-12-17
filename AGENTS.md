@@ -138,6 +138,9 @@ Commands and tooling: see [Development](./docs/development.md).
 - Keep package builds independent of workspace source aliases.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
+- Treat a warning from a build, type-check, lint, test or documentation check
+  like an error: resolve it, and report it only when it cannot be resolved,
+  with the reason. Read the full output, not only the lines that say `error`.
 - Use Conventional Commits. The commit-msg hook validates messages with
   commitlint; the pre-commit hook fixes and formats staged files. Releases
   follow [releasing](./docs/releasing.md).

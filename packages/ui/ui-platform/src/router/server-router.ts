@@ -1,6 +1,6 @@
-import type { UiView } from "@efkit/ui-platform";
-import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
+import type { UiView } from "../types/ui.js";
+import type { RouteOptions } from "./register.js";
 import type { CurrentOptions, Route, Router } from "./ui-router.js";
 import { isCurrent } from "./is-current.js";
 

@@ -1,9 +1,9 @@
-import type { UiPlan } from "@efkit/ui-platform";
-import { levelKey } from "@efkit/ui-platform";
-import type { Payload } from "./ui-payload.js";
+import type { UiPlan } from "../services/ui-server.js";
+import type { Payload } from "./payload.js";
+import { levelKey } from "../lib/level-key.js";
 import { layoutKey } from "./layout-key.js";
 import { layoutsOf } from "./layouts-of.js";
-import { slotNamesOf } from "./ui-slot-names.js";
+import { slotNamesOf } from "./slot-names.js";
 
 /** What the browser holds of one page or layout: what its `handle()` returned, and its slots'. */
 export interface HeldLevel {

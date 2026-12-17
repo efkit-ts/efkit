@@ -134,7 +134,8 @@
           "effect/rpc/RpcSerialization#JsonRpcDecodeError",
           "effect/rpc/RpcSerialization#jsonRpc",
           "effect/socket/Socket",
-          "effect/socket/SocketServer#SocketServer"
+          "effect/socket/SocketServer#SocketServer",
+          "effect/ui/Route"
         ],
         "allowedExperimentalApis": [
           "effect/protobuf/ProtobufDescriptor#MessageDescriptor",

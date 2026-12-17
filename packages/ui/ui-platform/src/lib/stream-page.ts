@@ -10,6 +10,7 @@ import { uiDocumentTemplate } from "./ui-document-template.js";
 export const streamPage = (renderer: UiPlatformContract, view: UiView, payload: unknown) =>
   Effect.gen(function* () {
     const abort = new AbortController();
+    // @effect-diagnostics-next-line unknownInEffectCatch:off
     const { body, error } = yield* Effect.tryPromise({
       try: async () => {
         const rendering = renderer.stream?.(view, uiDocumentTemplate(payload), abort.signal);

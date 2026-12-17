@@ -1,7 +1,7 @@
+import { isCurrent } from "@efkit/ui-platform/router";
 import { Schema } from "effect";
 import { Route as EffectRoute } from "effect/ui";
 import { describe, expect, it } from "vitest";
-import { isCurrent } from "../../src/services/is-current.js";
 
 describe("isCurrent", () => {
   it("is current at an address and under it, and only at it with exact", () => {

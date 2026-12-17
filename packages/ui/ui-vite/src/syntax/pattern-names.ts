@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "@efkit/vite/syntax";
+import type { SyntaxNode } from "./syntax-node.js";
 
 /** The names a binding pattern declares. */
 export function patternNames(pattern: SyntaxNode | null | undefined): string[] {

@@ -1,5 +1,5 @@
-import { hashOf } from "@efkit/ui-platform";
-import type { HeldLevel } from "./ui-held-levels.js";
+import type { HeldLevel } from "./held-levels.js";
+import { hashOf } from "../lib/hash-of.js";
 
 /** What the browser tells the server it holds: which loads may be skipped, and a validator for each thing. */
 export function haveOf(held: ReadonlyMap<string, HeldLevel>) {

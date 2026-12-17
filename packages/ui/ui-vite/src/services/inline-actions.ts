@@ -1,6 +1,7 @@
-import type { SourceEdit, SyntaxNode } from "@efkit/vite/syntax";
-import { pruneImports } from "@efkit/vite/syntax";
+import type { SourceEdit, SyntaxNode } from "../syntax/index.js";
+import type { InlineActionRenderer } from "../types/inline-action-renderer.js";
 import type { InlineActionSite } from "./inline-action-sites.js";
+import { pruneImports } from "../syntax/index.js";
 import { actionHash } from "./action-hash.js";
 import { capturedNames } from "./captured-names.js";
 import { inlineActionPrefix } from "./inline-action-name.js";
@@ -13,9 +14,9 @@ export interface InlineActionsInput {
   readonly path: string;
   /** The browser build gets a request in place of the body; the server build keeps the body. */
   readonly client: boolean;
+  /** What differs between renderers: where the hooks come from, and how the browser calls a server function. */
+  readonly renderer: InlineActionRenderer;
 }
-
-const clientImports = `import { rpc as __efkitRpc } from "ripple/internal/client";\n`;
 
 const dispatcherImports = [
   `import { serviceKey as __efkitServiceKey } from "@efkit/core";`,
@@ -27,12 +28,6 @@ const dispatchedBody = (name: string) =>
   const dispatcher = yield* __efkitServiceKey(__efkitDispatcher);
   return yield* dispatcher.dispatchEffect(action._tag, action);
 };`;
-
-const actionStub = (hash: string) =>
-  `(action, signal) => __efkitRpc(${JSON.stringify(hash)}, [action], { s: signal, r: new Set() })`;
-
-const functionStub = (hash: string) =>
-  `(...args) => __efkitRpc(${JSON.stringify(hash)}, args, { r: new Set() })`;
 
 const functions = new Set(["FunctionExpression", "ArrowFunctionExpression"]);
 
@@ -74,8 +69,8 @@ function withoutDirective(source: string, node: SyntaxNode): string {
  * function used. What the server imports, the dispatcher included, never reaches the browser.
  */
 export function inlineActions(input: InlineActionsInput): string | undefined {
-  const { source, program, path, client } = input;
-  const sites = inlineActionSites(program);
+  const { source, program, path, client, renderer } = input;
+  const sites = inlineActionSites(program, new Set(renderer.hookSources));
   if (sites.length === 0) {
     return undefined;
   }
@@ -92,7 +87,7 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
           `useDispatcher takes exactly one argument, the action's class, and not ${site.node.arguments.length}`,
         );
       }
-      const send = client ? actionStub(hash) : name;
+      const send = client ? renderer.stub(hash, "action") : name;
       // The closing parenthesis follows the argument, and a trailing comma may precede it.
       const comma = source
         .slice(0, site.node.end - 1)
@@ -112,7 +107,7 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
     const fn = serverFunction(site);
     cut.push(fn);
     if (client) {
-      edits.push({ start: fn.start, end: fn.end, text: functionStub(hash) });
+      edits.push({ start: fn.start, end: fn.end, text: renderer.stub(hash, "function") });
     } else {
       edits.push({ start: fn.start, end: fn.end, text: name });
       exported.push(`export const ${name} = ${withoutDirective(source, fn)};`);
@@ -126,7 +121,7 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
     code = code.slice(0, edit.start) + edit.text + code.slice(edit.end);
   }
   if (client) {
-    return `${clientImports}${code}`;
+    return `${renderer.clientImport}${code}`;
   }
   return `${code}\n${dispatches ? `${dispatcherImports}\n` : ""}${exported.join("\n")}\n`;
 }

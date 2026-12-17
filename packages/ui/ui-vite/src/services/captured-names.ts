@@ -1,6 +1,5 @@
-import type { SyntaxNode } from "@efkit/vite/syntax";
-import { references, walk } from "@efkit/vite/syntax";
-import { patternNames } from "./pattern-names.js";
+import type { SyntaxNode } from "../syntax/index.js";
+import { patternNames, references, walk } from "../syntax/index.js";
 import { statementNames } from "./statement-names.js";
 
 /** A function and the nodes from the program down to it. */

@@ -1,13 +1,13 @@
-import type { RippleServerFunctions } from "./ripple-actions.js";
+import type { ServerFunctions } from "../types/ui.js";
 
-const registered: RippleServerFunctions = {};
+const registered: ServerFunctions = {};
 
 /** The server functions the application's build handed over, which the platform serves. */
 export const serverFunctionRegistry = {
-  register(functions: RippleServerFunctions): void {
+  register(functions: ServerFunctions): void {
     Object.assign(registered, functions);
   },
-  all(): RippleServerFunctions {
+  all(): ServerFunctions {
     return registered;
   },
 };

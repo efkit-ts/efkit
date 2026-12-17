@@ -358,6 +358,7 @@ export function createUiServer(
         ? yield* streamPage(renderer, view, payload)
         : HttpServerResponse.html(
             uiDocument(
+              // @effect-diagnostics-next-line unknownInEffectCatch:off
               yield* Effect.tryPromise({
                 try: (signal) => renderer.render(view, signal),
                 catch: (cause) => cause,

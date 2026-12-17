@@ -1,3 +1,10 @@
 export { efkit } from "./plugins/efkit.js";
+export { inlineActionsPlugin } from "./plugins/efkit-inline-actions.js";
+export { inlineActions } from "./services/inline-actions.js";
+export { inlineActionPrefix } from "./services/inline-action-name.js";
+export { actionHash } from "./services/action-hash.js";
+export type { InlineActionsPluginOptions } from "./plugins/efkit-inline-actions.js";
+export type { InlineActionsInput } from "./services/inline-actions.js";
+export type { InlineActionRenderer } from "./types/inline-action-renderer.js";
 export type { EfkitOptions } from "./types/efkit-options.js";
 export type { UiViteRenderer } from "./types/ui-vite-renderer.js";

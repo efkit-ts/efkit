@@ -1,8 +1,8 @@
 import type { UiViteRenderer } from "@efkit/vite";
+import { inlineActionPrefix } from "@efkit/vite";
 import { ripple as rippleCompiler } from "@ripple-ts/vite-plugin";
-import { inlineActionPrefix } from "./inline-action-name.js";
-import { inlineActionsPlugin } from "./inline-actions-plugin.js";
 import { lazyPropsPlugin } from "./lazy-props-plugin.js";
+import { rippleInlineActions } from "./ripple-inline-actions.js";
 import { svgComponentsPlugin } from "./svg-components-plugin.js";
 
 /**
@@ -13,7 +13,7 @@ import { svgComponentsPlugin } from "./svg-components-plugin.js";
 export function ripple(): UiViteRenderer {
   return {
     plugins: [
-      inlineActionsPlugin(),
+      rippleInlineActions(),
       lazyPropsPlugin(),
       svgComponentsPlugin(),
       ...rippleCompiler({ excludeRippleExternalModules: true }),

@@ -1,38 +1,45 @@
-import type { Environment, UiPlan } from "@efkit/ui-platform";
-import type { UiRouteMatch } from "@efkit/ui-platform";
-import type { RouteOptions } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
-import {
-  createRoutes,
-  matchRoute,
-  payloadUrl,
-  planId,
-  reuseHeader,
-  writeHave,
-} from "@efkit/ui-platform";
-import { tracked } from "ripple/internal/client";
-import type { CurrentOptions, NavigateOptions, Route, Router } from "../services/ui-router.js";
-import type { MountedRoute } from "./ui-route.js";
-import { isCurrent } from "../services/is-current.js";
-import { targetHref } from "../services/target-href.js";
+import type { RouteOptions } from "../router/register.js";
+import type { CurrentOptions, NavigateOptions, Route, Router } from "../router/ui-router.js";
+import type { UiPlan } from "../services/ui-server.js";
+import type { Environment, UiView } from "../types/ui.js";
+import type { UiRouteMatch } from "../types/ui.js";
+import { createRoutes } from "../lib/create-ui-routes.js";
+import { matchRoute } from "../lib/match-ui-route.js";
+import { payloadUrl } from "../lib/payload-url.js";
+import { planId } from "../lib/plan-id.js";
+import { reuseHeader } from "../lib/reuse-header.js";
+import { writeHave } from "../lib/write-have.js";
+import { isCurrent } from "../router/is-current.js";
+import { targetHref } from "../router/target-href.js";
 import { anchorTarget } from "./anchor-target.js";
+import { clientView } from "./client-view.js";
+import { closedPayload } from "./closed-payload.js";
 import { haveOf } from "./have-of.js";
+import { heldLevels } from "./held-levels.js";
 import { linkTarget } from "./link-target.js";
-import { clientView } from "./ui-client-view.js";
-import { closedPayload } from "./ui-closed-payload.js";
-import { heldLevels } from "./ui-held-levels.js";
-import { type Payload } from "./ui-payload.js";
-import { reusedPayload } from "./ui-reused-payload.js";
+import { type Payload } from "./payload.js";
+import { reusedPayload } from "./reused-payload.js";
+
+/** A value a renderer can follow: what reads `value` in a component is told when it changes. */
+export interface Cell<T> {
+  value: T;
+}
 
 export interface CreateUiRouterOptions {
   readonly plan: UiPlan;
-  readonly route: MountedRoute;
+  /** The renderer's route: it shows the view the router moves to. */
+  readonly route: { set(view: UiView): void };
+  /** Makes the cells the router keeps its address and shown route in. */
+  readonly cell: <T>(initial: T) => Cell<T>;
   readonly environment: Environment;
   /** What the server rendered into the page the router starts on. */
   readonly initial: Payload;
   readonly window?: Window & typeof globalThis;
   /** Fetches another page; by default the browser's `fetch`, looked up per call. */
   readonly fetch?: typeof globalThis.fetch | undefined;
+  /** Shows a page by a full load, which only the server can render; by default the window's `location.assign`. */
+  readonly fullLoad?: ((target: URL) => void) | undefined;
 }
 
 /** What a payload says about its page's route, as decoded on the server; nothing for an error page. */
@@ -52,9 +59,10 @@ export function createUiRouter(
   const { plan, route, environment } = options;
   const win = options.window ?? window;
   const routes = createRoutes(plan.routes);
-  const url = tracked(new URL(win.location.href));
+  const fullLoad = options.fullLoad ?? ((target: URL) => win.location.assign(target));
+  const url = options.cell(new URL(win.location.href));
   // The route of the page shown, with what it decoded; an error page has none.
-  const shown = tracked(shownOf(options.initial));
+  const shown = options.cell(shownOf(options.initial));
   let pending: AbortController | undefined;
   // What the browser shows, with the data of every page in it: the pages a navigation keeps are not loaded again.
   let shownPayload = options.initial;
@@ -169,7 +177,7 @@ export function createUiRouter(
       return;
     }
     if (!swap) {
-      win.location.assign(target);
+      fullLoad(target);
       return;
     }
     // The address moves first: the page's components read it as the page they run in.
@@ -230,7 +238,7 @@ export function createUiRouter(
   async function navigate(href: string, navigation: NavigateOptions = {}): Promise<void> {
     const target = new URL(href, win.location.href);
     if (target.origin !== win.location.origin) {
-      win.location.assign(target);
+      fullLoad(target);
       return;
     }
     await go(target, (next) => {

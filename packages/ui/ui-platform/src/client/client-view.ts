@@ -1,7 +1,8 @@
-import type { UiClass } from "@efkit/ui-platform";
-import type { Environment, UiPageView, UiPlan, UiRouteMatch, UiView } from "@efkit/ui-platform";
-import type { Payload } from "./ui-payload.js";
-import { clientSlots } from "./ui-client-slots.js";
+import type { UiPlan } from "../services/ui-server.js";
+import type { UiClass } from "../types/ui.js";
+import type { Environment, UiPageView, UiRouteMatch, UiView } from "../types/ui.js";
+import type { Payload } from "./payload.js";
+import { clientSlots } from "./client-slots.js";
 
 /** The browser's view of one route: every component reads the one client environment. */
 export function clientView(
