@@ -8,7 +8,6 @@ import type {
   UiSlotDefinition,
 } from "../types/ui.js";
 import type { UiPlan } from "./ui-server.js";
-import { actionTag } from "../lib/action-tag.js";
 import { checkSlots } from "../lib/check-slots.js";
 import { joinPath } from "../lib/join-path.js";
 import { slotHosts } from "../lib/slot-hosts.js";
@@ -23,9 +22,6 @@ export function readPlan(
   const pages = new Map<UiClass, UiPageDefinition & UiMounted>();
   const layouts = new Map<UiClass, UiLayoutDefinition & UiMounted>();
   const slots = new Map<string, UiSlotDefinition & UiMounted>();
-  const actions: UiPlan["actions"] extends ReadonlyMap<string, infer Entry>
-    ? Map<string, Entry>
-    : never = new Map();
   const routes: { page: UiClass; route: string }[] = [];
   for (const { owner, options } of uses) {
     if (options === undefined) {
@@ -34,20 +30,9 @@ export function readPlan(
     if (typeof options !== "object" || options === null) {
       throw new TypeError("UiModule options must be an object");
     }
-    const { prefix, routes: mounted, actions: declared = [] } = options;
+    const { prefix, routes: mounted } = options;
     if (typeof prefix !== "string" || !prefix.startsWith("/")) {
       throw new TypeError("UiModule prefix must start with /");
-    }
-    for (const handler of declared) {
-      const message = metadata.get(metadataTokens.action, handler);
-      if (!message) {
-        throw new TypeError(`${handler.name} must be marked with @Action()`);
-      }
-      const tag = actionTag(message);
-      if (actions.has(tag)) {
-        throw new Error(`The action "${tag}" is declared twice`);
-      }
-      actions.set(tag, { handler, owner });
     }
     for (const handler of mounted) {
       const page = metadata.get(metadataTokens.page, handler);
@@ -86,5 +71,5 @@ export function readPlan(
   const chains = layoutChains(routes, layouts);
   const hosts = slotHosts(pages, layouts, chains);
   checkSlots({ pages, layouts, slots, chains, hosts });
-  return { pages, layouts, slots, chains, hosts, routes, actions, metadata };
+  return { pages, layouts, slots, chains, hosts, routes, metadata };
 }

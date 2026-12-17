@@ -144,4 +144,14 @@ describe("@UseUi actions", () => {
       ),
     ).rejects.toThrow(/declared twice|registered more than once/);
   });
+
+  it("rejects an action that is not marked with @Action()", () => {
+    class Unmarked {
+      handle() {}
+    }
+    class Host {}
+    expect(() => UseUi("/", { routes: [], actions: [Unmarked] })(Host)).toThrow(
+      "Unmarked must be marked with @Action()",
+    );
+  });
 });

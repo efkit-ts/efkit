@@ -49,7 +49,10 @@ the module, and `handle()` reads them. A service never reaches the browser:
 
 - the browser build removes the `handle()` of every class marked `@Page`,
   `@Layout`, `@Slot` or `@Action`, and the imports only those bodies used, so a
-  service a handler reads leaves the bundle with it;
+  service a handler reads leaves the bundle with it. `@Action` comes from
+  `@efkit/ui-platform`, which re-exports the dispatcher's decorator from
+  `@efkit/events`; imported from `@efkit/events`, a server package whose
+  decorators the browser build removes whole, it is stripped the same way;
 - the browser build removes the `@UseLayer` of every module, with the imports only
   it used, so the providers a module lists are not in the bundle either;
 - the dispatcher and event machinery are not in the browser bundle;

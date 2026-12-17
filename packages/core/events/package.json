@@ -28,5 +28,10 @@
   "peerDependencies": {
     "@efkit/core": "workspace:^",
     "effect": "^4.2.0"
+  },
+  "efkit": {
+    "handlers": [
+      "Action"
+    ]
   }
 }

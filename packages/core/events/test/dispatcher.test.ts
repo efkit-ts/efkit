@@ -3,9 +3,10 @@ import { createApplication } from "@efkit/app";
 import { Module, UseLayer, UseModule } from "@efkit/core";
 import { Cause, Context, Effect, Exit, Fiber, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { DispatcherContext, EventContext } from "../src/index.js";
+import type { ActionContext, DispatcherContext, EventContext } from "../src/index.js";
 import { DispatcherModule } from "../src/dispatcher.module.js";
 import {
+  Action,
   Dispatcher,
   DispatcherLifecycle,
   Middleware,
@@ -359,6 +360,77 @@ describe("Dispatcher", () => {
     }
     await Effect.runPromise(createApplication(Root));
     expect(completed).toBe(true);
+  });
+
+  it("registers a handler marked @Action directly and dispatches it by class and by tag", async () => {
+    class FindUser extends Schema.TaggedClass<FindUser>()("FindUser", {
+      id: Schema.FiniteFromString,
+    }) {}
+    const seen: unknown[] = [];
+
+    @Action(FindUser)
+    class FindUserAction {
+      handle(context: ActionContext<typeof FindUser>) {
+        expectTypeOf(context.input.id).toEqualTypeOf<string>();
+        seen.push(context.payload);
+        return { id: context.payload.id };
+      }
+    }
+
+    @Module()
+    @UseDispatcher({ handlers: [FindUserAction] })
+    class Root {
+      async onApplicationExecute(module: ModuleContext) {
+        const dispatcher = module.get(Dispatcher);
+        const byClass = dispatcher.dispatch(FindUserAction, { _tag: "FindUser", id: "3" });
+        expectTypeOf(byClass).toEqualTypeOf<Promise<{ id: number }>>();
+        expect(await byClass).toEqual({ id: 3 });
+        expect(await dispatcher.dispatch("FindUser", { _tag: "FindUser", id: "4" })).toEqual({
+          id: 4,
+        });
+        expect(seen.every((payload) => payload instanceof FindUser)).toBe(true);
+        expect(seen).toHaveLength(2);
+        const invalid = await Effect.runPromiseExit(
+          dispatcher.dispatchEffect("FindUser", { _tag: "FindUser", id: "x" }),
+        );
+        expect(Exit.isFailure(invalid) && Schema.isSchemaError(Cause.squash(invalid.cause))).toBe(
+          true,
+        );
+        expect(seen).toHaveLength(2);
+      }
+    }
+    await Effect.runPromise(createApplication(Root));
+  });
+
+  it("rejects a handler that is neither marked @Action nor registered with a schema", () => {
+    class Unmarked {
+      handle(_context: DispatcherContext<typeof Input>) {}
+    }
+    expect(() => UseDispatcher({ handlers: [Unmarked] })).toThrow(
+      "Unmarked must be marked with @Action() or registered with a schema",
+    );
+    expect(() => Action(Schema.Struct({ id: Schema.String }))).toThrow("Schema.TaggedClass");
+  });
+
+  it("rejects two handlers marked @Action with one tag at startup", async () => {
+    class Ping extends Schema.TaggedClass<Ping>()("Ping", {}) {}
+
+    @Action(Ping)
+    class First {
+      handle(_context: ActionContext<typeof Ping>) {}
+    }
+
+    @Action(Ping)
+    class Second {
+      handle(_context: ActionContext<typeof Ping>) {}
+    }
+
+    @Module()
+    @UseDispatcher({ handlers: [First, Second] })
+    class Root {}
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+      'Dispatcher event "Ping" is registered more than once',
+    );
   });
 
   it("rejects duplicate handlers and a lifecycle without validation", () => {

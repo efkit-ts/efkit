@@ -8,7 +8,9 @@ const strip = (source: string, packages = ["@efkit/http", "@efkit/events"]) =>
     source,
     parseAst(source, { lang: "ts" }) as unknown as SyntaxNode,
     (specifier) => packages.includes(specifier),
-    (specifier, name) => specifier === "@efkit/ui-platform" && ["Page", "Action"].includes(name),
+    (specifier, name) =>
+      ["@efkit/ui-platform", "@efkit/events"].includes(specifier) &&
+      ["Page", "Action"].includes(name),
     (specifier, name) => specifier === "@efkit/core" && name === "UseLayer",
   );
 
@@ -93,6 +95,26 @@ export class Shell {
     expect(code).toContain("static handle() {}");
     // A layout is not one of the decorators this module's handlers name here.
     expect(code).toContain("handle() {\n    return 1;");
+  });
+
+  it("loses an @Action imported from the server package @efkit/events, with its handle()", () => {
+    const code = strip(`import { serviceKey } from "@efkit/core";
+import { Action } from "@efkit/events";
+import { UsersService } from "../users.service";
+import { Find } from "./find";
+
+@Action(Find)
+export class FindAction {
+  *handle() {
+    return yield* serviceKey(UsersService);
+  }
+}
+`)!;
+    expect(code).not.toContain("@efkit/events");
+    expect(code).not.toContain("@Action");
+    expect(code).not.toContain("UsersService");
+    expect(code).not.toContain("serviceKey");
+    expect(code).toContain("export class FindAction");
   });
 
   it("leaves a handle() alone when the decorator is not the handlers' module's", () => {

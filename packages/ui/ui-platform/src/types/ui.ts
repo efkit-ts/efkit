@@ -1,5 +1,5 @@
 import type { InvocationResult, ModuleClass } from "@efkit/core/contracts";
-import type { DispatcherContext, EventContext } from "@efkit/events";
+import type { EventContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import type { Effect, Schema } from "effect";
 import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route";
@@ -350,9 +350,6 @@ export interface UiRouteMatch {
 
 /** The namespace of a file: its exports, from which the pages and layouts are taken. */
 export type UiRouteNamespace = Readonly<Record<string, unknown>>;
-
-/** What an action's `handle()` receives: its input as the browser sent it, and decoded as `payload`, an instance of the action's class. */
-export type ActionContext<Action extends Schema.Constraint> = DispatcherContext<Action>;
 
 /** What `@UseUi` takes: the pages, layouts and slots to mount under its prefix, and its actions. */
 export interface UiOptions {

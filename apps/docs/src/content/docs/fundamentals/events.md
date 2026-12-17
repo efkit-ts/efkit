@@ -100,12 +100,14 @@ class EffectGreet {
 ## Manual dispatch
 
 `Dispatcher` is how code dispatches an event manually: it calls a handler
-registered with `UseDispatcher` in the same process, without a transport, and the
-handler still runs through its lifecycle, middleware, schema validation and error
-handlers exactly like a transport-dispatched one. The registration pairs the
-handler with an Effect schema: the `validate` stage decodes the input into
+registered with `UseDispatcher` in the same process, without a transport. A
+handler marked `@Action` runs through its lifecycle, middleware, validation and
+error handlers exactly like a transport-dispatched one. `@Action` takes a
+message class made with `Schema.TaggedClass`: the event is named by the class's
+tag, the `validate` stage decodes the input into an instance of the class as
 `context.payload` before `handle()` runs, and a failure reaches the configured
-error handlers.
+error handlers. `ActionContext<typeof Message>` types the context: `input` is
+the encoded form and `payload` the instance.
 
 ### By class
 
@@ -113,43 +115,56 @@ error handlers.
 
 ```ts
 import type { ModuleContext } from "@efkit/core";
-import type { DispatcherContext } from "@efkit/events";
+import type { ActionContext } from "@efkit/events";
 import { Module } from "@efkit/core";
-import { Dispatcher, UseDispatcher } from "@efkit/events";
+import { Action, Dispatcher, UseDispatcher } from "@efkit/events";
 import { Schema } from "effect";
 
-const FindOrderInput = Schema.Struct({ id: Schema.String });
+class FindOrder extends Schema.TaggedClass<FindOrder>()("orders.find", {
+  id: Schema.String,
+}) {}
 
-class FindOrder {
-  handle({ payload }: DispatcherContext<typeof FindOrderInput>) {
+@Action(FindOrder)
+class FindOrderHandler {
+  handle({ payload }: ActionContext<typeof FindOrder>) {
     return { id: payload.id };
   }
 }
 
 @Module()
-@UseDispatcher({ handlers: [{ handler: FindOrder, schema: FindOrderInput }] })
+@UseDispatcher({ handlers: [FindOrderHandler] })
 class OrdersModule {
   *onApplicationExecute(module: ModuleContext) {
     const dispatcher = module.get(Dispatcher);
-    const order = yield* dispatcher.dispatchEffect(FindOrder, { id: "42" });
+    const order = yield* dispatcher.dispatchEffect(FindOrderHandler, {
+      _tag: "orders.find",
+      id: "42",
+    });
     module.logger.info("Found order", order.id);
   }
 }
 ```
 
 `dispatchEffect` is lazy and runs in the caller's Effect context. For a Promise,
-use `await dispatcher.dispatch(FindOrder, { id: "42" })`. Handle its rejection
-even when starting work without waiting; configured error handlers also
-receive failures.
+use `await dispatcher.dispatch(FindOrderHandler, { _tag: "orders.find", id: "42" })`.
+Handle its rejection even when starting work without waiting; configured error
+handlers also receive failures.
 
-### By declared event name
+### By name
 
-A handler that declares its event with `@On("orders:find")` can also be given by
-that exact name, as in `dispatcher.dispatchEffect("orders:find", { id: "42" })`.
+A handler marked `@Action` can also be given by its message's tag, as in
+`dispatcher.dispatchEffect("orders.find", { _tag: "orders.find", id: "42" })`.
 The name form validates and runs the handler as the class form does and returns
 `unknown`. A name no registered handler declares fails with
-`No dispatcher handler registered for orders:find`, and two registered handlers
+`No dispatcher handler registered for orders.find`, and two registered handlers
 that declare one name fail at startup.
+
+### Handlers without a message class
+
+`UseDispatcher` also takes `{ handler, schema }` registrations, which pair a
+handler class with any Effect schema; its context is
+`DispatcherContext<typeof schema>`. A class that is neither marked `@Action`
+nor registered with a schema fails when `UseDispatcher` decorates the module.
 
 ### Lifecycle
 
@@ -161,7 +176,7 @@ before stage. Use `middleware` for its stage hooks.
 
 - `@UseUi`'s `actions` register `@Action` handlers with `UseDispatcher`, and a
   component's `useDispatcher` dispatches them manually on the server: an action
-  is an event named by its class's tag. See [server actions](/ui/server-and-browser/#server-actions).
+  is an event named by its message class's tag. See [server actions](/ui/server-and-browser/#server-actions).
 
 ## Lifecycle and middleware
 

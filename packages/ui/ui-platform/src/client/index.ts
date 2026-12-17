@@ -32,8 +32,8 @@ export { readPlan } from "../services/ui-plan.js";
 export { layoutChains } from "../lib/ui-chains.js";
 export { pageContext } from "../services/ui-page-context.js";
 export type { ErrorMatcher } from "../lib/error-match.js";
+export type { ActionContext } from "@efkit/events";
 export type {
-  ActionContext,
   ErrorMatch,
   ErrorPageProps,
   Environment,

@@ -91,10 +91,10 @@ handler reads never reaches the browser (see
 [data and services](/ui/data-and-services/#services-stay-on-the-server)).
 
 An action is an event, and the dispatcher is the events mechanism's [manual
-dispatch](/fundamentals/events/#manual-dispatch): `@Action(Class)` is `@On(<tag>)`
-plus the class's schema, `@UseUi`'s `actions` register the handlers with
-`UseDispatcher`, and the server function the Vite plugin compiles yields the
-`Dispatcher` and dispatches the action.
+dispatch](/fundamentals/events/#manual-dispatch): `@Action` is the dispatcher's
+decorator from `@efkit/events`, which `@efkit/ui-platform` re-exports. `@UseUi`'s
+`actions` register the handlers with `UseDispatcher`, and the server function the
+Vite plugin compiles yields the `Dispatcher` and dispatches the action.
 
 Define the action once, in a file that both the browser and the server import,
 as a message class made with `Schema.TaggedClass`. Its tag is the action's name

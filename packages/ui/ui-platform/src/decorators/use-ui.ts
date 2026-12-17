@@ -45,13 +45,8 @@ export const UseUi = makeUseUi({
         shared: true,
       })(target);
       if (actions.length > 0) {
-        // Each action's Schema validates what the browser sends before its handler runs.
-        UseDispatcher({
-          handlers: actions.map((handler) => ({
-            handler,
-            schema: metadata.get(metadataTokens.action, handler)!,
-          })) as never,
-        })(target);
+        // Each action's message class validates what the browser sends before its handler runs.
+        UseDispatcher({ handlers: actions as never })(target);
       }
       UseHttp({ handlers: pages.map(routeHandler) }, { server: { url: prefix } })(target);
     },

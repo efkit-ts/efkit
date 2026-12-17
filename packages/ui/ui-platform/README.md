@@ -40,7 +40,8 @@ failure (a status, `"4xx"`/`"5xx"`, an error class, or any) inside the matching 
 An action is a class made with `Schema.TaggedClass`, shared by the browser and the server;
 its tag is its name. A component calls it with `useDispatcher` from
 `@efkit/ui-platform-ripple`, the way it reaches the server. The `@Action(Class)` handler
-listed in `actions` runs on the server as an event of its module, with the class's Schema
+(the dispatcher's decorator from `@efkit/events`, re-exported here) listed in `actions` runs
+on the server as an event of its module, with the class's Schema
 decoding the input into `payload`, and may call `refresh()` to show the page again.
 
 The host provides `RippleUiPlatform.layer()` from

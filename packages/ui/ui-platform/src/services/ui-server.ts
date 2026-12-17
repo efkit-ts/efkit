@@ -27,14 +27,6 @@ export interface UiPlan {
   readonly chains: ReadonlyMap<UiClass, readonly UiClass[]>;
   /** Where every slot page renders. */
   readonly hosts: ReadonlyMap<UiClass, UiSlotHost>;
-  /** Every mounted action, by tag. */
-  readonly actions: ReadonlyMap<
-    string,
-    {
-      readonly handler: UiClass;
-      readonly owner: ModuleClass;
-    }
-  >;
   /** The mounted pages, for matching a pathname. */
   readonly routes: readonly UiRouteSource[];
   readonly metadata: MetadataReader;

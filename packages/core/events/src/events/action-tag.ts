@@ -1,6 +1,6 @@
 import type { Schema } from "effect";
 
-/** The tag of a message class made with `Schema.TaggedClass`: the name its action is dispatched by. */
+/** The tag of a message class made with `Schema.TaggedClass`: the event name its action is dispatched by. */
 export function actionTag(message: Schema.Constraint): string {
   const tag = (message as { fields?: { _tag?: { ast?: { literal?: unknown } } } } | undefined)
     ?.fields?._tag?.ast?.literal;

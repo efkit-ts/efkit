@@ -24,7 +24,9 @@ The browser bundle contains the modules the root module imports, but not the
 only those bodies used, or the decorators of the HTTP and event packages
 (see [what the browser receives](/ui/vite/#what-the-browser-receives)). A
 component shows the `data` its handler loaded, and reaches the server only
-through a [server action](/ui/server-and-browser/#server-actions).
+through a [server action](/ui/server-and-browser/#server-actions): a handler
+marked `@Action`, the dispatcher's decorator from `@efkit/events`, which
+`@efkit/ui-platform` re-exports.
 
 ## One request
 
