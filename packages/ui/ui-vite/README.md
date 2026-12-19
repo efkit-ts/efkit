@@ -28,9 +28,9 @@ no renderer.
   source file changes, with Vite serving the browser's modules, hot updates
   and assets, and forwarding every other request to the application;
 - generates the browser entry that hydrates the root module's pages and
-  `virtual:efkit/assets` (the document's head tags, the stylesheets and scripts
-  on their own for a runtime that renders the document itself, and the built
-  files for `UseHttp({ static })`);
+  `virtual:efkit/assets` (the built files for `UseHttp({ static })`, and the
+  browser's script and stylesheets, which the server entry registers so that
+  the platform writes their tags into each document's head);
 - builds the browser bundle, then the server, with `vite build`; the browser build
   resolves the platform to its browser entries, removes the decorators of
   the server packages (`@efkit/http`, `@efkit/messaging`…) from your files, and removes

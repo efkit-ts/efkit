@@ -23,10 +23,5 @@ declare module "*?raw" {
 }
 
 declare module "virtual:efkit/assets" {
-  export const head: string;
-  /** The browser's scripts, in order: what a layout that renders the document itself links. */
-  export const scripts: readonly string[];
-  /** The stylesheets, in order. */
-  export const styles: readonly string[];
   export const files: { readonly root: string; readonly prefix: string } | undefined;
 }

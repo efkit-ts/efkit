@@ -278,7 +278,10 @@ describe("scaffolding", () => {
       expect(files.some((file) => file.endsWith(".tsrx"))).toBe(false);
       expect(await readFile("site/src/main.ts", "utf8")).toContain("ReactUiPlatform.layer()");
       expect(await readFile("site/vite.config.ts", "utf8")).toContain("react()");
-      expect(await readFile("site/src/config/env.d.ts", "utf8")).toContain("export const scripts");
+      expect(await readFile("site/src/config/env.d.ts", "utf8")).toContain("export const files");
+      expect(
+        await readFile("site/src/modules/site/components/app-shell.tsx", "utf8"),
+      ).not.toContain("virtual:efkit/assets");
       expect(await readFile("site/src/routes.gen.ts", "utf8")).toContain(
         "@efkit/ui-platform-react/router",
       );

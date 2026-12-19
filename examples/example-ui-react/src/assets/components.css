@@ -1,5 +1,5 @@
 /* The page components' styles. A React component has no scoped `<style>` of its own: the
-   stylesheet is global, linked by the shell layout from `virtual:efkit/assets`. */
+   stylesheet is global, and Efkit links it from `styles` in the head of every document. */
 
 .shell {
   max-width: 52rem;

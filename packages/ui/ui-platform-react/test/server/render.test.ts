@@ -61,6 +61,7 @@ const template: UiStreamTemplate = {
   between: "",
   after: "",
   payloadScript: '<script id="__efkit_ui__" type="application/json">{}</script>',
+  assets: '<script type="module" src="/entry.js"></script>',
 };
 
 const platform = () => reactUiPlatform({ streaming: true });
@@ -200,6 +201,8 @@ describe("stream", () => {
     expect(html).toContain("<!DOCTYPE html><html><head>");
     expect(html.split(template.payloadScript)).toHaveLength(2);
     expect(html.indexOf(template.payloadScript)).toBeLessThan(html.indexOf("</head>"));
+    // The browser's files come first, then the payload: the page finds them when it hydrates.
+    expect(html).toContain(`${template.assets}${template.payloadScript}</head>`);
     expect(html.trim().endsWith("</html>")).toBe(true);
     expect(html).toContain('<p class="shell">shell</p>');
     expect(html).toContain('<p class="pending">pending</p>');

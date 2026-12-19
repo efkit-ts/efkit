@@ -2,7 +2,7 @@ import type { LayoutHandler } from "@efkit/ui-platform";
 import { Layout } from "@efkit/ui-platform";
 import { AppShell } from "../components/app-shell.tsx";
 
-/** The document every page renders inside: its head carries the generated asset tags. */
+/** The shell every page renders inside; Efkit writes the document around it. */
 @Layout(AppShell, "/")
 export class AppLayout implements LayoutHandler<void> {}
 

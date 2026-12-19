@@ -32,13 +32,12 @@ describe("the UI example on React", () => {
     expect(text((await page("/users")).body)).not.toContain("Pages, layouts and slots");
   });
 
-  it("writes the document's head from the shell: the title, and the assets of the layout", async () => {
+  it("writes the document's head from the shell: the title and the meta tags", async () => {
     const response = await page("/");
     const head = response.body.slice(0, response.body.indexOf("</head>"));
     expect(head).toContain("<title>Efkit UI</title>");
     expect(head).toContain('name="viewport"');
-    // The layout links what `virtual:efkit/assets` gives, which is nothing without a browser build:
-    // only the payload's own script is in the head.
+    // Nothing registered the browser's files in a test: only the payload's own script is in the head.
     expect(head).not.toContain('type="module"');
     expect(head).not.toContain('rel="stylesheet"');
     expect(head).toContain('id="__efkit_ui__"');

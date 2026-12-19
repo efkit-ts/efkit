@@ -49,10 +49,10 @@ describe("the browser build's assets", () => {
 });
 
 describe("virtual:efkit/assets", () => {
-  it("is the head tags and no files while Vite serves the browser", () => {
-    const source = assetsModule({ scripts: ["/@vite/client"], styles: ["/src/a.css?x=1&y=2"] });
-    expect(source).toContain('<link rel=\\"stylesheet\\" href=\\"/src/a.css?x=1&amp;y=2\\">');
-    expect(source).toContain('<script type=\\"module\\" src=\\"/@vite/client\\"></script>');
+  it("names the browser's scripts and styles by address, and no files while Vite serves", () => {
+    const source = assetsModule({ scripts: ["/@vite/client"], styles: ["/src/a.css"] });
+    expect(source).toContain('export const scripts = ["/@vite/client"];');
+    expect(source).toContain('export const styles = ["/src/a.css"];');
     expect(source).toContain("export const files = undefined;");
     expect(source).not.toContain("node:url");
   });
@@ -61,12 +61,6 @@ describe("virtual:efkit/assets", () => {
     const source = assetsModule({ scripts: [], styles: [], clientDir: "../client" });
     expect(source).toContain('new URL("../client", import.meta.url)');
     expect(source).toContain('prefix: "/"');
-  });
-
-  it("gives the scripts and styles on their own, for a runtime that renders the document itself", () => {
-    const source = assetsModule({ scripts: ["/@vite/client", "/entry.js"], styles: ["/a.css"] });
-    expect(source).toContain('export const scripts = ["/@vite/client","/entry.js"];');
-    expect(source).toContain('export const styles = ["/a.css"];');
   });
 });
 

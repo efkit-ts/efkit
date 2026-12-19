@@ -44,9 +44,8 @@ Everything server-side is the same as with Ripple: the decorators (`@Page`, `@La
 - `useRouter` and `href` come from `@efkit/ui-platform-react/router`; the call hooks
   `useDispatcher` and `useServerAction` from `@efkit/ui-platform-react/client`.
 - React renders the document, so a page's `<title>`, `<meta>` and `<link>` are hoisted into
-  `<head>`. A layout that writes the document links the browser's files from
-  `virtual:efkit/assets`: `styles` as `<link rel="stylesheet" precedence>` and `scripts` as
-  `<script async type="module">`, which React hoists too and adopts when it hydrates.
+  `<head>`, where the platform puts the browser's script and stylesheets after them; a layout
+  writes only its own head markup.
 - A page streams with `ReactUiPlatform.layer({ streaming: true })`: the shell goes out as soon as
   it is ready, and a Suspense boundary follows when it settles. Data that must be in the server's
   HTML belongs in `handle()`; a component that suspends during the server render suspends again

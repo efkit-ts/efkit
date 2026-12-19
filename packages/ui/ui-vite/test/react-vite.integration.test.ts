@@ -133,13 +133,14 @@ describe("@efkit/vite on the React UI example", () => {
       const response = await text(base, "/counter");
       return response.status === 200 ? response : undefined;
     });
-    // React owns the document: the layout's head tags, the stylesheet and the entry script, which
-    // is async so that React hoists it into the head and adopts it when it hydrates.
+    // Efkit writes the document's frame: after the head the layout wrote, the stylesheet and the
+    // entry script, then the payload; React rendered the rest and hydrates it.
     const head = page.body.slice(0, page.body.indexOf("</head>"));
     expect(head).toContain("<title>Efkit UI</title>");
     expect(head).toContain(`rel="stylesheet" href="/${entry.css![0]}"`);
-    expect(head).toContain(`<script async="" type="module" src="/${entry.file}">`);
-    expect(head).toContain('id="__efkit_ui__"');
+    expect(head).toContain(
+      `<script type="module" src="/${entry.file}"></script><script id="__efkit_ui__"`,
+    );
     expect(page.body).toContain('<div id="root"><div class="shell">');
     const script = await text(base, `/${entry.file}`);
     expect(script.status).toBe(200);

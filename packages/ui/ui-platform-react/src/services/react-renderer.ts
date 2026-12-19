@@ -89,7 +89,8 @@ async function stream(
 ): Promise<UiStream> {
   try {
     const rendered = await renderView(view, signal);
-    return { body: withHeadScript(rendered, template.payloadScript) };
+    // The document's head carries the browser's files, then the payload, before React closes the head.
+    return { body: withHeadScript(rendered, template.assets + template.payloadScript) };
   } catch (error) {
     // The shell failed before a byte was written: the platform still answers with its error page.
     return { body: nothing(), error };

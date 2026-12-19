@@ -48,7 +48,8 @@ depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 - lower Efkit's decorators and service-key reads, as `pnpm build` does for
   Efkit's own packages;
 - run `src/main.ts` in development and forward requests to it;
-- generate the browser entry and the document's asset tags;
+- generate the browser entry, and put the tags that load it and the stylesheets
+  into each document's head;
 - build the browser bundle and then the server.
 
 ## Options
@@ -96,38 +97,24 @@ build. The built server runs on Node or Bun: `bun dist/server/main.js`.
 ## The document and its assets
 
 A layout writes what goes into the document's `<head>`, because only you know
-its title, meta tags and fonts. On Ripple, Efkit writes the outer document
-(`<html>`, `<body>` and the element your page renders into) and a layout
-renders a `<head>` element, which the runtime moves into the document's head.
-On React, the runtime renders the document itself and a layout renders the
-head's tags, which React moves into the head.
-
-The plugin generates `virtual:efkit/assets`:
-
-| Export    | In development                                 | In production                             |
-| --------- | ---------------------------------------------- | ----------------------------------------- |
-| `head`    | Tags for Vite's client, your styles, the entry | Tags for the built script and stylesheets |
-| `scripts` | Vite's client, then the entry                  | The built script                          |
-| `styles`  | Your stylesheets                               | The built stylesheets                     |
-| `files`   | `undefined`                                    | The folder of built files, for `UseHttp`  |
-
-Place them in the root layout: `head` on Ripple, `scripts` and `styles` as
-elements on React:
+its title, meta tags and fonts. Efkit writes everything else. On Ripple it
+writes the outer document (`<html>`, `<body>` and the element your page renders
+into) and moves the layout's `<head>` element into the document's head; on
+React the runtime renders the document and moves the layout's `<title>` and
+`<meta>` into the head. Ripple's `<head>` takes markup as any element does:
+control flow such as `@for`, `<link>` and `<script>` included.
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
 
 ```ts
 import type { LayoutProps } from "@efkit/ui-platform";
-import { Fragment } from "ripple";
-import { head } from "virtual:efkit/assets";
 
 export function AppShell({ children }: LayoutProps) @{
   <>
     <head>
       <meta charset="utf-8" />
       <title>My site</title>
-      <Fragment innerHTML={head} />
     </head>
     <main>{children}</main>
   </>
@@ -139,19 +126,12 @@ export function AppShell({ children }: LayoutProps) @{
 
 ```tsx
 import type { LayoutProps } from "@efkit/ui-platform-react";
-import { scripts, styles } from "virtual:efkit/assets";
 
 export function AppShell({ children }: LayoutProps) {
   return (
     <>
       <meta charSet="utf-8" />
       <title>My site</title>
-      {styles.map((href) => (
-        <link key={href} rel="stylesheet" href={href} precedence="default" />
-      ))}
-      {scripts.map((src) => (
-        <script key={src} async type="module" src={src} />
-      ))}
       <main>{children}</main>
     </>
   );
@@ -161,12 +141,19 @@ export function AppShell({ children }: LayoutProps) {
 </TabItem>
 </Tabs>
 
-On Ripple, `Fragment innerHTML` writes the tags as they are. Ripple's template
-control flow, such as `@for`, does not work inside `<head>`, which is why the
-tags arrive as one string.
+Efkit puts the tags that load the browser's script and the stylesheets of
+`styles`, whatever their names are in development or in a build, before the
+head the layout wrote, so what the layout wrote, and the styles Ripple renders
+for the page, come after the global stylesheet as they do in the browser; on
+React they follow the title and meta tags React hoisted. The page's payload
+follows, and a layout links nothing of its own.
 
-On React, the script is `async`: React moves it into the head with the other
-tags, and adopts the server's element when the page hydrates.
+The plugin generates `virtual:efkit/assets`, which `app.ts` reads to serve the
+built files:
+
+| Export  | In development | In production                            |
+| ------- | -------------- | ---------------------------------------- |
+| `files` | `undefined`    | The folder of built files, for `UseHttp` |
 
 Serve the built files from the application with `static`:
 

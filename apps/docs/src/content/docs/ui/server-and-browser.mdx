@@ -15,7 +15,8 @@ For a page request, Efkit finds the page and its path-matched layouts,
 executes their `handle()` methods and those of the active slots, then asks the
 host-provided `UiPlatform` to render the resulting view. The document contains:
 
-- The renderer's HTML and styles, and the layouts' `<head>`.
+- The tags that load the browser's script and stylesheets, the renderer's HTML
+  and styles, and the layouts' `<head>`, in that order.
 - A root element for the UI.
 - A JSON payload with the route, parameters, loaded data, and page context.
 
@@ -153,8 +154,8 @@ used.
 root. On React, `ReactBrowser.layer({ target })` names an element of the
 document to hydrate instead, as the runtime hydrates the whole document: the
 document is what holds the head the server wrote. The host waits for the
-browser to finish parsing it, because the entry script may be loaded before
-the page is.
+browser to finish parsing the document, so an entry loaded before the page
+still finds it.
 
 </div>
 

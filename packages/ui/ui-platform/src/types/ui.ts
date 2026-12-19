@@ -155,6 +155,12 @@ export interface UiView {
 /** The server functions a build compiled out of components, by root-relative module path, and each module's exports by name. */
 export type ServerFunctions = Record<string, Record<string, (...args: never[]) => unknown>>;
 
+/** What a build gives the server entry for the browser: the entry's scripts and the stylesheets, by address. */
+export interface UiAssets {
+  readonly scripts: readonly string[];
+  readonly styles: readonly string[];
+}
+
 /** The document around a streamed render: what comes before the head content, between it and the body, and after the body. */
 export interface UiStreamTemplate {
   readonly before: string;
@@ -162,6 +168,8 @@ export interface UiStreamTemplate {
   readonly after: string;
   /** The payload script the document carries in its head, for a runtime that writes the whole document itself. */
   readonly payloadScript: string;
+  /** The tags of the browser's scripts and stylesheets, which the document's head carries before the payload script. */
+  readonly assets: string;
 }
 
 /** A streamed render: the bytes as they are written, and the error the shell failed with, if it did. */

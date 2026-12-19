@@ -32,9 +32,8 @@ and `PORT=3000 pnpm --filter @efkit/example-ui-react start`.
 - `vite.config.ts` applies `@efkit/vite` with `react()` and Tailwind; `src/main.ts` provides
   `ReactUiPlatform.layer({ streaming: true })` beside the HTTP server, the only line that differs
   from the Ripple example's entry.
-- `src/modules/site/components/app-shell.tsx` is the shell layout: it writes the document's head
-  with the title and meta tags, which React hoists, and links the browser's stylesheets and script
-  from the `scripts` and `styles` of `virtual:efkit/assets`, since React owns the document.
+- `src/modules/site/components/app-shell.tsx` is the shell layout: it writes the title and meta
+  tags, which React hoists into the head, where Efkit puts the browser's script and stylesheets.
 - `src/modules/site/components/visitors.tsx` follows the `Visits` action's `Stream` from a
   `useEffect`, with `for await`, and aborts the call when the component unmounts.
 - `src/modules/users/components/user-detail.tsx` calls the `FindUser` action from a button with
@@ -42,7 +41,7 @@ and `PORT=3000 pnpm --filter @efkit/example-ui-react start`.
 - `src/modules/users/components/users-list.tsx` reads the router with `useRouter` and shows the
   detail page in its `details` slot, which is a React node under `slots.details`.
 - `src/assets/components.css` holds the components' styles: a React component has no scoped
-  `<style>`, so the shell layout links the stylesheet with the global one.
+  `<style>`, so the stylesheet is listed in `styles` with the global one.
 
 Links navigate in the browser: the shared layouts stay mounted, with their state, and the active
 link follows `useRouter()`.

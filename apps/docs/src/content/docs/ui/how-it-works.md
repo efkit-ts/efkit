@@ -39,10 +39,10 @@ marked `@Action`, the dispatcher's decorator from `@efkit/events`, which
    module can see.
 4. The runtime renders the layouts around the page. The head's tags land in
    the document's head; the rest lands in the root element.
-5. Efkit writes the document: the head, a JSON payload with the route,
+5. Efkit writes the document: the tags that load the browser's script and
+   stylesheets, the head the layouts wrote, a JSON payload with the route,
    parameters, loaded data and context, and the root element holding the markup.
-6. The browser shows the markup, then loads the script from the layout's
-   `head` tags.
+6. The browser shows the markup, then runs the script in the document's head.
 7. The script runs the browser host, `RippleBrowser.mount` or
    `ReactBrowser.mount`: it reads the payload, builds the page's components for
    the browser, and hydrates. Event handlers work from here on.
@@ -88,8 +88,8 @@ after its routes. There is no second server and no hot-update code.
 
 The plugin generates these; you import only the first.
 
-| Module                  | Used by                  | Contents                                                                                          |
-| ----------------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
-| `virtual:efkit/assets`  | your layout and `app.ts` | `head` (asset tags), `scripts` and `styles` (the files they name), and `files` (the built folder) |
-| `virtual:efkit/client`  | the browser              | The entry that mounts the root module                                                             |
-| `virtual:efkit/actions` | the server entry         | The server functions the components compiled to                                                   |
+| Module                  | Used by                            | Contents                                                                                                                                        |
+| ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `virtual:efkit/assets`  | your `app.ts` and the server entry | `files` (the built folder); the server entry also reads the browser's script and stylesheets, whose tags the platform writes into each document |
+| `virtual:efkit/client`  | the browser                        | The entry that mounts the root module                                                                                                           |
+| `virtual:efkit/actions` | the server entry                   | The server functions the components compiled to                                                                                                 |

@@ -17,18 +17,11 @@ the cache in `node_modules/.vite`.
 
 ## The page is blank, or `ReferenceError: x is not defined` while rendering
 
-Ripple 0.6.1 does not render `<html>` or `<body>` from a component, and its
-template control flow, such as `@for`, does not work inside `<head>`. Efkit
-writes the outer document; put the asset tags in `<head>` with
-`<Fragment innerHTML={head} />`, as in
+A component that renders `<html>` or `<body>` gets them written where it
+renders: Ripple does not turn them into a document, and React renders the
+document itself. Efkit writes the document, with the browser's script and
+stylesheets in its head; a layout writes only its own head markup, as in
 [Vite and assets](/ui/vite/#the-document-and-its-assets).
-
-## React reports `Hydration failed because the server rendered HTML didn't match the client`
-
-On React, a layout rendered the entry script without `async`. Render it as
-`<script async type="module" src={src} />`, as the shell in
-[Vite and assets](/ui/vite/#the-document-and-its-assets) does: React moves it
-into the head, and adopts the server's element when the page hydrates.
 
 ## `The page has no #root element to mount into`
 
