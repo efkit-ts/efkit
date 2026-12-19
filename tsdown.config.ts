@@ -227,6 +227,15 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   },
   {
     entry: {
+      index: "packages/ui/ui-platform-react/src/index.ts",
+      client: "packages/ui/ui-platform-react/src/client/index.ts",
+      router: "packages/ui/ui-platform-react/src/router/index.ts",
+      vite: "packages/ui/ui-platform-react/src/vite/index.ts",
+    },
+    outDir: "packages/ui/ui-platform-react/dist",
+  },
+  {
+    entry: {
       index: "packages/ui/ui-vite/src/index.ts",
       syntax: "packages/ui/ui-vite/src/syntax/index.ts",
       worker: "packages/ui/ui-vite/src/services/dev-worker.ts",

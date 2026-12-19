@@ -90,10 +90,10 @@ export function resolveImport(filename: string, root: string) {
     if (specifier.startsWith("node:")) {
       return { kind: "external" as const, specifier };
     }
-    const direct = specifier.startsWith(".") || isAbsolute(specifier);
-    const candidates = direct
-      ? [resolve(dirname(filename), specifier)]
-      : (matchPaths?.(specifier) ?? []);
+    // Vite's import suffixes (`?url`, `?raw`) name a transform of the file, not another module.
+    const path = specifier.replace(/\?.*$/, "");
+    const direct = path.startsWith(".") || isAbsolute(path);
+    const candidates = direct ? [resolve(dirname(filename), path)] : (matchPaths?.(path) ?? []);
     const resolved = candidates.flatMap((candidate) => {
       const found = existing(candidate);
       let target: string | undefined;

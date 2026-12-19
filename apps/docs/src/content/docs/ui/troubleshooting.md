@@ -23,10 +23,18 @@ writes the outer document; put the asset tags in `<head>` with
 `<Fragment innerHTML={head} />`, as in
 [Vite and assets](/ui/vite/#the-document-and-its-assets).
 
+## React reports `Hydration failed because the server rendered HTML didn't match the client`
+
+On React, a layout rendered the entry script without `async`. Render it as
+`<script async type="module" src={src} />`, as the shell in
+[Vite and assets](/ui/vite/#the-document-and-its-assets) does: React moves it
+into the head, and adopts the server's element when the page hydrates.
+
 ## `The page has no #root element to mount into`
 
 The browser entry hydrates the element the server rendered. The page was not
-rendered by Efkit UI, or `RippleBrowser.layer({ target })` names another element.
+rendered by Efkit UI, or the host's `target` names another element
+(`RippleBrowser.layer({ target })`, `ReactBrowser.layer({ target })`).
 
 ## `UseUi prefix must start with /`
 
@@ -57,8 +65,9 @@ and its module needs the class in `@UseUi`'s `actions`.
 ## `useDispatcher needs the Vite plugin`
 
 `useDispatcher(Action)` only works in a component that the Vite plugin compiled:
-add `efkit({ renderer: ripple() })` to `vite.config.ts` and import `useDispatcher`
-from `@efkit/ui-platform-ripple` (or its `/client` entry).
+add `efkit({ renderer: ripple() })`, or `react()`, to `vite.config.ts`, and
+import `useDispatcher` from the renderer's package: `@efkit/ui-platform-ripple`
+(or its `/client` entry) or `@efkit/ui-platform-react/client`.
 
 ## `refresh() is for a server action, called while it runs`
 
@@ -90,6 +99,6 @@ reload without the cache, or set it with middleware for your deployment.
 
 ## Styles are missing after a build
 
-Linked styles come from the `styles` option and from components'
+Linked styles come from the `styles` option and, on Ripple, from components'
 `<style>` blocks. A global stylesheet that is not listed in `styles` is not in
 the page; list the Tailwind entry there and add Tailwind's Vite plugin.

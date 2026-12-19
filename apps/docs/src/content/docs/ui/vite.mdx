@@ -9,6 +9,9 @@ import { TabItem, Tabs } from "@astrojs/starlight/components";
 application with `vite`, build it with `vite build`, and write no server
 script of your own.
 
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
 ```ts
 import { ripple } from "@efkit/ui-platform-ripple/vite";
 import { efkit } from "@efkit/vite";
@@ -17,16 +20,31 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [efkit({ renderer: ripple() })] });
 ```
 
-The renderer is the package that compiles your components. `ripple()` from
-`@efkit/ui-platform-ripple/vite` gives the plugin Ripple's compiler, the code
-that mounts the application in the browser, and the rewrite that lets a component follow new props in place;
-`@efkit/vite` itself names no renderer.
+</TabItem>
+<TabItem label="React">
+
+```ts
+import { react } from "@efkit/ui-platform-react/vite";
+import { efkit } from "@efkit/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({ plugins: [efkit({ renderer: react() })] });
+```
+
+</TabItem>
+</Tabs>
+
+The renderer is the package that compiles your components: `ripple()` from
+`@efkit/ui-platform-ripple/vite`, or `react()` from
+`@efkit/ui-platform-react/vite`. It gives the plugin its compiler, the code
+that mounts the application in the browser, and what else its components need
+from a build; `@efkit/vite` itself names no renderer.
 
 The generated browser entry imports `@effect/platform-browser`, so the application
 depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 
-- compile the renderer's components (`.tsrx` for Ripple), for the server and
-  for the browser;
+- compile the renderer's components (`.tsrx` on Ripple, `.tsx` on React), for
+  the server and for the browser;
 - lower Efkit's decorators and service-key reads, as `pnpm build` does for
   Efkit's own packages;
 - run `src/main.ts` in development and forward requests to it;
@@ -39,7 +57,7 @@ Every path is relative to the Vite root.
 
 | Option        | Default         | Meaning                                                                                                                                                                                                                                                                 |
 | ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `renderer`    | required        | The renderer's plugin set, such as `ripple()`.                                                                                                                                                                                                                          |
+| `renderer`    | required        | The renderer's plugin set: `ripple()` or `react()`.                                                                                                                                                                                                                     |
 | `main`        | `src/main.ts`   | The server entry that creates and runs the application.                                                                                                                                                                                                                 |
 | `app`         | `src/app.ts`    | The module that exports the root module, which the browser entry mounts.                                                                                                                                                                                                |
 | `appExport`   | `AppModule`     | The root module's export name.                                                                                                                                                                                                                                          |
@@ -58,7 +76,7 @@ Requests that Vite does not serve itself, which are the pages and your HTTP
 routes, go to that process:
 
 - **Browser code** is served by Vite, with hot module replacement. Editing a
-  `.tsrx` component or a stylesheet updates the page in place.
+  component or a stylesheet updates the page in place.
 - **Server code** runs in the child process. When a source file changes the
   plugin restarts that process, and the browser reloads once the page it
   would see is the new one.
@@ -77,19 +95,27 @@ build. The built server runs on Node or Bun: `bun dist/server/main.js`.
 
 ## The document and its assets
 
-Efkit writes the outer document: `<html>`, `<body>` and the element your
-page renders into. A layout writes the `<head>`, because only you know its
-title, meta tags and fonts. Ripple renders a `<head>` element in a component
-into the document's head.
+A layout writes what goes into the document's `<head>`, because only you know
+its title, meta tags and fonts. On Ripple, Efkit writes the outer document
+(`<html>`, `<body>` and the element your page renders into) and a layout
+renders a `<head>` element, which the runtime moves into the document's head.
+On React, the runtime renders the document itself and a layout renders the
+head's tags, which React moves into the head.
 
 The plugin generates `virtual:efkit/assets`:
 
-| Export  | In development                                 | In production                             |
-| ------- | ---------------------------------------------- | ----------------------------------------- |
-| `head`  | Tags for Vite's client, your styles, the entry | Tags for the built script and stylesheets |
-| `files` | `undefined`                                    | The folder of built files, for `UseHttp`  |
+| Export    | In development                                 | In production                             |
+| --------- | ---------------------------------------------- | ----------------------------------------- |
+| `head`    | Tags for Vite's client, your styles, the entry | Tags for the built script and stylesheets |
+| `scripts` | Vite's client, then the entry                  | The built script                          |
+| `styles`  | Your stylesheets                               | The built stylesheets                     |
+| `files`   | `undefined`                                    | The folder of built files, for `UseHttp`  |
 
-Place `head` in the root layout:
+Place them in the root layout: `head` on Ripple, `scripts` and `styles` as
+elements on React:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
 
 ```ts
 import type { LayoutProps } from "@efkit/ui-platform";
@@ -108,9 +134,39 @@ export function AppShell({ children }: LayoutProps) @{
 }
 ```
 
-`Fragment innerHTML` writes the tags as they are. Ripple's template control
-flow, such as `@for`, does not work inside `<head>`, which is why the tags
-arrive as one string.
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import type { LayoutProps } from "@efkit/ui-platform-react";
+import { scripts, styles } from "virtual:efkit/assets";
+
+export function AppShell({ children }: LayoutProps) {
+  return (
+    <>
+      <meta charSet="utf-8" />
+      <title>My site</title>
+      {styles.map((href) => (
+        <link key={href} rel="stylesheet" href={href} precedence="default" />
+      ))}
+      {scripts.map((src) => (
+        <script key={src} async type="module" src={src} />
+      ))}
+      <main>{children}</main>
+    </>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+On Ripple, `Fragment innerHTML` writes the tags as they are. Ripple's template
+control flow, such as `@for`, does not work inside `<head>`, which is why the
+tags arrive as one string.
+
+On React, the script is `async`: React moves it into the head with the other
+tags, and adopts the server's element when the page hydrates.
 
 Serve the built files from the application with `static`:
 
@@ -159,8 +215,8 @@ bun dist/server/main.js
    manifest.
 2. The server to `dist/server/main.js`, from `main`, with the manifest's file
    names inside `virtual:efkit/assets`. `@efkit/*` packages are bundled in;
-   `effect`, Ripple and other dependencies stay external and load from
-   `node_modules`, so deploy `node_modules` or install production
+   `effect`, the renderer's library and other dependencies stay external and
+   load from `node_modules`, so deploy `node_modules` or install production
    dependencies beside it.
 
 `public/` is copied into `dist/client`.
@@ -176,6 +232,9 @@ pnpm add -D tailwindcss @tailwindcss/vite
 List global stylesheets in `styles`. Each is linked in the page's `<head>` and
 imported by the browser entry, which is what makes hot replacement work:
 
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
 ```ts
 import { ripple } from "@efkit/ui-platform-ripple/vite";
 import { efkit } from "@efkit/vite";
@@ -187,18 +246,49 @@ export default defineConfig({
 });
 ```
 
+</TabItem>
+<TabItem label="React">
+
+```ts
+import { react } from "@efkit/ui-platform-react/vite";
+import { efkit } from "@efkit/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [efkit({ renderer: react(), styles: ["src/assets/styles.css"] }), tailwindcss()],
+});
+```
+
+</TabItem>
+</Tabs>
+
 ```css
 @import "tailwindcss";
 ```
 
 A preprocessor is a Vite plugin or Vite's own CSS option: Sass, PostCSS and
 Tailwind work as they do in any Vite application, because the stylesheet goes
-through Vite's pipeline in development and in the build. Ripple's scoped
-`<style>` blocks inside components keep working beside them; they are
-rendered into the page's head on the server and extracted into the build's
-stylesheet for the browser.
+through Vite's pipeline in development and in the build. Tailwind directives
+such as `@apply` can also go in the global stylesheet:
 
-An exported Ripple style can be composed into a component:
+```css
+@import "tailwindcss";
+
+@layer components {
+  .note {
+    @apply rounded-md px-4 py-3;
+  }
+}
+```
+
+A React component has no styles of its own: write its rules in a stylesheet of
+`src/assets` and list it in `styles`, as the example's `components.css` does.
+
+Ripple's scoped `<style>` blocks inside components keep working beside the
+global stylesheets; they are rendered into the page's head on the server and
+extracted into the build's stylesheet for the browser. An exported Ripple style
+can be composed into a component:
 
 ```ts
 // theme.tsrx
@@ -221,18 +311,6 @@ export function Home() @{
     <p class="note">A shared <span class="accent">theme</span>.</p>
     <style apply={theme} />
   </>
-}
-```
-
-Tailwind directives such as `@apply` can also go in the global stylesheet:
-
-```css
-@import "tailwindcss";
-
-@layer components {
-  .note {
-    @apply rounded-md px-4 py-3;
-  }
 }
 ```
 
@@ -279,19 +357,19 @@ Packages say how they behave in the browser in the `efkit` field of their
   `"browser": "./client"` names an entry the browser build imports instead of the
   main one, which is how `@efkit/ui-platform` is its `./client` entry.
 - An `@efkit/*` package that does not say `browser` is a server package, so its
-  decorators are removed from your files. `serverOnly` and `browserSafe` in the
-  plugin's options decide the same for packages that are not Efkit's.
+  decorators are removed from your files. `serverOnly` and `browserSafe` in
+  the plugin's options decide the same for packages that are not Efkit's.
 - `"server"` names the package's decorators that only the server needs.
 - `"pure"` names dependencies with no effect when nothing uses them, which the
   browser build then drops.
 
 What is left is your pages and their imports, the Effect runtime, the renderer
-and `@efkit/core`'s module graph. In the example this is 185 kB (59 kB gzip),
-of which Effect is 58 kB: its core runtime only. Keep code that must stay on
-the server, such as database clients, in a module that only a `handle()` of a
-page, layout, slot or [action](/ui/server-and-browser/#server-actions), or a
-decorator from a server-only package, imports: the build removes those bodies,
-and their imports never reach the browser.
+and `@efkit/core`'s module graph. In the examples this is 254 kB (80 kB gzip)
+of JavaScript with Ripple and 429 kB (131 kB gzip) with React. Keep code that
+must stay on the server, such as database clients, in a module that only a
+`handle()` of a page, layout, slot or [action](/ui/server-and-browser/#server-actions),
+or a decorator from a server-only package, imports: the build removes those
+bodies, and their imports never reach the browser.
 
 ## Assets and aliases
 
@@ -299,25 +377,43 @@ and their imports never reach the browser.
 module (`src/modules`, `src/assets`, `src/shared`), in every environment.
 `src/assets` holds what an import names, and Vite loads it:
 
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
 ```ts
 import intro from "@assets/img/intro.png"; // the path of the file, copied to the build
 import "@assets/base.css"; // the stylesheet is written to the page's head
-import Logo from "@assets/logo.svg"; // Ripple: the markup as a component, <Logo />
+import Logo from "@assets/logo.svg"; // the markup as a component, <Logo />
 import text from "@assets/notes.txt?raw"; // the text
 ```
+
+</TabItem>
+<TabItem label="React">
+
+```ts
+import intro from "@assets/img/intro.png"; // the path of the file, copied to the build
+import "@assets/base.css"; // the stylesheet is written to the page's head
+import logo from "@assets/logo.svg?url"; // the path of the file
+import text from "@assets/notes.txt?raw"; // the text
+```
+
+</TabItem>
+</Tabs>
 
 Efkit adds nothing to Vite's loading, so every other kind of file is a Vite
 plugin in `vite.config.ts`, as in any Vite application: `?url`, `?raw`,
 `?inline`, `?worker`, CSS, JSON and WebAssembly are Vite's own, and plugins such
 as `vite-plugin-svgo` (optimizes SVG), `unplugin-icons` and `vite-plugin-wasm`
 add more. No file is inlined as a data URL: each image or font is a file in
-`dist/client`, and the import is its path. The one loader Efkit's renderer adds
-is Ripple's: a plain `.svg` import is a component whose markup is the file's
-`?raw` text, so an SVG plugin applies to it; write `?url` for its path.
-Declare the types of the imports you use in `src/config/env.d.ts`.
+`dist/client`, and the import is its path.
+
+Ripple adds one loader: a plain `.svg` import is a component whose markup is
+the file's `?raw` text, so an SVG plugin applies to it; write `?url` for its
+path. Declare the types of the imports you use in `src/config/env.d.ts`.
 
 ## Types
 
-TypeScript needs one declaration file for `.tsrx` imports and for the module the
-plugin generates; the [get started](/ui/getting-started/) guide shows
-`src/config/env.d.ts`, and the scaffold writes it.
+TypeScript needs one declaration file for the renderer's component imports
+(`.tsrx` on Ripple) and for the module the plugin generates; the
+[get started](/ui/getting-started/) guide shows `src/config/env.d.ts`, and the
+scaffold writes it.

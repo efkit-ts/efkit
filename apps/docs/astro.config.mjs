@@ -189,7 +189,7 @@ export default defineConfig({
               label: "UI",
               paths: ["ui/**"],
               description:
-                "Pages, layouts and slots with Ripple, the Vite plugin and server actions",
+                "Pages, layouts and slots with Ripple or React, the Vite plugin and server actions",
             },
             {
               label: "Tooling",

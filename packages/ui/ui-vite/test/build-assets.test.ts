@@ -5,7 +5,7 @@ import { clientEntry } from "../src/lib/client-entry.js";
 import { manifestAssets } from "../src/lib/manifest-assets.js";
 import { resolveOptions } from "../src/lib/resolve-options.js";
 
-/** A renderer other than Ripple: the plugin names none of its packages. */
+/** A renderer other than Ripple or React: the plugin names none of its packages. */
 const renderer: UiViteRenderer = {
   plugins: [],
   extension: "vue",
@@ -16,6 +16,12 @@ const renderer: UiViteRenderer = {
     program: (appExport, services) =>
       services ? `Acme.mount(${appExport}, ${services})` : `Acme.mount(${appExport})`,
   },
+};
+
+/** A renderer whose Fast Refresh runtime runs before its first component module. */
+const refreshing: UiViteRenderer = {
+  ...renderer,
+  mount: { ...renderer.mount, devImports: ["virtual:acme/refresh"] },
 };
 
 const manifest = {
@@ -55,6 +61,12 @@ describe("virtual:efkit/assets", () => {
     const source = assetsModule({ scripts: [], styles: [], clientDir: "../client" });
     expect(source).toContain('new URL("../client", import.meta.url)');
     expect(source).toContain('prefix: "/"');
+  });
+
+  it("gives the scripts and styles on their own, for a runtime that renders the document itself", () => {
+    const source = assetsModule({ scripts: ["/@vite/client", "/entry.js"], styles: ["/a.css"] });
+    expect(source).toContain('export const scripts = ["/@vite/client","/entry.js"];');
+    expect(source).toContain('export const styles = ["/a.css"];');
   });
 });
 
@@ -101,6 +113,15 @@ describe("the browser entry", () => {
     const build = clientEntry(options, false);
     expect(build).not.toContain("DevTools");
     expect(clientEntry(resolveOptions({ renderer }), true)).not.toContain("DevTools");
+  });
+
+  it("imports what the renderer needs in development first, and leaves it out of a build", () => {
+    const options = resolveOptions({ renderer: refreshing, devtools: true });
+    const development = clientEntry(options, true).split("\n");
+    expect(development[0]).toBe('import "virtual:acme/refresh";');
+    expect(development[1]).toBe('import { BrowserRuntime } from "@effect/platform-browser";');
+    expect(clientEntry(options, false)).not.toContain("virtual:acme/refresh");
+    expect(clientEntry(resolveOptions({ renderer }), true)).not.toContain("virtual:");
   });
 
   it("takes the devtools' address when it is given", () => {

@@ -2,6 +2,7 @@ import type { Plugin } from "vite";
 import type { SyntaxNode } from "../syntax/index.js";
 import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
 import { packageOf } from "../lib/package-manifest.js";
+import { sourceLang } from "../lib/source-lang.js";
 import { decoratorSources } from "../services/decorator-sources.js";
 import { stripServerDecorators } from "../services/strip-server-decorators.js";
 
@@ -77,7 +78,7 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
           return null;
         }
         try {
-          const program = this.parse(code, { lang: "ts" }) as unknown as SyntaxNode;
+          const program = this.parse(code, { lang: sourceLang(id) }) as unknown as SyntaxNode;
           for (const source of decoratorSources(program)) {
             if (!servers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
               const file = await this.resolve(source, id).then((found) => found?.id);

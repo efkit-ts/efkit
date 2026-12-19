@@ -154,9 +154,18 @@
     "jsx": "react-jsx",
     "jsxImportSource": "@kitajs/html",
     "paths": {
-      "@modules/*": ["./examples/example-ui/src/modules/*"],
-      "@assets/*": ["./examples/example-ui/src/assets/*"],
-      "@shared/*": ["./examples/example-ui/src/shared/*"],
+      "@modules/*": [
+        "./examples/example-ui/src/modules/*",
+        "./examples/example-ui-react/src/modules/*"
+      ],
+      "@assets/*": [
+        "./examples/example-ui/src/assets/*",
+        "./examples/example-ui-react/src/assets/*"
+      ],
+      "@shared/*": [
+        "./examples/example-ui/src/shared/*",
+        "./examples/example-ui-react/src/shared/*"
+      ],
       "@efkit/messaging-socketio": ["./packages/messaging/messaging-socketio/src/index.ts"],
       "@efkit/rpc-trpc": ["./packages/rpc/rpc-trpc/src/index.ts"],
       "@efkit/rpc-jsonrpc": ["./packages/rpc/rpc-jsonrpc/src/index.ts"],
@@ -237,10 +246,14 @@
       "@efkit/ui-platform-ripple/client": ["./packages/ui/ui-platform-ripple/src/client/index.ts"],
       "@efkit/ui-platform-ripple/router": ["./packages/ui/ui-platform-ripple/src/router/index.ts"],
       "@efkit/ui-platform-ripple/vite": ["./packages/ui/ui-platform-ripple/src/vite/index.ts"],
+      "@efkit/ui-platform-react": ["./packages/ui/ui-platform-react/src/index.ts"],
+      "@efkit/ui-platform-react/client": ["./packages/ui/ui-platform-react/src/client/index.ts"],
+      "@efkit/ui-platform-react/router": ["./packages/ui/ui-platform-react/src/router/index.ts"],
+      "@efkit/ui-platform-react/vite": ["./packages/ui/ui-platform-react/src/vite/index.ts"],
       "@efkit/vite": ["./packages/ui/ui-vite/src/index.ts"],
       "@efkit/vite/syntax": ["./packages/ui/ui-vite/src/syntax/index.ts"]
     }
   },
   "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "*.config.ts"],
-  "exclude": [".agents/**", "packages/ui/ui-platform-ripple/**"]
+  "exclude": [".agents/**", "packages/ui/ui-platform-ripple/**", "packages/ui/ui-platform-react/**"]
 }

@@ -66,8 +66,8 @@ export class CreateService {
     if (input.ui === undefined) {
       return;
     }
-    if (input.ui !== "ripple") {
-      throw new Error(`Unknown UI runtime "${input.ui}"; use ripple`);
+    if (input.ui !== "ripple" && input.ui !== "react") {
+      throw new Error(`Unknown UI runtime "${input.ui}"; use ripple or react`);
     }
     if (input.cli) {
       throw new Error("--ui and --cli cannot be combined");
@@ -141,15 +141,30 @@ export class CreateService {
       "@efkit/events": efkit("events"),
       "@efkit/http": efkit("http"),
       "@efkit/ui-platform": efkit("ui-platform"),
-      "@efkit/ui-platform-ripple": efkit("ui-platform-ripple"),
       effect: versions["effect"]!,
-      ripple: versions["ripple"]!,
+      // The component runtime the application chose: its Efkit package, and the library itself.
+      ...(input.ui === "react"
+        ? {
+            "@efkit/ui-platform-react": efkit("ui-platform-react"),
+            react: versions["react"]!,
+            "react-dom": versions["react-dom"]!,
+          }
+        : {
+            "@efkit/ui-platform-ripple": efkit("ui-platform-ripple"),
+            ripple: versions["ripple"]!,
+          }),
     };
     const devDependencies: Record<string, string> = {
       "@effect/tsgo": versions["@effect/tsgo"]!,
       "@efkit/compiler": efkit("compiler"),
       "@efkit/config": efkit("config"),
       "@efkit/create": create,
+      ...(input.ui === "react"
+        ? {
+            "@types/react": versions["@types/react"]!,
+            "@types/react-dom": versions["@types/react-dom"]!,
+          }
+        : {}),
       "@efkit/vite": efkit("ui-vite"),
       "@tailwindcss/vite": versions["@tailwindcss/vite"]!,
       "@types/node": versions["@types/node"]!,

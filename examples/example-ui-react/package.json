@@ -1,0 +1,33 @@
+{
+  "name": "@efkit/example-ui-react",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "routes": "efkit-routes",
+    "start": "node dist/server/main.js"
+  },
+  "dependencies": {
+    "@effect/platform-browser": "4.2.0",
+    "@effect/platform-node": "4.2.0",
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/ui-platform": "workspace:*",
+    "@efkit/ui-platform-react": "workspace:*",
+    "@efkit/vite": "workspace:*",
+    "effect": "4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@efkit/config": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.3.8"
+  }
+}

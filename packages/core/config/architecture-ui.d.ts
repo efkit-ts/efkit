@@ -1,5 +1,5 @@
 import type { ArchitectureOptions } from "@efkit/oxlint-plugin";
 export function uiArchitecture(
-  framework: "ripple",
+  framework: "ripple" | "react",
   overrides?: ArchitectureOptions,
 ): ArchitectureOptions;

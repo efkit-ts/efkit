@@ -1,8 +1,11 @@
 import { ripple } from "@ripple-ts/vite-plugin";
+import reactPlugin from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { efkitCompiler } from "./packages/core/compiler/src/compiler/efkit-compiler.js";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
+import { reactInlineActions } from "./packages/ui/ui-platform-react/src/vite/react-inline-actions.js";
+import { react as reactRenderer } from "./packages/ui/ui-platform-react/src/vite/react.js";
 import { lazyPropsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/lazy-props-plugin.js";
 import { rippleInlineActions } from "./packages/ui/ui-platform-ripple/src/vite/ripple-inline-actions.js";
 import { ripple as rippleRenderer } from "./packages/ui/ui-platform-ripple/src/vite/ripple.js";
@@ -18,6 +21,10 @@ const uiOptions = resolveOptions({ renderer: rippleRenderer() });
 const exampleRoot = fileURLToPath(new URL("./examples/example-ui", import.meta.url));
 
 const rippleOptions = { excludeRippleExternalModules: true } as const;
+
+// The options `@efkit/vite` resolves for the React example, which its tests run as the build does.
+const reactOptions = resolveOptions({ renderer: reactRenderer() });
+const reactExampleRoot = fileURLToPath(new URL("./examples/example-ui-react", import.meta.url));
 
 const alias = [
   {
@@ -317,6 +324,30 @@ const alias = [
     ),
   },
   {
+    find: /^@efkit\/ui-platform-react\/client$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-react/src/client/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-react\/router$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-react/src/router/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-react\/vite$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-react/src/vite/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-react$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-react/src/index.ts", import.meta.url),
+    ),
+  },
+  {
     find: /^@efkit\/ui-platform-ripple\/router$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform-ripple/src/router/index.ts", import.meta.url),
@@ -368,9 +399,11 @@ export default defineConfig({
             : [
                 ...configDefaults.exclude,
                 "**/*.integration.test.ts",
-                // The Ripple proofs compile `.tsrx` with the Ripple plugin, in the projects below.
+                // The UI proofs compile `.tsrx` and `.tsx` with their renderer's plugins, in the projects below.
                 "packages/ui/ui-platform-ripple/test/{server,client}/**",
+                "packages/ui/ui-platform-react/test/{server,client}/**",
                 "examples/example-ui/test/**",
+                "examples/example-ui-react/test/**",
               ],
         },
       },
@@ -411,6 +444,53 @@ export default defineConfig({
             "examples/example-ui/test/**/*.test.ts",
           ],
           environment: "node",
+        },
+      },
+      {
+        plugins: [
+          // The plugins of `@efkit/vite` that find what the application holds, as the build does.
+          efkitRoutes(reactOptions),
+          reactInlineActions(),
+          reactPlugin(),
+          // The example's handlers read class services, as the application's build wires them.
+          ...efkitCompiler({ tsconfig: "examples/example-ui-react/tsconfig.json" }),
+        ],
+        resolve: {
+          alias: [
+            ...Object.entries(sourceAliases(reactExampleRoot, reactOptions.app)).map(
+              ([find, replacement]) => ({
+                find,
+                replacement,
+              }),
+            ),
+            {
+              find: "virtual:efkit/assets",
+              replacement: fileURLToPath(
+                new URL("./examples/example-ui-react/test/virtual/assets.ts", import.meta.url),
+              ),
+            },
+            ...alias,
+          ],
+          conditions: ["node"],
+        },
+        test: {
+          name: "ui-react-server",
+          include: [
+            "packages/ui/ui-platform-react/test/server/**/*.test.ts",
+            "packages/ui/ui-platform-react/test/vite/**/*.test.ts",
+            "examples/example-ui-react/test/**/*.test.ts",
+          ],
+          environment: "node",
+        },
+      },
+      {
+        plugins: [reactInlineActions(), reactPlugin(), tsrsTransform()],
+        resolve: { alias },
+        test: {
+          name: "ui-react-client",
+          include: ["packages/ui/ui-platform-react/test/client/**/*.test.{ts,tsx}"],
+          environment: "jsdom",
+          setupFiles: ["packages/ui/ui-platform-react/test/jsdom.test-setup.ts"],
         },
       },
       {

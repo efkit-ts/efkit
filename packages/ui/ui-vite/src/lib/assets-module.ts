@@ -15,7 +15,11 @@ function headTags({ scripts, styles }: Assets): string {
   ].join("");
 }
 
-/** The source of `virtual:efkit/assets`: the tags a layout's `<head>` carries, and the files to serve. */
+/**
+ * The source of `virtual:efkit/assets`: the tags a layout's `<head>` carries, the files they
+ * name (for a runtime that renders the document itself and places them as components), and the
+ * files to serve.
+ */
 export function assetsModule(assets: Assets): string {
   const { clientDir } = assets;
   const files =
@@ -25,6 +29,8 @@ export function assetsModule(assets: Assets): string {
   return [
     ...(clientDir === undefined ? [] : [`import { fileURLToPath } from "node:url";`]),
     `export const head = ${JSON.stringify(headTags(assets))};`,
+    `export const scripts = ${JSON.stringify(assets.scripts)};`,
+    `export const styles = ${JSON.stringify(assets.styles)};`,
     `export const files = ${files};`,
   ].join("\n");
 }

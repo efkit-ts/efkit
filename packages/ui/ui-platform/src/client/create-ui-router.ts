@@ -259,7 +259,16 @@ export function createUiRouter(
     },
     get route() {
       const page = shown.value;
-      return page && { ...page, pathname: url.value.pathname };
+      // The fields in the order `serverRouter` writes them, so a page that prints its route
+      // hydrates with the same text the server rendered.
+      return (
+        page && {
+          path: page.path,
+          pathname: url.value.pathname,
+          params: page.params,
+          search: page.search,
+        }
+      );
     },
     isCurrent: (path: string | AnyRoute, options?: RouteOptions<string> & CurrentOptions) =>
       isCurrent(url.value.pathname, path, options),

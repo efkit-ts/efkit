@@ -39,6 +39,8 @@ symlinkSync(
   "dir",
 );
 writeFileSync(join(root, "src/modules/shop/components/cart.tsx"), "export const Cart = 1;");
+mkdirSync(join(root, "src/assets"), { recursive: true });
+writeFileSync(join(root, "src/assets/logo.svg"), "<svg />");
 writeFileSync(join(root, "src/modules/shop/services/cart.service.ts"), "export class Cart {}");
 writeFileSync(join(root, "src/modules/other/services/other.service.ts"), "export class Other {}");
 mkdirSync(join(root, "provider/src"), { recursive: true });
@@ -57,8 +59,11 @@ writeFileSync(
     dependencies: {
       effect: "*",
       "@efkit/core": "*",
+      "@efkit/ui-platform-react": "*",
       "@efkit/ui-platform-ripple": "*",
       provider: "*",
+      react: "*",
+      "react-dom": "*",
       ripple: "*",
     },
     devDependencies: { vitest: "*" },
@@ -70,6 +75,7 @@ writeFileSync(
     compilerOptions: {
       paths: {
         adapter: ["./code/adapters/sql.ts"],
+        "@assets/*": ["./src/assets/*"],
         user: ["./src/modules/users/domain/user.ts"],
         fs: ["./src/modules/users/domain/user.ts"],
         provider: ["./provider/src/index.ts"],
@@ -87,6 +93,7 @@ const custom = defineArchitecture(() => ({
 }));
 const app = appArchitecture();
 const ui = uiArchitecture("ripple");
+const react = uiArchitecture("react");
 const disabled = appArchitecture({
   locations: false,
   naming: false,
@@ -226,6 +233,30 @@ tester.run("architecture", architecture, {
       code: 'import { Money } from "../../../shared/lib/money.lib";',
       options: [ui],
     },
+    {
+      // A React component uses React and the React runtime's packages.
+      filename: file("src/modules/shop/components/cart.tsx"),
+      code: 'import { useState } from "react"; import { useDispatcher } from "@efkit/ui-platform-react/client";',
+      options: [react],
+    },
+    {
+      // A page's handler is a React UI kind too: it names its component's file.
+      filename: file("src/modules/shop/pages/shop.pages.ts"),
+      code: 'import { Cart } from "../components/cart";',
+      options: [react],
+    },
+    {
+      // A layout uses the router the runtime re-exports.
+      filename: file("src/modules/shop/layouts/shop.layouts.ts"),
+      code: 'import { useRouter } from "@efkit/ui-platform-react/router";',
+      options: [react],
+    },
+    {
+      // A component places an image by its address, as Vite's `?url` names it.
+      filename: file("src/modules/shop/components/cart.tsx"),
+      code: 'import logo from "@assets/logo.svg?url"; export const Cart = logo;',
+      options: [react],
+    },
   ],
   invalid: [
     {
@@ -258,6 +289,13 @@ tester.run("architecture", architecture, {
       code: 'import { Other } from "../../other/services/other.service";',
       options: [ui],
       errors: [{ messageId: "dependency" }],
+    },
+    {
+      // A plain kind of a React application imports neither React nor the runtime's packages.
+      filename: file("src/modules/shop/services/total.service.ts"),
+      code: 'import { useState } from "react";',
+      options: [react],
+      errors: [{ messageId: "import" }],
     },
     {
       // One folder per kind: a kind does not nest.

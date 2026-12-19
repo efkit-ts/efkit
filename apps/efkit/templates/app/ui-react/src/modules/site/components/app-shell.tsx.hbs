@@ -1,0 +1,32 @@
+import type { LayoutProps } from "@efkit/ui-platform-react";
+import { scripts, styles } from "virtual:efkit/assets";
+
+/**
+ * The document every page renders inside. React hoists the title, the meta tags, the stylesheets
+ * and the script into the head; the script is async, so React adopts the server's element when it
+ * hydrates.
+ */
+export function AppShell({ children }: LayoutProps) {
+  return (
+    <>
+      <meta charSet="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>{{name}}</title>
+      {styles.map((href) => (
+        <link key={href} rel="stylesheet" href={href} precedence="default" />
+      ))}
+      {scripts.map((src) => (
+        <script key={src} async type="module" src={src} />
+      ))}
+      <header>
+        <a href="/">{{name}}</a>
+        <nav>
+          <a href="/">Home</a>
+          <a href="/counter">Counter</a>
+        </nav>
+      </header>
+      <main>{children}</main>
+    </>
+  );
+}
+
