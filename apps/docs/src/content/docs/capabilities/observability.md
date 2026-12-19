@@ -119,7 +119,7 @@ class AppModule {
 ```
 
 Provide an HTTP server layer in the host, as in
-[HTTP and WebSockets](/capabilities/http/). Then request:
+[HTTP](/capabilities/http/). Then request:
 
 - `GET /health`: JSON status and named service results; `200` when healthy,
   `503` if a check or probe fails.

@@ -70,6 +70,8 @@ export default defineConfig({
       files: [
         "packages/core/compiler/test/fixtures/**/*.ts",
         "examples/example-ui/test/virtual/**/*.ts",
+        "packages/ui/ui-platform-react/test/fixtures/**/*.{ts,tsx}",
+        "packages/ui/ui-platform-react/test/client/support.tsx",
       ],
       rules: { "efkit/one-export-per-file": "off" },
     },

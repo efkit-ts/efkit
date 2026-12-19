@@ -79,9 +79,10 @@ strings.
 exposes `UiPlatform`, `UiServer` as `Context.Service` keys; no new Effect
 module is imported. The `unhelpful` rows were re-evaluated for it: none serves
 a page over HTTP. Ripple is the first renderer by decision, so the `effect/ui`
-group stays in the unlikely section.
+group stays in the unlikely section; React (`@efkit/ui-platform-react`) is the
+second, on the same platform.
 
-Efkit UI (`@efkit/ui-platform`, `@efkit/ui-platform-ripple`, `@efkit/vite`) was
+Efkit UI (`@efkit/ui-platform`, `@efkit/ui-platform-react`, `@efkit/ui-platform-ripple`, `@efkit/vite`) was
 evaluated again against `effect/ui` and `effect/reactivity`. The Elm-style
 runtime (`Component`, `Renderer`, `Router`, `View`, the `html/*` host and the
 `kit/*` widgets) needs `Component` and stays `unhelpful`: Ripple compiles to

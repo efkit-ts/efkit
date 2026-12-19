@@ -3,12 +3,16 @@ import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
 /**
  * The browser entry: the styles, then the root module's pages mounted over the server's markup.
  * In development with `devtools`, the browser's runtime also streams its spans and metrics to the
- * Effect devtools, which the server's runtime does from `main`.
+ * Effect devtools, which the server's runtime does from `main`. What the renderer needs only
+ * while Vite serves the browser is imported first, before any component module runs.
  */
 export function clientEntry(options: ResolvedEfkitOptions, development = false): string {
   const styles = options.styles.map((style) => `import ${JSON.stringify(style)};`);
   const devtools = development ? options.devtools : undefined;
   return [
+    ...(development ? (options.renderer.mount.devImports ?? []) : []).map(
+      (source) => `import ${JSON.stringify(source)};`,
+    ),
     ...styles,
     `import { BrowserRuntime } from "@effect/platform-browser";`,
     ...(devtools ? [`import { DevTools } from "effect/devtools";`] : []),

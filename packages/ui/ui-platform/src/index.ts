@@ -51,6 +51,7 @@ export type {
   SlotsOf,
   UiComponent,
   UiDocument,
+  UiAssets,
   Environment,
   UiClass,
   UiLayoutDefinition,

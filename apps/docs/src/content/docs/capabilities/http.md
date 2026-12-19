@@ -255,7 +255,5 @@ are described in the
 The pnpm 12 default blocks that Git-sourced transitive dependency. The
 tutorial shows the project-level opt-in for policies that permit it.
 
-See [WebSockets](/capabilities/websockets/) for a server and client example.
-
 See the [`@efkit/http` reference](/api/http/) and
 [schema validation](/capabilities/schemas/).

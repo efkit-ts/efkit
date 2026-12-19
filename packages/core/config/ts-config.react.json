@@ -1,0 +1,8 @@
+{
+  "extends": "./ts-config.app.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"]
+  }
+}

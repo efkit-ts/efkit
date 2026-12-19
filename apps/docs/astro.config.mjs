@@ -79,6 +79,7 @@ export default defineConfig({
   base,
   redirects: {
     "/capabilities/databases/": `${base ?? "/"}extensions/databases/`,
+    "/capabilities/websockets/": `${base ?? "/"}capabilities/messaging/#websocket`,
   },
   markdown: {
     rehypePlugins: [
@@ -189,7 +190,7 @@ export default defineConfig({
               label: "UI",
               paths: ["ui/**"],
               description:
-                "Pages, layouts and slots with Ripple, the Vite plugin and server actions",
+                "Pages, layouts and slots with Ripple or React, the Vite plugin and server actions",
             },
             {
               label: "Tooling",
@@ -298,7 +299,7 @@ export default defineConfig({
           ],
         },
         {
-          label: "HTTP and WebSockets",
+          label: "HTTP",
           items: [
             { label: "REST resources", link: "/extensions/rest/" },
             { label: "File uploads", link: "/extensions/upload/" },

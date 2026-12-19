@@ -21,6 +21,11 @@ export interface UiViteRenderer {
   readonly mount: {
     readonly imports: readonly string[];
     /**
+     * Imported before everything else while Vite serves the browser, and never in a build: a
+     * renderer's Fast Refresh runtime, which an `index.html` would otherwise carry.
+     */
+    readonly devImports?: readonly string[];
+    /**
      * `services` is the source of an extra `Layer` for the browser's services, which the host
      * provides to every component's Effects, such as the devtools' tracer.
      */

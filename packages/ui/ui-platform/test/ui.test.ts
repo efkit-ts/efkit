@@ -18,7 +18,15 @@ import type {
 import type { Scope } from "effect";
 import { createApplication } from "@efkit/app";
 import { Module, UseLayer, UseModule } from "@efkit/core";
-import { ErrorPage, Layout, Page, Slot, UiPlatform, UseUi } from "@efkit/ui-platform";
+import {
+  ErrorPage,
+  Layout,
+  Page,
+  registerServerFunctions,
+  Slot,
+  UiPlatform,
+  UseUi,
+} from "@efkit/ui-platform";
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Schema } from "effect";
 import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -358,6 +366,28 @@ describe("UI routes", () => {
       context: { url: "http://localhost/users/42", query: {} },
       slots: { counter: 7 },
     });
+  });
+
+  it("carries the browser's files a build registered in the head, after its content and before the payload", async () => {
+    registerServerFunctions(
+      {},
+      {
+        scripts: ["/@vite/client", "/entry.js?a=1&b=2"],
+        styles: ["/src/assets/a.css"],
+      },
+    );
+    try {
+      const head = (await get(AppModule, "/users")).body.split("</head>")[0]!;
+      expect(head).toContain(
+        "<head>" +
+          '<link rel="stylesheet" href="/src/assets/a.css">' +
+          '<script type="module" src="/@vite/client"></script>' +
+          '<script type="module" src="/entry.js?a=1&amp;b=2"></script>' +
+          '<script id="__efkit_ui__"',
+      );
+    } finally {
+      registerServerFunctions({}, { scripts: [], styles: [] });
+    }
   });
 
   it("answers 500 when a page's load() reads a service its module cannot see, or fails", async () => {

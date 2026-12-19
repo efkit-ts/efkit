@@ -12,6 +12,17 @@ const frameworks = {
     kinds: ["components", "pages", "layouts", "slots", "hooks", "tracks", "atoms"],
     packages: ["ripple", "ripple/**", "@efkit/ui-platform-ripple", "@efkit/ui-platform-ripple/**"],
   },
+  react: {
+    kinds: ["components", "pages", "layouts", "slots", "hooks"],
+    packages: [
+      "react",
+      "react/**",
+      "react-dom",
+      "react-dom/**",
+      "@efkit/ui-platform-react",
+      "@efkit/ui-platform-react/**",
+    ],
+  },
 };
 
 /**
@@ -29,10 +40,11 @@ export function uiArchitecture(framework, overrides = {}) {
   const boundaries = appBoundaries();
   const own = owned.kinds.map((kind) => `modules/{module}/${kind}/**`);
   const plain = { from: "modules/{module}/**", ignore: [...own, "modules/{module}/*.ts"] };
-  // What several modules use, written for the framework or not: shared kinds follow the same names.
+  // What several modules use, written for the framework or not: shared kinds follow the same
+  // names, and a component places the images and styles an import names.
   const shared = boundaries.dependencies.map((dependency) =>
     dependency.from === "modules/{module}/**"
-      ? { ...dependency, allow: [...dependency.allow, "shared/**"] }
+      ? { ...dependency, allow: [...dependency.allow, "shared/**", "assets/**"] }
       : dependency,
   );
   return defineArchitecture({
@@ -54,8 +66,9 @@ export function uiArchitecture(framework, overrides = {}) {
         "modules/*/index.ts",
         "modules/*/contracts/**",
         "modules/*/lib/**",
-        // One folder per kind: a kind does not nest.
+        // One folder per kind: a kind does not nest. A React component is a `.tsx` file.
         "modules/*/*/*.ts",
+        "modules/*/*/*.tsx",
       ],
     },
     naming: [

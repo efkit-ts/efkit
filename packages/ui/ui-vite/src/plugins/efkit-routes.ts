@@ -3,6 +3,7 @@ import type { SyntaxNode } from "../syntax/index.js";
 import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
 import { listSourceFiles } from "../lib/list-source-files.js";
 import { rootUrl } from "../lib/root-url.js";
+import { sourceLang } from "../lib/source-lang.js";
 import { discoverRoutes } from "../services/discover-routes.js";
 
 /**
@@ -42,7 +43,7 @@ export function efkitRoutes(options: Pick<ResolvedEfkitOptions, "main" | "app">)
         try {
           const found = discoverRoutes({
             source: code,
-            program: this.parse(code, { lang: "ts" }) as unknown as SyntaxNode,
+            program: this.parse(code, { lang: sourceLang(id) }) as unknown as SyntaxNode,
             files: (pattern) => {
               const own = new Set([options.main, options.app, rootUrl(config.root, id)]);
               return listSourceFiles(config.root, pattern).filter((file) => !own.has(file));

@@ -18,6 +18,7 @@
     "./ts-config.module.json": "./ts-config.module.json",
     "./ts-config.app.json": "./ts-config.app.json",
     "./ts-config.ripple.json": "./ts-config.ripple.json",
+    "./ts-config.react.json": "./ts-config.react.json",
     "./ts-config.tooling.json": "./ts-config.tooling.json",
     "./oxlint": {
       "types": "./oxlint.d.ts",
@@ -46,6 +47,10 @@
     "./oxlint/ripple": {
       "types": "./oxlint.d.ts",
       "default": "./oxlint.ripple.js"
+    },
+    "./oxlint/react": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.react.js"
     }
   },
   "dependencies": {

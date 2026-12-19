@@ -17,8 +17,9 @@ export default defineConfig({
 ```
 
 The renderer is the package that compiles the components: `ripple()` from
-`@efkit/ui-platform-ripple/vite`. It gives the plugin its compiler and the
-browser mount; the plugin itself names no renderer.
+`@efkit/ui-platform-ripple/vite`, or `react()` from `@efkit/ui-platform-react/vite`.
+It gives the plugin its compiler and the browser mount; the plugin itself names
+no renderer.
 
 `efkit()`:
 
@@ -27,8 +28,9 @@ browser mount; the plugin itself names no renderer.
   source file changes, with Vite serving the browser's modules, hot updates
   and assets, and forwarding every other request to the application;
 - generates the browser entry that hydrates the root module's pages and
-  `virtual:efkit/assets` (the document's head tags, and the built files for
-  `UseHttp({ static })`);
+  `virtual:efkit/assets` (the built files for `UseHttp({ static })`, and the
+  browser's script and stylesheets, which the server entry registers so that
+  the platform writes their tags into each document's head);
 - builds the browser bundle, then the server, with `vite build`; the browser build
   resolves the platform to its browser entries, removes the decorators of
   the server packages (`@efkit/http`, `@efkit/messaging`…) from your files, and removes
@@ -39,5 +41,6 @@ browser mount; the plugin itself names no renderer.
 Options (`renderer`, `main`, `app`, `appExport`, `client`, `serverOnly`, `browserSafe`, `devtools`, `styles`) and the document,
 styles and build behavior are in the
 [Vite and assets guide](https://github.com/efkit-ts/efkit/blob/next/apps/docs/src/content/docs/ui/vite.mdx).
-With Ripple, an `env.d.ts` declares `.tsrx` imports and `virtual:efkit/assets`; the guide shows it.
+With Ripple, an `env.d.ts` declares `.tsrx` imports and `virtual:efkit/assets`; with React, the
+assets module. The guide shows both.
 Vite runs on Node; the built server runs on Node or Bun.

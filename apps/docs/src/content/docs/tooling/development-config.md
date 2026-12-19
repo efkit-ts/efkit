@@ -16,6 +16,7 @@ Choose the profile for your project:
 | `@efkit/config/ts-config.module.json`  | Portable libraries and modules.  |
 | `@efkit/config/ts-config.app.json`     | Node applications and CLIs.      |
 | `@efkit/config/ts-config.ripple.json`  | Ripple UI applications.          |
+| `@efkit/config/ts-config.react.json`   | React UI applications.           |
 | `@efkit/config/ts-config.tooling.json` | Node-based tooling.              |
 
 Install `@types/node` when using a Node profile. The profiles default to
@@ -27,7 +28,9 @@ separate build plugin.
 `@efkit/config/oxlint`, `@efkit/config/oxlint/module`, and
 `@efkit/config/oxlint/package` apply package conventions.
 `@efkit/config/oxlint/app` adds application boundaries.
-`@efkit/config/oxlint/tooling` targets Node tooling, and
+`@efkit/config/oxlint/tooling` targets Node tooling,
+`@efkit/config/oxlint/ripple` and `@efkit/config/oxlint/react` a UI application's
+module kinds on their renderer, and
 `@efkit/config/oxlint/base` provides common rules without a package-role policy.
 
 `@efkit/config/architecture` exports the architecture presets.

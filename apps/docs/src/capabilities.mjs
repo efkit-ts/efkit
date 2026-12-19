@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 // `core`, `extensions` and `ui` are section folders, not capabilities.
 const entries = [
   ["http", "HTTP"],
-  ["websockets", "WebSockets"],
   ["rpc", "gRPC, tRPC and JSON-RPC"],
   ["graphql", "GraphQL"],
   ["messaging", "Messaging consumers"],

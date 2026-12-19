@@ -1,11 +1,14 @@
-import { Fragment } from "ripple";
 import "@assets/base.css";
 import Logo from "@assets/logo.svg";
 import { href } from "@efkit/ui-platform/router";
 import { useRouter } from "@efkit/ui-platform-ripple/router";
-import { head as assets } from "virtual:efkit/assets";
 import type { LayoutProps } from "@efkit/ui-platform";
 
+/**
+ * The shell every page renders inside. Its `<head>` holds the document's own tags; Efkit writes
+ * the browser's script and stylesheets before them, whatever their names are in development or in
+ * a build.
+ */
 export function AppShell({ children, slots }: LayoutProps<unknown, "visitors">) @{
 	const router = useRouter();
 	<>
@@ -13,7 +16,6 @@ export function AppShell({ children, slots }: LayoutProps<unknown, "visitors">) 
 			<meta charset="utf-8" />
 			<meta name="viewport" content="width=device-width, initial-scale=1" />
 			<title>Efkit UI</title>
-			<Fragment innerHTML={assets} />
 		</head>
 		<div class="shell">
 			<header>

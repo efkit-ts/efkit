@@ -143,12 +143,13 @@ Purpose: development-only TypeScript and Oxlint profiles for packages, applicati
 
 Band: Tooling
 
-Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.ripple.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`.
+Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.ripple.json`, `./ts-config.react.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`, `./oxlint/react`.
 
 Key files:
 
 - `packages/core/config/package.json` declares the exports.
-- `packages/core/config/ts-config.json`, `packages/core/config/ts-config.module.json`, `packages/core/config/ts-config.app.json`, `packages/core/config/ts-config.ripple.json`, and `packages/core/config/ts-config.tooling.json` are the TypeScript profiles.
+- `packages/core/config/ts-config.json`, `packages/core/config/ts-config.module.json`, `packages/core/config/ts-config.app.json`, `packages/core/config/ts-config.ripple.json`, `packages/core/config/ts-config.react.json`, and `packages/core/config/ts-config.tooling.json` are the TypeScript profiles.
+- `packages/core/config/oxlint.react.js` is the Oxlint preset of a React UI application, over `packages/core/config/oxlint.ui.js`.
 - `packages/core/config/oxlint.js`, `packages/core/config/oxlint.module.js`, `packages/core/config/oxlint.app.js`, and `packages/core/config/oxlint.tooling.js` are the Oxlint presets.
 - `packages/core/config/architecture.js` and `packages/core/config/architecture-package.js`, `packages/core/config/architecture-boundaries.js`, `packages/core/config/architecture-modules.js`, `packages/core/config/architecture-app.js` hold Efkit architecture presets.
 
@@ -472,24 +473,6 @@ Key files:
 Exports: `mailClient` and the mailer types.
 
 Tests: `packages/extensions/client-mailer/test`.
-
-## @efkit/messaging-ws
-
-Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
-
-Band: Capabilities
-
-Entrypoints: `.`.
-
-Key files:
-
-- `packages/websockets/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
-- `packages/websockets/messaging-ws/src/events/dispatch-connection.ts` and `packages/websockets/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission.
-- `packages/websockets/messaging-ws/src/codecs/json.ts` decodes and encodes frames.
-
-Exports: `UseWS`, `ws`, `WsAdapter`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
-
-Tests: `packages/websockets/messaging-ws/test`.
 
 ## @efkit/rpc
 
@@ -895,6 +878,24 @@ Exports: `socketio`, `SocketIoAdapter`, and the `SocketIoOptions` type.
 
 Tests: `packages/messaging/messaging-socketio/test`.
 
+## @efkit/messaging-ws
+
+Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
+
+Band: Capabilities
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/messaging/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
+- `packages/messaging/messaging-ws/src/events/dispatch-connection.ts` and `packages/messaging/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission.
+- `packages/messaging/messaging-ws/src/codecs/json.ts` decodes and encodes frames.
+
+Exports: `UseWS`, `ws`, `WsAdapter`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
+
+Tests: `packages/messaging/messaging-ws/test`.
+
 ## @efkit/tasks
 
 Purpose: typed tasks and cron schedules dispatched through `TaskLifecycle`, with the in-process adapter and the contract persistent adapters implement.
@@ -1041,11 +1042,11 @@ Key files:
 - `packages/ui/ui-platform/src/services/compile-ui.ts` resolves every page, layout and slot once, and `packages/ui/ui-platform/src/services/render-page.ts` is the page pipeline: the layouts' `handle()`, the page's, the slots', the render and the document; a request for `payloadPath` is answered with the payload alone by `packages/ui/ui-platform/src/services/ui-payload-handler.ts`, which leaves out the data the browser holds (`packages/ui/ui-platform/src/lib/read-have.ts`) and names the plan's shape (`packages/ui/ui-platform/src/lib/plan-id.ts`); a `handle()` that calls `cancel` (`packages/ui/ui-platform/src/lib/cancel.ts`) stops the render with 204; an action that calls `refresh` (`packages/ui/ui-platform/src/lib/refresh.ts`) marks its answer for a refresh; with a platform that streams, `packages/ui/ui-platform/src/lib/stream-page.ts` sends the shell as soon as the runtime wrote it and `packages/ui/ui-platform/src/lib/ui-document-template.ts` is the document around it.
 - `packages/ui/ui-platform/src/services/ui-platform.ts` is the runtime contract the host provides, `packages/ui/ui-platform/src/services/ui-server.ts` the `UiServer` key the route handlers read, `packages/ui/ui-platform/src/ui.module.ts` builds it once for every module's `@UseUi` and mounts the payload and action routes, and `packages/ui/ui-platform/src/services/ui-actions-handler.ts` serves the runtime's server functions at `actionsPath` followed by a hash, the only route the browser reaches them by (`useDispatcher`): a same-origin POST that runs in the environment of the page it names, and says in a header when the action asked to refresh.
 
-Package manifest: the `efkit` field of `package.json` tells `@efkit/vite` whether a package may run in the browser (`browser`), which dependencies have no side effects (`pure`) and which decorators only the server needs (`server`: `@efkit/core` lists `UseLayer`); the browser build also removes the `handle()` of every class that carries a decorator of an `@efkit/*` package; `@efkit/core`, `@efkit/utils`, `@efkit/events`, `@efkit/ui-platform` and `@efkit/ui-platform-ripple` carry it.
+Package manifest: the `efkit` field of `package.json` tells `@efkit/vite` whether a package may run in the browser (`browser`), which dependencies have no side effects (`pure`) and which decorators only the server needs (`server`: `@efkit/core` lists `UseLayer`); the browser build also removes the `handle()` of every class that carries a decorator of an `@efkit/*` package; `@efkit/core`, `@efkit/utils`, `@efkit/events`, `@efkit/ui-platform`, `@efkit/ui-platform-ripple` and `@efkit/ui-platform-react` carry it.
 
 Exports: `UseUi`, `Page`, `Layout`, `Slot`, `Action` (from `@efkit/events`), `actionsPath`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `pageHeader`, `payloadPath`, `payloadUrl`, `reuseHeader`, `refreshHeader`, `readHave`, `writeHave`, `hashOf`, `planId`, `cancel`, `refresh`, `UiServer`, `PageEnvironment`, `metadataTokens`, `readPlan`, `pageContext`, `createRoutes`, `matchRoute`, `payloadId`, `rootId`, `runAnswered`, `registerServerFunctions`, `serverFunctionRegistry` and the UI types.
 
-`./client` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`). It also holds what every component runtime shares in the browser: `createUiRouter` follows links, `navigate` and history over a route the runtime provides, with the cells its address and shown route live in (`packages/ui/ui-platform/src/client/create-ui-router.ts`); `readUiPayload`, `clientView` and `clientErrorView` read the server's payload into a view (`packages/ui/ui-platform/src/client/payload.ts`, `packages/ui/ui-platform/src/client/client-view.ts`, `packages/ui/ui-platform/src/client/client-error-view.ts`); `closedPayload` shows the page behind a closed slot page from what the browser holds (`packages/ui/ui-platform/src/client/closed-payload.ts`); and `createClientEnvironment` is the browser's environment (`packages/ui/ui-platform/src/client/client-environment.ts`). `runAnswered` (`packages/ui/ui-platform/src/lib/run-answered.ts`), exported from both entries, answers an Effect `Stream` as an `AsyncIterable` for the call hooks of every runtime. `./router` exports `href`, the `Router`, `Route`, `RegisteredRoute`, `RouteOf`, `NavigateOptions` and `CurrentOptions` types (`packages/ui/ui-platform/src/router/ui-router.ts`), `isCurrent`, `targetHref` and `serverRouter`, the router a page reads while the server renders it (`packages/ui/ui-platform/src/router/server-router.ts`), and the `Href`, `PathParams`, `Register`, `RoutePath` and `RouteOptions` types (`packages/ui/ui-platform/src/router/href.ts`). `registerServerFunctions` records the server functions a build compiled out of components, which the runtime serves (`packages/ui/ui-platform/src/services/register-server-functions.ts`, `packages/ui/ui-platform/src/services/server-function-registry.ts`); a runtime that writes the whole document reads the payload script from `UiStreamTemplate.payloadScript`.
+`./client` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`). It also holds what every component runtime shares in the browser: `createUiRouter` follows links, `navigate` and history over a route the runtime provides, with the cells its address and shown route live in (`packages/ui/ui-platform/src/client/create-ui-router.ts`); `readUiPayload`, `clientView` and `clientErrorView` read the server's payload into a view (`packages/ui/ui-platform/src/client/payload.ts`, `packages/ui/ui-platform/src/client/client-view.ts`, `packages/ui/ui-platform/src/client/client-error-view.ts`); `closedPayload` shows the page behind a closed slot page from what the browser holds (`packages/ui/ui-platform/src/client/closed-payload.ts`); and `createClientEnvironment` is the browser's environment (`packages/ui/ui-platform/src/client/client-environment.ts`). `runAnswered` (`packages/ui/ui-platform/src/lib/run-answered.ts`), exported from both entries, answers an Effect `Stream` as an `AsyncIterable` for the call hooks of every runtime, and ends it when the call's `signal` aborts. The router's `route` lists its fields as `serverRouter` does, so a page that prints its route hydrates with the text the server rendered. `./router` exports `href`, the `Router`, `Route`, `RegisteredRoute`, `RouteOf`, `NavigateOptions` and `CurrentOptions` types (`packages/ui/ui-platform/src/router/ui-router.ts`), `isCurrent`, `targetHref` and `serverRouter`, the router a page reads while the server renders it (`packages/ui/ui-platform/src/router/server-router.ts`), and the `Href`, `PathParams`, `Register`, `RoutePath` and `RouteOptions` types (`packages/ui/ui-platform/src/router/href.ts`). `registerServerFunctions` records the server functions a build compiled out of components, which the runtime serves, and the browser's scripts and stylesheets, whose tags `packages/ui/ui-platform/src/lib/ui-assets.ts` writes into the head of every document beside the payload script (`packages/ui/ui-platform/src/services/register-server-functions.ts`, `packages/ui/ui-platform/src/services/server-function-registry.ts`); a runtime that writes the whole document reads them from `UiStreamTemplate`, beside `payloadScript`.
 
 Tests: `packages/ui/ui-platform/test/ui.test.ts` serves routes in process with a stub runtime; `packages/ui/ui-platform/test/router.test.ts` covers `href`.
 
@@ -1069,9 +1070,31 @@ Exports: `RippleUiPlatform`, `rippleUiPlatform`, `RippleUiEnvironment`, `rippleR
 
 Tests: `packages/ui/ui-platform-ripple/test/vite` runs the SVG component plugin, `packages/ui/ui-platform-ripple/test/server` serves routes through `createApplication` in process, and `packages/ui/ui-platform-ripple/test/client` mounts components and navigates in jsdom.
 
+## @efkit/ui-platform-react
+
+Purpose: the React runtime: server rendering and streaming of the document, the view tree that
+keeps shared layouts mounted, `useDispatcher` for calling server actions from a component, the
+browser host and the Vite renderer.
+
+Band: UI
+
+Entrypoints: `.`, `./client`, `./router`, `./vite`.
+
+Key files:
+
+- `packages/ui/ui-platform-react/src/services/react-ui-platform.ts` is the host layer that provides the runtime, `packages/ui/ui-platform-react/src/services/react-renderer.ts` renders a view with `react-dom/server` (whole, or as a stream that carries the payload script in its head when `ReactUiPlatform.layer({ streaming: true })` asks, through `packages/ui/ui-platform-react/src/lib/head-script.ts`), and `packages/ui/ui-platform-react/src/services/react-actions.ts` serves the compiled server functions: a value as devalue text, a `Stream` as NDJSON that stops when the reader stops or the request aborts.
+- `packages/ui/ui-platform-react/src/services/document.ts` is the document React renders and hydrates, `packages/ui/ui-platform-react/src/services/view-root.ts` the tree of levels and slots over it, `packages/ui/ui-platform-react/src/services/view-store.ts` the store whose level and slot descriptors keep their identity while what they read is equal, and `packages/ui/ui-platform-react/src/services/level-environment.ts` the context each level provides for the call hooks.
+- `packages/ui/ui-platform-react/src/services/cells.ts` makes the cells `createUiRouter` of `@efkit/ui-platform/client` keeps its address and shown route in, `packages/ui/ui-platform-react/src/router/use-router.ts` is `useRouter`, which renders again when they change, and `packages/ui/ui-platform-react/src/types/props.ts` types the page, layout and slot props with `children` and `slots` as React nodes.
+- `packages/ui/ui-platform-react/src/client/mount-ui.ts` hydrates the page a browser is on, `packages/ui/ui-platform-react/src/client/react-browser.ts` is the browser host, `packages/ui/ui-platform-react/src/client/rpc.ts` is the browser's request to a server function, held until the page is shown again when the action asked to refresh (`packages/ui/ui-platform-react/src/client/page-refresh.ts`), and `packages/ui/ui-platform-react/src/client/use-dispatcher.ts` and `packages/ui/ui-platform-react/src/client/use-server-action.ts` are the call hooks.
+- `packages/ui/ui-platform-react/src/vite/react.ts` is the renderer `efkit({ renderer: react() })` takes: the compile step of `@efkit/vite` over Vite's own parse of `.tsx` and `.ts` files (`packages/ui/ui-platform-react/src/vite/react-inline-actions.ts`, `packages/ui/ui-platform-react/src/vite/inline-actions-renderer.ts`), `@vitejs/plugin-react`, and a browser entry that imports the Fast Refresh runtime first.
+
+Exports: `ReactUiPlatform`, `reactUiPlatform`, `registerServerFunctions`, `useDispatcher`, `useServerAction` and the platform option and props types; `./client` exports `useDispatcher`, `useServerAction`, `rpc`, `ReactBrowser`, `Browser`, `pageHeader`, `createClientEnvironment` and the props types; `./router` exports `useRouter`, `href` and the router types; `./vite` exports `react`.
+
+Tests: `packages/ui/ui-platform-react/test/server` renders views and serves routes in process, `packages/ui/ui-platform-react/test/client` hydrates and navigates in jsdom, and `packages/ui/ui-platform-react/test/vite` runs the compile step over `.tsx` programs.
+
 ## @efkit/vite
 
-Purpose: the renderer-neutral Vite plugin of an Efkit UI application: it lowers the decorators, takes its renderer's compiler through the `renderer` option, runs `main` in development behind Vite's dev server, generates the browser entry and the document's asset tags, and builds the browser and the server.
+Purpose: the renderer-neutral Vite plugin of an Efkit UI application: it lowers the decorators, takes its renderer's compiler through the `renderer` option, runs `main` in development behind Vite's dev server, generates the browser entry and `virtual:efkit/assets`, and builds the browser and the server.
 
 Band: UI
 
@@ -1084,7 +1107,9 @@ Key files:
 
 Exports: `efkit`, its option type, `UiViteRenderer`, `inlineActionsPlugin`, `inlineActions`, `inlineActionPrefix`, `actionHash` and the `InlineActionRenderer` type; `./syntax` exports `walk`, `references`, `patternNames` and `pruneImports`.
 
-Tests: `packages/ui/ui-vite/test` holds unit tests of the generated code, with a renderer other than Ripple, and `vite.integration.test.ts`, which builds and runs the example through the plugin.
+`virtual:efkit/assets` names the browser's scripts and stylesheets for the server entry, which registers them so the platform writes their tags into each document's head, and the built files for `UseHttp({ static })`; a renderer's `mount.devImports` are imported first by the browser entry while Vite serves it. `packages/ui/ui-vite/src/plugins/efkit-browser.ts` and `packages/ui/ui-vite/src/plugins/efkit-routes.ts` parse `.tsx` files as JSX through `packages/ui/ui-vite/src/lib/source-lang.ts`.
+
+Tests: `packages/ui/ui-vite/test` holds unit tests of the generated code, with a renderer other than Ripple or React, `vite.integration.test.ts`, which builds and runs the Ripple example through the plugin, and `react-vite.integration.test.ts`, which does the same for the React example.
 
 ## apps/efkit
 
@@ -1259,3 +1284,22 @@ Key files:
 Exports: none.
 
 Tests: `examples/example-ui/test`, run by the `ui-ripple-server` Vitest project.
+
+## examples/example-ui-react
+
+Purpose: the UI example with React components, over `@efkit/ui-platform-react`: the same pages, layouts, slots, actions and modules as `examples/example-ui`, started by Vite through `@efkit/vite`.
+
+Band: Application
+
+Entrypoints: none.
+
+Key files:
+
+- `examples/example-ui-react/src/main.ts` provides `ReactUiPlatform.layer({ streaming: true })` beside the HTTP server, the one line that differs from the Ripple example's entry; `examples/example-ui-react/vite.config.ts` applies `@efkit/vite` with the React renderer and Tailwind.
+- `examples/example-ui-react/src/modules/site/components/app-shell.tsx` is the shell layout: it writes the document's title and meta tags, which React hoists into the head, where Efkit puts the browser's script and stylesheets.
+- `examples/example-ui-react/src/modules/site/components/visitors.tsx` follows the `Visits` action's `Stream` from an effect, and `examples/example-ui-react/src/modules/users/components/user-detail.tsx` calls the `FindUser` action from a button.
+- `examples/example-ui-react/src/assets/components.css` holds the components' styles, which a React component has no scoped `<style>` for.
+
+Exports: none.
+
+Tests: `examples/example-ui-react/test`, run by the `ui-react-server` Vitest project; its page test makes the same visible-text assertions as the Ripple example's.
