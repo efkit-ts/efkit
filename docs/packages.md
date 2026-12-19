@@ -474,24 +474,6 @@ Exports: `mailClient` and the mailer types.
 
 Tests: `packages/extensions/client-mailer/test`.
 
-## @efkit/messaging-ws
-
-Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
-
-Band: Capabilities
-
-Entrypoints: `.`.
-
-Key files:
-
-- `packages/websockets/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
-- `packages/websockets/messaging-ws/src/events/dispatch-connection.ts` and `packages/websockets/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission.
-- `packages/websockets/messaging-ws/src/codecs/json.ts` decodes and encodes frames.
-
-Exports: `UseWS`, `ws`, `WsAdapter`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
-
-Tests: `packages/websockets/messaging-ws/test`.
-
 ## @efkit/rpc
 
 Purpose: protocol-neutral RPC registration. `UseRpc` serves handlers through an `RpcAdapter`; registrations that select the same adapter token share one adapter and listener.
@@ -895,6 +877,24 @@ Key files:
 Exports: `socketio`, `SocketIoAdapter`, and the `SocketIoOptions` type.
 
 Tests: `packages/messaging/messaging-socketio/test`.
+
+## @efkit/messaging-ws
+
+Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
+
+Band: Capabilities
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/messaging/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
+- `packages/messaging/messaging-ws/src/events/dispatch-connection.ts` and `packages/messaging/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission.
+- `packages/messaging/messaging-ws/src/codecs/json.ts` decodes and encodes frames.
+
+Exports: `UseWS`, `ws`, `WsAdapter`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
+
+Tests: `packages/messaging/messaging-ws/test`.
 
 ## @efkit/tasks
 

@@ -173,8 +173,8 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/extensions/rest/dist",
   },
   {
-    entry: { index: "packages/websockets/messaging-ws/src/index.ts" },
-    outDir: "packages/websockets/messaging-ws/dist",
+    entry: { index: "packages/messaging/messaging-ws/src/index.ts" },
+    outDir: "packages/messaging/messaging-ws/dist",
   },
   {
     entry: { index: "packages/messaging/messaging/src/index.ts" },

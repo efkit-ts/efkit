@@ -252,7 +252,7 @@ A payload decode error becomes a `CliError.ShowHelp` carrying the validation err
 
 ## WebSocket: one event per frame
 
-`UseWS` (packages/websockets/messaging-ws/src/decorators/use-ws.ts) registers message handlers through `UseMessaging` with the `ws()` adapter, under `MessageLifecycle`. Each frame is one admitted event.
+`UseWS` (packages/messaging/messaging-ws/src/decorators/use-ws.ts) registers message handlers through `UseMessaging` with the `ws()` adapter, under `MessageLifecycle`. Each frame is one admitted event.
 
 ```mermaid
 flowchart TD
@@ -289,7 +289,7 @@ flowchart TD
 
 ### Scope
 
-Each frame is one top-level operation: one admission, context, event `id`, store and scope, with no enclosing frame event and no parent context (packages/websockets/messaging-ws/src/events/prepare-frame-dispatch.ts). `context.parent` is undefined and correlation starts fresh. The connection outlives frames: the upgrade, reading frames in batches, the reader and writer, and the connection cleanup belong to the adapter.
+Each frame is one top-level operation: one admission, context, event `id`, store and scope, with no enclosing frame event and no parent context (packages/messaging/messaging-ws/src/events/prepare-frame-dispatch.ts). `context.parent` is undefined and correlation starts fresh. The connection outlives frames: the upgrade, reading frames in batches, the reader and writer, and the connection cleanup belong to the adapter.
 
 ### Protected operations
 
@@ -297,7 +297,7 @@ Each frame is one top-level operation: one admission, context, event `id`, store
 - The decoded frame must be a CloudEvents envelope of this application and transport: `CloudEventCodec.decodeValue` validates it and the `type` must be `<prefix>.ws.<event>`. The event is the routing key. A malformed envelope, another application's prefix or another namespace fails at `ws.decode` like any decode failure.
 - `writer.write` runs only after the dispatch completes. An undefined result means no reply; a defined one becomes a reply envelope (`<prefix>.ws.<event>.reply`, `data` the result, `correlationid` the request's chain, `causationid` the request's `id`), which is encoded and must be text or bytes.
 - Frames are read in batches and processed one at a time. There is no automatic frame retry.
-- A normal close (codes 1000, 1001 or 1005) and pure cancellation are not error events. Another failure of the connection attempts a close with code 1011 (packages/websockets/messaging-ws/src/events/serve-connection.ts).
+- A normal close (codes 1000, 1001 or 1005) and pure cancellation are not error events. Another failure of the connection attempts a close with code 1011 (packages/messaging/messaging-ws/src/events/serve-connection.ts).
 
 ### Specifics
 

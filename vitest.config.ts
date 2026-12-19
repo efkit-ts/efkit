@@ -286,7 +286,7 @@ const alias = [
   {
     find: "@efkit/messaging-ws",
     replacement: fileURLToPath(
-      new URL("./packages/websockets/messaging-ws/src/index.ts", import.meta.url),
+      new URL("./packages/messaging/messaging-ws/src/index.ts", import.meta.url),
     ),
   },
   {

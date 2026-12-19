@@ -29,19 +29,18 @@ Efkit turns decorators, modules and ordinary TypeScript services into scoped Eff
 | UI           | `ui`                              | `@efkit/ui-platform`, `@efkit/ui-platform-react`, `@efkit/ui-platform-ripple`, `@efkit/vite`                                                                                                                                                                                                                                                                                                                                                      | pages, layouts and slots as handlers, and their component runtimes |
 | Applications | `apps/`, `examples/`              | `@efkit/create` (apps/efkit), `@efkit/docs` (apps/docs), `@efkit/benchmark` (apps/benchmark), `@efkit/example-cli` (examples/example-cli), `@efkit/example-grpc` (examples/example-grpc), `@efkit/example-kafka` (examples/example-kafka), `@efkit/example-protocols` (examples/example-protocols), `@efkit/example-uws` (examples/example-uws), `@efkit/example-ui` (examples/example-ui), `@efkit/example-ui-react` (examples/example-ui-react) | composition roots that nothing imports                             |
 
-| Capability folder | Packages                                                                        |
-| ----------------- | ------------------------------------------------------------------------------- |
-| `http`            | `@efkit/http`, `@efkit/http-uws`                                                |
-| `websockets`      | `@efkit/messaging-ws`                                                           |
-| `rpc`             | `@efkit/rpc`, `@efkit/rpc-grpc`, `@efkit/rpc-trpc`, `@efkit/rpc-jsonrpc`        |
-| `graphql`         | `@efkit/graphql`, `@efkit/graphql-yoga`, `@efkit/graphql-apollo`                |
-| `messaging`       | `@efkit/messaging`, `@efkit/messaging-kafka`, `@efkit/messaging-socketio`       |
-| `schemas`         | `@efkit/schema`                                                                 |
-| `file-storage`    | `@efkit/storage`                                                                |
-| `resilience`      | `@efkit/retry`, `@efkit/rate-limit`, `@efkit/cache`, `@efkit/cache-redis`       |
-| `tasks`           | `@efkit/tasks`, `@efkit/tasks-bullmq`, `@efkit/tasks-agenda`                    |
-| `observability`   | `@efkit/logger`, `@efkit/logger-pino`, `@efkit/logger-consola`, `@efkit/health` |
-| `cli`             | `@efkit/cli`                                                                    |
+| Capability folder | Packages                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `http`            | `@efkit/http`, `@efkit/http-uws`                                                                 |
+| `rpc`             | `@efkit/rpc`, `@efkit/rpc-grpc`, `@efkit/rpc-trpc`, `@efkit/rpc-jsonrpc`                         |
+| `graphql`         | `@efkit/graphql`, `@efkit/graphql-yoga`, `@efkit/graphql-apollo`                                 |
+| `messaging`       | `@efkit/messaging`, `@efkit/messaging-ws`, `@efkit/messaging-kafka`, `@efkit/messaging-socketio` |
+| `schemas`         | `@efkit/schema`                                                                                  |
+| `file-storage`    | `@efkit/storage`                                                                                 |
+| `resilience`      | `@efkit/retry`, `@efkit/rate-limit`, `@efkit/cache`, `@efkit/cache-redis`                        |
+| `tasks`           | `@efkit/tasks`, `@efkit/tasks-bullmq`, `@efkit/tasks-agenda`                                     |
+| `observability`   | `@efkit/logger`, `@efkit/logger-pino`, `@efkit/logger-consola`, `@efkit/health`                  |
+| `cli`             | `@efkit/cli`                                                                                     |
 
 The event engine, `@efkit/events`, is a capability by role that every other capability builds on, so it lives beside the foundations.
 

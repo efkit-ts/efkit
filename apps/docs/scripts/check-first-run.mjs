@@ -301,7 +301,8 @@ try {
     const client = run(process.execPath, ["dist/index.js"], consumer);
     assert.match(client, /Reply from https:\/\/example\.test\/greeting/);
     run("pnpm", ["add", "@efkit/messaging", "@efkit/messaging-ws"], consumer);
-    const websocket = await readFile("src/content/docs/capabilities/websockets.md", "utf8");
+    const messaging = await readFile("src/content/docs/capabilities/messaging.md", "utf8");
+    const websocket = messaging.slice(messaging.indexOf("## WebSocket\n"));
     const websocketBlocks = [...websocket.matchAll(/```ts\n([\s\S]*?)\n```/g)].map(
       (match) => match[1],
     );

@@ -79,6 +79,7 @@ export default defineConfig({
   base,
   redirects: {
     "/capabilities/databases/": `${base ?? "/"}extensions/databases/`,
+    "/capabilities/websockets/": `${base ?? "/"}capabilities/messaging/#websocket`,
   },
   markdown: {
     rehypePlugins: [
@@ -298,7 +299,7 @@ export default defineConfig({
           ],
         },
         {
-          label: "HTTP and WebSockets",
+          label: "HTTP",
           items: [
             { label: "REST resources", link: "/extensions/rest/" },
             { label: "File uploads", link: "/extensions/upload/" },

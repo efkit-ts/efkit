@@ -228,7 +228,7 @@
       "@efkit/http": ["./packages/http/http/src/index.ts"],
       "@efkit/rpc-grpc": ["./packages/rpc/rpc-grpc/src/index.ts"],
       "@efkit/cli": ["./packages/cli/cli/src/index.ts"],
-      "@efkit/messaging-ws": ["./packages/websockets/messaging-ws/src/index.ts"],
+      "@efkit/messaging-ws": ["./packages/messaging/messaging-ws/src/index.ts"],
       "@efkit/messaging": ["./packages/messaging/messaging/src/index.ts"],
       "@efkit/messaging-kafka": ["./packages/messaging/messaging-kafka/src/index.ts"],
       "@efkit/logger": ["./packages/observability/logger/src/index.ts"],

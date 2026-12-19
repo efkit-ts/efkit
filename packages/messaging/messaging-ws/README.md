@@ -1,7 +1,7 @@
 # @efkit/messaging-ws
 
 [![npm](https://img.shields.io/npm/v/@efkit/messaging-ws/alpha)](https://www.npmjs.com/package/@efkit/messaging-ws)
-[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/websockets/messaging-ws)
+[![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/messaging/messaging-ws)
 
 The long form is `UseMessaging({ adapter: ws({ server: { url }, codec }, token?), handlers })`.
 `ws` provides a `WsAdapter` under `token`, or a generated one. `WsAdapter`
