@@ -12,6 +12,21 @@ import { Ticks } from "../fixtures/ticks.action";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
+/** Polls `read` until it returns a value, as the page reaches the state a test waits for; fails after two seconds. */
+async function until<T>(read: () => T | undefined, timeout = 2000): Promise<T> {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const value = read();
+    if (value !== undefined) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      throw new Error("The page did not reach the expected state in time");
+    }
+    await settle();
+  }
+}
+
 let unmount: (() => void) | undefined;
 afterEach(async () => {
   unmount?.();
@@ -30,6 +45,11 @@ async function start(component: UiComponent) {
 }
 
 const shown = (target: HTMLElement) => target.querySelector(".live")?.textContent;
+/** The text `.live` shows once it is `text`; a test waits for it instead of counting on a fixed delay. */
+const showing = (target: HTMLElement, text: string) => () => {
+  const current = shown(target);
+  return current === text ? current : undefined;
+};
 
 describe.each([
   ["a call of useDispatcher whose action answers an Effect Stream", Dispatched],
@@ -37,22 +57,21 @@ describe.each([
 ])("%s", (_, component) => {
   it("shows the first element, then each element as it is produced", async () => {
     const target = await start(component);
-    expect(shown(target)).toBe("value 0");
+    expect(await until(showing(target, "value 0"))).toBe("value 0");
     await Effect.runPromise(SubscriptionRef.set(live.ref, 1));
-    await settle();
-    expect(shown(target)).toBe("value 1");
+    expect(await until(showing(target, "value 1"))).toBe("value 1");
     // A write from anywhere in the process reaches the page: the stream is the ref's own.
     await Effect.runPromise(SubscriptionRef.update(live.ref, (n) => n + 41));
-    await settle();
-    expect(shown(target)).toBe("value 42");
+    expect(await until(showing(target, "value 42"))).toBe("value 42");
   });
 
   it("stops the stream, and releases what it held, when the component unmounts", async () => {
-    await start(component);
+    const target = await start(component);
+    await until(showing(target, "value 0"));
     expect(live.closes).toBe(0);
     unmount?.();
     unmount = undefined;
-    await settle();
+    await until(() => (live.closes === 1 ? live.closes : undefined));
     expect(live.closes).toBe(1);
   });
 });

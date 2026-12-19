@@ -34,6 +34,21 @@ export function payloadOf(path: string, layouts = 1, extra: Partial<Payload> = {
 /** Lets React flush its renders and effects. */
 export const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Polls `read` until it returns a value, as the page reaches the state a test waits for; fails after `timeout`. */
+export async function until<T>(read: () => T | undefined, timeout = 2000): Promise<T> {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const value = read();
+    if (value !== undefined) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      throw new Error("The page did not reach the expected state in time");
+    }
+    await settle(5);
+  }
+}
+
 /** An element on the page for a component to render into. */
 export function target(): HTMLElement {
   const element = document.createElement("div");
