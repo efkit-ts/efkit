@@ -1080,7 +1080,7 @@ try {
     /--runtime bun/,
   );
   await page.goto(`${server.url}/ui/getting-started/`);
-  await expectSelected(runtimeTabs(), "Bun", 3);
+  await expectSelected(runtimeTabs(), "Bun", 2);
   assert.match(
     await runtimeTabs().nth(0).locator('[role="tabpanel"]:not([hidden])').textContent(),
     /--runtime bun/,
@@ -1089,12 +1089,23 @@ try {
     await runtimeTabs().nth(1).locator('[role="tabpanel"]:not([hidden])').textContent(),
     /bun dist\/server\/main\.js/,
   );
+  // The host is the same on Node and Bun; its tabs pick the renderer, and so does every code tab.
+  const rendererTabs = () => page.locator('starlight-tabs[data-sync-key="efkit-code-renderer"]');
+  const rendererGroups = await rendererTabs().count();
+  assert.ok(rendererGroups >= 2, "The page must hold renderer tabs");
+  await expectSelected(rendererTabs(), "Ripple", rendererGroups);
   assert.match(
-    await runtimeTabs().nth(2).locator('[role="tabpanel"]:not([hidden])').textContent(),
+    await rendererTabs().last().locator('[role="tabpanel"]:not([hidden])').textContent(),
     /NodeHttpServer/,
   );
+  await rendererTabs().first().getByRole("tab", { name: "React", exact: true }).click();
+  await expectSelected(rendererTabs(), "React", rendererGroups);
+  assert.match(
+    await rendererTabs().last().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /ReactUiPlatform/,
+  );
   await runtimeTabs().last().getByRole("tab", { name: "Node", exact: true }).click();
-  await expectSelected(runtimeTabs(), "Node", 3);
+  await expectSelected(runtimeTabs(), "Node", 2);
   await page.goto(`${server.url}/ui/vite/`);
   await expectSelected(runtimeTabs(), "Node", 1);
   await runtimeTabs().first().getByRole("tab", { name: "Bun", exact: true }).click();

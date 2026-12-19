@@ -173,8 +173,8 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/extensions/rest/dist",
   },
   {
-    entry: { index: "packages/websockets/messaging-ws/src/index.ts" },
-    outDir: "packages/websockets/messaging-ws/dist",
+    entry: { index: "packages/messaging/messaging-ws/src/index.ts" },
+    outDir: "packages/messaging/messaging-ws/dist",
   },
   {
     entry: { index: "packages/messaging/messaging/src/index.ts" },
@@ -224,6 +224,15 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
       vite: "packages/ui/ui-platform-ripple/src/vite/index.ts",
     },
     outDir: "packages/ui/ui-platform-ripple/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-platform-react/src/index.ts",
+      client: "packages/ui/ui-platform-react/src/client/index.ts",
+      router: "packages/ui/ui-platform-react/src/router/index.ts",
+      vite: "packages/ui/ui-platform-react/src/vite/index.ts",
+    },
+    outDir: "packages/ui/ui-platform-react/dist",
   },
   {
     entry: {

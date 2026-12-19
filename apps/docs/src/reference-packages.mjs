@@ -18,15 +18,15 @@ if (
 
 const groups = [
   ["Foundation", ["core", "app", "utils", "events"]],
-  ["HTTP and WebSockets", ["http", "rest", "upload", "storage", "http-uws", "messaging-ws"]],
+  ["HTTP", ["http", "rest", "upload", "storage", "http-uws"]],
   [
     "RPC and GraphQL",
     ["rpc", "rpc-grpc", "rpc-trpc", "rpc-jsonrpc", "graphql", "graphql-apollo", "graphql-yoga"],
   ],
-  ["Messaging", ["messaging", "messaging-kafka", "messaging-socketio"]],
+  ["Messaging", ["messaging", "messaging-ws", "messaging-kafka", "messaging-socketio"]],
   ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
   ["Rendering", ["renderer", "renderer-jsx"]],
-  ["UI", ["ui-platform", "ui-platform-ripple", "vite"]],
+  ["UI", ["ui-platform", "ui-platform-react", "ui-platform-ripple", "vite"]],
   ["Schemas", ["schema", "apidocs"]],
   ["Databases", ["drizzle", "mikro-orm", "typeorm"]],
   ["Change tracking", ["change-tracker", "state-machine"]],

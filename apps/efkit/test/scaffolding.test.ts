@@ -125,6 +125,14 @@ describe("scaffolding", () => {
     expect(versions["vite"]).toBe(ui.devDependencies["vite"]);
     expect(versions["@tailwindcss/vite"]).toBe(ui.devDependencies["@tailwindcss/vite"]);
     expect(versions["tailwindcss"]).toBe(ui.devDependencies["tailwindcss"]);
+    const react = JSON.parse(await readFile("examples/example-ui-react/package.json", "utf8")) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(versions["react"]).toBe(react.dependencies["react"]);
+    expect(versions["react-dom"]).toBe(react.dependencies["react-dom"]);
+    expect(versions["@types/react"]).toBe(react.devDependencies["@types/react"]);
+    expect(versions["@types/react-dom"]).toBe(react.devDependencies["@types/react-dom"]);
   });
 
   it("creates a UI application started by Vite, and refuses what the UI platform does not run on", async () => {
@@ -203,9 +211,83 @@ describe("scaffolding", () => {
       await expect(create.run({ ...base, name: "cli", cli: true, ui: "ripple" })).rejects.toThrow(
         "--cli",
       );
-      await expect(create.run({ ...base, name: "other", ui: "react" })).rejects.toThrow(
+      await expect(create.run({ ...base, name: "other", ui: "vue" })).rejects.toThrow(
         "Unknown UI runtime",
       );
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("creates a UI application on React, with React components and the React runtime", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "efkit-scaffold-react-"));
+    const previous = process.cwd();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      process.chdir(directory);
+      const create = new CreateService(fileWriter(), pathResolver(), templateRenderer());
+      await create.run({
+        name: "site",
+        cli: false,
+        runtime: "node",
+        packageManager: "pnpm",
+        install: false,
+        force: false,
+        ui: "react",
+      });
+      const manifest = JSON.parse(await readFile("site/package.json", "utf8")) as {
+        scripts: Record<string, string>;
+        dependencies: Record<string, string>;
+        devDependencies: Record<string, string>;
+      };
+      expect(manifest.scripts).toMatchObject({
+        dev: "vite",
+        build: "vite build",
+        start: "node dist/server/main.js",
+      });
+      expect(manifest.dependencies).toMatchObject({
+        "@efkit/ui-platform": "latest",
+        "@efkit/ui-platform-react": "latest",
+        react: versions["react"],
+        "react-dom": versions["react-dom"],
+      });
+      expect(manifest.dependencies).not.toHaveProperty("@efkit/ui-platform-ripple");
+      expect(manifest.dependencies).not.toHaveProperty("ripple");
+      expect(manifest.devDependencies).toMatchObject({
+        "@efkit/vite": "latest",
+        "@types/react": versions["@types/react"],
+        "@types/react-dom": versions["@types/react-dom"],
+        vite: versions["vite"],
+      });
+      const files = await readdir("site", { recursive: true });
+      for (const file of [
+        "vite.config.ts",
+        "src/main.ts",
+        "src/assets/styles.css",
+        "src/assets/logo.svg",
+        "src/routes.gen.ts",
+        "src/shared/components/not-found.tsx",
+        "src/modules/site/components/app-shell.tsx",
+        "src/modules/counter/actions/bump.handler.actions.ts",
+        "public/robots.txt",
+      ]) {
+        expect(files).toContain(file);
+      }
+      expect(files.some((file) => file.endsWith(".tsrx"))).toBe(false);
+      expect(await readFile("site/src/main.ts", "utf8")).toContain("ReactUiPlatform.layer()");
+      expect(await readFile("site/vite.config.ts", "utf8")).toContain("react()");
+      expect(await readFile("site/src/config/env.d.ts", "utf8")).toContain("export const files");
+      expect(
+        await readFile("site/src/modules/site/components/app-shell.tsx", "utf8"),
+      ).not.toContain("virtual:efkit/assets");
+      expect(await readFile("site/src/routes.gen.ts", "utf8")).toContain(
+        "@efkit/ui-platform-react/router",
+      );
+      const tsconfig = JSON.parse(await readFile("site/tsconfig.json", "utf8"));
+      expect(tsconfig.extends).toBe("@efkit/config/ts-config.react.json");
+      expect(tsconfig.include).toContain("src/**/*.tsx");
     } finally {
       process.chdir(previous);
       log.mockRestore();

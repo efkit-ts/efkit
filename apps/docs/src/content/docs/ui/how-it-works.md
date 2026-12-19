@@ -37,17 +37,17 @@ marked `@Action`, the dispatcher's decorator from `@efkit/events`, which
 3. Each layout's `handle()` runs, then the page's, then the slots', each as an
    event of the module that mounts it, so each reads only the services that
    module can see.
-4. The Ripple runtime renders the layouts around the page. A layout's
-   `<head>` lands in the document's head; the rest lands in the root element.
-5. Efkit writes the document: the head, a JSON payload with the route,
+4. The runtime renders the layouts around the page. The head's tags land in
+   the document's head; the rest lands in the root element.
+5. Efkit writes the document: the tags that load the browser's script and
+   stylesheets, the head the layouts wrote, a JSON payload with the route,
    parameters, loaded data and context, and the root element holding the markup.
-6. The browser shows the markup, then loads the script from the layout's
-   `head` tags.
-7. The script runs `RippleBrowser.mount`: it reads the payload, rebuilds the
-   page's components for the browser, and hydrates the root element. Event
-   handlers work from here on.
+6. The browser shows the markup, then runs the script in the document's head.
+7. The script runs the browser host, `RippleBrowser.mount` or
+   `ReactBrowser.mount`: it reads the payload, builds the page's components for
+   the browser, and hydrates. Event handlers work from here on.
 8. A click on a button that calls a [server action](/ui/server-and-browser/#server-actions)
-   (`useDispatcher`) sends Ripple's server-function request to
+   (`useDispatcher`) sends the renderer's server-function request to
    `/_$_efkit_ui_$_/actions/<hash>`, tagged with the page. The server function,
    which stayed on the server, manually dispatches the action through the
    dispatcher (an action is an event; see
@@ -65,7 +65,7 @@ browser ──► Vite dev server (5173) ──► modules, assets, hot updates
 ```
 
 - Vite serves what the browser loads: your components, styles and the
-  generated entry. A change to a `.tsrx` file or a stylesheet updates the
+  generated entry. A change to a component file or a stylesheet updates the
   page in place.
 - Pages, your HTTP routes and server actions go to the child process. A
   change to a source file restarts it.
@@ -88,8 +88,8 @@ after its routes. There is no second server and no hot-update code.
 
 The plugin generates these; you import only the first.
 
-| Module                  | Used by                  | Contents                                           |
-| ----------------------- | ------------------------ | -------------------------------------------------- |
-| `virtual:efkit/assets`  | your layout and `app.ts` | `head` (asset tags) and `files` (the built folder) |
-| `virtual:efkit/client`  | the browser              | The entry that mounts the root module              |
-| `virtual:efkit/actions` | the server entry         | The server functions the components compiled to    |
+| Module                  | Used by                            | Contents                                                                                                                                        |
+| ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `virtual:efkit/assets`  | your `app.ts` and the server entry | `files` (the built folder); the server entry also reads the browser's script and stylesheets, whose tags the platform writes into each document |
+| `virtual:efkit/client`  | the browser                        | The entry that mounts the root module                                                                                                           |
+| `virtual:efkit/actions` | the server entry                   | The server functions the components compiled to                                                                                                 |

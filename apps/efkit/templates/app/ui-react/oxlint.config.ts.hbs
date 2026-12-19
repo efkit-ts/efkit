@@ -1,0 +1,5 @@
+import react from "@efkit/config/oxlint/react";
+import { defineConfig } from "oxlint";
+
+export default defineConfig({ ...react, ignorePatterns: ["**/dist/**", "src/generated/**", "**/*.gen.ts"] });
+

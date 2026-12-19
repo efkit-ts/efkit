@@ -132,7 +132,7 @@ mapping.
 
 HTTP decorators and module composition
 are available separately in [`@efkit/http`](../http/README.md).
-WebSocket routes are available in [`@efkit/messaging-ws`](../../websockets/messaging-ws/README.md). The adapter
+WebSocket routes are available in [`@efkit/messaging-ws`](../../messaging/messaging-ws/README.md). The adapter
 does not select subprotocols or support custom upgrade response headers. It
 uses uWS's default 16 KiB message limit and 120-second idle timeout; unread
 messages are limited to 64 KiB per connection. Exceeding that buffer closes the

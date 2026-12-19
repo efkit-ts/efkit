@@ -9,8 +9,11 @@ routes, data, and access to services. Pages render on the server and
 hydrate in the browser, and components call server code through server
 actions. The same application can also serve HTTP APIs.
 
-The current UI packages are a **proof of concept**. Ripple is the supported
-component runtime; the page, layout, and slot model is renderer-independent.
+Efkit UI has two component runtimes, Ripple and React, on the same page,
+layout, and slot model. The pages show Ripple code; where React's code
+differs, a React tab holds it beside the Ripple code. A React component is a
+`.tsx` file, so a React application imports it as `./home.tsx` where a page's
+snippet shows `./home.tsrx`.
 
 ## Start here
 
@@ -55,7 +58,7 @@ From an Efkit checkout:
 
 ```sh
 pnpm install
-pnpm example:ui
+pnpm example:ui         # or pnpm example:ui-react: the same application with React
 ```
 
 Open [http://localhost:5173/](http://localhost:5173/) after the application

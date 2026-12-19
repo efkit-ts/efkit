@@ -28,6 +28,8 @@ Maintainer rules and profile restrictions are in [AGENTS.md](./AGENTS.md).
 - `@efkit/config/ts-config.app.json`: application/CLI profile with Node types.
 - `@efkit/config/ts-config.ripple.json`: Ripple UI application profile with Node and DOM types,
   and Ripple JSX settings.
+- `@efkit/config/ts-config.react.json`: React UI application profile with Node and DOM types,
+  and the automatic React JSX runtime.
 - `@efkit/config/ts-config.tooling.json`: separate Node tooling profile for compilers and linters.
 
 Consumers of Node profiles must install `@types/node`. All profiles default to
@@ -64,6 +66,8 @@ export default defineConfig({
   `src/modules/<name>/`; `src/infrastructure/<name>/` uses code-type folders
   without inner-layer direction. Shared `src/contracts/` uses contract subfolders.
 - `/oxlint/tooling`: code-type folders for Node tooling.
+- `/oxlint/ripple` and `/oxlint/react`: a UI application's profile for the renderer, whose own
+  module kinds (`components`, `pages`, `layouts`, `slots`, `hooks`) may import its packages.
 - `/oxlint/base`: common strict rules without a package-role policy.
 
 All profiles require braces around control-flow bodies, including single statements.

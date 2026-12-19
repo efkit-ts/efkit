@@ -11,8 +11,9 @@ stricter than the suffix-free library conventions in packages.
 - Feature modules live in `src/modules/<name>/`. Keep module composition at the
   module root; use `domain/`, `application/`, `infrastructure/` and `presentation/`
   with code-kind folders inside each layer.
-- A UI application (`examples/example-ui`) uses `src/modules/<name>/<kind>/`, one folder per
-  kind and no layers, checked by `uiArchitecture`; the renderer's kinds may use the others.
+- A UI application (`examples/example-ui`, `examples/example-ui-react`) uses
+  `src/modules/<name>/<kind>/`, one folder per kind and no layers, checked by `uiArchitecture`;
+  the renderer's kinds may use the others.
 - Unused layers may be absent, but implementations cannot live outside configured
   locations. Module-local contracts and lib are neutral shared folders.
 - Keep `.service.ts`, `.dto.ts`, `.abstract.ts` and other configured code-kind

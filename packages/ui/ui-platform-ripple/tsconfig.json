@@ -1,5 +1,5 @@
 {
-  "extends": ["../../../tsconfig.json", "@efkit/config/ts-config.ripple.json"],
+  "extends": "@efkit/config/ts-config.ripple.json",
   "tsrx": {
     "compiler": "ripple/compiler"
   },

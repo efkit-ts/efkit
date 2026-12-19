@@ -58,29 +58,29 @@ human.
 
 Run these from the repository root. Each is a script in `package.json`.
 
-| Script                      | What it does                                                                                                                                                                                   |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`                | Bundles the workspace packages with tsdown from `tsdown.config.ts`, then runs `build:types` in every package that declares it.                                                                 |
-| `pnpm typecheck`            | Runs `effect-tsgo tsc --noEmit`, then once more for `packages/ui/ui-platform-ripple`, whose Ripple types declare a global `JSX` that conflicts with the workspace's.                           |
-| `pnpm lint`                 | Builds `@efkit/oxlint-plugin`, then runs `effect-tsgo oxlint --type-aware --fix`.                                                                                                              |
-| `pnpm lint:fix`             | Runs the `pnpm lint` steps with `--fix-suggestions` in place of `--fix`.                                                                                                                       |
-| `pnpm knip`                 | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                                                              |
-| `pnpm deps`                 | Runs dependency-cruiser over `packages`, `apps`, `examples` and `scripts`, skipping generated build output, and reports imports that break package layering.                                   |
-| `pnpm test`                 | Runs Vitest once over the unit tests.                                                                                                                                                          |
-| `pnpm test:integration`     | Runs only the `*.integration.test.ts` files under `packages/`.                                                                                                                                 |
-| `pnpm test:bun`             | Runs the unit tests of the package test directories `vitest.bun.config.ts` lists, on Bun with Bun's platform services in place of Node's. Needs Bun installed; CI pins 1.4.5 in the `bun` job. |
-| `pnpm test:bun:integration` | Runs only the `*.integration.test.ts` files under `packages/`, on Bun with the same config as `pnpm test:bun`.                                                                                 |
-| `pnpm format`               | Formats the workspace with Oxfmt.                                                                                                                                                              |
-| `pnpm format:check`         | Checks formatting with Oxfmt.                                                                                                                                                                  |
-| `pnpm check`                | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm test` and `pnpm format:check`, in that order.                                                                |
-| `pnpm docs:check`           | Runs `scripts/check-docs.mjs`: links, repository paths, opening lines and the index of the agent documents.                                                                                    |
-| `pnpm docs:site:check`      | Builds the documentation site, then runs the `@efkit/docs` checks `apps/docs/scripts/check-site.mjs` lists.                                                                                    |
-| `pnpm benchmark:verify`     | Builds the workspace and the benchmark, then runs the benchmark suite with `--verify`: every cell is exercised, no timings are taken and no report is written.                                 |
-| `pnpm benchmark`            | Builds the workspace and the benchmark, runs the full benchmark suite and formats `apps/benchmark/REPORT.md`; the suite writes it after every cell passes.                                     |
-| `pnpm example:cli`          | Builds the workspace and the CLI example, then starts it.                                                                                                                                      |
-| `pnpm example:grpc`         | Builds the workspace and the gRPC example, then starts the server.                                                                                                                             |
-| `pnpm example:uws`          | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                                                   |
-| `pnpm example:ui`           | Builds the workspace and the UI example, then starts the server-rendered pages.                                                                                                                |
+| Script                      | What it does                                                                                                                                                                                                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`                | Bundles the workspace packages with tsdown from `tsdown.config.ts`, then runs `build:types` in every package that declares it.                                                                                                                                                                          |
+| `pnpm typecheck`            | Runs `effect-tsgo tsc --noEmit`, then once more for `packages/ui/ui-platform-ripple` and `examples/example-ui`, whose Ripple types declare a global `JSX` that conflicts with the workspace's, and for `packages/ui/ui-platform-react` and `examples/example-ui-react`, which extend the React profile. |
+| `pnpm lint`                 | Builds `@efkit/oxlint-plugin`, then runs `effect-tsgo oxlint --type-aware --fix`.                                                                                                                                                                                                                       |
+| `pnpm lint:fix`             | Runs the `pnpm lint` steps with `--fix-suggestions` in place of `--fix`.                                                                                                                                                                                                                                |
+| `pnpm knip`                 | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                                                                                                                                                                       |
+| `pnpm deps`                 | Runs dependency-cruiser over `packages`, `apps`, `examples` and `scripts`, skipping generated build output, and reports imports that break package layering.                                                                                                                                            |
+| `pnpm test`                 | Runs Vitest once over the unit tests.                                                                                                                                                                                                                                                                   |
+| `pnpm test:integration`     | Runs only the `*.integration.test.ts` files under `packages/`.                                                                                                                                                                                                                                          |
+| `pnpm test:bun`             | Runs the unit tests of the package test directories `vitest.bun.config.ts` lists, on Bun with Bun's platform services in place of Node's. Needs Bun installed; CI pins 1.4.5 in the `bun` job.                                                                                                          |
+| `pnpm test:bun:integration` | Runs only the `*.integration.test.ts` files under `packages/`, on Bun with the same config as `pnpm test:bun`.                                                                                                                                                                                          |
+| `pnpm format`               | Formats the workspace with Oxfmt.                                                                                                                                                                                                                                                                       |
+| `pnpm format:check`         | Checks formatting with Oxfmt.                                                                                                                                                                                                                                                                           |
+| `pnpm check`                | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm test` and `pnpm format:check`, in that order.                                                                                                                                                                         |
+| `pnpm docs:check`           | Runs `scripts/check-docs.mjs`: links, repository paths, opening lines and the index of the agent documents.                                                                                                                                                                                             |
+| `pnpm docs:site:check`      | Builds the documentation site, then runs the `@efkit/docs` checks `apps/docs/scripts/check-site.mjs` lists.                                                                                                                                                                                             |
+| `pnpm benchmark:verify`     | Builds the workspace and the benchmark, then runs the benchmark suite with `--verify`: every cell is exercised, no timings are taken and no report is written.                                                                                                                                          |
+| `pnpm benchmark`            | Builds the workspace and the benchmark, runs the full benchmark suite and formats `apps/benchmark/REPORT.md`; the suite writes it after every cell passes.                                                                                                                                              |
+| `pnpm example:cli`          | Builds the workspace and the CLI example, then starts it.                                                                                                                                                                                                                                               |
+| `pnpm example:grpc`         | Builds the workspace and the gRPC example, then starts the server.                                                                                                                                                                                                                                      |
+| `pnpm example:uws`          | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                                                                                                                                                            |
+| `pnpm example:ui`           | Builds the workspace and the UI example, then starts the server-rendered pages.                                                                                                                                                                                                                         |
 
 [releasing.md](./releasing.md) has the release procedure. [performance.md](./performance.md)
 describes the two benchmark commands.
@@ -106,7 +106,10 @@ Run them from the repository root.
   slots rendered by Ripple and hydrated in the browser: `/`, `/users`, `/users/2` (the detail as a
   slot over the list), `/dashboard?range=week` and `/counter` (a server action). The
   [UI example README](../examples/example-ui/README.md) has the layout of its modules and what it
-  does not do yet. `pnpm test:integration` also builds and runs it.
+  does not do yet. The same example on React is `pnpm example:ui-react`, which serves
+  `examples/example-ui-react` on the same address; the
+  [React example README](../examples/example-ui-react/README.md) has its layout.
+  `pnpm test:integration` also builds and runs both examples.
 - **Kafka.** The [Kafka example README](../examples/example-kafka/README.md) documents its own
   commands: create two topics on a local broker, then run `pnpm build`,
   `pnpm --filter @efkit/example-kafka build` and
@@ -206,8 +209,9 @@ extend `@efkit/config/ts-config.module.json`, compiler and linter packages exten
 `@efkit/config/oxlint/base`.
 
 TypeScript consumers can extend `@efkit/config/ts-config.json`,
-`@efkit/config/ts-config.module.json`, `@efkit/config/ts-config.app.json` or
-`@efkit/config/ts-config.ripple.json` for Ripple UI applications. Compiler and linter packages use
+`@efkit/config/ts-config.module.json`, `@efkit/config/ts-config.app.json`,
+`@efkit/config/ts-config.ripple.json` for Ripple UI applications or
+`@efkit/config/ts-config.react.json` for React UI applications. Compiler and linter packages use
 `@efkit/config/ts-config.tooling.json`. The Oxlint exports are `@efkit/config/oxlint`,
 `@efkit/config/oxlint/base`, `@efkit/config/oxlint/package`, `@efkit/config/oxlint/module`,
 `@efkit/config/oxlint/app` and `@efkit/config/oxlint/tooling`. The JSON and config assets need no

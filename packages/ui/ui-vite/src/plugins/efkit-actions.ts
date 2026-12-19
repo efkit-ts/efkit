@@ -8,7 +8,8 @@ const registration = (options: ResolvedEfkitOptions) =>
   [
     `import { registerServerFunctions as __efkitRegister } from "${options.renderer.runtime}";`,
     `import { serverFunctions as __efkitServerFunctions } from "${virtualIds.actions}";`,
-    `__efkitRegister(__efkitServerFunctions);`,
+    `import { scripts as __efkitScripts, styles as __efkitStyles } from "${virtualIds.assets}";`,
+    `__efkitRegister(__efkitServerFunctions, { scripts: __efkitScripts, styles: __efkitStyles });`,
     "",
   ].join("\n");
 
@@ -32,7 +33,8 @@ export const serverFunctions = Object.fromEntries(
 /**
  * Server actions: `virtual:efkit/actions` gathers the server functions every component declares
  * (`useServerAction` compiles into one), and the server entry registers them with the runtime,
- * which serves them to the browser.
+ * which serves them to the browser, beside the browser's scripts and stylesheets from
+ * `virtual:efkit/assets`, which the head of every document carries.
  */
 export function efkitActions(options: ResolvedEfkitOptions): Plugin {
   let config: ResolvedConfig;

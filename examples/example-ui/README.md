@@ -28,7 +28,7 @@ The footer on every page is a slot of the app layout: its `handle()` counts a vi
 
 - `vite.config.ts` applies `@efkit/vite` and Tailwind; `src/assets/styles.css` is the global stylesheet; `src/assets` also holds the logo (`import Logo from "@assets/logo.svg"`, embedded), `base.css` (`import "@assets/base.css"`, written to the head) and an image (`import intro from "@assets/img/intro.png"`, a path to the copy in the build). `src/shared` holds what several modules use.
 - `src/app.ts` imports the modules, declares the error pages and serves the built browser files. Each module mounts its own pages, layouts and slots with `@UseUi(prefix, { routes })`: a page's path is relative to the prefix (`/users` + `/:id` is `/users/:id`), and layouts are matched by path, with slots coming from their host.
-- `src/modules/site/components/app-shell.tsrx` writes the document's `<head>`, with the generated asset tags.
+- `src/modules/site/components/app-shell.tsrx` writes the document's `<head>`: the title and meta tags, which Ripple moves into the document's head after the browser's script and stylesheets, which Efkit puts first.
 - `src/modules/site/components/theme.tsrx` exports a style composed by the home component,
   including a Tailwind `@apply` directive.
 - `src/modules/users` has the layout, the pages and the slot page of one section, and the `FindUser` action (`actions/find-user.actions.ts` defines it, `actions/find-user.handler.actions.ts` runs it); the components beside them are the `.tsrx` files.
