@@ -1,5 +1,5 @@
 import type { UiComponent, Environment, UiView } from "@efkit/ui-platform";
-import { createClientEnvironment, mountedRoute } from "@efkit/ui-platform-ripple/client";
+import { createClientEnvironment, mountedRoute } from "@efkit/ui-platform-ripple/hydration";
 import { Layer } from "effect";
 import { mount } from "ripple";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";

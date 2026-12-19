@@ -72,7 +72,7 @@ function Owner() @{
 
 ```tsx
 import { Suspense, use, useState } from "react";
-import { useDispatcher } from "@efkit/ui-platform-react/client";
+import { useDispatcher } from "@efkit/ui-platform-react/hydration";
 import { WhoAmI } from "../actions/who-am-i.actions";
 
 function Answer({ answer }: { readonly answer: Promise<string> }) {
@@ -112,7 +112,7 @@ provides the runtime and a program runs on it.
 
 ```ts
 import { AppModule } from "/src/app.ts";
-import { RippleBrowser } from "@efkit/ui-platform-ripple/client";
+import { RippleBrowser } from "@efkit/ui-platform-ripple/hydration";
 import { Effect } from "effect";
 
 Effect.runFork(RippleBrowser.mount(AppModule).pipe(Effect.provide(RippleBrowser.layer())));
@@ -123,7 +123,7 @@ Effect.runFork(RippleBrowser.mount(AppModule).pipe(Effect.provide(RippleBrowser.
 
 ```ts
 import { AppModule } from "/src/app.ts";
-import { ReactBrowser } from "@efkit/ui-platform-react/client";
+import { ReactBrowser } from "@efkit/ui-platform-react/hydration";
 import { Effect } from "effect";
 
 Effect.runFork(ReactBrowser.mount(AppModule).pipe(Effect.provide(ReactBrowser.layer())));
@@ -219,7 +219,7 @@ export class UsersModule {}
 ```
 
 A component calls it with `useDispatcher`, from `@efkit/ui-platform-ripple`
-or from `@efkit/ui-platform-react/client`:
+or from `@efkit/ui-platform-react/hydration`:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -241,7 +241,7 @@ export function UserDetail({ data }: PageProps<UserDto>) @{
 
 ```tsx
 import type { PageProps } from "@efkit/ui-platform-react";
-import { useDispatcher } from "@efkit/ui-platform-react/client";
+import { useDispatcher } from "@efkit/ui-platform-react/hydration";
 import { FindUser } from "../actions/find-user.actions";
 import type { UserDto } from "./user.dto.js";
 
@@ -330,7 +330,7 @@ export function BumpTwice() @{
 
 ```tsx
 import { serviceKey } from "@efkit/core";
-import { useServerAction } from "@efkit/ui-platform-react/client";
+import { useServerAction } from "@efkit/ui-platform-react/hydration";
 import { CounterService } from "../services/counter.service";
 
 export function BumpTwice() {
@@ -415,7 +415,7 @@ export function Visitors({ data }: SlotProps<number>) @{
 ```tsx
 import { useEffect, useState } from "react";
 import type { SlotProps } from "@efkit/ui-platform-react";
-import { useDispatcher } from "@efkit/ui-platform-react/client";
+import { useDispatcher } from "@efkit/ui-platform-react/hydration";
 import { Visits } from "../actions/visits.actions";
 
 export function Visitors({ data }: SlotProps<number>) {
@@ -639,17 +639,16 @@ finds and the route of each `@Page` (a path, the `path` of its options, or the
 and writes `src/routes.gen.ts`:
 
 ```ts
-declare module "@efkit/ui-platform-ripple/router" {
+declare module "@efkit/ui-platform/router" {
   interface Register {
     readonly routes: readonly ["/", "/counter", "/users/:id?", typeof route0.routes.Dashboard];
   }
 }
 ```
 
-The first declared module is the renderer's router, `@efkit/ui-platform-react/router`
-on React; the file also declares `@efkit/ui-platform/router`, which both
-extend. Commit it, as it is read by the editor and by `tsc` before anything
-runs. While
+The declared module is the router, `@efkit/ui-platform/router`, which each
+runtime's router re-exports. Commit it, as it is read by the editor and by
+`tsc` before anything runs. While
 `vite` runs, saving a page file updates it and the editor follows. Without the dev
 server, `efkit-routes` writes it from `vite.config.ts`, and `efkit-routes --check`
 writes nothing and exits with 1 when it is out of date, for CI and hooks. The
@@ -696,7 +695,7 @@ what a page or layout shows.
 Run the tests and the examples from a checkout:
 
 ```sh
-pnpm vitest run packages/ui examples/example-ui examples/example-ui-react
+pnpm vitest run packages/ui examples/example-ui-ripple examples/example-ui-react
 pnpm test:integration
 ```
 

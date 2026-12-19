@@ -1,4 +1,4 @@
-import { createClientEnvironment } from "@efkit/ui-platform-ripple/client";
+import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
 import { Effect, Layer, Tracer } from "effect";
 import { describe, expect, it } from "vitest";
 

@@ -1,4 +1,4 @@
-import { useDispatcher } from "@efkit/ui-platform-react/client";
+import { useDispatcher } from "@efkit/ui-platform-react/hydration";
 import { useEffect, useState } from "react";
 import { Ticks } from "./ticks.action";
 

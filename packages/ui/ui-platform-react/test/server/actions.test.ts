@@ -2,7 +2,7 @@ import type { ActionContext, ServerFunctions } from "@efkit/ui-platform";
 import { Module, UseLayer, UseModule } from "@efkit/core";
 import { Action, Page, UseUi, actionsPath, refresh } from "@efkit/ui-platform";
 import { ReactUiPlatform, registerServerFunctions } from "@efkit/ui-platform-react";
-import { createClientEnvironment } from "@efkit/ui-platform/client";
+import { createClientEnvironment } from "@efkit/ui-platform/hydration";
 import { actionHash } from "@efkit/vite";
 import { parse, stringify } from "devalue";
 import { Effect, Layer, SubscriptionRef } from "effect";

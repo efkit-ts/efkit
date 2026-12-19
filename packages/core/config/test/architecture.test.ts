@@ -236,7 +236,7 @@ tester.run("architecture", architecture, {
     {
       // A React component uses React and the React runtime's packages.
       filename: file("src/modules/shop/components/cart.tsx"),
-      code: 'import { useState } from "react"; import { useDispatcher } from "@efkit/ui-platform-react/client";',
+      code: 'import { useState } from "react"; import { useDispatcher } from "@efkit/ui-platform-react/hydration";',
       options: [react],
     },
     {

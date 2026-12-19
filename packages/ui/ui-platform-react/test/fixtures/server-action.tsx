@@ -1,5 +1,5 @@
 import { serviceKey } from "@efkit/core";
-import { useDispatcher, useServerAction } from "@efkit/ui-platform-react/client";
+import { useDispatcher, useServerAction } from "@efkit/ui-platform-react/hydration";
 import { Bump } from "./bump.action";
 import { CounterService } from "./counter-service";
 

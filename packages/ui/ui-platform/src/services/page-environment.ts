@@ -14,7 +14,7 @@ export interface UiModuleScope {
 
 /**
  * Where a component's Effects run. On the server it is one page or layout module's environment;
- * in the browser it is the Layer the client entry builds, with no container.
+ * in the browser it is the Layer the browser entry builds, with no container.
  */
 export class PageEnvironment implements Environment {
   readonly #context: Context.Context<never>;

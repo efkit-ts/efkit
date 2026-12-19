@@ -99,6 +99,16 @@ describe("the UI example on React", () => {
     expect(response.body).toMatch(/class="count"[^>]*>100</s);
   });
 
+  it("renders the dialog page with nothing open, as the server never asks", async () => {
+    const response = await page("/dialog");
+    expect(response.status).toBe(200);
+    expect(text(response.body)).toContain("Dialogs");
+    for (const label of ["Alert", "Confirm", "Prompt", "In an Effect"]) {
+      expect(text(response.body)).toContain(label);
+    }
+    expect(response.body).not.toContain('role="dialog"');
+  });
+
   it("answers a path no page matches with the 404 page, inside the shell, for a browser only", async () => {
     app ??= serve(AppModule, ReactUiPlatform.layer());
     const missing = await app.get("/nothing/here", { accept: "text/html" });

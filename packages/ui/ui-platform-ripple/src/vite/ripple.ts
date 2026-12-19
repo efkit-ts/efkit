@@ -24,7 +24,7 @@ export function ripple(): UiViteRenderer {
     componentFunctions: `(module) => Object.fromEntries(Object.entries(module).filter(([name]) => name.startsWith(${JSON.stringify(inlineActionPrefix)})))`,
     mount: {
       imports: [
-        `import { RippleBrowser } from "@efkit/ui-platform-ripple/client";`,
+        `import { RippleBrowser } from "@efkit/ui-platform-ripple/hydration";`,
         `import { Effect } from "effect";`,
       ],
       program: (appExport, services) =>

@@ -20,7 +20,7 @@ const packageName = (specifier: string) =>
  * `efkit` field of their `package.json` (see `EfkitManifest`), not from a list kept here:
  *
  * - a package with a browser entry is imported through it, so `@efkit/ui-platform` is its
- *   `./client` entry, whose `@UseUi` records the routes and serves nothing;
+ *   `./hydration` entry, whose `@UseUi` records the routes and serves nothing;
  * - an `@efkit/*` package that does not say it runs in the browser is a server package, and the
  *   decorators imported from it (`@UseHttp`, `@OnMessage`…) are removed from the application's
  *   files, with the imports only they used, so what they register and import stays out;

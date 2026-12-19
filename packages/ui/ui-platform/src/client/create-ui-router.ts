@@ -2,16 +2,15 @@ import type { Any as AnyRoute } from "effect/ui/Route";
 import type { RouteOptions } from "../router/register.js";
 import type { CurrentOptions, NavigateOptions, Route, Router } from "../router/ui-router.js";
 import type { UiPlan } from "../services/ui-server.js";
-import type { Environment, UiView } from "../types/ui.js";
-import type { UiRouteMatch } from "../types/ui.js";
-import { createRoutes } from "../lib/create-ui-routes.js";
+import type { Environment, UiRouteMatch, UiView } from "../types/ui.js";
 import { matchRoute } from "../lib/match-ui-route.js";
 import { payloadUrl } from "../lib/payload-url.js";
 import { planId } from "../lib/plan-id.js";
 import { reuseHeader } from "../lib/reuse-header.js";
 import { writeHave } from "../lib/write-have.js";
+import { createRoutes } from "../router/create-ui-routes.js";
 import { isCurrent } from "../router/is-current.js";
-import { targetHref } from "../router/target-href.js";
+import { resolveHref } from "../router/resolve-href.js";
 import { anchorTarget } from "./anchor-target.js";
 import { clientView } from "./client-view.js";
 import { closedPayload } from "./closed-payload.js";
@@ -144,7 +143,7 @@ export function createUiRouter(
     const hit = prefetched.get(target.href);
     prefetched.delete(target.href);
     const ready =
-      reuse && hit && hit.base === shownPayload && Date.now() - hit.at < prefetchLifetime
+      reuse && hit?.base === shownPayload && Date.now() - hit.at < prefetchLifetime
         ? await hit.outcome
         : undefined;
     const outcome = ready ?? (await fetchOutcome(target, signal, reuse ? shownPayload : undefined));
@@ -232,7 +231,7 @@ export function createUiRouter(
       return;
     }
     const options = rest[0] as (NavigateOptions & RouteOptions<string>) | undefined;
-    await navigate(targetHref(to, options), options);
+    await navigate(resolveHref(to, options), options);
   }
 
   async function navigate(href: string, navigation: NavigateOptions = {}): Promise<void> {

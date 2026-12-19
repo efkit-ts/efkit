@@ -41,7 +41,7 @@ declares `@ErrorPage(Component, matcher?)`, which renders a
 failure (a status, `"4xx"`/`"5xx"`, an error class, or any) inside the matching layouts.
 An action is a class made with `Schema.TaggedClass`, shared by the browser and the server;
 its tag is its name. A component calls it with `useDispatcher` from
-`@efkit/ui-platform-ripple` or `@efkit/ui-platform-react/client`, the way it reaches the server. The `@Action(Class)` handler
+`@efkit/ui-platform-ripple` or `@efkit/ui-platform-react/hydration`, the way it reaches the server. The `@Action(Class)` handler
 (the dispatcher's decorator from `@efkit/events`, re-exported here) listed in `actions` runs
 on the server as an event of its module, with the class's Schema
 decoding the input into `payload`, and may call `refresh()` to show the page again.
@@ -51,7 +51,7 @@ The host provides `RippleUiPlatform.layer()` from
 `@efkit/ui-platform-react`, alongside an Effect HTTP server layer. See the
 [Efkit UI guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/ui)
 for setup, props, route composition, services, and current browser boundaries.
-The [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui)
-is runnable from the repository with `pnpm example:ui`, and
+The [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-ripple)
+is runnable from the repository with `pnpm example:ui-ripple`, and
 [its React copy](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-react)
 with `pnpm example:ui-react`.

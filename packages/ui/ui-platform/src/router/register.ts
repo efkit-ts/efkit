@@ -3,7 +3,20 @@ import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route
 import type { HrefQuery } from "./href-options.js";
 import type { PathParams } from "./ui-path-params.js";
 
-/** The routes registered by the application. */
+/**
+ * What an application tells the router about its routes, by declaration merging in a `.d.ts` file
+ * of its own (`@efkit/vite` writes it as `src/routes.gen.ts`):
+ *
+ * ```ts
+ * declare module "@efkit/ui-platform/router" {
+ *   interface Register {
+ *     readonly routes: readonly ["/", typeof AppRoute.routes.Dashboard];
+ *   }
+ * }
+ * ```
+ *
+ * `routes` lists each route as its path, or as its `effect/ui` Route when a page declares one.
+ */
 export interface Register {}
 
 type Entry<Registry> = Registry extends { readonly routes: readonly (infer R)[] } ? R : never;

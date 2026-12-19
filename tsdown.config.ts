@@ -1,7 +1,8 @@
 import { defineConfig } from "tsdown";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
 
-const builds: { entry: Record<string, string>; outDir: string }[] = [
+// A build names its own tsconfig when its JSX is not the workspace's: React's components compile to React's runtime.
+const builds: { entry: Record<string, string>; outDir: string; tsconfig?: string }[] = [
   ...(
     [
       [
@@ -210,6 +211,12 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   },
   {
     entry: {
+      index: "packages/ui/ui/src/index.ts",
+    },
+    outDir: "packages/ui/ui/dist",
+  },
+  {
+    entry: {
       index: "packages/ui/ui-platform/src/index.ts",
       client: "packages/ui/ui-platform/src/client/index.ts",
       router: "packages/ui/ui-platform/src/router/index.ts",
@@ -233,6 +240,13 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
       vite: "packages/ui/ui-platform-react/src/vite/index.ts",
     },
     outDir: "packages/ui/ui-platform-react/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-react/src/index.ts",
+    },
+    outDir: "packages/ui/ui-react/dist",
+    tsconfig: "packages/ui/ui-react/tsconfig.build.json",
   },
   {
     entry: {

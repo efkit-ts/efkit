@@ -1,7 +1,7 @@
 import type { UiRoute } from "../types/ui.js";
 import type { Payload } from "./payload.js";
-import { levelKey } from "../lib/level-key.js";
 import { matchRoute } from "../lib/match-ui-route.js";
+import { levelKey } from "../router/level-key.js";
 
 /**
  * What the browser shows once a slot page closes, when `target` is the page behind it: that page

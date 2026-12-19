@@ -1121,7 +1121,7 @@ try {
   );
   assert.deepEqual(
     (await uiSidebar.locator(".group-label").allTextContents()).map((text) => text.trim()),
-    ["Build", "Run", "Help"],
+    ["Build", "Run", "Extensions", "Help"],
   );
   assert.deepEqual(
     (await uiSidebar.locator(":scope ul a").allTextContents()).map((text) => text.trim()),
@@ -1133,6 +1133,8 @@ try {
       "Components",
       "Server and browser",
       "How it works",
+      "Dialog",
+      "Atom",
       "Recipes",
       "Troubleshooting",
     ],

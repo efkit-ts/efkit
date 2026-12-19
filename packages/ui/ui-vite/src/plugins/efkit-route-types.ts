@@ -29,7 +29,7 @@ export function efkitRouteTypes(options: ResolvedEfkitOptions): Plugin {
     }
     const pages = projectPages(config.root, sourceAliases(config.root, options.app));
     const out = absolute(options.routeTypes);
-    const content = routeTypes(pages, out, `${options.renderer.runtime}/router`);
+    const content = routeTypes(pages, out);
     const changed = !existsSync(out) || readFileSync(out, "utf8") !== content;
     if (changed && !check) {
       mkdirSync(dirname(out), { recursive: true });

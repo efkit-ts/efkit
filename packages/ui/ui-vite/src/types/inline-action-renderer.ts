@@ -2,11 +2,12 @@
 export interface InlineActionRenderer {
   /** The modules a component imports its hooks from. */
   readonly hookSources: readonly string[];
-  /** Added at the top of a browser module that calls a server function; ends with a newline. */
+  /** One line, written before the first line of a browser module that calls a server function. */
   readonly clientImport: string;
   /**
-   * The browser's call of the server function with this hash, as an expression: a function of the
-   * action and an optional `AbortSignal` for an `action`, a function of the arguments for a `function`.
+   * The browser's call of the server function with this hash, as an expression on one line: a
+   * function of the action and an optional `AbortSignal` for an `action`, a function of the
+   * arguments for a `function`.
    */
   readonly stub: (hash: string, kind: "action" | "function") => string;
 }

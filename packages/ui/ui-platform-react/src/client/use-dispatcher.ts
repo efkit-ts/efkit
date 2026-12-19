@@ -49,7 +49,7 @@ export function useDispatcher<A extends ActionClass>(
   }
   if (!send) {
     throw new Error(
-      `useDispatcher needs the Vite plugin: add efkit({ renderer: react() }) to vite.config.ts and import useDispatcher from "@efkit/ui-platform-react/client"`,
+      `useDispatcher needs the Vite plugin: add efkit({ renderer: react() }) to vite.config.ts and import useDispatcher from "@efkit/ui-platform-react/hydration"`,
     );
   }
   const encode = Schema.encodeSync(action as never) as unknown as (input: unknown) => unknown;

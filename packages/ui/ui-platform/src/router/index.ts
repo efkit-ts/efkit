@@ -12,5 +12,7 @@ export type {
   Router,
 } from "./ui-router.js";
 export { isCurrent } from "./is-current.js";
-export { targetHref } from "./target-href.js";
+export { resolveHref } from "./resolve-href.js";
 export { serverRouter } from "./server-router.js";
+export { createUiRouter } from "../client/create-ui-router.js";
+export type { Cell, CreateUiRouterOptions } from "../client/create-ui-router.js";

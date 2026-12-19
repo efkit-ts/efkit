@@ -4,9 +4,9 @@ export type {
   CurrentOptions,
   NavigateOptions,
   PathParams,
+  Register,
   RegisteredRoute,
   Route,
   RouteOf,
   Router,
 } from "@efkit/ui-platform/router";
-export type { Register } from "./register.js";

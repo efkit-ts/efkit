@@ -1,0 +1,170 @@
+---
+title: Dialog
+description: Ask `alert`, `confirm` and `prompt` from a component, and show them with the package's dialog or the application's own.
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+`useDialog()` returns `alert`, `confirm` and `prompt`, named as the browser's
+own are. Each is an Effect that ends with the answer, and has `promise()` for
+an event handler that awaits it. The runtime's package gives the dialog:
+`@efkit/ui-ripple` or `@efkit/ui-react`.
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { useDialog } from "@efkit/ui-ripple";
+
+const { alert, confirm, prompt } = useDialog();
+
+// In an event handler, which awaits the Promise:
+if (await confirm("Delete this user?", { title: "Users" }).promise()) {
+  await remove();
+}
+
+// In an Effect:
+yield * alert("Saved");
+const name = yield * prompt("Name?", { defaultText: "Ada" }); // string | null
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import { useDialog } from "@efkit/ui-react";
+
+const { alert, confirm, prompt } = useDialog();
+
+// In an event handler, which awaits the Promise:
+if (await confirm("Delete this user?", { title: "Users" }).promise()) {
+  await remove();
+}
+
+// In an Effect:
+yield * alert("Saved");
+const name = yield * prompt("Name?", { defaultText: "Ada" }); // string | null
+```
+
+</TabItem>
+</Tabs>
+
+A call's options say what its dialog says: `title`, `submitLabel`, `cancelLabel`
+and, for a prompt, `defaultText`.
+
+## Show the dialog
+
+`DialogHost`, once in the root layout, draws each dialog in a portal over the
+page, with the package's own dialog:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import type { LayoutProps } from "@efkit/ui-platform";
+import { DialogHost } from "@efkit/ui-ripple";
+
+export function AppShell({ children }: LayoutProps) @{
+	<>
+		<div class="shell">{children}</div>
+		<DialogHost />
+	</>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import type { LayoutProps } from "@efkit/ui-platform-react";
+import { DialogHost } from "@efkit/ui-react";
+
+export function AppShell({ children }: LayoutProps) {
+  return (
+    <>
+      <div className="shell">{children}</div>
+      <DialogHost />
+    </>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+Until the host is there, the browser's own dialogs answer.
+
+### The application's own dialog
+
+`renderDialog(view, options)`, once per application, gives the host the dialog
+it draws and what every dialog says; a call's options override them. The view
+is a component: it draws `message`, `title` and `defaultText`, labels its
+buttons `submitLabel` and `cancelLabel`, and calls `onSubmit(text?)` or
+`onCancel()` to end the call that asked.
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import type { DialogProps } from "@efkit/ui-ripple";
+import { renderDialog } from "@efkit/ui-ripple";
+
+function ConfirmDialog({ message, title, submitLabel, cancelLabel, onSubmit, onCancel }: DialogProps) @{
+	<div class="confirm">
+		<h2>{title}</h2>
+		<p>{message}</p>
+		<button onclick={() => onSubmit()}>{submitLabel}</button>
+		<button onclick={onCancel}>{cancelLabel}</button>
+	</div>
+}
+
+// Once per application: what shows a dialog, and what every dialog says.
+renderDialog(ConfirmDialog, { title: "Confirm", submitLabel: "Yes", cancelLabel: "No" });
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import type { DialogProps } from "@efkit/ui-react";
+import { renderDialog } from "@efkit/ui-react";
+
+function ConfirmDialog({
+  message,
+  title,
+  submitLabel,
+  cancelLabel,
+  onSubmit,
+  onCancel,
+}: DialogProps) {
+  return (
+    <div className="confirm">
+      <h2>{title}</h2>
+      <p>{message}</p>
+      <button onClick={() => onSubmit()}>{submitLabel}</button>
+      <button onClick={onCancel}>{cancelLabel}</button>
+    </div>
+  );
+}
+
+// Once per application: what shows a dialog, and what every dialog says.
+renderDialog(ConfirmDialog, { title: "Confirm", submitLabel: "Yes", cancelLabel: "No" });
+```
+
+</TabItem>
+</Tabs>
+
+### What a dialog does
+
+- Dialogs asked together wait in turn: the host shows the first, and the next
+  once it is answered.
+- A call that is interrupted closes its dialog.
+- On the server nothing can answer, so a call fails with a message that says to
+  ask from an event handler.
+
+## Without the package's dialog
+
+Both packages build on `@efkit/ui`, which keeps each dialog's state in an
+Effect `Atom` and renders nothing: it exports `useDialog`, `renderDialog` and
+`dialogs`, the atoms `registry`, `context` and `shown`. An application that
+draws the dialogs itself reads `dialogs.shown` with [`useAtom`](/ui/atom/).

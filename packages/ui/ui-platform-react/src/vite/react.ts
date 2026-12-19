@@ -17,7 +17,7 @@ export function react(): UiViteRenderer {
     componentFunctions: `(module) => Object.fromEntries(Object.entries(module).filter(([name]) => name.startsWith(${JSON.stringify(inlineActionPrefix)})))`,
     mount: {
       imports: [
-        `import { ReactBrowser } from "@efkit/ui-platform-react/client";`,
+        `import { ReactBrowser } from "@efkit/ui-platform-react/hydration";`,
         `import { Effect } from "effect";`,
       ],
       // The Fast Refresh runtime, which a page's own document carries in place of an `index.html`.

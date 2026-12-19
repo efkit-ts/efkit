@@ -1,4 +1,4 @@
-import type { Cell } from "@efkit/ui-platform/client";
+import type { Cell } from "@efkit/ui-platform/router";
 
 /**
  * The cells a router keeps its address and its shown route in, with the readers of every cell

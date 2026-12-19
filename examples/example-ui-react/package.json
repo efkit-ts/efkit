@@ -16,6 +16,7 @@
     "@efkit/http": "workspace:*",
     "@efkit/ui-platform": "workspace:*",
     "@efkit/ui-platform-react": "workspace:*",
+    "@efkit/ui-react": "workspace:*",
     "@efkit/vite": "workspace:*",
     "effect": "4.2.0",
     "react": "19.3.1",

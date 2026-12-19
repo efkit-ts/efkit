@@ -834,55 +834,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/http/http
 
-  examples/example-ui:
-    dependencies:
-      '@effect/platform-browser':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)
-      '@effect/platform-node':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
-      '@efkit/app':
-        specifier: workspace:*
-        version: link:../../packages/core/app
-      '@efkit/core':
-        specifier: workspace:*
-        version: link:../../packages/core/core
-      '@efkit/http':
-        specifier: workspace:*
-        version: link:../../packages/http/http
-      '@efkit/ui-platform':
-        specifier: workspace:*
-        version: link:../../packages/ui/ui-platform
-      '@efkit/ui-platform-ripple':
-        specifier: workspace:*
-        version: link:../../packages/ui/ui-platform-ripple
-      '@efkit/vite':
-        specifier: workspace:*
-        version: link:../../packages/ui/ui-vite
-      effect:
-        specifier: 4.2.0
-        version: 4.2.0
-      ripple:
-        specifier: 0.6.1
-        version: 0.6.1(typescript@7.1.0-beta)
-    devDependencies:
-      '@efkit/config':
-        specifier: workspace:*
-        version: link:../../packages/core/config
-      '@efkit/events':
-        specifier: workspace:*
-        version: link:../../packages/core/events
-      '@tailwindcss/vite':
-        specifier: 4.3.5
-        version: 4.3.5(vite@8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1))
-      tailwindcss:
-        specifier: 4.3.5
-        version: 4.3.5
-      vite:
-        specifier: 8.3.8
-        version: 8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)
-
   examples/example-ui-react:
     dependencies:
       '@effect/platform-browser':
@@ -906,6 +857,9 @@ importers:
       '@efkit/ui-platform-react':
         specifier: workspace:*
         version: link:../../packages/ui/ui-platform-react
+      '@efkit/ui-react':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-react
       '@efkit/vite':
         specifier: workspace:*
         version: link:../../packages/ui/ui-vite
@@ -934,6 +888,58 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)
+
+  examples/example-ui-ripple:
+    dependencies:
+      '@effect/platform-browser':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.3.1)
+      '@efkit/app':
+        specifier: workspace:*
+        version: link:../../packages/core/app
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../packages/core/core
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../packages/http/http
+      '@efkit/ui-platform':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-platform
+      '@efkit/ui-platform-ripple':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-platform-ripple
+      '@efkit/ui-ripple':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-ripple
+      '@efkit/vite':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-vite
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      ripple:
+        specifier: 0.6.1
+        version: 0.6.1(typescript@7.1.0-beta)
+    devDependencies:
+      '@efkit/config':
+        specifier: workspace:*
+        version: link:../../packages/core/config
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../packages/core/events
+      '@tailwindcss/vite':
+        specifier: 4.3.5
+        version: 4.3.5(vite@8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1))
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -2262,6 +2268,12 @@ importers:
         specifier: 6.1.0
         version: 6.1.0(supports-color@7.2.0)
 
+  packages/ui/ui:
+    dependencies:
+      effect:
+        specifier: ^4.2.0
+        version: 4.2.0
+
   packages/ui/ui-platform:
     devDependencies:
       '@efkit/app':
@@ -2368,6 +2380,39 @@ importers:
       vite:
         specifier: 8.3.8
         version: 8.3.8(@types/node@24.10.1)(esbuild@0.27.7)(jiti@2.7.0)(yaml@2.9.1)
+
+  packages/ui/ui-react:
+    devDependencies:
+      '@efkit/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
+  packages/ui/ui-ripple:
+    devDependencies:
+      '@efkit/ui':
+        specifier: workspace:*
+        version: link:../ui
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      ripple:
+        specifier: 0.6.1
+        version: 0.6.1(typescript@7.1.0-beta)
 
   packages/ui/ui-vite:
     dependencies:

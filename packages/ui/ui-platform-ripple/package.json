@@ -11,7 +11,7 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./client": {
+    "./hydration": {
       "types": "./dist/client/index.d.ts",
       "import": "./dist/client.js"
     },
@@ -63,6 +63,6 @@
     }
   },
   "efkit": {
-    "browser": "./client"
+    "browser": "./hydration"
   }
 }

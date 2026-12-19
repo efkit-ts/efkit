@@ -18,7 +18,7 @@ const integration = process.env.EFKIT_TEST_INTEGRATION === "1";
 
 // The options `@efkit/vite` resolves for the UI example, which its tests run as the build does.
 const uiOptions = resolveOptions({ renderer: rippleRenderer() });
-const exampleRoot = fileURLToPath(new URL("./examples/example-ui", import.meta.url));
+const exampleRoot = fileURLToPath(new URL("./examples/example-ui-ripple", import.meta.url));
 
 const rippleOptions = { excludeRippleExternalModules: true } as const;
 
@@ -312,7 +312,7 @@ const alias = [
     ),
   },
   {
-    find: /^@efkit\/ui-platform\/client$/,
+    find: /^@efkit\/ui-platform\/hydration$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform/src/client/index.ts", import.meta.url),
     ),
@@ -324,7 +324,7 @@ const alias = [
     ),
   },
   {
-    find: /^@efkit\/ui-platform-react\/client$/,
+    find: /^@efkit\/ui-platform-react\/hydration$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform-react/src/client/index.ts", import.meta.url),
     ),
@@ -340,6 +340,14 @@ const alias = [
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform-react/src/vite/index.ts", import.meta.url),
     ),
+  },
+  {
+    find: /^@efkit\/ui-react$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-ripple$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/index.ts", import.meta.url)),
   },
   {
     find: /^@efkit\/ui-platform-react$/,
@@ -360,7 +368,7 @@ const alias = [
     ),
   },
   {
-    find: /^@efkit\/ui-platform-ripple\/client$/,
+    find: /^@efkit\/ui-platform-ripple\/hydration$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform-ripple/src/client/index.ts", import.meta.url),
     ),
@@ -374,6 +382,10 @@ const alias = [
   {
     find: /^@efkit\/ui-platform$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-platform/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/index.ts", import.meta.url)),
   },
 ];
 
@@ -402,7 +414,9 @@ export default defineConfig({
                 // The UI proofs compile `.tsrx` and `.tsx` with their renderer's plugins, in the projects below.
                 "packages/ui/ui-platform-ripple/test/{server,client}/**",
                 "packages/ui/ui-platform-react/test/{server,client}/**",
-                "examples/example-ui/test/**",
+                "packages/ui/ui-react/test/**",
+                "packages/ui/ui-ripple/test/**",
+                "examples/example-ui-ripple/test/**",
                 "examples/example-ui-react/test/**",
               ],
         },
@@ -416,7 +430,7 @@ export default defineConfig({
           lazyPropsPlugin(),
           ...ripple({ ...rippleOptions, ssr: true }),
           // The example's handlers read class services, as the application's build wires them.
-          ...efkitCompiler({ tsconfig: "examples/example-ui/tsconfig.json" }),
+          ...efkitCompiler({ tsconfig: "examples/example-ui-ripple/tsconfig.json" }),
         ],
         resolve: {
           alias: [
@@ -430,7 +444,7 @@ export default defineConfig({
             {
               find: "virtual:efkit/assets",
               replacement: fileURLToPath(
-                new URL("./examples/example-ui/test/virtual/assets.ts", import.meta.url),
+                new URL("./examples/example-ui-ripple/test/virtual/assets.ts", import.meta.url),
               ),
             },
             ...alias,
@@ -441,7 +455,7 @@ export default defineConfig({
           name: "ui-ripple-server",
           include: [
             "packages/ui/ui-platform-ripple/test/server/**/*.test.ts",
-            "examples/example-ui/test/**/*.test.ts",
+            "examples/example-ui-ripple/test/*.test.ts",
           ],
           environment: "node",
         },
@@ -478,7 +492,7 @@ export default defineConfig({
           include: [
             "packages/ui/ui-platform-react/test/server/**/*.test.ts",
             "packages/ui/ui-platform-react/test/vite/**/*.test.ts",
-            "examples/example-ui-react/test/**/*.test.ts",
+            "examples/example-ui-react/test/*.test.ts",
           ],
           environment: "node",
         },
@@ -488,7 +502,11 @@ export default defineConfig({
         resolve: { alias },
         test: {
           name: "ui-react-client",
-          include: ["packages/ui/ui-platform-react/test/client/**/*.test.{ts,tsx}"],
+          include: [
+            "packages/ui/ui-platform-react/test/client/**/*.test.{ts,tsx}",
+            "packages/ui/ui-react/test/**/*.test.{ts,tsx}",
+            "examples/example-ui-react/test/client/**/*.test.{ts,tsx}",
+          ],
           environment: "jsdom",
           setupFiles: ["packages/ui/ui-platform-react/test/jsdom.test-setup.ts"],
         },
@@ -503,7 +521,11 @@ export default defineConfig({
         resolve: { alias, conditions: ["browser"] },
         test: {
           name: "ui-ripple-client",
-          include: ["packages/ui/ui-platform-ripple/test/client/**/*.test.ts"],
+          include: [
+            "packages/ui/ui-platform-ripple/test/client/**/*.test.ts",
+            "packages/ui/ui-ripple/test/**/*.test.ts",
+            "examples/example-ui-ripple/test/client/**/*.test.ts",
+          ],
           environment: "jsdom",
           setupFiles: ["packages/ui/ui-platform-ripple/test/jsdom.test-setup.ts"],
         },

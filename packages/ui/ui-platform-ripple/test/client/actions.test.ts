@@ -1,4 +1,8 @@
-import { createClientEnvironment, pageHeader, trackPage } from "@efkit/ui-platform-ripple/client";
+import {
+  createClientEnvironment,
+  pageHeader,
+  trackPage,
+} from "@efkit/ui-platform-ripple/hydration";
 import { actionHash } from "@efkit/vite";
 import { parse, stringify } from "devalue";
 import { Layer } from "effect";

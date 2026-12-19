@@ -30,7 +30,7 @@ NodeRuntime.runMain(
 `@efkit/vite` builds and runs the application, and this package is its renderer:
 `efkit({ renderer: react() })` in `vite.config.ts`, with `react` from
 `@efkit/ui-platform-react/vite`, compiles the components and generates the browser entry that runs
-`ReactBrowser.mount` from `@efkit/ui-platform-react/client`. The runnable
+`ReactBrowser.mount` from `@efkit/ui-platform-react/hydration`. The runnable
 [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-react)
 uses all of it.
 
@@ -42,7 +42,7 @@ Everything server-side is the same as with Ripple: the decorators (`@Page`, `@La
   `SlotProps`, `PageRouteProps`, `ErrorPageProps`) come from this package, where `children` and
   `slots.x` are React nodes.
 - `useRouter` and `href` come from `@efkit/ui-platform-react/router`; the call hooks
-  `useDispatcher` and `useServerAction` from `@efkit/ui-platform-react/client`.
+  `useDispatcher` and `useServerAction` from `@efkit/ui-platform-react/hydration`.
 - React renders the document, so a page's `<title>`, `<meta>` and `<link>` are hoisted into
   `<head>`, where the platform puts the browser's script and stylesheets after them; a layout
   writes only its own head markup.

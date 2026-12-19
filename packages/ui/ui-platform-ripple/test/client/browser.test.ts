@@ -1,7 +1,7 @@
 import type { PageHandler } from "@efkit/ui-platform";
 import { Module } from "@efkit/core";
 import { Layout, Page, UseUi, rootId } from "@efkit/ui-platform";
-import { RippleBrowser } from "@efkit/ui-platform-ripple/client";
+import { RippleBrowser } from "@efkit/ui-platform-ripple/hydration";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

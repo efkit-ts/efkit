@@ -1,5 +1,5 @@
 import type { SlotProps } from "@efkit/ui-platform-react";
-import { useDispatcher } from "@efkit/ui-platform-react/client";
+import { useDispatcher } from "@efkit/ui-platform-react/hydration";
 import { useEffect, useState } from "react";
 import { Visits } from "../actions/visits.actions";
 

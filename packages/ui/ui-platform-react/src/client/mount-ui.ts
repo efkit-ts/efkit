@@ -7,9 +7,9 @@ import {
   clientErrorView,
   clientView,
   createClientEnvironment,
-  createUiRouter,
   readUiPayload,
-} from "@efkit/ui-platform/client";
+} from "@efkit/ui-platform/hydration";
+import { createUiRouter } from "@efkit/ui-platform/router";
 import { createElement } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { createCells } from "../services/cells.js";

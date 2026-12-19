@@ -1,6 +1,7 @@
 import type { LayoutProps } from "@efkit/ui-platform-react";
 import logo from "@assets/efkit-mark.svg?url";
 import { href, useRouter } from "@efkit/ui-platform-react/router";
+import { DialogHost } from "@efkit/ui-react";
 
 /**
  * The shell every page renders inside. React hoists the title and the meta tags into `<head>`;
@@ -30,10 +31,12 @@ export function AppShell({ children, slots }: LayoutProps<unknown, "visitors">) 
             {link("/users", "Users")}
             {link("/dashboard", "Dashboard")}
             {link("/counter", "Counter")}
+            {link("/dialog", "Dialog")}
           </nav>
         </header>
         <main>{children}</main>
         <footer>{slots.visitors}</footer>
+        <DialogHost />
       </div>
     </>
   );

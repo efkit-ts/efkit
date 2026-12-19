@@ -117,7 +117,7 @@ describe("scaffolding", () => {
     };
     expect(versions["@mikro-orm/core"]).toBe(orm.devDependencies["@mikro-orm/core"]);
     expect(versions["@mikro-orm/sqlite"]).toBe(orm.devDependencies["@mikro-orm/sqlite"]);
-    const ui = JSON.parse(await readFile("examples/example-ui/package.json", "utf8")) as {
+    const ui = JSON.parse(await readFile("examples/example-ui-ripple/package.json", "utf8")) as {
       dependencies: Record<string, string>;
       devDependencies: Record<string, string>;
     };
@@ -283,7 +283,7 @@ describe("scaffolding", () => {
         await readFile("site/src/modules/site/components/app-shell.tsx", "utf8"),
       ).not.toContain("virtual:efkit/assets");
       expect(await readFile("site/src/routes.gen.ts", "utf8")).toContain(
-        "@efkit/ui-platform-react/router",
+        "@efkit/ui-platform/router",
       );
       const tsconfig = JSON.parse(await readFile("site/tsconfig.json", "utf8"));
       expect(tsconfig.extends).toBe("@efkit/config/ts-config.react.json");

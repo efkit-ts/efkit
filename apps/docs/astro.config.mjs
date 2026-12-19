@@ -156,6 +156,7 @@ export default defineConfig({
             "guides/**",
             "reference/**",
             "get-started/nestjs*",
+            "ui/dialog*",
             "ui/how-it-works*",
             "ui/recipes*",
             "ui/slots*",
@@ -287,6 +288,13 @@ export default defineConfig({
               items: [
                 { label: "Server and browser", link: "/ui/server-and-browser/" },
                 { label: "How it works", link: "/ui/how-it-works/" },
+              ],
+            },
+            {
+              label: "Extensions",
+              items: [
+                { label: "Dialog", link: "/ui/dialog/" },
+                { label: "Atom", link: "/ui/atom/" },
               ],
             },
             {

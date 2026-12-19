@@ -1,11 +1,11 @@
 import type { ModuleClass, ModuleUse } from "@efkit/core/contracts";
 import type { Environment, UiModuleOptions, UiView } from "@efkit/ui-platform";
-import type { Payload } from "@efkit/ui-platform/client";
+import type { Payload } from "@efkit/ui-platform/hydration";
 import type { ComponentType } from "react";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
 import { createRoutes, matchRoute, payloadId, readPlan, rootId } from "@efkit/ui-platform";
-import { clientErrorView, clientView } from "@efkit/ui-platform/client";
+import { clientErrorView, clientView } from "@efkit/ui-platform/hydration";
 import { Layer } from "effect";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";

@@ -344,8 +344,12 @@ async function main() {
       report.violations.push(`${key}: Supports must name a Framework or Applications purpose`);
       continue;
     }
-    if (adopt === "user-side" && (use !== "helpful" || !/^Applications: \S/.test(supports))) {
-      report.violations.push(`${key}: user-side requires a helpful Applications purpose`);
+    // Settled without Efkit work: authors reach the module through existing APIs, or it runs behind a module Efkit imports.
+    const settled = /^(?:Applications: |Framework: Runs behind )\S/.test(supports);
+    if (adopt === "user-side" && (use !== "helpful" || !settled)) {
+      report.violations.push(
+        `${key}: user-side requires a helpful Applications purpose, or Framework: Runs behind a module Efkit imports`,
+      );
       continue;
     }
     if (files && (adopt === "rejected" || use === "unhelpful")) {

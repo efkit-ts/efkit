@@ -71,7 +71,7 @@ describe("useDispatcher compiled", () => {
   it("follows the import from the client entry, and takes a trailing comma", () => {
     const source = component("useDispatcher(Bump,)").replace(
       '"@efkit/ui-platform-ripple"',
-      '"@efkit/ui-platform-ripple/client"',
+      '"@efkit/ui-platform-ripple/hydration"',
     );
     expect(run(source, false)).toContain("useDispatcher(Bump, __efkitInline0)");
   });
@@ -91,6 +91,22 @@ describe("useDispatcher compiled", () => {
     );
     expect(run(elsewhere, true)).toBeUndefined();
     expect(run(component("track(1)"), true)).toBeUndefined();
+  });
+});
+
+describe("the lines of a component", () => {
+  // Ripple hashes a `<style>` by its place in the file: the browser and the server must find it there.
+  const lineOf = (code: string) => code.slice(0, code.indexOf("<style>")).split("\n").length;
+  const styled = (call: string, imported: string) =>
+    `${component(call, imported)}\t<style>.counter { color: red; }</style>\n`;
+
+  it.each([
+    ["useDispatcher", "useDispatcher(Bump)"],
+    ["useServerAction", own],
+  ])("keeps what follows %s on its line, in the browser module as on the server", (_name, call) => {
+    const source = styled(call, _name);
+    expect(lineOf(run(source, true)!)).toBe(lineOf(source));
+    expect(lineOf(run(source, false)!)).toBe(lineOf(source));
   });
 });
 

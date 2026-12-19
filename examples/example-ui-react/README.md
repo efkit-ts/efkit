@@ -1,9 +1,9 @@
 # Efkit UI example, on React
 
-The [UI example](../example-ui) with React components: the same pages, layouts, slots, actions and
+The [UI example](../example-ui-ripple) with React components: the same pages, layouts, slots, actions and
 modules, rendered on the server with React and hydrated in the browser. Only the client code
 differs from the Ripple example: the components are `.tsx` files, and the call hooks come from
-`@efkit/ui-platform-react/client`.
+`@efkit/ui-platform-react/hydration`.
 
 Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
 
@@ -26,6 +26,7 @@ and `PORT=3000 pnpm --filter @efkit/example-ui-react start`.
 | `/users/99`             | An id nobody has: the slot's own load says so.                                                                                                                              |
 | `/dashboard?range=week` | Stats loaded by the page's `handle()` in its module scope, and the request's query read as the Route's `search`.                                                            |
 | `/counter`              | Buttons whose clicks call the `Bump` action, which changes a service on the server and answers the new count.                                                               |
+| `/dialog`               | Buttons that ask `alert`, `confirm` and `prompt` of `@efkit/ui-react`; the root layout's `DialogHost` shows each one in a portal.                                           |
 
 ## What to read
 

@@ -1,0 +1,66 @@
+---
+title: Atom
+description: Share state between components and services with Effect's Atom, and read it in a component with `useAtom`.
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Efkit ships no state container: a component's own state is Ripple's `track`,
+or React's `useState`. For state shared by many components, or written from a
+service, use Effect's `Atom`. Import it from `effect/reactivity`; the browser
+bundle grows only when a component uses it (about 25 kB gzip), and an app that
+never imports it pays nothing. The runtime's package gives the bridge to a
+component, `useAtom`: it gives a component the atom's value and renders it
+again when the registry writes the atom:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { useAtom } from "@efkit/ui-ripple";
+import { Atom, AtomRegistry } from "effect/reactivity";
+
+export const registry = AtomRegistry.make();
+export const count = Atom.make(0);
+export const doubled = Atom.make((get) => get(count) * 2);
+
+export function Counter() @{
+	const value = useAtom(registry, count);
+	const twice = useAtom(registry, doubled);
+	<button onclick={() => registry.update(count, (n) => n + 1)}>{`${value.value}/${twice.value}`}</button>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import { useAtom } from "@efkit/ui-react";
+import { Atom, AtomRegistry } from "effect/reactivity";
+
+export const registry = AtomRegistry.make();
+export const count = Atom.make(0);
+export const doubled = Atom.make((get) => get(count) * 2);
+
+export function Counter() {
+  const value = useAtom(registry, count);
+  const twice = useAtom(registry, doubled);
+  return (
+    <button onClick={() => registry.update(count, (n) => n + 1)}>{`${value}/${twice}`}</button>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+A write from a handler or from any code that holds the registry reaches every
+component that called `useAtom` for the atom, and derived atoms recompute. The
+subscription lives as long as the component. On Ripple, `useAtom` returns a
+tracked value, which reads as `.value`; `track` reads a function as a getter,
+so an atom whose value is a function is read with `registry.get` instead. The
+registry here is module-level, so each browser tab has its own; it is not
+rendered by the server, so a page that reads an atom starts from the atom's
+initial value.
+
+The [dialog](/ui/dialog/) keeps its state in atoms the same way.

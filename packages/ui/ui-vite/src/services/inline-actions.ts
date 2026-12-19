@@ -31,6 +31,23 @@ const dispatchedBody = (name: string) =>
 
 const functions = new Set(["FunctionExpression", "ArrowFunctionExpression"]);
 
+const lineBreaks = (text: string): number => text.split("\n").length - 1;
+
+/**
+ * `edit` and, when its text has fewer line breaks than what it replaces, the rest back after that
+ * line, so every line after it stays on its line: Ripple hashes a component's `<style>` by where it
+ * is in the file, and the server and the browser must compile it to the same hash.
+ */
+function keepingLines(source: string, edit: SourceEdit): SourceEdit[] {
+  const lost = lineBreaks(source.slice(edit.start, edit.end)) - lineBreaks(edit.text);
+  if (lost <= 0) {
+    return [edit];
+  }
+  const lineEnd = source.indexOf("\n", edit.end);
+  const after = lineEnd < 0 ? source.length : lineEnd + 1;
+  return [edit, { start: after, end: after, text: "\n".repeat(lost) }];
+}
+
 /** The function a `useServerAction` call takes, when it is a function expression whose body starts with `"use server"`. */
 function serverFunction(site: InlineActionSite): SyntaxNode {
   const [argument, ...rest] = site.node.arguments as SyntaxNode[];
@@ -116,11 +133,15 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
   if (client && cut.length > 0) {
     edits.push(...pruneImports(program, cut));
   }
+  const kept = edits
+    .flatMap((edit) => keepingLines(source, edit))
+    .sort((a, b) => b.start - a.start);
   let code = source;
-  for (const edit of edits.sort((a, b) => b.start - a.start)) {
+  for (const edit of kept) {
     code = code.slice(0, edit.start) + edit.text + code.slice(edit.end);
   }
   if (client) {
+    // Beside the component's first line: a line of its own would move every line down.
     return `${renderer.clientImport}${code}`;
   }
   return `${code}\n${dispatches ? `${dispatcherImports}\n` : ""}${exported.join("\n")}\n`;
