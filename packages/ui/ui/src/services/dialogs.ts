@@ -1,5 +1,4 @@
 import { Effect } from "effect";
-import { Atom, AtomRegistry } from "effect/reactivity";
 import type { AskedDialog, DialogOptions, DialogProps } from "../types/dialog.js";
 
 /** A dialog asked and not yet answered, with the call that waits for its answer. */
@@ -17,27 +16,59 @@ export interface DialogContext<View = unknown> {
   readonly options: DialogOptions;
 }
 
+/** A value a component or service reads and follows. */
+interface Store<A> {
+  get(this: void): A;
+  subscribe(this: void, reader: (value: A) => void): () => void;
+}
+
+/** A store that can be written. */
+interface WritableStore<A> extends Store<A> {
+  set(this: void, value: A): void;
+}
+
 interface Dialogs {
-  readonly registry: AtomRegistry.AtomRegistry;
   /** The dialogs asked and not yet answered, oldest first; a view shows the first. */
-  readonly waiting: Atom.Writable<readonly Waiting[]>;
+  readonly waiting: WritableStore<readonly Waiting[]>;
   /** The context; absent while the browser's own dialogs answer. */
-  readonly context: Atom.Writable<DialogContext | undefined>;
+  readonly context: WritableStore<DialogContext | undefined>;
   /** The dialog a view shows, with the ways it ends the call that asked; absent when none is waiting. */
-  readonly shown: Atom.Atom<DialogProps | undefined>;
+  readonly shown: Store<DialogProps | undefined>;
+}
+
+/** A store that tells its readers when it changes; `changed` runs after a new value is set. */
+function createStore<A>(initial: A, changed?: () => void): WritableStore<A> {
+  let value = initial;
+  const readers = new Set<(value: A) => void>();
+  return {
+    get: () => value,
+    set: (next) => {
+      if (Object.is(next, value)) {
+        return;
+      }
+      value = next;
+      changed?.();
+      for (const reader of readers) {
+        reader(value);
+      }
+    },
+    subscribe: (reader) => {
+      readers.add(reader);
+      return () => {
+        readers.delete(reader);
+      };
+    },
+  };
 }
 
 /** Ends the call that asked `entry`: a confirm with `value` as a boolean, a prompt with its text or `null`, an alert with nothing. */
 function answered(entry: Waiting, value: boolean | string | null): void {
-  const { registry, waiting } = dialogs;
-  const entries = registry.get(waiting);
+  const { waiting } = dialogs;
+  const entries = waiting.get();
   if (!entries.includes(entry)) {
     return;
   }
-  registry.set(
-    waiting,
-    entries.filter((other) => other !== entry),
-  );
+  waiting.set(entries.filter((other) => other !== entry));
   const { kind } = entry.dialog;
   let answer: Effect.Effect<unknown>;
   if (kind === "confirm") {
@@ -71,11 +102,22 @@ function show(entry: Waiting | undefined): DialogProps | undefined {
   return dialog;
 }
 
-/** The dialogs of the page in Effect `Atom`s: the context that shows them, and the one being shown. */
-export const dialogs: Dialogs = {
-  registry: AtomRegistry.make(),
-  // State a call reads back with no one listening yet: the registry never disposes these.
-  waiting: Atom.keepAlive(Atom.make<readonly Waiting[]>([])),
-  context: Atom.keepAlive(Atom.make<DialogContext | undefined>(undefined)),
-  shown: Atom.make((get) => show(get(dialogs.waiting)[0])),
+const shownStore = createStore<DialogProps | undefined>(undefined);
+
+/** The dialog a view draws; it follows the first dialog waiting. */
+const shown: Store<DialogProps | undefined> = {
+  get: () => shownStore.get(),
+  subscribe: (reader) => shownStore.subscribe(reader),
 };
+
+/** The dialogs of the page: the context that shows them, and the one being shown. */
+export const dialogs: Dialogs = {
+  // State a call reads back with no one listening yet: the stores keep their value.
+  waiting: createStore<readonly Waiting[]>([], () => updateShown()),
+  context: createStore<DialogContext | undefined>(undefined),
+  shown,
+};
+
+function updateShown(): void {
+  shownStore.set(show(dialogs.waiting.get()[0]));
+}

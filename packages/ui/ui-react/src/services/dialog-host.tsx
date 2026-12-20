@@ -1,10 +1,9 @@
 import type { DialogContext, DialogProps } from "@efkit/ui";
 import type { ComponentType } from "react";
 import { dialogs, renderDialog } from "@efkit/ui";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { DialogView } from "./dialog.js";
-import { useAtom } from "./use-atom.js";
 
 type View = ComponentType<DialogProps>;
 
@@ -19,11 +18,14 @@ const viewOf = (context: DialogContext | undefined): View | undefined =>
  * mounted.
  */
 export function DialogHost() {
-  const { registry } = dialogs;
-  const context = useAtom(registry, dialogs.context);
-  const shown = useAtom(registry, dialogs.shown);
+  const context = useSyncExternalStore(
+    dialogs.context.subscribe,
+    dialogs.context.get,
+    dialogs.context.get,
+  );
+  const shown = useSyncExternalStore(dialogs.shown.subscribe, dialogs.shown.get, dialogs.shown.get);
   useEffect(() => {
-    if (!registry.get(dialogs.context)) {
+    if (!dialogs.context.get()) {
       return renderDialog(DialogView);
     }
   }, []);

@@ -371,10 +371,7 @@ export default defineConfig({
             },
             {
               label: "Extensions",
-              items: [
-                { label: "Dialog", link: "/ui/dialog/" },
-                { label: "Atom", link: "/ui/atom/" },
-              ],
+              items: [{ label: "Dialog", link: "/ui/dialog/" }],
             },
             {
               label: "Help",

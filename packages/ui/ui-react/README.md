@@ -3,8 +3,8 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-react/alpha)](https://www.npmjs.com/package/@efkit/ui-react)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-react)
 
-`@efkit/ui-react` is the React variant of Efkit's UI features. It gives a component an Effect
-`Atom` with `useAtom`, and shows the dialogs of `@efkit/ui` with `DialogHost`.
+`@efkit/ui-react` is the React variant of Efkit's UI features. It shows the dialogs of
+`@efkit/ui` with `DialogHost`.
 
 ## Dialog
 
@@ -53,26 +53,7 @@ renderDialog(ConfirmDialog, { title: "Confirm", submitLabel: "Yes", cancelLabel:
 Until the host is there, the browser's own dialogs answer. Dialogs asked together wait in turn,
 and a call that is interrupted closes its dialog.
 
-## Atom
-
-`useAtom(registry, atom)` gives a component an Effect `Atom` (`effect/reactivity`): the
-registry's value, which renders the component again when the registry writes the atom. The
-subscription lives as long as the component.
-
-```tsx
-import { useAtom } from "@efkit/ui-react";
-import { Atom, AtomRegistry } from "effect/reactivity";
-
-export const registry = AtomRegistry.make();
-export const count = Atom.make(0);
-
-export function Counter() {
-  const value = useAtom(registry, count);
-  return <button onClick={() => registry.update(count, (n) => n + 1)}>{value}</button>;
-}
-```
-
 The [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-react) asks
 dialogs on `/dialog`. The
 [Efkit UI guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/ui) has
-the Dialog and Atom pages.
+the Dialog page.

@@ -27,7 +27,7 @@ snippet shows `./home.tsrx`.
 6. Learn [hydration and server actions](/ui/server-and-browser/) and the
    current limits of navigation.
 7. Ask the user with a [dialog](/ui/dialog/): `alert`, `confirm` and `prompt`
-   that every runtime shares, and share state with an [Atom](/ui/atom/).
+   that every runtime shares.
 8. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
    and find a message in [troubleshooting](/ui/troubleshooting/).
 
@@ -43,7 +43,6 @@ where the runtime changes the code. Your selection is remembered across pages.
 | Slot       | A component hosted by a page or layout, with its own optional server-side `handle()`.                          |
 | UI runtime | Turns the page, its layouts, and its slots into rendered output.                                               |
 | Dialog     | `alert`, `confirm` and `prompt` shared by every runtime, drawn by the runtime's package or by the application. |
-| Atom       | State shared by components and services, an Effect `Atom` a component reads with `useAtom`.                    |
 
 Pages, layouts and slots are plain handler classes. A module mounts them with
 `@UseUi(prefix, { routes })`, which serves its pages under `prefix`; their paths

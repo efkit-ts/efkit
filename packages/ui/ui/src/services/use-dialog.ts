@@ -8,8 +8,8 @@ function described(
   message: string,
   options: PromptOptions,
 ): AskedDialog {
-  const { registry, context } = dialogs;
-  const settings = { ...registry.get(context)?.options, ...options };
+  const { context } = dialogs;
+  const settings = { ...context.get()?.options, ...options };
   const text = {
     kind,
     message,
@@ -53,17 +53,14 @@ function native(props: AskedDialog): Effect.Effect<unknown> {
 
 /** Asks the view for the dialog: an Effect that ends when the view answers, and closes the dialog when the call is interrupted first. */
 function asked(props: AskedDialog): Effect.Effect<unknown> {
-  const { registry, waiting } = dialogs;
+  const { waiting } = dialogs;
   return Effect.callback<unknown, never>((resume) => {
     const entry: Waiting = { dialog: props, resume };
-    registry.set(waiting, [...registry.get(waiting), entry]);
+    waiting.set([...waiting.get(), entry]);
     return Effect.sync(() => {
-      const entries = registry.get(waiting);
+      const entries = waiting.get();
       if (entries.includes(entry)) {
-        registry.set(
-          waiting,
-          entries.filter((other) => other !== entry),
-        );
+        waiting.set(entries.filter((other) => other !== entry));
       }
     });
   });
@@ -75,8 +72,8 @@ function asked(props: AskedDialog): Effect.Effect<unknown> {
  * renders, instead of waiting for an answer that cannot come.
  */
 function ask<A>(props: AskedDialog): DialogEffect<A> {
-  const { registry, context } = dialogs;
-  const view = typeof window !== "undefined" && registry.get(context);
+  const { context } = dialogs;
+  const view = typeof window !== "undefined" && context.get();
   return withPromise(view ? asked(props) : native(props)) as DialogEffect<A>;
 }
 
