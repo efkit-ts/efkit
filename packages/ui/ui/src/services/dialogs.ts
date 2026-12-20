@@ -1,6 +1,7 @@
 import { Effect } from "effect";
-import { Atom, AtomRegistry } from "effect/reactivity";
 import type { AskedDialog, DialogOptions, DialogProps } from "../types/dialog.js";
+import type { Store, WritableStore } from "../types/store.js";
+import { createStore } from "./store.js";
 
 /** A dialog asked and not yet answered, with the call that waits for its answer. */
 export interface Waiting {
@@ -18,26 +19,22 @@ export interface DialogContext<View = unknown> {
 }
 
 interface Dialogs {
-  readonly registry: AtomRegistry.AtomRegistry;
   /** The dialogs asked and not yet answered, oldest first; a view shows the first. */
-  readonly waiting: Atom.Writable<readonly Waiting[]>;
+  readonly waiting: WritableStore<readonly Waiting[]>;
   /** The context; absent while the browser's own dialogs answer. */
-  readonly context: Atom.Writable<DialogContext | undefined>;
+  readonly context: WritableStore<DialogContext | undefined>;
   /** The dialog a view shows, with the ways it ends the call that asked; absent when none is waiting. */
-  readonly shown: Atom.Atom<DialogProps | undefined>;
+  readonly shown: Store<DialogProps | undefined>;
 }
 
 /** Ends the call that asked `entry`: a confirm with `value` as a boolean, a prompt with its text or `null`, an alert with nothing. */
 function answered(entry: Waiting, value: boolean | string | null): void {
-  const { registry, waiting } = dialogs;
-  const entries = registry.get(waiting);
+  const { waiting } = dialogs;
+  const entries = waiting.get();
   if (!entries.includes(entry)) {
     return;
   }
-  registry.set(
-    waiting,
-    entries.filter((other) => other !== entry),
-  );
+  waiting.set(entries.filter((other) => other !== entry));
   const { kind } = entry.dialog;
   let answer: Effect.Effect<unknown>;
   if (kind === "confirm") {
@@ -71,11 +68,16 @@ function show(entry: Waiting | undefined): DialogProps | undefined {
   return dialog;
 }
 
-/** The dialogs of the page in Effect `Atom`s: the context that shows them, and the one being shown. */
+const waiting = createStore<readonly Waiting[]>([]);
+const shownStore = createStore<DialogProps | undefined>(undefined);
+waiting.subscribe(() => {
+  shownStore.set(show(waiting.get()[0]));
+});
+
+/** The dialogs of the page: the context that shows them, and the one being shown. */
 export const dialogs: Dialogs = {
-  registry: AtomRegistry.make(),
-  // State a call reads back with no one listening yet: the registry never disposes these.
-  waiting: Atom.keepAlive(Atom.make<readonly Waiting[]>([])),
-  context: Atom.keepAlive(Atom.make<DialogContext | undefined>(undefined)),
-  shown: Atom.make((get) => show(get(dialogs.waiting)[0])),
+  // State a call reads back with no one listening yet: the stores keep their value.
+  waiting,
+  context: createStore<DialogContext | undefined>(undefined),
+  shown: shownStore,
 };

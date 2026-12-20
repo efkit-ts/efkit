@@ -4,9 +4,9 @@
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui)
 
 The dialogs, a feature for the browser that every component runtime shares, in one package.
-A dialog keeps its state in an Effect `Atom`, answers with an `Effect`, and renders nothing: the
-runtime's package draws it, `@efkit/ui-ripple` or `@efkit/ui-react`, with its `DialogHost`, or a
-component of the application's own.
+A dialog keeps its state in a small renderer-neutral store, answers with an `Effect`, and renders
+nothing: the runtime's package draws it, `@efkit/ui-ripple` or `@efkit/ui-react`, with its
+`DialogHost`, or a component of the application's own.
 
 ## Dialog
 
@@ -39,7 +39,7 @@ if (await confirm("Delete this user?").promise()) {
 ```
 
 Until a component says otherwise, the browser's own dialogs answer. `renderDialog(view, options)`,
-once per application, keeps `view` and `options` in an Effect `Atom`, the context. A host reads the
+once per application, keeps `view` and `options` in the dialogs' context store. A host reads the
 context and draws each dialog from `dialogs.shown`, in a portal over the page:
 
 ```ts
@@ -50,16 +50,25 @@ import { Modal } from "./modal.tsx";
 renderDialog(Modal, { submitLabel: "Yes", cancelLabel: "No" });
 ```
 
-`dialogs.registry` is the `AtomRegistry` that holds the dialogs' state: `dialogs.context` is what
-`renderDialog` was given, and `dialogs.shown` the dialog waiting for its answer, with the
-`onSubmit` and `onCancel` that end the call that asked for it. A host reads them with the
-variant's `useAtom`: `DialogHost` of `@efkit/ui-ripple` or `@efkit/ui-react`, which export
-everything on this page beside their own dialog, and give that dialog until `renderDialog` is
-called. The [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-ripple)
-asks dialogs on `/dialog`.
+`dialogs` holds the dialogs' state in stores: `dialogs.context` is what `renderDialog` was given,
+and `dialogs.shown` the dialog waiting for its answer, with the `onSubmit` and `onCancel` that end
+the call that asked for it. Each store has `get()` and `subscribe(listener)`, which returns the
+function that stops the subscription. A host reads them with `useStore` of `@efkit/ui-ripple` or
+`@efkit/ui-react`, or with its framework's reactivity; `DialogHost` of either package exports
+everything on this page beside its own dialog, and gives that dialog until `renderDialog` is
+called. The
+[UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-ripple) asks dialogs
+on `/dialog`.
 
 Dialogs asked together wait in turn, and a call that is interrupted closes its dialog.
 
+## Store
+
+A store is a value a component or service reads with `get()` and follows with `subscribe(listener)`,
+which returns the function that stops the subscription. A writable store adds `set(value)`.
+`createStore(initial)` makes a writable store; `Store` and `WritableStore` are their types. The
+variant packages read a store in a component with `useStore`.
+
 ## Forms
 
-A form API on `Atom` and `Schema` is planned.
+A form API on `Schema` is planned.

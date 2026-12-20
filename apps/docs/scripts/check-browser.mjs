@@ -1135,7 +1135,6 @@ try {
       "Server and browser",
       "How it works",
       "Dialog",
-      "Atom",
       "Recipes",
       "Troubleshooting",
     ],

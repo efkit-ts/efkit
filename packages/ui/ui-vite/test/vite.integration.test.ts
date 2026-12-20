@@ -41,8 +41,8 @@ async function until<T>(read: () => Promise<T | undefined>, seconds = 60): Promi
   }
 }
 
-/** The entry script of the example, in bytes, with room for Effect's core, the router, the reader of live streams and the dialogs' `Atom` state, which brings `effect/reactivity` (`@efkit/ui`). */
-const SIZE_CAP = 310_000;
+/** The entry script of the example, in bytes, with room for Effect's core, the router, the reader of live streams and the dialogs (`@efkit/ui`). */
+const SIZE_CAP = 275_000;
 
 const children: ChildProcess[] = [];
 const start = (command: string, args: string[], env: Record<string, string> = {}) => {

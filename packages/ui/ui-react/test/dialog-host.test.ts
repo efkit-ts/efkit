@@ -15,7 +15,7 @@ afterEach(() => {
   restore?.();
   restore = undefined;
   document.body.innerHTML = "";
-  dialogs.registry.set(dialogs.waiting, []);
+  dialogs.waiting.set([]);
 });
 
 /** Puts the host on the page, as the root layout does. */
@@ -34,7 +34,7 @@ describe("DialogHost", () => {
     mount();
     await settle();
     expect(element(".efkit-dialog")).toBeNull();
-    expect(dialogs.registry.get(dialogs.context)?.view).toBe(DialogView);
+    expect(dialogs.context.get()?.view).toBe(DialogView);
 
     const answer = useDialog().confirm("Delete this draft?").promise();
     await settle();
@@ -65,11 +65,11 @@ describe("DialogHost", () => {
   it("gives its dialog for as long as it is mounted", async () => {
     mount();
     await settle();
-    expect(dialogs.registry.get(dialogs.context)?.view).toBe(DialogView);
+    expect(dialogs.context.get()?.view).toBe(DialogView);
 
     root!.unmount();
     root = undefined;
     await settle();
-    expect(dialogs.registry.get(dialogs.context)).toBeUndefined();
+    expect(dialogs.context.get()).toBeUndefined();
   });
 });

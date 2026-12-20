@@ -3,17 +3,16 @@ import { dialogs, renderDialog } from "@efkit/ui";
 import type { Component } from "ripple";
 import { Portal, effect } from "ripple";
 import { DialogView } from "./dialog.tsrx";
-import { useAtom } from "./use-atom.js";
+import { useStore } from "./use-store.js";
 
 /** The render of `DialogHost`, which `dialog-host.ts` types. */
 export function DialogHost() @{
-	const { registry } = dialogs;
-	const shown = useAtom(registry, dialogs.shown);
+	const shown = useStore(dialogs.shown);
 	// The application gives a dialog once, before this renders: its context is read, not followed.
-	const View = (registry.get(dialogs.context) as DialogContext<Component<DialogProps>> | undefined)?.view ?? DialogView;
+	const View = (dialogs.context.get() as DialogContext<Component<DialogProps>> | undefined)?.view ?? DialogView;
 	// Until the application gives its own, this package's dialog is shown.
 	effect(() => {
-		if (!registry.get(dialogs.context)) {
+		if (!dialogs.context.get()) {
 			return renderDialog(DialogView);
 		}
 	});

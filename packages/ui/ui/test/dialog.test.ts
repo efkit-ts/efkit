@@ -15,27 +15,17 @@ function browser() {
   return own;
 }
 
-/** Puts the page in the browser and gives the dialogs a view, which reads them from `dialogs.shown`; `drawn` lists each one after the first read, which says that none is waiting. */
+/** Puts the page in the browser and gives the dialogs a view, which reads them from `dialogs.shown`; `drawn` lists each one it shows. */
 function rendered(options?: DialogOptions) {
   browser();
-  const { registry } = dialogs;
   const drawn: (DialogProps | undefined)[] = [];
-  let first = true;
-  const forget = registry.subscribe(
-    dialogs.shown,
-    (props) => {
-      if (first) {
-        first = false;
-      } else {
-        drawn.push(props);
-      }
-    },
-    { immediate: true },
-  );
+  const forget = dialogs.shown.subscribe((props) => {
+    drawn.push(props);
+  });
   const restore = renderDialog({}, options);
   return {
     drawn,
-    showing: () => registry.get(dialogs.shown)!,
+    showing: () => dialogs.shown.get()!,
     stop: () => {
       restore();
       forget();
@@ -65,20 +55,20 @@ describe("useDialog", () => {
     await expect(Effect.runPromise(alert("Saved"))).rejects.toThrow(
       /A dialog is asked in the browser/,
     );
-    expect(dialogs.registry.get(dialogs.waiting)).toEqual([]);
+    expect(dialogs.waiting.get()).toEqual([]);
     restore();
   });
 
   it("keeps the view and the options in the context, as long as the view is given", () => {
-    expect(dialogs.registry.get(dialogs.context)).toBeUndefined();
+    expect(dialogs.context.get()).toBeUndefined();
     const { stop } = rendered({ submitLabel: "Yes" });
-    expect(dialogs.registry.get(dialogs.context)).toEqual({
+    expect(dialogs.context.get()).toEqual({
       view: {},
       options: { submitLabel: "Yes" },
     });
 
     stop();
-    expect(dialogs.registry.get(dialogs.context)).toBeUndefined();
+    expect(dialogs.context.get()).toBeUndefined();
   });
 
   it("hands the view each dialog with what it says, and ends with its answer", async () => {

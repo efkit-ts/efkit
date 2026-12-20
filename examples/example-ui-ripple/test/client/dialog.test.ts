@@ -11,7 +11,7 @@ afterEach(() => {
   unmount?.();
   unmount = undefined;
   document.body.innerHTML = "";
-  dialogs.registry.set(dialogs.waiting, []);
+  dialogs.waiting.set([]);
 });
 
 /** Puts the browser on the dialog page, as the root layout renders it. */

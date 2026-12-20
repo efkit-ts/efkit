@@ -164,7 +164,10 @@ renderDialog(ConfirmDialog, { title: "Confirm", submitLabel: "Yes", cancelLabel:
 
 ## Without the package's dialog
 
-Both packages build on `@efkit/ui`, which keeps each dialog's state in an
-Effect `Atom` and renders nothing: it exports `useDialog`, `renderDialog` and
-`dialogs`, the atoms `registry`, `context` and `shown`. An application that
-draws the dialogs itself reads `dialogs.shown` with [`useAtom`](/ui/atom/).
+Both packages build on `@efkit/ui`, which keeps each dialog's state in a
+renderer-neutral store and renders nothing: it exports `useDialog`, `renderDialog`
+and `dialogs`. `dialogs.shown` is the dialog waiting for its answer and
+`dialogs.context` is what `renderDialog` was given. A host reads them with
+`useStore` from the runtime package, or with `get()` and follows changes with
+`subscribe(listener)`; `DialogHost` of `@efkit/ui-ripple` or `@efkit/ui-react`
+is the built-in host.
