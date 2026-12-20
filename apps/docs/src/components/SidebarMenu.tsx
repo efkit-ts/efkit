@@ -1,4 +1,5 @@
 import type { StarlightRouteData } from "@astrojs/starlight/route-data";
+import type { ComponentProps, ReactNode } from "react";
 
 type SidebarEntry = StarlightRouteData["sidebar"][number];
 type SidebarGroup = Extract<SidebarEntry, { type: "group" }>;
@@ -10,13 +11,13 @@ interface Props {
   entries: StarlightRouteData["sidebar"];
   nested?: boolean;
   pathname: string;
-  version?: string;
+  version?: string | undefined;
 }
 
 function packageHref(group: SidebarGroup, base: string, version?: string) {
   for (const entry of group.entries) {
     if (entry.type === "link") {
-      const match = entry.href.match(/^(.*\/api\/[^/]+)\//);
+      const match = /^(.*\/api\/[^/]+)\//.exec(entry.href);
       if (match) {
         return `${match[1]}/`;
       }
@@ -26,10 +27,22 @@ function packageHref(group: SidebarGroup, base: string, version?: string) {
     throw new Error(`Invalid API entrypoint: ${group.label}`);
   }
   const output = group.label.slice("@efkit/".length).replaceAll("/", "--");
-  return `${base}${version ? `${version}/` : ""}api/${output}/`;
+  const scoped = version ? `${version}/` : "";
+  return `${base}${scoped}api/${output}/`;
 }
 
-function Badge({ badge }: { badge: NonNullable<SidebarEntry["badge"]> }) {
+type SidebarLink = Extract<SidebarEntry, { type: "link" }>;
+
+/** The attributes React gives a link: its address as text, and the attributes that are set. */
+function linkAttrs(link: SidebarLink) {
+  const { href, ...attrs } = link.attrs;
+  const set = Object.entries({ ...attrs, href: (href ?? link.href)?.toString() }).filter(
+    ([, value]) => value !== null && value !== undefined,
+  );
+  return Object.fromEntries(set) as ComponentProps<"a">;
+}
+
+function Badge({ badge }: Readonly<{ badge: NonNullable<SidebarEntry["badge"]> }>) {
   return (
     <span className={badge.class} data-variant={badge.variant}>
       {badge.text}
@@ -45,14 +58,18 @@ export default function SidebarMenu({
   nested = false,
   pathname,
   version,
-}: Props) {
+}: Readonly<Props>) {
   const apiIndex = nested
     ? -1
     : entries.findIndex(
         (entry) => entry.type === "link" && "data-api-reference-index" in entry.attrs,
       );
+  let className: string | undefined;
+  if (!nested) {
+    className = apiIndex === 0 ? "top-level api-nav" : "top-level";
+  }
   return (
-    <ul className={!nested ? (apiIndex === 0 ? "top-level api-nav" : "top-level") : undefined}>
+    <ul className={className}>
       {entries.map((entry, index) => {
         if (!nested && entry.type === "link" && "data-api-reference-index" in entry.attrs) {
           return null;
@@ -61,18 +78,10 @@ export default function SidebarMenu({
         const href = packageGroup ? packageHref(entry, base, version) : undefined;
         const selected = href !== undefined && pathname.startsWith(href);
         const apiFamily = !nested && apiIndex !== -1 && index > apiIndex;
-        return (
-          <li key={`${entry.label}-${index}`}>
-            {entry.type === "link" ? (
-              <a
-                href={entry.href}
-                aria-current={entry.isCurrent ? "page" : undefined}
-                {...entry.attrs}
-              >
-                <span>{entry.label}</span>
-                {entry.badge && <Badge badge={entry.badge} />}
-              </a>
-            ) : packageGroup && href ? (
+        let group: ReactNode;
+        if (entry.type === "group") {
+          group =
+            packageGroup && href ? (
               <>
                 <a
                   href={href}
@@ -110,6 +119,17 @@ export default function SidebarMenu({
                   version={version}
                 />
               </>
+            );
+        }
+        return (
+          <li key={`${entry.label}-${index}`}>
+            {entry.type === "link" ? (
+              <a aria-current={entry.isCurrent ? "page" : undefined} {...linkAttrs(entry)}>
+                <span>{entry.label}</span>
+                {entry.badge && <Badge badge={entry.badge} />}
+              </a>
+            ) : (
+              group
             )}
           </li>
         );

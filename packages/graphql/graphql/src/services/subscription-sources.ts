@@ -26,7 +26,13 @@ export class SubscriptionSources {
   ): AsyncIterableIterator<unknown> {
     let failure: Cause.Cause<unknown> | undefined;
     const iterator = Stream.toAsyncIterable(
-      source.pipe(Stream.tapCause((cause) => Effect.sync(() => void (failure = cause)))),
+      source.pipe(
+        Stream.tapCause((cause) =>
+          Effect.sync(() => {
+            failure = cause;
+          }),
+        ),
+      ),
     )[Symbol.asyncIterator]();
     let closing: Promise<IteratorResult<unknown>> | undefined;
     const detach = () => {

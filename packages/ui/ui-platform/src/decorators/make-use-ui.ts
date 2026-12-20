@@ -1,8 +1,7 @@
 import type { ConfiguredModule, ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
 import { applyDecorators, metadata } from "@efkit/core/extension";
-import type { UiClass } from "../types/ui.js";
-import type { UiModuleOptions, UiOptions, UiRouteNamespace } from "../types/ui.js";
+import type { UiClass, UiModuleOptions, UiOptions, UiRouteNamespace } from "../types/ui.js";
 import { metadataTokens } from "../services/ui-metadata.js";
 
 /** What `@UseUi` is built from: the module that records the routes, and any decorators it adds. */

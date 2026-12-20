@@ -11,8 +11,8 @@ export type { ReactBrowserOptions } from "./react-browser.js";
 export { Browser } from "./browser.js";
 export type { BrowserHost } from "./browser.js";
 export { pageHeader } from "@efkit/ui-platform";
-export { createClientEnvironment } from "@efkit/ui-platform/client";
-export type { ClientEnvironment, Payload } from "@efkit/ui-platform/client";
+export { createClientEnvironment } from "@efkit/ui-platform/hydration";
+export type { ClientEnvironment, Payload } from "@efkit/ui-platform/hydration";
 export type {
   ErrorPageProps,
   LayoutProps,

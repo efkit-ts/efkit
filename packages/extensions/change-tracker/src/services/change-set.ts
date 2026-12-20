@@ -48,8 +48,9 @@ export class ChangeSet<T = unknown> {
     const updated = op === "update" && before !== null && after !== null;
     const deleted = op === "delete" && before !== null && after === null;
     if (!created && !updated && !deleted) {
+      const snapshots = op === "delete" ? "a before and no after" : "a before and an after";
       throw new TypeError(
-        `A ${op} change takes ${op === "create" ? "no before and an after" : op === "delete" ? "a before and no after" : "a before and an after"}`,
+        `A ${op} change takes ${op === "create" ? "no before and an after" : snapshots}`,
       );
     }
     if (patches !== undefined && !Array.isArray(patches)) {
@@ -88,12 +89,13 @@ export class ChangeSet<T = unknown> {
   get patches(): JsonPatch.JsonPatch {
     if (this.#patches === undefined) {
       const root = this.#after as unknown as Value;
-      this.#patches =
-        this.#op === "create"
-          ? [{ op: "add", path: "", value: root }]
-          : this.#op === "delete"
-            ? [{ op: "remove", path: "" }]
-            : diff(this.#before as object, this.#after as object);
+      if (this.#op === "create") {
+        this.#patches = [{ op: "add", path: "", value: root }];
+      } else if (this.#op === "delete") {
+        this.#patches = [{ op: "remove", path: "" }];
+      } else {
+        this.#patches = diff(this.#before as object, this.#after as object);
+      }
     }
     return this.#patches;
   }
@@ -178,13 +180,14 @@ export class ChangeSet<T = unknown> {
       const tokens = pointerTokens(operation.path);
       // An array is one value to a store: a changed element writes the array the snapshot holds.
       const array = this.#arrayIn(tokens);
-      const value = array
-        ? clone(array.node)
-        : operation.op === "remove"
-          ? removedAs === "null"
-            ? null
-            : undefined
-          : clone(getAt(this.#after!, operation.path));
+      let value: unknown;
+      if (array) {
+        value = clone(array.node);
+      } else if (operation.op === "remove") {
+        value = removedAs === "null" ? null : undefined;
+      } else {
+        value = clone(getAt(this.#after!, operation.path));
+      }
       this.#write(result, array ? tokens.slice(0, array.depth) : tokens, value);
     }
     return result;

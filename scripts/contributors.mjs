@@ -46,16 +46,17 @@ try {
   // The first run has nothing to reuse.
 }
 const known = new Map(previous.map((person) => [person.login, person]));
-const people = [];
-for (const { login, contributions } of await listContributors()) {
-  // The list has no display name; only a contributor new to the file needs a profile request.
-  let person = known.get(login);
-  if (!person) {
-    const profile = await get(`https://api.github.com/users/${login}`);
-    person = { name: profile.name ?? login, avatar: profile.avatar_url, url: profile.html_url };
-  }
-  people.push({ login, ...person, contributions });
-}
+const people = await Promise.all(
+  (await listContributors()).map(async ({ login, contributions }) => {
+    // The list has no display name; only a contributor new to the file needs a profile request.
+    let person = known.get(login);
+    if (!person) {
+      const profile = await get(`https://api.github.com/users/${login}`);
+      person = { name: profile.name ?? login, avatar: profile.avatar_url, url: profile.html_url };
+    }
+    return { login, ...person, contributions };
+  }),
+);
 const json = `${JSON.stringify(people, null, 2)}\n`;
 const text = readFileSync(readme, "utf8");
 const opening = text.indexOf(start);

@@ -73,16 +73,11 @@ describe("the generated route types", () => {
   ];
 
   it("register each route once, importing a Route from where its page does", () => {
-    const code = routeTypes(pages, out, "@efkit/ui-platform-ripple/router");
+    const code = routeTypes(pages, out);
     expect(code).toContain(
       'import type { DashboardRoute as route0 } from "./modules/dashboard/routes/dashboard.routes.js";',
     );
-    expect(code).toContain('declare module "@efkit/ui-platform-ripple/router"');
-    // TypeScript resolves an augmentation's module only when the program imports it.
-    expect(code).toContain(
-      'import type { Register as RouteRegister } from "@efkit/ui-platform-ripple/router";',
-    );
-    expect(code).toContain('declare module "@efkit/ui-platform/router"');
+    expect(code).toContain('declare module "@efkit/ui-platform/router" {');
     expect(code).toContain("typeof route0.routes.Dashboard,");
     expect(code).toContain('"/users/:id",');
     expect(code.match(/typeof route0/g)).toHaveLength(1);
@@ -90,7 +85,7 @@ describe("the generated route types", () => {
   });
 
   it("is a module even when no page names a Route, and keeps a package specifier", () => {
-    expect(routeTypes([], out, "m")).toContain("export {};");
+    expect(routeTypes([], out)).toContain("export {};");
     const code = routeTypes(
       [
         {
@@ -101,7 +96,6 @@ describe("the generated route types", () => {
         },
       ],
       out,
-      "m",
     );
     expect(code).toContain('from "@acme/routes";');
   });

@@ -4,17 +4,19 @@ import { JsonSchema, Predicate, Schema as S } from "effect";
 import type { HttpDeclaration } from "./declarations.js";
 import { toJsonSchemas } from "../schemas/to-json-schemas.js";
 
+type ParameterLocation = "path" | "query" | "header";
+
 interface RouteSchemas {
   readonly route: HttpDeclaration;
   readonly payload: HttpPayloadOptions | undefined;
-  readonly parameters: Readonly<Partial<Record<"path" | "query" | "header", number>>>;
+  readonly parameters: Readonly<Partial<Record<ParameterLocation, number>>>;
   readonly body: number | undefined;
   readonly responses: readonly { readonly status: number; readonly index?: number }[];
 }
 
 function parameters(
   schema: JsonSchema.JsonSchema,
-  location: "path" | "query" | "header",
+  location: ParameterLocation,
   definitions: JsonSchema.Definitions,
   bracketed: boolean,
 ) {
@@ -54,7 +56,7 @@ export function generateOpenApi(title: string, routes: readonly HttpDeclaration[
   const add = (schema: Schema.Constraint) => schemas.push(schema) - 1;
   const plans: RouteSchemas[] = routes.map((route) => {
     const { payload } = route;
-    const fields: Partial<Record<"path" | "query" | "header", number>> = {};
+    const fields: Partial<Record<ParameterLocation, number>> = {};
     for (const key of ["path", "query", "header"] as const) {
       const schema = payload?.[key];
       if (schema) {
@@ -62,7 +64,14 @@ export function generateOpenApi(title: string, routes: readonly HttpDeclaration[
       }
     }
     const body = payload?.body;
-    const bodyModel = body === undefined ? undefined : "model" in body ? body.model : body;
+    let bodyModel: Schema.Constraint | undefined;
+    if (body === undefined) {
+      bodyModel = undefined;
+    } else if ("model" in body) {
+      bodyModel = body.model;
+    } else {
+      bodyModel = body;
+    }
     return {
       route,
       payload,

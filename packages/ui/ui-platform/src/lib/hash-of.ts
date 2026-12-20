@@ -4,7 +4,7 @@ export function hashOf(value: unknown): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let index = 0; index < text.length; index++) {
-    const code = text.charCodeAt(index);
+    const code = text.codePointAt(index) ?? 0;
     h1 = Math.imul(h1 ^ code, 2654435761);
     h2 = Math.imul(h2 ^ code, 1597334677);
   }

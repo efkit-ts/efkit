@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { trimBase } from "../src/base-path.mjs";
 
 const root = resolve("dist");
-const base = (process.env.EFKIT_DOCS_BASE ?? "").replace(/\/+$/, "");
+const base = trimBase(process.env.EFKIT_DOCS_BASE);
 const read = (name) => readFile(join(root, name), "utf8");
 
 const index = await read("llms.txt");

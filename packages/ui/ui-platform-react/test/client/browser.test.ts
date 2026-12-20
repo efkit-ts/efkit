@@ -1,7 +1,7 @@
 import type { PageHandler } from "@efkit/ui-platform";
 import { Module } from "@efkit/core";
 import { Layout, Page, UseUi, rootId } from "@efkit/ui-platform";
-import { ReactBrowser } from "@efkit/ui-platform-react/client";
+import { ReactBrowser } from "@efkit/ui-platform-react/hydration";
 import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { Shell } from "../fixtures/navigation.tsx";

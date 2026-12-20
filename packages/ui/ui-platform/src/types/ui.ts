@@ -3,6 +3,7 @@ import type { EventContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import type { Effect, Schema } from "effect";
 import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route";
+import type { RoutePattern } from "../router/route-pattern.js";
 
 /**
  * What runs as one operation: an Effect, a generator that yields what it reads, or a promise
@@ -347,12 +348,9 @@ export interface UiRouteSource {
   readonly route: string;
 }
 
-export interface UiRoute {
+export interface UiRoute extends RoutePattern {
   /** The page's route. */
   readonly path: string;
-  readonly pattern: RegExp;
-  readonly keys: readonly string[];
-  readonly specificity: number;
   readonly page: UiClass;
 }
 

@@ -91,7 +91,8 @@ export function resolveImport(filename: string, root: string) {
       return { kind: "external" as const, specifier };
     }
     // Vite's import suffixes (`?url`, `?raw`) name a transform of the file, not another module.
-    const path = specifier.replace(/\?.*$/, "");
+    const asked = specifier.indexOf("?");
+    const path = asked < 0 ? specifier : specifier.slice(0, asked);
     const direct = path.startsWith(".") || isAbsolute(path);
     const candidates = direct ? [resolve(dirname(filename), path)] : (matchPaths?.(path) ?? []);
     const resolved = candidates.flatMap((candidate) => {

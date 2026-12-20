@@ -20,7 +20,9 @@ const useChangeTracker = createDecorator<UseChangeTrackerOptions>({
   decorate: (options) => {
     let owner: ModuleClass | undefined;
     return [
-      (target: ModuleClass) => void (owner = target),
+      (target: ModuleClass) => {
+        owner = target;
+      },
       UseModule(ChangeTrackerModule.configure(options), { shared: true }),
       UseModule(
         EventModule.configure(function* () {

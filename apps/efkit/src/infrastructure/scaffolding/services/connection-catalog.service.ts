@@ -5,7 +5,7 @@ import { PathResolver } from "../../../contracts/abstracts/path-resolver.abstrac
 import { fromPromise } from "../../../lib/promise.lib.js";
 
 /** A connection marker the scaffolder writes above each connection decorator. */
-const marker = /^\s*\/\/ efkit:connection (\S+) (\S+)\s*$/gm;
+const marker = /^[ \t]*\/\/ efkit:connection (\S+) (\S+)[ \t]*\r?$/gm;
 
 export class SourceConnectionCatalog extends ConnectionCatalog {
   constructor(

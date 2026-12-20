@@ -1,5 +1,5 @@
 import type { PageProps } from "@efkit/ui-platform-react";
-import { useDispatcher } from "@efkit/ui-platform-react/client";
+import { useDispatcher } from "@efkit/ui-platform-react/hydration";
 import { useState } from "react";
 import type { UserDto } from "../contracts/dtos/user.dto.js";
 import { FindUser } from "../actions/find-user.actions";

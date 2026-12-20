@@ -12,8 +12,8 @@
     "docs:site:check": "pnpm --filter @efkit/docs check",
     "example:cli": "pnpm build && pnpm --filter @efkit/example-cli build && pnpm --filter @efkit/example-cli start",
     "example:grpc": "pnpm build && pnpm --filter @efkit/example-grpc build && pnpm --filter @efkit/example-grpc start",
-    "example:ui": "pnpm build && pnpm --filter @efkit/example-ui dev",
     "example:ui-react": "pnpm build && pnpm --filter @efkit/example-ui-react dev",
+    "example:ui-ripple": "pnpm build && pnpm --filter @efkit/example-ui-ripple dev",
     "example:uws": "pnpm build && pnpm --filter @efkit/example-uws build && pnpm --filter @efkit/example-uws start",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -25,7 +25,7 @@
     "test:bun": "bun x vitest run --config vitest.bun.config.ts",
     "test:bun:integration": "EFKIT_TEST_INTEGRATION=1 bun x vitest run --config vitest.bun.config.ts",
     "test:integration": "EFKIT_TEST_INTEGRATION=1 vitest run",
-    "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc --noEmit -p packages/ui/ui-platform-ripple/tsconfig.json && effect-tsgo tsc --noEmit -p examples/example-ui/tsconfig.json && effect-tsgo tsc --noEmit -p packages/ui/ui-platform-react/tsconfig.json && effect-tsgo tsc --noEmit -p examples/example-ui-react/tsconfig.json"
+    "typecheck": "node scripts/typecheck.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

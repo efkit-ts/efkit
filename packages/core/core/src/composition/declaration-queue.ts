@@ -28,6 +28,16 @@ type SettingReader = {
   getModuleSetting(key: string): unknown;
 };
 
+function isRegistration(value: unknown): value is ModuleUse {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "owner" in value &&
+    "source" in value &&
+    (value.source === "import" || value.source === "root")
+  );
+}
+
 export function createDeclarationQueue(
   graph: ModuleGraph,
   readonlyTokens: ReadonlySet<Token>,
@@ -66,15 +76,6 @@ export function createDeclarationQueue(
       entry.receivers.add(receiver);
     }
     services.set(service, entry);
-  }
-  function isRegistration(value: unknown): value is ModuleUse {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "owner" in value &&
-      "source" in value &&
-      (value.source === "import" || value.source === "root")
-    );
   }
   return {
     hookContext(owner: ModuleClass, base: ApplicationContext, declaring: boolean) {

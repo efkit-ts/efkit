@@ -11,7 +11,7 @@ export function toBudget(input: Duration.Input, label: string): number | undefin
     typeof input === "number" && Number.isNaN(input)
       ? undefined
       : Option.getOrUndefined(Option.map(Duration.fromInput(input), Duration.toMillis));
-  if (millis === undefined || !(millis >= 0)) {
+  if (millis === undefined || millis < 0) {
     throw new TypeError(`${label} must be a non-negative duration`);
   }
   return Number.isFinite(millis) ? millis : undefined;

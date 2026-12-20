@@ -42,13 +42,16 @@ function decorator(
   const input = lazy(options);
   const check = definition.check;
   // A value is checked now, so its error surfaces at decoration; a generator is checked at bootstrap.
-  const resolved = check
-    ? input.known
-      ? lazy(check(input.known.value))
-      : lazy(function* () {
-          return check(yield* input);
-        })
-    : input;
+  let resolved: Lazy<unknown>;
+  if (check === undefined) {
+    resolved = input;
+  } else if (input.known) {
+    resolved = lazy(check(input.known.value));
+  } else {
+    resolved = lazy(function* () {
+      return check(yield* input);
+    });
+  }
   return applyDecorators(...definition.decorate(resolved as Lazy<never>, statics));
 }
 

@@ -38,8 +38,8 @@ class MockServer extends Server implements CustomTransportStrategy {
   listen(ready: () => void) {
     ready();
   }
-  close() {}
-  on() {}
+  close() {} // NOSONAR: no broker to close
+  on() {} // NOSONAR: no broker to listen on
   unwrap<T>(): T {
     throw new Error("No underlying broker");
   }
@@ -128,7 +128,7 @@ function entrypoint(
   scope: NestScope,
   names: readonly (string | undefined)[],
 ) {
-  class Handler {}
+  class Handler {} // NOSONAR: an empty handler is the baseline
   const target = Handler.prototype;
   const keys = names.map((name, index) => `invoke${index}`);
   for (const [index, batchName] of names.entries()) {
@@ -210,7 +210,7 @@ function attach(
       UsePipes(...pipes)(target, key, descriptor);
     }
     if (interceptors.length) {
-      UseInterceptors(...interceptors.reverse())(target, key, descriptor);
+      UseInterceptors(...interceptors.toReversed())(target, key, descriptor);
     }
   }
 }
@@ -259,7 +259,7 @@ export async function startNest(cell: Cell, work: Work, rpcPort?: number): Promi
         ? scope.finish(() => next.handle())
         : scope.stream(() => next.handle()),
   } satisfies NestInterceptor)(Entrypoint);
-  class Root {}
+  class Root {} // NOSONAR: an empty module is the baseline
   Module({
     imports: [ClsModule.forRoot()],
     controllers: websocket ? [] : [Entrypoint],

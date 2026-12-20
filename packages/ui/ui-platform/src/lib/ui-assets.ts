@@ -2,7 +2,7 @@ import type { UiAssets } from "../types/ui.js";
 
 let assets: UiAssets = { scripts: [], styles: [] };
 
-const escape = (url: string) => url.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+const escape = (url: string) => url.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
 /** The tags that load the browser's files: the stylesheets, then the scripts. Nothing without a build. */
 function tags(): string {

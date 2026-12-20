@@ -7,7 +7,7 @@ export function anchorTarget(anchor: Element, location: Location): URL | undefin
   if (
     (anchor.getAttribute("target") ?? "_self") !== "_self" ||
     anchor.hasAttribute("download") ||
-    anchor.hasAttribute("data-efkit-reload") ||
+    anchor.hasAttribute("data-efkit-reload") || // NOSONAR: anchor is Element; dataset needs HTMLElement
     anchor.getAttribute("rel")?.split(/\s+/).includes("external")
   ) {
     return undefined;

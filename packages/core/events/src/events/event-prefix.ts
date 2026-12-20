@@ -1,5 +1,5 @@
 /** A usable application name: letters, digits, hyphens or underscores, with single separators. */
-const appNamePattern = /^[a-z][a-z0-9_]*(?:[. _-][a-z0-9_]+)*$/;
+const appNamePattern = /^[a-z][a-z0-9_]*(?:[. -][a-z0-9_]+)*$/;
 
 /** The prefix of an application that names itself with nothing usable. */
 const fallbackAppName = "efkit";

@@ -12,7 +12,9 @@ import { startWorker } from "../lib/start-worker.js";
  * restarts that process, and the browser reloads once the page it would see is the new one.
  */
 export function efkitDev(options: ResolvedEfkitOptions): Plugin {
-  const serverSources = new RegExp(`\\.(?:[cm]?[jt]sx?|${options.renderer.extension}|json)$`);
+  const serverSources = new RegExp(
+    String.raw`\.(?:[cm]?[jt]sx?|${options.renderer.extension}|json)$`,
+  );
   return {
     name: "efkit:dev",
     apply: "serve",

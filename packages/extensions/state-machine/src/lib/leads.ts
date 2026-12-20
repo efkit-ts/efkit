@@ -14,9 +14,9 @@ export function leads(
     return true;
   }
   const seen: unknown[] = [from];
-  for (let index = 0; index < seen.length; index++) {
+  for (const reached of seen) {
     for (const [start, end] of pairs) {
-      if (Equal.equals(start, seen[index]) && !seen.some((state) => Equal.equals(state, end))) {
+      if (Equal.equals(start, reached) && !seen.some((state) => Equal.equals(state, end))) {
         if (Equal.equals(end, to)) {
           return true;
         }

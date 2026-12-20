@@ -20,7 +20,7 @@ const coreExports = {
 const cacheExports = { ".": { types: "./dist/index.d.ts" } };
 
 function git(args) {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8", env, stdio: "pipe" });
+  return execFileSync("git", args, { cwd: root, encoding: "utf8", env, stdio: "pipe" }); // NOSONAR: developer toolchain, PATH is trusted
 }
 
 async function write(path, content) {
@@ -54,13 +54,15 @@ async function pack(name, version, options = {}) {
     join(packageDir, "package.json"),
     JSON.stringify({ name: options.manifestName ?? name, version, exports }),
   );
-  for (const filename of ["index.d.ts", "extension.d.ts"]) {
-    if (filename !== options.omit) {
-      await writeFile(join(packageDir, "dist", filename), "export declare const value: string;\n");
-    }
-  }
+  await Promise.all(
+    ["index.d.ts", "extension.d.ts"]
+      .filter((filename) => filename !== options.omit)
+      .map((filename) =>
+        writeFile(join(packageDir, "dist", filename), "export declare const value: string;\n"),
+      ),
+  );
   const tarball = join(root, "packed", `efkit-${name.slice(7)}-${version}.tgz`);
-  execFileSync("tar", ["-czf", tarball, "-C", staging, "package"], { stdio: "pipe" });
+  execFileSync("tar", ["-czf", tarball, "-C", staging, "package"], { stdio: "pipe" }); // NOSONAR: developer toolchain, PATH is trusted
   return `sha512-${createHash("sha512")
     .update(await readFile(tarball))
     .digest("base64")}`;
@@ -144,13 +146,15 @@ try {
   await rm(join(root, "untracked.txt"));
 
   await mkdir(join(root, "apps/docs/src/content/docs/v2/reference"), { recursive: true });
-  for (const reference of ["core", "core--extension", "cache"]) {
-    await mkdir(join(root, "apps/docs/src/content/docs/v2/api", reference), { recursive: true });
-    await write(
-      `apps/docs/src/content/docs/v2/api/${reference}/index.md`,
-      "---\ntitle: Reference\n---\n",
-    );
-  }
+  await Promise.all(
+    ["core", "core--extension", "cache"].map(async (reference) => {
+      await mkdir(join(root, "apps/docs/src/content/docs/v2/api", reference), { recursive: true });
+      await write(
+        `apps/docs/src/content/docs/v2/api/${reference}/index.md`,
+        "---\ntitle: Reference\n---\n",
+      );
+    }),
+  );
   await mkdir(join(root, "apps/docs/src/content/versions"), { recursive: true });
   await write("apps/docs/src/content/docs/v2/index.md", "---\ntitle: v2\n---\n");
   await write("apps/docs/src/content/versions/v2.json", "{}");

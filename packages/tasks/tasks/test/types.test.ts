@@ -70,6 +70,7 @@ const adapterOf = () => app.get<TaskAdapter<typeof taskSchemas>>(tasks.token as 
 const serviceOf = () => app.get<TaskService<typeof taskSchemas>>(TasksToken as never);
 
 describe("task types", () => {
+  // Type-level test: the compiler checks the @ts-expect-error cases; there is nothing to run.
   it.skip("types trigger, scheduleTask and unscheduleTask by the registry", async () => {
     const adapter = adapterOf();
     const service = serviceOf();
@@ -93,6 +94,7 @@ describe("task types", () => {
     expect([accepted, id, recurring, later, cancelled]).toBeDefined();
   });
 
+  // Type-level test: the compiler checks the @ts-expect-error cases; there is nothing to run.
   it.skip("rejects names and inputs the registry does not declare", () => {
     // @ts-expect-error the payload has a field the schema does not.
     void adapter.trigger("send-notification", { wrong: 123 });
@@ -111,6 +113,7 @@ describe("task types", () => {
     expect(args[0]).toBe("a");
   });
 
+  // Type-level test: the compiler checks the @ts-expect-error cases; there is nothing to run.
   it.skip("takes the encoded type as input and gives the handler the decoded type", () => {
     const Report = Schema.Struct({ at: Schema.DateFromString });
     const reports = { report: Report } as const;
@@ -139,6 +142,7 @@ describe("task types", () => {
     expect(ReportHandler).toBeInstanceOf(Function);
   });
 
+  // Type-level test: the compiler checks the @ts-expect-error cases; there is nothing to run.
   it.skip("requires an id and a time, and only names tasks", () => {
     const service = serviceOf();
     // @ts-expect-error a schedule name is not a task.
@@ -153,8 +157,10 @@ describe("task types", () => {
     void service.scheduleTask("refund-order", { at: new Date() }, { orderId: 4 });
     // @ts-expect-error an explicit undefined is not a time.
     void service.scheduleTask("refund-order", { id: "x", at: undefined }, { orderId: 4 });
+    expect(service).toBeDefined();
   });
 
+  // Type-level test: the compiler checks the @ts-expect-error cases; there is nothing to run.
   it.skip("keeps JSON-compatible registries and rejects the others", () => {
     const ok = {
       nested: Schema.Struct({
@@ -183,8 +189,10 @@ describe("task types", () => {
     const explicit = { plain: Schema.Struct({ maybe: Schema.optional(Schema.String) }) };
     // @ts-expect-error an explicit undefined is not JSON.
     void inProcessTasks<typeof explicit>();
+    expect(fineAdapter).toBeDefined();
   });
 
+  // Type-level test: the compiler checks the @ts-expect-error cases; there is nothing to run.
   it.skip("requires the adapter and the service token to name the same registry", () => {
     const a = { a: Schema.Struct({ a: Schema.String }) };
     const b = { b: Schema.Struct({ b: Schema.Number }) };
@@ -215,6 +223,7 @@ describe("task types", () => {
       handlers: [],
       schemas: a,
     })(Root);
+    expect(Root).toBeInstanceOf(Function);
   });
 
   it("gives a scheduled handler no task payload", () => {
@@ -230,7 +239,7 @@ describe("task types", () => {
       handle(_context: TaskContext<typeof Notification>) {}
     }
     const plain: EventContext = {} as EventContext;
-    void Scheduled;
+    expect(Scheduled).toBeInstanceOf(Function);
     void Wrong;
     void plain;
   });

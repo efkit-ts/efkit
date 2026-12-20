@@ -21,7 +21,7 @@ function actionsModule(options: ResolvedEfkitOptions, root: string): string {
   );
   const entry = (file: string, index: number) => `${JSON.stringify(file)}: __module${index}`;
   return `${imports.join("\n")}
-const components = { ${components.map(entry).join(", ")} };
+const components = { ${components.map((file, index) => entry(file, index)).join(", ")} };
 const declared = ${options.renderer.componentFunctions};
 export const serverFunctions = Object.fromEntries(
   Object.entries(components)

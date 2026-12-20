@@ -2,16 +2,20 @@ import { spawnSync } from "node:child_process";
 
 /** The file at `path` in `ref`, or nothing when the ref has none. */
 function show(root, ref, path) {
-  const result = spawnSync("git", ["show", `${ref}:${path}`], { cwd: root, encoding: "utf8" });
+  const result = spawnSync("git", ["show", `${ref}:${path}`], { cwd: root, encoding: "utf8" }); // NOSONAR: developer toolchain, PATH is trusted
   return result.status === 0 ? result.stdout : undefined;
 }
 
 /** The names a tree holds, or none when the ref has no such tree. */
 function list(root, ref, path) {
-  const result = spawnSync("git", ["ls-tree", "--name-only", `${ref}:${path}`], {
-    cwd: root,
-    encoding: "utf8",
-  });
+  const result = spawnSync(
+    "git", // NOSONAR: developer toolchain, PATH is trusted
+    ["ls-tree", "--name-only", `${ref}:${path}`],
+    {
+      cwd: root,
+      encoding: "utf8",
+    },
+  );
   return result.status === 0 ? result.stdout.split("\n").filter(Boolean) : [];
 }
 

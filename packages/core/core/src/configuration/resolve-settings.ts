@@ -48,12 +48,15 @@ export function resolveSettings(
       : loaded;
     const config = new LoadedConfig(values);
     const settings = yield* runFactory(options.use, {
-      resolve: (token) =>
-        token === LoadedConfig
-          ? Effect.succeed(config)
-          : token === ApplicationConfig
-            ? Effect.succeed(base)
-            : host.ensure(token),
+      resolve: (token) => {
+        if (token === LoadedConfig) {
+          return Effect.succeed(config);
+        }
+        if (token === ApplicationConfig) {
+          return Effect.succeed(base);
+        }
+        return host.ensure(token);
+      },
       managed: host.managed,
       subject: "UseConfig",
     });

@@ -16,13 +16,19 @@ export async function sourceLinks(
   source: string,
 ): Promise<(name: string) => string> {
   const packages = paths.join(source, "packages");
-  const links: Record<string, string> = {};
-  for (const group of await files.list(packages)) {
+  const groups = await files.list(packages);
+  const folders = await Promise.all(
     // Entries of `packages/` that are not folders, such as AGENTS.md, hold no package.
-    for (const entry of await files.list(paths.join(packages, group)).catch(() => [])) {
-      links[entry] = `link:${paths.join(packages, group, entry)}`;
-    }
-  }
+    groups.map(
+      async (group) =>
+        [group, await files.list(paths.join(packages, group)).catch(() => [])] as const,
+    ),
+  );
+  const links: Record<string, string> = Object.fromEntries(
+    folders.flatMap(([group, entries]) =>
+      entries.map((entry) => [entry, `link:${paths.join(packages, group, entry)}`]),
+    ),
+  );
   return (name) => {
     const link = links[name];
     if (!link) {

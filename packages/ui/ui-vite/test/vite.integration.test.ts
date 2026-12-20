@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, describe, expect, it } from "vitest";
 
-// Runs `vite` and `vite build` over examples/example-ui, so it needs the workspace built first:
+// Runs `vite` and `vite build` over examples/example-ui-ripple, so it needs the workspace built first:
 // the plugin runs from its `dist`, and the example imports the built packages.
-const example = fileURLToPath(new URL("../../../../examples/example-ui/", import.meta.url));
+const example = fileURLToPath(new URL("../../../../examples/example-ui-ripple/", import.meta.url));
 const vite = join(
   dirname(createRequire(import.meta.url).resolve("vite/package.json")),
   "bin/vite.js",
@@ -41,8 +41,8 @@ async function until<T>(read: () => Promise<T | undefined>, seconds = 60): Promi
   }
 }
 
-/** The entry script of the example, in bytes, with room for Effect's core, the router and the reader of live streams. */
-const SIZE_CAP = 260_000;
+/** The entry script of the example, in bytes, with room for Effect's core, the router, the reader of live streams and the dialogs' `Atom` state, which brings `effect/reactivity` (`@efkit/ui`). */
+const SIZE_CAP = 310_000;
 
 const children: ChildProcess[] = [];
 const start = (command: string, args: string[], env: Record<string, string> = {}) => {

@@ -13,16 +13,18 @@ const Work = createToken<{ readonly id: number }>("example/work");
 const Resource = createToken<{ readonly name: string }>("example/resource");
 let nextId = 0;
 
-class Draft {}
+class Draft {} // NOSONAR: empty class is a DI token
+
+class WorkItem {
+  readonly id = ++nextId;
+}
 
 @Module()
 @UseLayer({ token: Draft, use: Draft, lifetime: "transient" })
 @UseLayer({
   token: Work,
   lifetime: "request",
-  *use() {
-    return { id: ++nextId };
-  },
+  use: WorkItem,
   dispose(work) {
     console.log(`released request ${work.id}`);
   },

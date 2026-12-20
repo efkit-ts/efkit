@@ -61,9 +61,15 @@ function http(port: number, parse: boolean, target = workload.httpTarget): Lane 
       assert.deepEqual(response, { status: 200, body: expectedJson });
     },
     async auditHttp() {
-      for (const path of [workload.path.toUpperCase(), `${workload.path}/`]) {
-        assert.equal((await post(path, body, headers)).status, 404, `Unexpected match for ${path}`);
-      }
+      await Promise.all(
+        [workload.path.toUpperCase(), `${workload.path}/`].map(async (path) => {
+          assert.equal(
+            (await post(path, body, headers)).status,
+            404,
+            `Unexpected match for ${path}`,
+          );
+        }),
+      );
       if (parse) {
         const oversized = JSON.stringify({ value: "x".repeat(workload.httpBodyLimit) });
         assert.equal((await post(workload.httpTarget, "{", headersFor("{"))).status, 400);

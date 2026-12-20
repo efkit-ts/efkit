@@ -37,7 +37,7 @@ function sourceOf(tag) {
 }
 
 function isAncestor(source, head) {
-  const result = spawnSync("git", ["merge-base", "--is-ancestor", source, head]);
+  const result = spawnSync("git", ["merge-base", "--is-ancestor", source, head]); // NOSONAR: developer toolchain, PATH is trusted
   if (result.error) {
     throw result.error;
   }
@@ -152,8 +152,7 @@ if (recovery) {
   if (response.ok) {
     const release = await response.json();
     if (
-      !release ||
-      release.tag_name !== `v${channelLatest}` ||
+      release?.tag_name !== `v${channelLatest}` ||
       typeof release.draft !== "boolean" ||
       release.prerelease !== (mode === "alpha") ||
       !Array.isArray(release.assets)
@@ -233,7 +232,7 @@ for (const file of files) {
   const legacy = path.join("packages", manifest.name.replace(/^@efkit\//, ""), "CHANGELOG.md");
   let prior;
   for (const candidate of new Set([changelog, legacy])) {
-    const exists = spawnSync("git", ["cat-file", "-e", `v${previous}:${candidate}`]);
+    const exists = spawnSync("git", ["cat-file", "-e", `v${previous}:${candidate}`]); // NOSONAR: developer toolchain, PATH is trusted
     if (exists.error) {
       throw exists.error;
     }

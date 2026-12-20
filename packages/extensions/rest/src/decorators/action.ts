@@ -42,7 +42,7 @@ function route(resource: ResourceDefinition, collection: boolean) {
     return `/${name}/:${key}`;
   };
   const prefix = ancestors
-    .reverse()
+    .toReversed()
     .map((ancestor) => segment(ancestor, ancestor.plural))
     .join("");
   return {

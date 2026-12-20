@@ -52,9 +52,11 @@ export async function profile(cell: Cell, label: string, profileDir: string) {
       await Promise.all([connections[0]!.call(), connections[1]!.call()]);
       child.send("context-audit");
       assert("verified" in (await next()));
-      while (connections.length < lanes) {
-        connections.push(await connect(cell, ready.port));
-      }
+      await Promise.all(
+        Array.from({ length: lanes - connections.length }, async () => {
+          connections.push(await connect(cell, ready.port));
+        }),
+      );
       const started = performance.now();
       let operations = 0;
       await Promise.all(

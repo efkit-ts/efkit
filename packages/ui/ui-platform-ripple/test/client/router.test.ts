@@ -127,7 +127,7 @@ describe("the browser router", () => {
     await settle();
     expect(requested).toEqual(["/two/7"]);
     expect(location.pathname).toBe("/two/7");
-    expect(history.length).toBe(length);
+    expect(history).toHaveLength(length);
   });
 
   it("navigates to a path with parameters and query, and compares interpolated paths", async () => {
@@ -137,7 +137,7 @@ describe("the browser router", () => {
     await settle();
     expect(requested).toEqual(["/two/7?tab=x"]);
     expect(location.pathname + location.search).toBe("/two/7?tab=x");
-    expect(history.length).toBe(length);
+    expect(history).toHaveLength(length);
     expect(JSON.parse(document.querySelector(".current-path")!.textContent!)).toEqual([
       true,
       false,
@@ -228,7 +228,7 @@ describe("the browser router", () => {
     // The server's answer is the same: the layout stays.
     click(".refresh");
     await settle();
-    expect(requested.length).toBe(before + 1);
+    expect(requested).toHaveLength(before + 1);
     expect(document.querySelector(".shell")).toBe(shell);
     // The server's answer changed: the layout follows it.
     layoutData["/two/7"] = "v3";
@@ -257,7 +257,7 @@ describe("the browser router", () => {
     expect(requested).toEqual(["/skewed"]);
     expect(loads).toEqual(["/skewed"]);
     expect(location.pathname).toBe("/one");
-    expect(history.length).toBe(before);
+    expect(history).toHaveLength(before);
   });
 
   it("asks for a link's payload when the pointer is over it, and the click uses it once", async () => {

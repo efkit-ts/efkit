@@ -1,7 +1,7 @@
 import { parse } from "css-what";
 import type { Specificity } from "../types/specificity.js";
 
-const traversals = ["adjacent", "child", "descendant", "sibling"];
+const traversals = new Set(["adjacent", "child", "descendant", "sibling"]);
 
 /** The specificity of a selector that matches without state, or undefined when it needs a pseudo-class or element. */
 export function staticSpecificity(selector: string): Specificity | undefined {
@@ -21,7 +21,7 @@ export function staticSpecificity(selector: string): Specificity | undefined {
       }
     } else if (token.type === "tag") {
       tags++;
-    } else if (token.type !== "universal" && !traversals.includes(token.type)) {
+    } else if (token.type !== "universal" && !traversals.has(token.type)) {
       return undefined;
     }
   }

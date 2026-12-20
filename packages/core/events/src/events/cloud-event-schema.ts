@@ -7,7 +7,7 @@ const uriReference = /^(?:[A-Za-z][A-Za-z0-9+.-]*:[^\s]*|\/\/[^\s]*|[^\s?#][^\s]
 const segment = "[a-z][a-z0-9_-]*";
 
 /** The event `type` on the wire: `<prefix>.<namespace>.<event>`, such as `com.acme.messaging.order_created`. */
-const eventType = new RegExp(`^${segment}(?:\\.${segment}){3,}(?:\\.[a-z0-9_-]+)*$`);
+const eventType = new RegExp(String.raw`^${segment}(?:\.${segment}){3,}(?:\.[a-z0-9_-]+)*$`);
 
 /** The RFC 3339 timestamp form CloudEvents requires for `time`. */
 const rfc3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;

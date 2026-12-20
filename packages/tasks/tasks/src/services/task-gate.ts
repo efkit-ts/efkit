@@ -10,7 +10,7 @@ interface Waiter {
 export class TaskGate {
   #status: TaskGateStatus = "pending";
   #cause: unknown;
-  #waiters: Waiter[] = [];
+  readonly #waiters: Waiter[] = [];
 
   get status(): TaskGateStatus {
     return this.#status;

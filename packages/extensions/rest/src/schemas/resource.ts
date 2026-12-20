@@ -48,7 +48,7 @@ export function Resource(schema: Schema.Constraint, nameOrOptions: string | Reso
   if (
     typeof name !== "string" ||
     typeof plural !== "string" ||
-    !/^[A-Za-z0-9_]+$/u.test(name) ||
+    !/^\w+$/u.test(name) ||
     !/^[A-Za-z0-9_-]+$/u.test(plural)
   ) {
     throw new TypeError("Resource names must be nonempty route segments with identifier IDs");

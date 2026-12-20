@@ -16,7 +16,8 @@ export function UseDispatcher<const R extends readonly (DispatcherRegistration |
   if (!options || !Array.isArray(options.handlers)) {
     throw new TypeError("Dispatcher requires a handlers array");
   }
-  const lifecycle = options.lifecycle === undefined ? DispatcherLifecycle : options.lifecycle;
+  // An omitted lifecycle takes the default; `null` is not a lifecycle and is rejected below.
+  const { lifecycle = DispatcherLifecycle } = options;
   if (!lifecycle || !Array.isArray(lifecycle.before) || !lifecycle.before.includes("validate")) {
     throw new TypeError("Dispatcher lifecycle requires a before validate stage");
   }

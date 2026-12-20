@@ -6,7 +6,7 @@ import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/p
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./launch-browser.mjs";
 import { serveDist } from "./serve-dist.mjs";
 import { verifyPromotionOutput } from "./verify-promotion-output.mjs";
 
@@ -17,7 +17,7 @@ const docs = join(fixture, "src/content/docs");
 const components = join(fixture, "src/components");
 const core = resolve(root, "../../packages/core/core/dist/index.d.ts");
 const trpc = resolve(root, "../../packages/rpc/rpc-trpc/dist/index.d.ts");
-const tsconfig = resolve(root, "tsconfig.json");
+const tsconfig = resolve(root, "tsconfig.typedoc.json");
 
 async function write(path, content) {
   const target = join(fixture, path);
@@ -85,53 +85,47 @@ try {
   await mkdir(join(fixture, "src/lib"), { recursive: true });
   await mkdir(join(fixture, "src/styles"), { recursive: true });
   await mkdir(join(fixture, "scripts"));
-  for (const script of [
-    "paths-overlap.mjs",
-    "promotion-integration.mjs",
-    "verify-promotion-output.mjs",
-  ]) {
-    await copyFile(join(root, "scripts", script), join(fixture, "scripts", script));
-  }
-  for (const component of [
-    "BannerStack.tsx",
-    "Header.astro",
-    "HeaderShell.tsx",
-    "PageTitleShell.tsx",
-    "PageUnavailable.tsx",
-    "SectionNavigation.astro",
-    "SectionNavigation.tsx",
-    "StatusNotice.tsx",
-    "ThemeProvider.astro",
-    "ThemeSelect.astro",
-    "ThemeToggle.tsx",
-    "VersionSelector.tsx",
-    "PageTitle.astro",
-    "VersionNotice.astro",
-    "DevelopmentStatus.astro",
-    "SnapshotStatus.astro",
-    "VersionedBanner.astro",
-  ]) {
-    await copyFile(join(root, "src/components", component), join(components, component));
-  }
-  for (const component of [
-    "alert.tsx",
-    "dropdown-menu.tsx",
-    "navigation-menu.tsx",
-    "separator.tsx",
-    "switch.tsx",
-  ]) {
-    await copyFile(join(root, "src/components/ui", component), join(components, "ui", component));
-  }
+  await Promise.all(
+    ["paths-overlap.mjs", "promotion-integration.mjs", "verify-promotion-output.mjs"].map(
+      (script) => copyFile(join(root, "scripts", script), join(fixture, "scripts", script)),
+    ),
+  );
+  await Promise.all(
+    [
+      "BannerStack.tsx",
+      "Header.astro",
+      "HeaderShell.tsx",
+      "PageTitleShell.tsx",
+      "PageUnavailable.tsx",
+      "SectionNavigation.astro",
+      "SectionNavigation.tsx",
+      "StatusNotice.tsx",
+      "ThemeProvider.astro",
+      "ThemeSelect.astro",
+      "ThemeToggle.tsx",
+      "VersionSelector.tsx",
+      "PageTitle.astro",
+      "VersionNotice.astro",
+      "DevelopmentStatus.astro",
+      "SnapshotStatus.astro",
+      "VersionedBanner.astro",
+    ].map((component) =>
+      copyFile(join(root, "src/components", component), join(components, component)),
+    ),
+  );
+  await Promise.all(
+    ["alert.tsx", "dropdown-menu.tsx", "navigation-menu.tsx", "separator.tsx", "switch.tsx"].map(
+      (component) =>
+        copyFile(join(root, "src/components/ui", component), join(components, "ui", component)),
+    ),
+  );
   await copyFile(join(root, "src/lib/utils.ts"), join(fixture, "src/lib/utils.ts"));
   await copyFile(join(root, "src/styles/site.css"), join(fixture, "src/styles/site.css"));
-  for (const module of [
-    "rehype-api-reference.mjs",
-    "rehype-base.mjs",
-    "section-base.mjs",
-    "site-sections.mjs",
-  ]) {
-    await copyFile(join(root, "src", module), join(fixture, "src", module));
-  }
+  await Promise.all(
+    ["rehype-api-reference.mjs", "rehype-base.mjs", "section-base.mjs", "site-sections.mjs"].map(
+      (module) => copyFile(join(root, "src", module), join(fixture, "src", module)),
+    ),
+  );
   await copyFile(join(root, "ec.config.mjs"), join(fixture, "ec.config.mjs"));
   await write("package.json", '{"name":"version-test","private":true,"type":"module"}');
   await write(
@@ -277,14 +271,16 @@ export const collections = {
     const pagefind = await import(moduleUrl.href);
     const search = pagefind.createInstance({ language: "en" });
     await search.init();
-    for (const version of ["v1", "v2"]) {
-      const results = await search.search("serviceKey", { filters: { version } });
-      const matches = await Promise.all(results.results.map((result) => result.data()));
-      assert.ok(
-        matches.some((match) => match.url.endsWith(`/${version}/api/functions/servicekey/`)),
-      );
-      assert.ok(matches.every((match) => match.url.includes(`/${version}/`)));
-    }
+    await Promise.all(
+      ["v1", "v2"].map(async (version) => {
+        const results = await search.search("serviceKey", { filters: { version } });
+        const matches = await Promise.all(results.results.map((result) => result.data()));
+        assert.ok(
+          matches.some((match) => match.url.endsWith(`/${version}/api/functions/servicekey/`)),
+        );
+        assert.ok(matches.every((match) => match.url.includes(`/${version}/`)));
+      }),
+    );
     await search.destroy();
   } finally {
     globalThis.fetch = nativeFetch;
@@ -293,12 +289,7 @@ export const collections = {
   const server = await serveDist(join(fixture, "dist"));
   let browser;
   try {
-    const executablePath =
-      process.env.CHROME_PATH ??
-      (process.platform === "darwin"
-        ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-        : "/usr/bin/chromium");
-    browser = await chromium.launch({ executablePath, headless: true });
+    browser = await launchBrowser();
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.goto(`${server.url}/new-page/`);
     await page.getByText("Development documentation.").waitFor();

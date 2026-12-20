@@ -269,13 +269,9 @@ export class ApplicationRuntime {
         ? (context: Context.Context<never>) => prepared.projectContext(module, context)
         : services?.projectContext?.bind(services, module);
       const bounded = deadline ? this.#bounded(invoke, module, namedHook, deadline) : invoke;
+      const contextual = environment ? bounded.pipe(Effect.provideContext(environment)) : bounded;
       const exit = yield* Effect.exit(
-        (projectContext
-          ? bounded.pipe(Effect.updateContext(projectContext))
-          : environment
-            ? bounded.pipe(Effect.provideContext(environment))
-            : bounded
-        ).pipe(
+        (projectContext ? bounded.pipe(Effect.updateContext(projectContext)) : contextual).pipe(
           Effect.ensuring(Effect.sync(() => lease.release())),
           Effect.provideService(BackgroundWork, this.#background),
           Effect.provideService(ApplicationReadiness, { ready: Deferred.await(this.#ready) }),

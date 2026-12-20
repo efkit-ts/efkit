@@ -5,7 +5,7 @@ function insertImports(source: string, imports: string) {
     if (source.split("\n").includes(line)) {
       continue;
     }
-    const incoming = line.match(/^import (type )?\{([^}]+)\} from "([^"]+)";$/);
+    const incoming = /^import (type )?\{([^}]+)\} from "([^"]+)";$/.exec(line);
     if (!incoming) {
       added.push(line);
       continue;
@@ -37,7 +37,7 @@ function insertImports(source: string, imports: string) {
   }
   const matches = [...source.matchAll(/^import\s[\s\S]*?;\s*$/gm)];
   const last = matches.at(-1);
-  if (!last || last.index === undefined) {
+  if (last?.index === undefined) {
     throw new Error('anchor "import " not found');
   }
   const at = last.index + last[0].length;

@@ -91,11 +91,12 @@
       "entry": ["src/{main,cli}.ts", "test/**/*.test.ts"],
       "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,mjs}"],
     },
-    "examples/example-ui": {
-      // `@efkit/vite` finds the pages and layouts by the glob in `app.ts`, and components import their actions from `.tsrx`, which knip does not read.
+    "examples/example-ui-ripple": {
+      // `@efkit/vite` finds the pages and layouts by the glob in `app.ts`, and components import their actions and hooks from `.tsrx`, which knip does not read.
       "entry": [
         "src/main.ts",
         "src/modules/*/{pages,layouts,slots,actions}/*.ts",
+        "src/modules/*/hooks/*.hooks.ts",
         "test/**/*.test.ts",
       ],
       // `vite.config.ts` names the stylesheet, and the stylesheet imports Tailwind by name; knip follows neither.
@@ -106,6 +107,7 @@
       // The same layout as the Ripple example, with `.tsx` components that knip does not read.
       "entry": [
         "src/main.ts",
+        "test/client/**/*.test.ts",
         "src/modules/*/{pages,layouts,slots,actions}/*.ts",
         "test/**/*.test.ts",
       ],

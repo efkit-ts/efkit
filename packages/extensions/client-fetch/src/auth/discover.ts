@@ -11,9 +11,17 @@ const Discovery = Schema.Struct({
   grant_types_supported: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charAt(end - 1) === "/") {
+    end--;
+  }
+  return url.slice(0, end);
+}
+
 /** The token endpoint and client authentication the issuer's discovery document advertises, cached. */
 export function discover(options: OidcAuthOptions, state: OAuthState) {
-  const issuer = options.issuer.replace(/\/+$/, "");
+  const issuer = withoutTrailingSlashes(options.issuer);
   const grant = options.grant ?? "client_credentials";
   return memoized(
     state.discovery,
@@ -23,7 +31,7 @@ export function discover(options: OidcAuthOptions, state: OAuthState) {
         HttpClientRequest.get(`${issuer}/.well-known/openid-configuration`),
       );
       const document = yield* HttpClientResponse.schemaBodyJson(Discovery)(response);
-      if (document.issuer.replace(/\/+$/, "") !== issuer) {
+      if (withoutTrailingSlashes(document.issuer) !== issuer) {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new TypeError(`Discovery issuer mismatch for ${issuer}`));
       }

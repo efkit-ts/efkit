@@ -1,6 +1,5 @@
 import type { Class, MetadataReader } from "@efkit/core/contracts";
-import type { RegisteredHttpRoute } from "../types/http.js";
-import type { HttpUse } from "../types/http.js";
+import type { HttpUse, RegisteredHttpRoute } from "../types/http.js";
 import type { HttpPayloadOptions } from "../types/payload.js";
 import { getPayload } from "./get-payload.js";
 

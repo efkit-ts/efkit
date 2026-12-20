@@ -1,6 +1,6 @@
 import type { DIContainer, ModuleClass } from "@efkit/core/contracts";
-import type { UiClass } from "../types/ui.js";
 import type {
+  UiClass,
   UiLayoutDefinition,
   UiMounted,
   UiPageDefinition,

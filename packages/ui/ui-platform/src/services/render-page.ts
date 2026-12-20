@@ -4,12 +4,12 @@ import type { HttpEventContext } from "@efkit/http";
 import { EventModule } from "@efkit/events";
 import { Cause, Effect, Option } from "effect";
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { UiClass } from "../types/ui.js";
 import type {
   Environment,
   LayoutInput,
   PageInput,
   SlotInput,
+  UiClass,
   UiPlatformContract,
   UiPageView,
   UiSlotView,
@@ -19,16 +19,13 @@ import type { CompiledLayout, CompiledPage, CompiledSlot, CompiledUi } from "./c
 import type { UiRouteHandler } from "./ui-route-handler.js";
 import type { UiPlan } from "./ui-server.js";
 import { acceptsHtml } from "../lib/accepts-html.js";
-import { createRoutes } from "../lib/create-ui-routes.js";
 import { errorMatches } from "../lib/error-matches.js";
 import { errorRank } from "../lib/error-rank.js";
 import { failureStatus } from "../lib/failure-status.js";
 import { fillPath } from "../lib/fill-path.js";
 import { hashOf } from "../lib/hash-of.js";
 import { isRenderCancelled } from "../lib/is-render-cancelled.js";
-import { levelKey } from "../lib/level-key.js";
 import { matchRoute } from "../lib/match-ui-route.js";
-import { ownParams } from "../lib/own-params.js";
 import { planId } from "../lib/plan-id.js";
 import { readHave } from "../lib/read-have.js";
 import { reuseHeader } from "../lib/reuse-header.js";
@@ -37,6 +34,9 @@ import { trackReads } from "../lib/track-reads.js";
 import { actionsPath } from "../lib/ui-actions-path.js";
 import { layoutChains } from "../lib/ui-chains.js";
 import { uiDocument } from "../lib/ui-document.js";
+import { createRoutes } from "../router/create-ui-routes.js";
+import { levelKey } from "../router/level-key.js";
+import { ownParams } from "../router/own-params.js";
 import { compileUi } from "./compile-ui.js";
 import { decodeRoute } from "./decode-route.js";
 import { PageEnvironment } from "./page-environment.js";
@@ -261,7 +261,7 @@ export function createUiServer(
           ...(level === compiled && status !== undefined ? { status } : {}),
         },
       });
-      const views = levels.map(viewOf);
+      const views = levels.map((level, index) => viewOf(level, index));
       const matched = views.at(-1)!;
       const slot = compiled.definition.asSlot;
       const view: UiView = {

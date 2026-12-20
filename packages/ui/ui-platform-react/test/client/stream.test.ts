@@ -1,5 +1,5 @@
 import type { UiComponent } from "@efkit/ui-platform";
-import { createClientEnvironment } from "@efkit/ui-platform-react/client";
+import { createClientEnvironment } from "@efkit/ui-platform-react/hydration";
 import { Effect, Layer, Stream, SubscriptionRef } from "effect";
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { useDispatcher } from "../../src/client/use-dispatcher.js";

@@ -84,7 +84,7 @@ export interface MachineToken extends MachineFacts<unknown, string> {
 }
 
 interface MachineOf<T extends object, F extends JsonPointer<T>, S extends TransitionTable<T, F>> {
-  new (binding: MachineBinding): StateMachine<T, F, S>;
+  new (binding: MachineBinding): StateMachine<T, F, S>; // NOSONAR: constructor type is intentional
 }
 
 /** The event of each command, by its name. */

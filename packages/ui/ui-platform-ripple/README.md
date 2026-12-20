@@ -31,8 +31,8 @@ NodeRuntime.runMain(
 `@efkit/vite` builds and runs the application, and this package is its renderer:
 `efkit({ renderer: ripple() })` in `vite.config.ts`, with `ripple` from
 `@efkit/ui-platform-ripple/vite`, compiles the components and generates the browser entry that runs
-`RippleBrowser.mount` from `@efkit/ui-platform-ripple/client`. The runnable
-[UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui)
+`RippleBrowser.mount` from `@efkit/ui-platform-ripple/hydration`. The runnable
+[UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-ripple)
 uses all of it.
 
 Pages stream with `RippleUiPlatform.layer({ streaming: true })`: the shell is

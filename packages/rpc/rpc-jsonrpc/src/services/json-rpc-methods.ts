@@ -10,7 +10,7 @@ const methodEvent = "jsonrpc:";
 
 /** The method's name is the event's own name after `jsonrpc:`. */
 function nameOf(identity: string | undefined): string | undefined {
-  if (identity === undefined || !identity.startsWith(methodEvent)) {
+  if (!identity?.startsWith(methodEvent)) {
     return undefined;
   }
   const name = identity.slice(methodEvent.length);

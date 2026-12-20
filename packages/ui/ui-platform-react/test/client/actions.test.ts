@@ -1,4 +1,4 @@
-import { createClientEnvironment, pageHeader, rpc } from "@efkit/ui-platform-react/client";
+import { createClientEnvironment, pageHeader, rpc } from "@efkit/ui-platform-react/hydration";
 import { actionHash } from "@efkit/vite";
 import { parse, stringify } from "devalue";
 import { Layer } from "effect";

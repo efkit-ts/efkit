@@ -13,7 +13,7 @@ export function Dashboard({ data, search }: DashboardProps) {
     <section>
       <h2>Dashboard</h2>
       <p className="range">{`Range: ${search.range} (from the request's query)`}</p>
-      <dl>
+      <dl className="stats">
         <dt>Uptime</dt>
         <dd>{`${data.uptimeSeconds}s`}</dd>
         <dt>Node</dt>

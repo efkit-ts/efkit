@@ -90,7 +90,9 @@ async function answer(req: Request, { calls, methods, document }: Served): Promi
   const replies: Reply[] = [];
   // The parser keeps a batch's bookkeeping, so each request decodes with its own.
   const parser = serialization.makeUnsafe({
-    onDecodeError: () => void replies.push(notARequest()),
+    onDecodeError: () => {
+      replies.push(notARequest());
+    },
   });
   let messages: ReadonlyArray<Decoded>;
   try {

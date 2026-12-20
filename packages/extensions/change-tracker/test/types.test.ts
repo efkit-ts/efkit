@@ -10,7 +10,7 @@ import type {
 } from "@efkit/change-tracker";
 import { ChangeSet, createChangeEvent } from "@efkit/change-tracker";
 import { Effect } from "effect";
-import { it } from "vitest";
+import { expect, it } from "vitest";
 import { OrderCancelled } from "./support/order-cancelled.js";
 import { Order } from "./support/order.js";
 import { track } from "./support/track.js";
@@ -84,6 +84,7 @@ it("derives pointers and their values from the entity", () => {
     ),
   );
 
+  expect(raised).toBe(false);
   void notTyped;
   return [
     ignored,

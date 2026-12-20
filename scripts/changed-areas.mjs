@@ -16,10 +16,14 @@ const base = process.argv[2];
 let changed = null;
 if (base && !/^0+$/.test(base)) {
   try {
-    changed = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    })
+    changed = execFileSync(
+      "git", // NOSONAR: developer toolchain, PATH is trusted
+      ["diff", "--name-only", `${base}...HEAD`],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    )
       .split("\n")
       .filter(Boolean);
   } catch {

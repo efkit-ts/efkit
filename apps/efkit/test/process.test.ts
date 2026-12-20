@@ -209,7 +209,7 @@ describe("scoped child processes", () => {
         stderr: string;
       };
       // Half a MiB per stream keeps draining while the exit status is awaited.
-      expect(stderr.length).toBe(halfMiB + "invalid\n".length);
+      expect(stderr).toHaveLength(halfMiB + "invalid\n".length);
       expect(stderr.startsWith("e".repeat(1024))).toBe(true);
       expect(stderr.endsWith("invalid\n")).toBe(true);
       await use("gen-exact", directory);

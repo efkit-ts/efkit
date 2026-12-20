@@ -40,20 +40,21 @@ export function writeFiles(
       if (outputs.has(target)) {
         throw new Error(`Duplicate generated file ${target}`);
       }
-      outputs.set(
-        target,
-        file.kind === "text"
-          ? file.content
-          : format === "json"
-            ? `${JSON.stringify(file.document, null, 2)}\n`
-            : Result.getOrThrowWith(
-                Yaml.stringify(file.document, { indent: 2 }),
-                (cause) =>
-                  new Error(`Cannot write generated YAML file ${target}: ${cause.message}`, {
-                    cause,
-                  }),
-              ),
-      );
+      let content: string;
+      if (file.kind === "text") {
+        content = file.content;
+      } else if (format === "json") {
+        content = `${JSON.stringify(file.document, null, 2)}\n`;
+      } else {
+        content = Result.getOrThrowWith(
+          Yaml.stringify(file.document, { indent: 2 }),
+          (cause) =>
+            new Error(`Cannot write generated YAML file ${target}: ${cause.message}`, {
+              cause,
+            }),
+        );
+      }
+      outputs.set(target, content);
     }
     const lines: string[] = [];
     for (const [target, content] of outputs) {

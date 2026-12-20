@@ -2,11 +2,15 @@ import { execFileSync } from "node:child_process";
 
 export function validateCheckout(root, tag) {
   const git = (...args) =>
-    execFileSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
+    execFileSync(
+      "git", // NOSONAR: developer toolchain, PATH is trusted
+      args,
+      {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    ).trim();
   const head = git("rev-parse", "--verify", "HEAD");
   const tagged = git("rev-parse", "--verify", `refs/tags/${tag}^{commit}`);
   if (head !== tagged) {

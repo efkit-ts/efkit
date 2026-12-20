@@ -26,7 +26,9 @@ snippet shows `./home.tsrx`.
 5. [Write components](/ui/components/) that show server data and call server actions.
 6. Learn [hydration and server actions](/ui/server-and-browser/) and the
    current limits of navigation.
-7. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
+7. Ask the user with a [dialog](/ui/dialog/): `alert`, `confirm` and `prompt`
+   that every runtime shares, and share state with an [Atom](/ui/atom/).
+8. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
    and find a message in [troubleshooting](/ui/troubleshooting/).
 
 The [CLI tutorials](/get-started/installation/) offer Node and Bun examples
@@ -34,12 +36,14 @@ where the runtime changes the code. Your selection is remembered across pages.
 
 ## The model
 
-| Concept    | Responsibility                                                                        |
-| ---------- | ------------------------------------------------------------------------------------- |
-| Page       | A component and a route. A request to that route renders the page.                    |
-| Layout     | A component that wraps pages below a static path prefix.                              |
-| Slot       | A component hosted by a page or layout, with its own optional server-side `handle()`. |
-| UI runtime | Turns the page, its layouts, and its slots into rendered output.                      |
+| Concept    | Responsibility                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| Page       | A component and a route. A request to that route renders the page.                                             |
+| Layout     | A component that wraps pages below a static path prefix.                                                       |
+| Slot       | A component hosted by a page or layout, with its own optional server-side `handle()`.                          |
+| UI runtime | Turns the page, its layouts, and its slots into rendered output.                                               |
+| Dialog     | `alert`, `confirm` and `prompt` shared by every runtime, drawn by the runtime's package or by the application. |
+| Atom       | State shared by components and services, an Effect `Atom` a component reads with `useAtom`.                    |
 
 Pages, layouts and slots are plain handler classes. A module mounts them with
 `@UseUi(prefix, { routes })`, which serves its pages under `prefix`; their paths
@@ -58,12 +62,12 @@ From an Efkit checkout:
 
 ```sh
 pnpm install
-pnpm example:ui         # or pnpm example:ui-react: the same application with React
+pnpm example:ui-ripple         # or pnpm example:ui-react: the same application with React
 ```
 
 Open [http://localhost:5173/](http://localhost:5173/) after the application
-starts. Try `/users`, `/users/2`, `/users/99`, `/dashboard?range=week` and
-`/counter`.
+starts. Try `/users`, `/users/2`, `/users/99`, `/dashboard?range=week`,
+`/counter` and `/dialog`.
 
 The example server-renders HTML and hydrates it in the browser. Its links
 navigate in the browser; see [Server and browser](/ui/server-and-browser/)

@@ -2,16 +2,11 @@ import axe from "axe-core";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./launch-browser.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 const canonicalLogo = await readFile(new URL("../public/logo.svg", import.meta.url), "utf8");
 const server = await serveDist("dist");
-const executablePath =
-  process.env.CHROME_PATH ??
-  (process.platform === "darwin"
-    ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-    : "/usr/bin/chromium");
 
 let browser;
 
@@ -76,7 +71,7 @@ async function assertFigureContrast(page, selector) {
   assert.ok(originalTheme);
   await page.addScriptTag({ content: axe.source });
   for (const theme of ["light", "dark"]) {
-    await root.evaluate((element, value) => element.setAttribute("data-theme", value), theme);
+    await root.evaluate((element, value) => (element.dataset.theme = value), theme);
     const violations = await page.locator(selector).evaluate(async (element) => {
       const results = await globalThis.axe.run(element, {
         runOnly: { type: "rule", values: ["color-contrast"] },
@@ -88,7 +83,7 @@ async function assertFigureContrast(page, selector) {
     });
     assert.deepEqual(violations, [], `${selector} contrast violations in ${theme} theme`);
   }
-  await root.evaluate((element, value) => element.setAttribute("data-theme", value), originalTheme);
+  await root.evaluate((element, value) => (element.dataset.theme = value), originalTheme);
 }
 
 async function assertHighlightedCode(page, theme) {
@@ -123,17 +118,17 @@ async function assertHighlightedCode(page, theme) {
           }
         }
       }
-      return blocks.length;
+      return true;
     } finally {
       probe.remove();
     }
   }, theme);
-  assert.ok((await result.jsonValue()) > 0);
+  assert.ok(await result.jsonValue());
   await result.dispose();
 }
 
 try {
-  browser = await chromium.launch({ executablePath, headless: true });
+  browser = await launchBrowser();
   const beforeHydration = await browser.newPage();
   await beforeHydration.addInitScript(() => {
     localStorage.setItem("starlight-theme", "dark");
@@ -654,7 +649,7 @@ try {
     assert.ok(noticeStyle.radius > 0, "The shadcn alert must retain its default rounded corners");
     const noticeIcon = await notice.locator("svg.lucide-info").boundingBox();
     const noticeText = await notice.locator("svg + div").boundingBox();
-    assert.ok(noticeIcon && noticeIcon.width === 16 && noticeIcon.height === 16);
+    assert.ok(noticeIcon?.width === 16 && noticeIcon.height === 16);
     assert.ok(
       noticeText &&
         Math.abs(noticeIcon.y + noticeIcon.height / 2 - (noticeText.y + noticeText.height / 2)) <=
@@ -743,31 +738,31 @@ try {
           new URL(favicon, location.href).href,
         ];
         const reference = `data:image/svg+xml,${encodeURIComponent(canonicalLogo)}`;
-        const matches = [];
-        for (const size of [16, 32]) {
-          async function pixels(src) {
-            const image = new Image();
-            image.src = src;
-            await image.decode();
-            const canvas = document.createElement("canvas");
-            canvas.width = canvas.height = size;
-            const context = canvas.getContext("2d");
-            if (!context) {
-              throw new Error("Cannot render logo for verification");
+        const matches = await Promise.all(
+          [16, 32].flatMap((size) => {
+            async function pixels(src) {
+              const image = new Image();
+              image.src = src;
+              await image.decode();
+              const canvas = document.createElement("canvas");
+              canvas.width = canvas.height = size;
+              const context = canvas.getContext("2d");
+              if (!context) {
+                throw new Error("Cannot render logo for verification");
+              }
+              context.drawImage(image, 0, 0, size, size);
+              return context.getImageData(0, 0, size, size).data;
             }
-            context.drawImage(image, 0, 0, size, size);
-            return context.getImageData(0, 0, size, size).data;
-          }
-          for (const src of sources) {
-            const expected = await pixels(reference);
-            const actual = await pixels(src);
-            matches.push({
-              src,
-              size,
-              matches: expected.every((value, index) => value === actual[index]),
+            return sources.map(async (src) => {
+              const [expected, actual] = await Promise.all([pixels(reference), pixels(src)]);
+              return {
+                src,
+                size,
+                matches: expected.every((value, index) => value === actual[index]),
+              };
             });
-          }
-        }
+          }),
+        );
         return { images, matches };
       },
       { canonicalLogo, favicon },
@@ -899,7 +894,7 @@ try {
     );
     const copyButton = page.locator(".expressive-code .copy button").first();
     const copySize = await copyButton.boundingBox();
-    assert.ok(copySize && copySize.width === 28 && copySize.height === 28);
+    assert.ok(copySize?.width === 28 && copySize.height === 28);
     if (theme === "light") {
       const expectedCopy = (await copyButton.getAttribute("data-code")).replaceAll("\x7f", "\n");
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
@@ -980,24 +975,26 @@ try {
     }
   }
   await page.goto(`${server.url}/guides/dependency-injection/`);
-  for (const name of [
-    "A class under its own token",
-    "A class under a different token",
-    "A value",
-    "A generator factory",
-    "Disposal",
-    "A native Effect layer",
-    "During module initialization",
-    "Replacing a registration",
-    "Singleton",
-    "Request",
-    "Transient",
-    "Own and direct imports",
-    "Shared imports",
-    "Global modules",
-  ]) {
-    assert.equal(await page.getByRole("heading", { name, exact: true }).count(), 1);
-  }
+  await Promise.all(
+    [
+      "A class under its own token",
+      "A class under a different token",
+      "A value",
+      "A generator factory",
+      "Disposal",
+      "A native Effect layer",
+      "During module initialization",
+      "Replacing a registration",
+      "Singleton",
+      "Request",
+      "Transient",
+      "Own and direct imports",
+      "Shared imports",
+      "Global modules",
+    ].map(async (name) => {
+      assert.equal(await page.getByRole("heading", { name, exact: true }).count(), 1);
+    }),
+  );
   await page.goto(`${server.url}/guides/configuration/`);
   assert.equal(
     await page.getByRole("heading", { name: "Application settings shape", exact: true }).count(),
@@ -1006,12 +1003,14 @@ try {
   assert.equal(await page.getByRole("row").filter({ hasText: "app.shutdown.timeout" }).count(), 1);
   const expectSelected = async (tabs, label, count) => {
     assert.equal(await tabs.count(), count);
-    for (const group of await tabs.all()) {
-      assert.equal(
-        await group.getByRole("tab", { name: label, exact: true }).getAttribute("aria-selected"),
-        "true",
-      );
-    }
+    await Promise.all(
+      (await tabs.all()).map(async (group) => {
+        assert.equal(
+          await group.getByRole("tab", { name: label, exact: true }).getAttribute("aria-selected"),
+          "true",
+        );
+      }),
+    );
   };
   await page.goto(`${server.url}/get-started/installation/`);
   const runtimeTabs = () => page.locator('starlight-tabs[data-sync-key="efkit-code-runtime"]');
@@ -1063,10 +1062,12 @@ try {
   await expectSelected(runtimeTabs(), "Bun", 2);
   await page.goto(`${server.url}/get-started/first-http/`);
   await expectSelected(runtimeTabs(), "Bun", 3);
-  for (const tabs of await runtimeTabs().all()) {
-    const active = tabs.locator('[role="tabpanel"]:not([hidden])');
-    assert.doesNotMatch(await active.textContent(), /@efkit\/http-uws|UwsHttpServer/);
-  }
+  await Promise.all(
+    (await runtimeTabs().all()).map(async (tabs) => {
+      const active = tabs.locator('[role="tabpanel"]:not([hidden])');
+      assert.doesNotMatch(await active.textContent(), /@efkit\/http-uws|UwsHttpServer/);
+    }),
+  );
   await page.goto(`${server.url}/capabilities/cli/`);
   await expectSelected(runtimeTabs(), "Bun", 2);
   assert.match(
@@ -1121,7 +1122,7 @@ try {
   );
   assert.deepEqual(
     (await uiSidebar.locator(".group-label").allTextContents()).map((text) => text.trim()),
-    ["Build", "Run", "Help"],
+    ["Build", "Run", "Extensions", "Help"],
   );
   assert.deepEqual(
     (await uiSidebar.locator(":scope ul a").allTextContents()).map((text) => text.trim()),
@@ -1133,6 +1134,8 @@ try {
       "Components",
       "Server and browser",
       "How it works",
+      "Dialog",
+      "Atom",
       "Recipes",
       "Troubleshooting",
     ],

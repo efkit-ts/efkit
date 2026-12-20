@@ -23,9 +23,11 @@
     "check:transports": "pnpm --dir ../.. test:integration packages/messaging/messaging-ws/test/socket-server.integration.test.ts && pnpm --dir ../.. exec vitest run packages/messaging/messaging-ws/test/ws.test.ts",
     "check:versions": "node scripts/check-versions.mjs",
     "dev": "node scripts/reference-index.mjs && astro dev --force",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "typecheck": "astro sync && astro check"
   },
   "dependencies": {
+    "@astrojs/markdown-remark": "7.3.10",
     "@astrojs/markdown-satteri": "0.2.2",
     "@astrojs/react": "7.1.9",
     "@astrojs/starlight": "0.40.0",
@@ -56,6 +58,7 @@
     "unist-util-visit": "5.2.0"
   },
   "devDependencies": {
+    "@astrojs/check": "0.9.12",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
     "@types/react": "19.3.3",

@@ -7,6 +7,7 @@ export class CounterService {
   }
 
   bump(delta: number): number {
-    return (this.#value += delta);
+    this.#value += delta;
+    return this.#value;
   }
 }

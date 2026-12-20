@@ -9,7 +9,7 @@ import { join, relative } from "node:path";
 import { formatMarkdown } from "./format-markdown.mjs";
 import { packageDirectories } from "./package-directories.mjs";
 
-const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim(); // NOSONAR: developer toolchain, PATH is trusted
 const documentPath = join(root, "docs/effect-adoption.md");
 const blocks = {
   main: { start: "<!-- effect-api-table:start -->", end: "<!-- effect-api-table:end -->" },
@@ -75,11 +75,15 @@ function sourceRoot(name, version) {
   }
   const directory = mkdtempSync(join(tmpdir(), "effect-api-"));
   scratch.push(directory);
-  const tarball = execFileSync("npm", ["pack", `${name}@${version}`, "--silent"], {
-    cwd: directory,
-    encoding: "utf8",
-  }).trim();
-  execFileSync("tar", ["-xzf", tarball], { cwd: directory });
+  const tarball = execFileSync(
+    "npm", // NOSONAR: developer toolchain, PATH is trusted
+    ["pack", `${name}@${version}`, "--silent"],
+    {
+      cwd: directory,
+      encoding: "utf8",
+    },
+  ).trim();
+  execFileSync("tar", ["-xzf", tarball], { cwd: directory }); // NOSONAR: developer toolchain, PATH is trusted
   return join(directory, "package/src");
 }
 
@@ -147,21 +151,138 @@ function sourceFiles(directory) {
   return files;
 }
 
+const space = /\s/;
+
+function isSpace(character) {
+  return character !== undefined && space.test(character);
+}
+
+function importedName(part) {
+  const name = part.trim().replace(/^type\s+/, "");
+  for (let index = 1; index < name.length - 2; index++) {
+    if (
+      name[index] === "a" &&
+      name[index + 1] === "s" &&
+      isSpace(name[index - 1]) &&
+      isSpace(name[index + 2])
+    ) {
+      return name.slice(0, index).trimEnd();
+    }
+  }
+  return name;
+}
+
 function importedNames(clause) {
-  const braces = /\{([\s\S]*)\}/.exec(clause)?.[1];
-  if (!braces) {
+  const open = clause.indexOf("{");
+  const close = clause.lastIndexOf("}");
+  if (open === -1 || close <= open) {
     return [];
   }
-  return braces
+  return clause
+    .slice(open + 1, close)
     .split(",")
-    .map(
-      (part) =>
-        part
-          .trim()
-          .replace(/^type\s+/, "")
-          .split(/\s+as\s+/)[0],
-    )
+    .map(importedName)
     .filter(Boolean);
+}
+
+function nextKeyword(source, from) {
+  const imported = source.indexOf("import", from);
+  const exported = source.indexOf("export", from);
+  if (imported === -1) {
+    return exported;
+  }
+  if (exported === -1) {
+    return imported;
+  }
+  return Math.min(imported, exported);
+}
+
+function skipWhitespace(source, position) {
+  while (position < source.length && isSpace(source[position])) {
+    position++;
+  }
+  return position;
+}
+
+function closingQuote(source, start) {
+  for (let index = start; index < source.length; index++) {
+    if (source[index] === '"' || source[index] === "'") {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function suffixAfter(source, start) {
+  for (let index = start; index < source.length; index++) {
+    if (!isSpace(source[index]) || (index > start && isSpace(source[index - 1]))) {
+      continue;
+    }
+    const position = skipWhitespace(source, index);
+    if (!source.startsWith("from", position)) {
+      continue;
+    }
+    const after = skipWhitespace(source, position + 4);
+    if (after === position + 4 || (source[after] !== '"' && source[after] !== "'")) {
+      continue;
+    }
+    const end = closingQuote(source, after + 1);
+    if (end <= after + 1) {
+      continue;
+    }
+    return { clauseEnd: index, specifier: source.slice(after + 1, end), end: end + 1 };
+  }
+  return undefined;
+}
+
+function statementFrom(source, start) {
+  const suffix = suffixAfter(source, start);
+  if (suffix === undefined) {
+    return undefined;
+  }
+  return {
+    clause: source.slice(start, suffix.clauseEnd),
+    specifier: suffix.specifier,
+    end: suffix.end,
+  };
+}
+
+function statementAt(source, keyword) {
+  const whitespace = keyword + 6;
+  const position = skipWhitespace(source, whitespace);
+  if (position === whitespace) {
+    return undefined;
+  }
+  if (source.startsWith("type", position)) {
+    const typeStart = position + 4;
+    const typed = skipWhitespace(source, typeStart);
+    if (typed > typeStart) {
+      const match = statementFrom(source, typed);
+      if (match !== undefined) {
+        return match;
+      }
+    }
+  }
+  return statementFrom(source, position);
+}
+
+function statements(source) {
+  const found = [];
+  let index = 0;
+  while (index < source.length) {
+    const keyword = nextKeyword(source, index);
+    if (keyword === -1) {
+      break;
+    }
+    const statement = statementAt(source, keyword);
+    if (statement === undefined) {
+      index = keyword + 1;
+    } else {
+      found.push(statement);
+      index = statement.end;
+    }
+  }
+  return found;
 }
 
 function usage(known) {
@@ -184,9 +305,8 @@ function usage(known) {
         .map((entry) => join(root, group, entry.name, "src")),
     ),
   ];
-  const statement = /(?:import|export)\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g;
   for (const file of roots.flatMap(sourceFiles)) {
-    for (const [, clause, specifier] of readFileSync(file, "utf8").matchAll(statement)) {
+    for (const { clause, specifier } of statements(readFileSync(file, "utf8"))) {
       for (const { name, path } of packages) {
         if (specifier !== name && !specifier.startsWith(`${name}/`)) {
           continue;
@@ -196,8 +316,9 @@ function usage(known) {
           record(`${path}:${rest}`, file);
           continue;
         }
+        const suffix = rest ? `${rest}/` : "";
         for (const imported of importedNames(clause)) {
-          record(`${path}:${rest ? `${rest}/` : ""}${imported}`, file);
+          record(`${path}:${suffix}${imported}`, file);
         }
       }
     }
@@ -206,7 +327,7 @@ function usage(known) {
 }
 
 function cell(value) {
-  return value.replaceAll("|", "\\|").trim();
+  return value.replaceAll("|", String.raw`\|`).trim();
 }
 
 function parseRows(document) {
@@ -285,37 +406,49 @@ async function main() {
   const entries = [];
   let mainCount = 0;
   let lowCount = 0;
-  for (const { name, path } of packages) {
-    const version = name === "@effect/openapi-generator" ? versions.effect : installedVersion(name);
-    versions[path] = version;
-    const source = sourceRoot(name, version);
-    for (const module of await indexModules(path)) {
-      const description = describe(source, module);
-      // The site indexes the newest release. A module the installed version does not have
-      // cannot be adopted yet, and joins the table once the pin includes it.
-      if (description === undefined) {
-        continue;
-      }
-      const namespace = groupOf(path, module);
-      const unlikely = unlikelyGroups.has(namespace);
-      if (unlikely) {
-        lowCount++;
-        if (!includeUnlikely) {
+  const indexed = await Promise.all(
+    packages.map(async ({ name, path }) => {
+      const version =
+        name === "@effect/openapi-generator" ? versions.effect : installedVersion(name);
+      versions[path] = version;
+      const source = sourceRoot(name, version);
+      const found = [];
+      let main = 0;
+      let low = 0;
+      for (const module of await indexModules(path)) {
+        const description = describe(source, module);
+        // The site indexes the newest release. A module the installed version does not have
+        // cannot be adopted yet, and joins the table once the pin includes it.
+        if (description === undefined) {
           continue;
         }
-      } else {
-        mainCount++;
+        const namespace = groupOf(path, module);
+        const unlikely = unlikelyGroups.has(namespace);
+        if (unlikely) {
+          low++;
+          if (!includeUnlikely) {
+            continue;
+          }
+        } else {
+          main++;
+        }
+        found.push({
+          module,
+          namespace,
+          unlikely,
+          key: `${path}:${module}`,
+          feature: `${name}/${module}`,
+          url: `${site}/docs/v4/api/${path}/${module}`,
+          description,
+        });
       }
-      entries.push({
-        module,
-        namespace,
-        unlikely,
-        key: `${path}:${module}`,
-        feature: `${name}/${module}`,
-        url: `${site}/docs/v4/api/${path}/${module}`,
-        description,
-      });
-    }
+      return { found, main, low };
+    }),
+  );
+  for (const { found, main, low } of indexed) {
+    entries.push(...found);
+    mainCount += main;
+    lowCount += low;
   }
   const used = usage(new Set(entries.map(({ key }) => key)));
   const urls = new Set(entries.map(({ url }) => url));
@@ -344,8 +477,12 @@ async function main() {
       report.violations.push(`${key}: Supports must name a Framework or Applications purpose`);
       continue;
     }
-    if (adopt === "user-side" && (use !== "helpful" || !/^Applications: \S/.test(supports))) {
-      report.violations.push(`${key}: user-side requires a helpful Applications purpose`);
+    // Settled without Efkit work: authors reach the module through existing APIs, or it runs behind a module Efkit imports.
+    const settled = /^(?:Applications: |Framework: Runs behind )\S/.test(supports);
+    if (adopt === "user-side" && (use !== "helpful" || !settled)) {
+      report.violations.push(
+        `${key}: user-side requires a helpful Applications purpose, or Framework: Runs behind a module Efkit imports`,
+      );
       continue;
     }
     if (files && (adopt === "rejected" || use === "unhelpful")) {
@@ -378,7 +515,10 @@ async function main() {
   }
 
   const stamp = Object.entries(versions)
-    .map(([path, version]) => `${path === "effect" ? "effect" : `@effect/${path}`} ${version}`)
+    .map(([path, version]) => {
+      const name = path === "effect" ? "effect" : `@effect/${path}`;
+      return `${name} ${version}`;
+    })
     .join(", ");
   const mainBlock = renderBlock(
     blocks.main,
@@ -386,9 +526,10 @@ async function main() {
     `Generated from the API indexes and module sources for ${stamp}. ${mainCount} modules.`,
   );
   const head = `${document.slice(0, primary.from)}${mainBlock}${document.slice(primary.to, low.from)}`;
+  const unlikelyIntro = `Generated for ${stamp}. ${lowCount} modules in ${[...unlikelyGroups].join(", ")}.`;
   const next = includeUnlikely
     ? formatMarkdown(
-        `${head}${renderBlock(blocks.unlikely, lowGroups, `Generated for ${stamp}. ${lowCount} modules in ${[...unlikelyGroups].join(", ")}.`)}${document.slice(low.to)}`,
+        `${head}${renderBlock(blocks.unlikely, lowGroups, unlikelyIntro)}${document.slice(low.to)}`,
       )
     : `${formatMarkdown(head)}\n${document.slice(low.from)}`;
   const scope = includeUnlikely ? "including the unlikely section" : "unlikely section untouched";

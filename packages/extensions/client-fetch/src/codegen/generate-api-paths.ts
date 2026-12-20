@@ -15,19 +15,26 @@ const name = (value: string) => (/^[A-Za-z_$][\w$]*$/.test(value) ? value : JSON
 
 function resolve(document: Json, value: unknown): Json {
   let current = value;
-  for (let depth = 0; isJson(current) && typeof current["$ref"] === "string"; depth++) {
+  for (
+    let depth = 0;
+    depth <= 20 && isJson(current) && typeof current["$ref"] === "string";
+    depth++
+  ) {
     const path = current["$ref"]
       .replace(/^#\//, "")
       .split("/")
-      .map((part) => decodeURIComponent(part).replace(/~1/g, "/").replace(/~0/g, "~"));
+      .map((part) => decodeURIComponent(part).replaceAll("~1", "/").replaceAll("~0", "~"));
     let next: unknown = document;
     for (const part of path) {
       next = isJson(next) ? next[part] : undefined;
     }
-    if (depth > 20 || next === undefined) {
+    if (next === undefined) {
       throw new TypeError(`Cannot resolve ${current["$ref"]}`);
     }
     current = next;
+  }
+  if (isJson(current) && typeof current["$ref"] === "string") {
+    throw new TypeError(`Cannot resolve ${current["$ref"]}`);
   }
   return isJson(current) ? current : {};
 }
@@ -95,7 +102,7 @@ function summary(operation: Json) {
   );
   return text === undefined
     ? ""
-    : `/** ${text.trim().split("\n")[0]!.replace(/\*\//g, "* /")} */\n`;
+    : `/** ${text.trim().split("\n")[0]!.replaceAll("*/", "* /")} */\n`;
 }
 
 /**

@@ -6,7 +6,7 @@ import { reactInlineActionsRenderer } from "../../src/vite/inline-actions-render
 
 const path = "/src/counter.tsx";
 const component = (call: string, imported = "useDispatcher") => `import { useState } from "react";
-import { ${imported} } from "@efkit/ui-platform-react/client";
+import { ${imported} } from "@efkit/ui-platform-react/hydration";
 import { serviceKey } from "@efkit/core";
 import { Label } from "./label";
 import { Bump } from "./bump.actions";
@@ -29,7 +29,7 @@ const own = `useServerAction(function* (delta) {
     const counter = yield* serviceKey(CounterService);
     return counter.bump(delta * step);
   })`;
-const both = `import { useDispatcher, useServerAction } from "@efkit/ui-platform-react/client";`;
+const both = `import { useDispatcher, useServerAction } from "@efkit/ui-platform-react/hydration";`;
 
 const run = (source: string, client: boolean, file = path) =>
   inlineActions({
@@ -58,7 +58,9 @@ describe("useDispatcher compiled over a .tsx program", () => {
     expect(code).toContain(
       `useDispatcher(Bump, (action, signal) => __efkitRpc("${actionHash(path, "__efkitInline0")}", [action], { signal }))`,
     );
-    expect(code).toContain('import { rpc as __efkitRpc } from "@efkit/ui-platform-react/client";');
+    expect(code).toContain(
+      'import { rpc as __efkitRpc } from "@efkit/ui-platform-react/hydration";',
+    );
     expect(code).not.toMatch(/__efkitDispatcher|dispatchEffect|__efkitServiceKey|@efkit\/events/);
     expect(code).toContain('import { useState } from "react";');
     expect(code).toContain('import { Label } from "./label";');
@@ -77,7 +79,7 @@ describe("useDispatcher compiled over a .tsx program", () => {
 
   it("follows the import from the root entry too, and takes a trailing comma", () => {
     const source = component("useDispatcher(Bump,)").replace(
-      '"@efkit/ui-platform-react/client"',
+      '"@efkit/ui-platform-react/hydration"',
       '"@efkit/ui-platform-react"',
     );
     expect(run(source, false)).toContain("useDispatcher(Bump, __efkitInline0)");
@@ -95,7 +97,7 @@ describe("useDispatcher compiled over a .tsx program", () => {
       run(component("useDispatcher(Bump)", "useState as useDispatcher"), false),
     ).toBeUndefined();
     const elsewhere = component("useDispatcher(Bump)").replace(
-      '"@efkit/ui-platform-react/client"',
+      '"@efkit/ui-platform-react/hydration"',
       '"./elsewhere"',
     );
     expect(run(elsewhere, true)).toBeUndefined();
@@ -167,7 +169,7 @@ describe("useServerAction compiled over a .tsx program", () => {
   });
 
   it("compiles a `.ts` file the same way, where a hook lives outside JSX", () => {
-    const source = `import { useDispatcher } from "@efkit/ui-platform-react/client";
+    const source = `import { useDispatcher } from "@efkit/ui-platform-react/hydration";
 import { Bump } from "./bump.actions";
 export const useCounter = () => useDispatcher(Bump);
 `;

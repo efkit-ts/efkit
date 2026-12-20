@@ -1,7 +1,6 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { UiPlan } from "../services/ui-server.js";
-import type { UiClass } from "../types/ui.js";
-import type { Environment, UiView } from "../types/ui.js";
+import type { Environment, UiClass, UiView } from "../types/ui.js";
 import type { Payload } from "./payload.js";
 import { layoutChains } from "../lib/ui-chains.js";
 import { metadataTokens } from "../services/ui-metadata.js";

@@ -38,11 +38,13 @@ export function ws(
     token,
     provider: {
       token,
-      *use() {
-        return new WsAdapter({
-          codec,
-          ...(options.connection && { connection: options.connection }),
-        });
+      use: class extends WsAdapter {
+        constructor() {
+          super({
+            codec,
+            ...(options.connection && { connection: options.connection }),
+          });
+        }
       },
     },
     channels: [options.server.url],

@@ -60,7 +60,7 @@ and its module needs the class in `@UseUi`'s `actions`.
 `useDispatcher(Action)` only works in a component that the Vite plugin compiled:
 add `efkit({ renderer: ripple() })`, or `react()`, to `vite.config.ts`, and
 import `useDispatcher` from the renderer's package: `@efkit/ui-platform-ripple`
-(or its `/client` entry) or `@efkit/ui-platform-react/client`.
+(or its `/hydration` entry) or `@efkit/ui-platform-react/hydration`.
 
 ## `refresh() is for a server action, called while it runs`
 

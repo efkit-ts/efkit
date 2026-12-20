@@ -27,10 +27,12 @@ async function readJson(request: Request): Promise<unknown> {
   ) {
     return new Response("Request body too large", { status: 413 });
   }
-  const body =
-    encoding === "identity"
-      ? request.body
-      : request.body.pipeThrough(new DecompressionStream(encoding === "br" ? "brotli" : encoding));
+  let body = request.body;
+  if (encoding !== "identity") {
+    body = request.body.pipeThrough(
+      new DecompressionStream(encoding === "br" ? "brotli" : encoding),
+    );
+  }
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let bytes = 0;

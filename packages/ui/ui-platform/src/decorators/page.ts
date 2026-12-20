@@ -1,6 +1,5 @@
 import { SetMetadata } from "@efkit/core";
-import type { UiClass } from "../types/ui.js";
-import type { UiComponent, PageOptions, RouteDefinition } from "../types/ui.js";
+import type { PageOptions, RouteDefinition, UiClass, UiComponent } from "../types/ui.js";
 import { checkSlotNames } from "../lib/check-slot-names.js";
 import { defineSlotName } from "../lib/define-slot-name.js";
 import { metadataTokens } from "../services/ui-metadata.js";
@@ -21,8 +20,14 @@ export function Page(
   component: UiComponent,
   path: string | PageOptions | RouteDefinition,
 ): (target: UiClass) => void {
-  const options =
-    typeof path === "string" ? { path } : isRoute(path) ? { path: path.path, route: path } : path;
+  let options: PageOptions;
+  if (typeof path === "string") {
+    options = { path };
+  } else if (isRoute(path)) {
+    options = { path: path.path, route: path };
+  } else {
+    options = path;
+  }
   if (typeof options?.path !== "string" || !options.path.startsWith("/")) {
     throw new TypeError("@Page requires a route starting with /");
   }

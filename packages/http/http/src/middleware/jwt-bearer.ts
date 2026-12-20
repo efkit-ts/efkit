@@ -13,7 +13,7 @@ import { prepareJwtBearerPolicy } from "./jwt-bearer-policy.js";
 const crypto = Layer.provide(Signature.layerWebCrypto, SecureRandom.layerWebCrypto);
 const Subject = Schema.Struct({ sub: Schema.NonEmptyString });
 const requiredClaims = ["iss", "aud", "sub", "exp"] as const;
-const bearer = /^bearer[ \t]+([A-Za-z0-9\-._~+/]+=*)$/i;
+const bearer = /^bearer[ \t]+([A-Z0-9\-._~+/]+=*)$/i;
 const maxCredentialLength = 8192;
 
 class JwtBearerUnauthorizedError

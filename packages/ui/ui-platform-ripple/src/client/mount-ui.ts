@@ -6,10 +6,10 @@ import {
   clientErrorView,
   clientView,
   createClientEnvironment,
-  createUiRouter,
   readUiPayload,
   type HydrateOptions,
-} from "@efkit/ui-platform/client";
+} from "@efkit/ui-platform/hydration";
+import { createUiRouter } from "@efkit/ui-platform/router";
 import { mount } from "ripple";
 import { tracked } from "ripple/internal/client";
 import { mountedRoute } from "./ui-route.js";

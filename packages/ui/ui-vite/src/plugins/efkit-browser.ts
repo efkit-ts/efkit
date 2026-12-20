@@ -20,7 +20,7 @@ const packageName = (specifier: string) =>
  * `efkit` field of their `package.json` (see `EfkitManifest`), not from a list kept here:
  *
  * - a package with a browser entry is imported through it, so `@efkit/ui-platform` is its
- *   `./client` entry, whose `@UseUi` records the routes and serves nothing;
+ *   `./hydration` entry, whose `@UseUi` records the routes and serves nothing;
  * - an `@efkit/*` package that does not say it runs in the browser is a server package, and the
  *   decorators imported from it (`@UseHttp`, `@OnMessage`…) are removed from the application's
  *   files, with the imports only they used, so what they register and import stays out;
@@ -79,23 +79,25 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
         }
         try {
           const program = this.parse(code, { lang: sourceLang(id) }) as unknown as SyntaxNode;
-          for (const source of decoratorSources(program)) {
-            if (!servers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
-              const file = await this.resolve(source, id).then((found) => found?.id);
-              const efkit = file ? packageOf(file)?.efkit : undefined;
-              servers.set(source, efkit?.server ?? []);
-            }
-            if (!verdicts.has(source)) {
-              verdicts.set(
-                source,
-                await serverOnly(
+          await Promise.all(
+            [...new Set(decoratorSources(program))].map(async (source) => {
+              if (!servers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
+                const file = await this.resolve(source, id).then((found) => found?.id);
+                const efkit = file ? packageOf(file)?.efkit : undefined;
+                servers.set(source, efkit?.server ?? []);
+              }
+              if (!verdicts.has(source)) {
+                verdicts.set(
                   source,
-                  () => this.resolve(source, id).then((found) => found?.id),
-                  options,
-                ),
-              );
-            }
-          }
+                  await serverOnly(
+                    source,
+                    () => this.resolve(source, id).then((found) => found?.id),
+                    options,
+                  ),
+                );
+              }
+            }),
+          );
           const stripped = stripServerDecorators(
             code,
             program,

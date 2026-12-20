@@ -1,11 +1,14 @@
 import type { Any as AnyRoute } from "effect/ui/Route";
 import type { RouteOptions } from "./register.js";
 import type { CurrentOptions } from "./ui-router.js";
-import { routePattern } from "../lib/ui-route-pattern.js";
-import { targetHref } from "./target-href.js";
+import { resolveHref } from "./resolve-href.js";
+import { routePattern } from "./route-pattern.js";
 
 /** The pathname an address names, without its query or fragment. */
-const pathOf = (href: string) => href.replace(/[?#].*$/, "") || "/";
+const pathOf = (href: string) => {
+  const end = href.search(/[?#]/);
+  return (end === -1 ? href : href.slice(0, end)) || "/";
+};
 
 /** The pathname and each part of it from the start: `/a/b` is `/a/b`, `/a`, `/`. */
 const prefixes = (pathname: string): string[] => {
@@ -26,7 +29,7 @@ export function isCurrent(
   options?: RouteOptions<string> & CurrentOptions,
 ): boolean {
   if (typeof target === "string") {
-    const path = pathOf(targetHref(target, options));
+    const path = pathOf(resolveHref(target, options));
     return (
       pathname === path || (!options?.exact && path !== "/" && pathname.startsWith(`${path}/`))
     );

@@ -41,7 +41,7 @@ export function createViewStore(initial: UiView): ViewStore {
     made: () => Value,
   ): Value {
     const hit = kept.get(id);
-    if (hit && hit.key === key && hit.component === component) {
+    if (hit?.key === key && hit.component === component) {
       return hit.value;
     }
     const value = made();
@@ -75,7 +75,9 @@ export function createViewStore(initial: UiView): ViewStore {
         return undefined;
       }
       const props = source.props as Record<string, unknown>;
-      const declared = Object.keys((props.slots ?? {}) as object).sort();
+      const declared = Object.keys((props.slots ?? {}) as object).sort((a, b) =>
+        a.localeCompare(b),
+      );
       // A slot page fills the slot of its host under its name, in place of a `@Slot` of that name.
       const hosted =
         view.slotted !== undefined &&

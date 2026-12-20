@@ -5,7 +5,7 @@ import type { TrpcMethod } from "../types/trpc.js";
 export function Procedure(name: string, type: TrpcMethod["type"]) {
   if (
     typeof name !== "string" ||
-    !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
+    !/^[A-Za-z_]\w*$/.test(name) ||
     (type !== "query" && type !== "mutation")
   ) {
     throw new TypeError("Invalid tRPC procedure: expected a name and a query or mutation type");
