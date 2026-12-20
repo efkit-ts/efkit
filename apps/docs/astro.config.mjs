@@ -3,6 +3,8 @@ import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import starlightLlmsTxt from "starlight-llms-txt";
 import { createStarlightTypeDocPlugin } from "starlight-typedoc";
@@ -52,6 +54,45 @@ if (process.env.EFKIT_DOCS_PROMOTE) {
   await validatePromotion(versions, process.env.EFKIT_DOCS_PROMOTE, root);
 }
 
+const docsRoot = fileURLToPath(new URL(".", import.meta.url));
+const typedocConfigRoot = path.join(docsRoot, ".astro/typedoc");
+mkdirSync(typedocConfigRoot, { recursive: true });
+const typedocBase = JSON.parse(
+  readFileSync(new URL("./tsconfig.typedoc.json", import.meta.url), "utf8"),
+);
+// The full declarations project includes these packages, whose declarations augment core types or
+// load Effect CLI's error augmentation; keep them in each per-entry project for identical output.
+const typedocAugmentations = [
+  "../../packages/core/app/dist/**/*.d.ts",
+  "../../packages/core/events/dist/**/*.d.ts",
+  "../../packages/ui/ui-platform/dist/**/*.d.ts",
+  "../../packages/core/config/*.d.ts",
+  "../../packages/cli/cli/dist/**/*.d.ts",
+].map((pattern) => path.resolve(docsRoot, pattern));
+const typedocConfigFor = (entry) => {
+  const declaration = path.resolve(docsRoot, entry.declaration);
+  const marker = `${path.sep}dist${path.sep}`;
+  const markerIndex = declaration.indexOf(marker);
+  const packageInclude =
+    markerIndex === -1
+      ? `${path.dirname(declaration)}/*.d.ts`
+      : `${declaration.slice(0, markerIndex + `${path.sep}dist`.length)}/**/*.d.ts`;
+  const file = path.join(typedocConfigRoot, `tsconfig-${entry.output}.json`);
+  writeFileSync(
+    file,
+    JSON.stringify({
+      ...typedocBase,
+      compilerOptions: {
+        ...typedocBase.compilerOptions,
+        types: ["node"],
+        paths: { "@/*": [path.join(docsRoot, "src/*")] },
+      },
+      include: [packageInclude, ...typedocAugmentations],
+    }),
+  );
+  return file;
+};
+
 const references = referencePackages
   .flatMap(({ group, entrypoints }) => entrypoints.map((entry) => ({ ...entry, group })))
   .filter((entry) => entry.kind === "declaration")
@@ -61,8 +102,8 @@ const references = referencePackages
       plugin: reference({
         entryPoints: [entry.declaration],
         output: `api/${entry.output}`,
-        tsconfig: "./tsconfig.typedoc.json",
-        typeDoc: { entryFileName: "index.md", expandParameters: true },
+        tsconfig: typedocConfigFor(entry),
+        typeDoc: { entryFileName: "index.md", expandParameters: true, skipErrorChecking: true },
         sidebar: { label: entry.label },
       }),
       group: entry.group,
