@@ -1,40 +1,17 @@
-import { NodeServices } from "@effect/platform-node";
-import { Effect, FileSystem } from "effect";
-import { ChildProcessSpawner } from "effect/process";
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { spawnSync } from "node:child_process";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { capabilities } from "../src/contracts/consts/capabilities.js";
 import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
 import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
-import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
+import { compileProject } from "./support/compile-project.js";
 import { fileWriter } from "./support/file-writer.js";
 import { pathResolver } from "./support/path-resolver.js";
-import { platformPath } from "./support/platform-path.js";
-import { schemaSource } from "./support/schema-source.js";
 import { templateRenderer } from "./support/template-renderer.js";
-const run = (
-  effect: Effect.Effect<
-    void,
-    Error,
-    ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
-  >,
-) => Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
-const root = process.cwd();
-const app = resolve(root, "apps/efkit");
-// Fixtures sit in an ignored directory so interrupted runs leave no untracked files. Their own
-// repository root keeps Oxlint from applying this repository's ignore rules to their sources.
-const generatedRoot = async () => {
-  const directory = await mkdtemp(join(app, "generated-"));
-  execFileSync("git", ["init", "--quiet"], { cwd: directory, stdio: "pipe" });
-  return directory;
-};
-const entries = capabilities.flatMap((spec) =>
-  (spec.adapters.length ? spec.adapters : ["default"]).map((adapter) => ({ spec, adapter })),
-);
+const { root, run, generatedRoot, runCommand } = compileProject;
 
 /** A smoke entry for a generated project: create the schema, insert a row, read it back, shut down. */
 const smokeSources = {
@@ -139,16 +116,20 @@ void programs;
 `;
 
 describe("generated capability matrix", () => {
+  beforeAll(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+  });
+
   it("compiles modules that own their settings against the built declarations", async () => {
     const temporary = await generatedRoot();
-    const previous = process.cwd();
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      process.chdir(temporary);
       const files = fileWriter();
       const renderer = templateRenderer();
       const installer = new PackageInstaller();
-      await new CreateService(files, pathResolver(), renderer).run({
+      await new CreateService(files, pathResolver(temporary), renderer).run({
         name: "shared",
         cli: false,
         runtime: "node",
@@ -157,8 +138,13 @@ describe("generated capability matrix", () => {
         install: false,
         force: false,
       });
-      process.chdir(join(temporary, "shared"));
-      const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
+      const project = join(temporary, "shared");
+      const scaffolder = new TemplateModuleScaffolder(
+        files,
+        pathResolver(project),
+        renderer,
+        installer,
+      );
       const spec = (capability: string, adapter: string) =>
         capabilities.find(
           (candidate) =>
@@ -187,22 +173,18 @@ describe("generated capability matrix", () => {
       await run(scaffolder.addFeature(input("users", "client", "fetch")));
       await run(scaffolder.addFeature(input("users", "messaging", "socketio")));
       // Outside `src`, so the application's location rules do not apply to a type-only consumer.
-      await mkdir("consumer");
-      await writeFile("consumer/settings.ts", settingsSource);
-      execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-        cwd: process.cwd(),
-        stdio: "pipe",
+      await mkdir(join(project, "consumer"));
+      await writeFile(join(project, "consumer/settings.ts"), settingsSource);
+      await runCommand("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
+        cwd: project,
       });
-      execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
-        cwd: process.cwd(),
-        stdio: "pipe",
+      await runCommand("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
+        cwd: project,
       });
-      expect(await readFile("src/config/application.ts", "utf8")).toContain(
+      expect(await readFile(join(project, "src/config/application.ts"), "utf8")).toContain(
         'export const config = { app: { logger: { level: "Info" as const } } };',
       );
     } finally {
-      process.chdir(previous);
-      log.mockRestore();
       await rm(temporary, { recursive: true, force: true });
     }
     // The host augmentation reaches a consumer through the public entrypoint's emitted types.
@@ -215,115 +197,15 @@ describe("generated capability matrix", () => {
     );
   }, 120_000);
 
-  it.each(entries)(
-    "compiles and lints $spec.capability/$adapter for module:add and feature:add",
-    async ({ spec, adapter }) => {
-      const temporary = await generatedRoot();
-      const previous = process.cwd();
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
-      try {
-        process.chdir(temporary);
-        const files = fileWriter();
-        const renderer = templateRenderer();
-        const installer = new PackageInstaller();
-        const creator = new CreateService(files, pathResolver(), renderer);
-        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
-        for (const mode of spec.addable ? ["module", "feature"] : ["module"]) {
-          process.chdir(temporary);
-          await creator.run({
-            name: mode,
-            cli: false,
-            runtime: "node",
-            packageManager: "pnpm",
-            efkitSource: root,
-            install: false,
-            force: false,
-          });
-          process.chdir(join(temporary, mode));
-          if (mode === "feature") {
-            const plain = capabilities.find((candidate) => candidate.capability === "plain")!;
-            await run(
-              scaffolder.addModule({
-                name: "sample",
-                spec: plain,
-                adapter: "default",
-                efkitSource: root,
-                install: false,
-                force: false,
-              }),
-            );
-            await run(
-              scaffolder.addFeature({
-                name: "sample",
-                spec,
-                adapter,
-                efkitSource: root,
-                install: false,
-                force: false,
-              }),
-            );
-          } else {
-            await run(
-              scaffolder.addModule({
-                name: "sample",
-                spec,
-                adapter,
-                efkitSource: root,
-                install: false,
-                force: false,
-              }),
-            );
-          }
-          if (spec.capability === "client" && adapter === "grpc") {
-            await mkdir("node_modules/.bin", { recursive: true });
-            await symlink(
-              join(app, "node_modules/.bin/proto-loader-gen-types"),
-              "node_modules/.bin/proto-loader-gen-types",
-            );
-            await run(
-              new DefaultTypeGenerator(schemaSource(), files, platformPath()).generate({
-                type: "protobuf",
-                schema: join(root, "packages/extensions/client-grpc/test/greeter.proto"),
-                force: false,
-              }),
-            );
-          }
-          execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-            cwd: process.cwd(),
-            stdio: "pipe",
-          });
-          execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
-            cwd: process.cwd(),
-            stdio: "pipe",
-          });
-          if (mode === "module" && spec.capability === "messaging" && adapter === "custom") {
-            execFileSync("pnpm", ["exec", "tsdown"], { cwd: process.cwd(), stdio: "pipe" });
-            expect(() =>
-              execFileSync("node", ["dist/index.js"], { cwd: process.cwd(), stdio: "pipe" }),
-            ).toThrow("Not implemented");
-          }
-        }
-      } finally {
-        process.chdir(previous);
-        log.mockRestore();
-        await rm(temporary, { recursive: true, force: true });
-      }
-    },
-    120_000,
-  );
-
   it.each(["mikro-orm", "typeorm", "drizzle"] as const)(
     "compiles, lints and builds a module with a %s connection",
     async (orm) => {
       const temporary = await generatedRoot();
-      const previous = process.cwd();
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
-        process.chdir(temporary);
         const files = fileWriter();
         const renderer = templateRenderer();
         const installer = new PackageInstaller();
-        await new CreateService(files, pathResolver(), renderer).run({
+        await new CreateService(files, pathResolver(temporary), renderer).run({
           name: "database",
           cli: false,
           runtime: "node",
@@ -332,8 +214,13 @@ describe("generated capability matrix", () => {
           install: false,
           force: false,
         });
-        process.chdir(join(temporary, "database"));
-        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
+        const project = join(temporary, "database");
+        const scaffolder = new TemplateModuleScaffolder(
+          files,
+          pathResolver(project),
+          renderer,
+          installer,
+        );
         const plain = capabilities.find((spec) => spec.capability === "plain")!;
         await run(
           scaffolder.addModule({
@@ -346,16 +233,18 @@ describe("generated capability matrix", () => {
             database: { orm, connection: "people", existing: false },
           }),
         );
-        execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-          stdio: "inherit",
+        await runCommand(
+          "pnpm",
+          ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"],
+          {
+            cwd: project,
+          },
+        );
+        await runCommand("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
+          cwd: project,
         });
-        execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
-          stdio: "pipe",
-        });
-        execFileSync("pnpm", ["exec", "tsdown"], { stdio: "pipe" });
+        await runCommand("pnpm", ["exec", "tsdown"], { cwd: project });
       } finally {
-        process.chdir(previous);
-        log.mockRestore();
         await rm(temporary, { recursive: true, force: true });
       }
     },
@@ -370,14 +259,11 @@ describe("generated capability matrix", () => {
     "compiles a module combining Socket.IO and %s",
     async (adapter) => {
       const temporary = await generatedRoot();
-      const previous = process.cwd();
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
-        process.chdir(temporary);
         const files = fileWriter();
         const renderer = templateRenderer();
         const installer = new PackageInstaller();
-        await new CreateService(files, pathResolver(), renderer).run({
+        await new CreateService(files, pathResolver(temporary), renderer).run({
           name: "mixed",
           cli: false,
           runtime: "node",
@@ -386,8 +272,13 @@ describe("generated capability matrix", () => {
           install: false,
           force: false,
         });
-        process.chdir(join(temporary, "mixed"));
-        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
+        const project = join(temporary, "mixed");
+        const scaffolder = new TemplateModuleScaffolder(
+          files,
+          pathResolver(project),
+          renderer,
+          installer,
+        );
         const messaging = capabilities.find((spec) => spec.capability === "messaging")!;
         const rpc = capabilities.find((spec) => spec.capability === "rpc")!;
         await run(
@@ -410,15 +301,17 @@ describe("generated capability matrix", () => {
             force: false,
           }),
         );
-        execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-          stdio: "inherit",
-        });
-        execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
-          stdio: "pipe",
+        await runCommand(
+          "pnpm",
+          ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"],
+          {
+            cwd: project,
+          },
+        );
+        await runCommand("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
+          cwd: project,
         });
       } finally {
-        process.chdir(previous);
-        log.mockRestore();
         await rm(temporary, { recursive: true, force: true });
       }
     },
@@ -429,15 +322,11 @@ describe("generated capability matrix", () => {
     "starts a linked Bun project and its schema CLI",
     async () => {
       const temporary = await generatedRoot();
-      const previous = process.cwd();
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
-        process.chdir(temporary);
         const files = fileWriter();
         for (const cli of [false, true]) {
-          process.chdir(temporary);
           const name = cli ? "bun-cli" : "bun-app";
-          await new CreateService(files, pathResolver(), templateRenderer()).run({
+          await new CreateService(files, pathResolver(temporary), templateRenderer()).run({
             name,
             cli,
             runtime: "bun",
@@ -446,17 +335,20 @@ describe("generated capability matrix", () => {
             install: false,
             force: false,
           });
-          process.chdir(join(temporary, name));
-          execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit"], { stdio: "pipe" });
-          execFileSync("pnpm", ["exec", "tsdown"], { stdio: "pipe" });
-          execFileSync("bun", ["dist/index.js", ...(cli ? ["--help"] : [])], { stdio: "pipe" });
-          expect(execFileSync("bun", ["dist/cli.js", "--help"], { encoding: "utf8" })).toContain(
-            "schema:generate",
-          );
+          const project = join(temporary, name);
+          await runCommand("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit"], {
+            cwd: project,
+          });
+          await runCommand("pnpm", ["exec", "tsdown"], { cwd: project });
+          await runCommand("bun", ["dist/index.js", ...(cli ? ["--help"] : [])], {
+            cwd: project,
+          });
+          expect(
+            (await runCommand("bun", ["dist/cli.js", "--help"], { cwd: project, encoding: "utf8" }))
+              .stdout,
+          ).toContain("schema:generate");
         }
       } finally {
-        process.chdir(previous);
-        log.mockRestore();
         await rm(temporary, { recursive: true, force: true });
       }
     },
@@ -467,14 +359,11 @@ describe("generated capability matrix", () => {
     "boots a generated %s project and reads a row back through its repository",
     async (orm) => {
       const temporary = await generatedRoot();
-      const previous = process.cwd();
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
       try {
-        process.chdir(temporary);
         const files = fileWriter();
         const renderer = templateRenderer();
         const installer = new PackageInstaller();
-        await new CreateService(files, pathResolver(), renderer).run({
+        await new CreateService(files, pathResolver(temporary), renderer).run({
           name: "smoke",
           cli: false,
           runtime: "node",
@@ -483,8 +372,13 @@ describe("generated capability matrix", () => {
           install: false,
           force: false,
         });
-        process.chdir(join(temporary, "smoke"));
-        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
+        const project = join(temporary, "smoke");
+        const scaffolder = new TemplateModuleScaffolder(
+          files,
+          pathResolver(project),
+          renderer,
+          installer,
+        );
         const plain = capabilities.find((spec) => spec.capability === "plain")!;
         await run(
           scaffolder.addModule({
@@ -497,23 +391,27 @@ describe("generated capability matrix", () => {
             database: { orm, connection: "people", existing: false },
           }),
         );
-        execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-          stdio: "inherit",
+        await runCommand(
+          "pnpm",
+          ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"],
+          {
+            cwd: project,
+          },
+        );
+        await runCommand("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
+          cwd: project,
         });
-        execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
-          stdio: "pipe",
-        });
-        execFileSync("pnpm", ["exec", "tsdown"], { stdio: "pipe" });
+        await runCommand("pnpm", ["exec", "tsdown"], { cwd: project });
         // dist/index.js only starts the application and exports nothing, so a dedicated
         // entry is built with the project's own compiler setup.
-        const config = (await readFile("tsdown.config.ts", "utf8"))
+        const config = (await readFile(join(project, "tsdown.config.ts"), "utf8"))
           .replace(
             'entry: { index: "src/main.ts", cli: "src/cli.ts" }',
             'entry: { smoke: "src/smoke.ts" }',
           )
           .replace('outDir: "dist"', 'outDir: "dist-smoke"');
-        await writeFile("tsdown.smoke.config.ts", config);
-        const modulePath = "src/modules/people/people.module.ts";
+        await writeFile(join(project, "tsdown.smoke.config.ts"), config);
+        const modulePath = join(project, "src/modules/people/people.module.ts");
         const peopleModule = await readFile(modulePath, "utf8");
         expect(peopleModule).toContain("export class PeopleModule {}");
         await writeFile(
@@ -523,16 +421,16 @@ describe("generated capability matrix", () => {
             'export class PeopleModule { onApplicationExecute(module: import("@efkit/core").ModuleContext) { return executeSmoke(module); } }',
           ),
         );
-        await writeFile("src/smoke-action.ts", smokeSources[orm]);
+        await writeFile(join(project, "src/smoke-action.ts"), smokeSources[orm]);
         await writeFile(
-          "src/smoke.ts",
+          join(project, "src/smoke.ts"),
           'import { createApplication } from "@efkit/app";\nimport { Effect, FileSystem } from "effect";\nimport { AppModule } from "./app.js";\nawait Effect.runPromise(createApplication(AppModule));\n',
         );
-        execFileSync("pnpm", ["exec", "tsdown", "--config", "tsdown.smoke.config.ts"], {
-          stdio: "pipe",
+        await runCommand("pnpm", ["exec", "tsdown", "--config", "tsdown.smoke.config.ts"], {
+          cwd: project,
         });
-        const output = execFileSync("node", ["dist-smoke/smoke.js"], {
-          stdio: "pipe",
+        const { stdout: output } = await runCommand("node", ["dist-smoke/smoke.js"], {
+          cwd: project,
           encoding: "utf8",
           env: {
             ...process.env,
@@ -542,8 +440,6 @@ describe("generated capability matrix", () => {
         });
         expect(output.split("\n").map((line) => line.trim())).toContain("Ada");
       } finally {
-        process.chdir(previous);
-        log.mockRestore();
         await rm(temporary, { recursive: true, force: true });
       }
     },

@@ -61,6 +61,7 @@
       "ignoreDependencies": [
         "@agendajs/mongo-backend",
         "@effect/platform-bun",
+        "@effect/tsgo",
         "@efkit/client-grpc",
         "@efkit/drizzle",
         "@efkit/graphql-apollo",

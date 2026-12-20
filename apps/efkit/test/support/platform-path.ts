@@ -1,3 +1,9 @@
 import { platform } from "./platform.js";
 
-export const platformPath = () => platform.path;
+export const platformPath = (cwd?: string) =>
+  cwd === undefined
+    ? platform.path
+    : {
+        ...platform.path,
+        resolve: (...paths: readonly string[]) => platform.path.resolve(cwd, ...paths),
+      };

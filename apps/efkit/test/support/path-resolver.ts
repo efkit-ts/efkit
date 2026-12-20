@@ -1,4 +1,4 @@
 import { PlatformPathResolver } from "../../src/infrastructure/filesystem/services/platform-path-resolver.service.js";
-import { platform } from "./platform.js";
+import { platformPath } from "./platform-path.js";
 
-export const pathResolver = () => new PlatformPathResolver(platform.path);
+export const pathResolver = (cwd?: string) => new PlatformPathResolver(platformPath(cwd));
