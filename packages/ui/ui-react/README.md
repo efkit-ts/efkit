@@ -3,8 +3,8 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-react/alpha)](https://www.npmjs.com/package/@efkit/ui-react)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-react)
 
-`@efkit/ui-react` is the React variant of Efkit's UI features. It shows the dialogs of
-`@efkit/ui` with `DialogHost`.
+`@efkit/ui-react` is the React variant of Efkit's UI features. It reads a store in a component with
+`useStore`, and shows the dialogs of `@efkit/ui` with `DialogHost`.
 
 ## Dialog
 
@@ -53,7 +53,24 @@ renderDialog(ConfirmDialog, { title: "Confirm", submitLabel: "Yes", cancelLabel:
 Until the host is there, the browser's own dialogs answer. Dialogs asked together wait in turn,
 and a call that is interrupted closes its dialog.
 
+## Store
+
+`useStore(store)` gives a component a store's value and renders it again when the store changes.
+The subscription lives as long as the component. `createStore(initial)` makes a writable store;
+a store is any value with `get()` and `subscribe(listener)`.
+
+```tsx
+import { createStore, useStore } from "@efkit/ui-react";
+
+export const count = createStore(0);
+
+export function Counter() {
+  const value = useStore(count);
+  return <button onClick={() => count.set(value + 1)}>{value}</button>;
+}
+```
+
 The [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-react) asks
 dialogs on `/dialog`. The
 [Efkit UI guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/ui) has
-the Dialog page.
+the Components and Dialog pages.

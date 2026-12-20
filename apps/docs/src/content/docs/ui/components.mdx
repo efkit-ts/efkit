@@ -44,6 +44,47 @@ Client events work once the browser has hydrated the page. The plugin's
 generated browser entry does that, as
 [Server and browser](/ui/server-and-browser/#hydration) describes.
 
+## Shared state
+
+For state shared by several components, or written outside a component, make a
+store with `createStore` and read it with `useStore`. A store is a value with
+`get()` and `subscribe(listener)`; a writable store also has `set(value)`. The
+store is renderer-neutral, and the runtime's package bridges it to the
+component.
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { createStore } from "@efkit/ui";
+import { useStore } from "@efkit/ui-ripple";
+
+export const count = createStore(0);
+
+export function Counter() @{
+  const value = useStore(count);
+  <button onclick={() => count.set(value.value + 1)}>{value.value}</button>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import { createStore } from "@efkit/ui";
+import { useStore } from "@efkit/ui-react";
+
+export const count = createStore(0);
+
+export function Counter() {
+  const value = useStore(count);
+  return <button onClick={() => count.set(value + 1)}>{value}</button>;
+}
+```
+
+</TabItem>
+</Tabs>
+
 ## Render data
 
 Use the props supplied by the page, layout, or slot. A component types its

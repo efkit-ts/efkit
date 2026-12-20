@@ -53,13 +53,21 @@ renderDialog(Modal, { submitLabel: "Yes", cancelLabel: "No" });
 `dialogs` holds the dialogs' state in stores: `dialogs.context` is what `renderDialog` was given,
 and `dialogs.shown` the dialog waiting for its answer, with the `onSubmit` and `onCancel` that end
 the call that asked for it. Each store has `get()` and `subscribe(listener)`, which returns the
-function that stops the subscription. A host reads them with its framework's reactivity:
-`DialogHost` of `@efkit/ui-ripple` or `@efkit/ui-react`, which export everything on this page
-beside their own dialog, and give that dialog until `renderDialog` is called. The
+function that stops the subscription. A host reads them with `useStore` of `@efkit/ui-ripple` or
+`@efkit/ui-react`, or with its framework's reactivity; `DialogHost` of either package exports
+everything on this page beside its own dialog, and gives that dialog until `renderDialog` is
+called. The
 [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-ripple) asks dialogs
 on `/dialog`.
 
 Dialogs asked together wait in turn, and a call that is interrupted closes its dialog.
+
+## Store
+
+A store is a value a component or service reads with `get()` and follows with `subscribe(listener)`,
+which returns the function that stops the subscription. A writable store adds `set(value)`.
+`createStore(initial)` makes a writable store; `Store` and `WritableStore` are their types. The
+variant packages read a store in a component with `useStore`.
 
 ## Forms
 

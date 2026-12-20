@@ -119,7 +119,7 @@ Efkit pins one Effect version across the workspace.
   `AtomRegistry`) are `user-side`: applications may use them directly, but
   Efkit does not adopt or wrap them. The dialogs keep their state in a small
   renderer-neutral store in `@efkit/ui`; the variant packages bridge it with
-  their framework's reactivity.
+  `useStore` and their framework's reactivity.
 - Bundle size is tracked for the root `effect` import only, and the
   `effect/<name>` subpaths are imported where a feature needs one.
 - A row that says **Runs behind** loads through a module Efkit imports; Efkit

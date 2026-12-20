@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 import type { AskedDialog, DialogOptions, DialogProps } from "../types/dialog.js";
+import type { Store, WritableStore } from "../types/store.js";
+import { createStore } from "./store.js";
 
 /** A dialog asked and not yet answered, with the call that waits for its answer. */
 export interface Waiting {
@@ -16,17 +18,6 @@ export interface DialogContext<View = unknown> {
   readonly options: DialogOptions;
 }
 
-/** A value a component or service reads and follows. */
-interface Store<A> {
-  get(this: void): A;
-  subscribe(this: void, reader: (value: A) => void): () => void;
-}
-
-/** A store that can be written. */
-interface WritableStore<A> extends Store<A> {
-  set(this: void, value: A): void;
-}
-
 interface Dialogs {
   /** The dialogs asked and not yet answered, oldest first; a view shows the first. */
   readonly waiting: WritableStore<readonly Waiting[]>;
@@ -34,31 +25,6 @@ interface Dialogs {
   readonly context: WritableStore<DialogContext | undefined>;
   /** The dialog a view shows, with the ways it ends the call that asked; absent when none is waiting. */
   readonly shown: Store<DialogProps | undefined>;
-}
-
-/** A store that tells its readers when it changes; `changed` runs after a new value is set. */
-function createStore<A>(initial: A, changed?: () => void): WritableStore<A> {
-  let value = initial;
-  const readers = new Set<(value: A) => void>();
-  return {
-    get: () => value,
-    set: (next) => {
-      if (Object.is(next, value)) {
-        return;
-      }
-      value = next;
-      changed?.();
-      for (const reader of readers) {
-        reader(value);
-      }
-    },
-    subscribe: (reader) => {
-      readers.add(reader);
-      return () => {
-        readers.delete(reader);
-      };
-    },
-  };
 }
 
 /** Ends the call that asked `entry`: a confirm with `value` as a boolean, a prompt with its text or `null`, an alert with nothing. */
@@ -102,22 +68,16 @@ function show(entry: Waiting | undefined): DialogProps | undefined {
   return dialog;
 }
 
+const waiting = createStore<readonly Waiting[]>([]);
 const shownStore = createStore<DialogProps | undefined>(undefined);
-
-/** The dialog a view draws; it follows the first dialog waiting. */
-const shown: Store<DialogProps | undefined> = {
-  get: () => shownStore.get(),
-  subscribe: (reader) => shownStore.subscribe(reader),
-};
+waiting.subscribe(() => {
+  shownStore.set(show(waiting.get()[0]));
+});
 
 /** The dialogs of the page: the context that shows them, and the one being shown. */
 export const dialogs: Dialogs = {
   // State a call reads back with no one listening yet: the stores keep their value.
-  waiting: createStore<readonly Waiting[]>([], () => updateShown()),
+  waiting,
   context: createStore<DialogContext | undefined>(undefined),
-  shown,
+  shown: shownStore,
 };
-
-function updateShown(): void {
-  shownStore.set(show(dialogs.waiting.get()[0]));
-}

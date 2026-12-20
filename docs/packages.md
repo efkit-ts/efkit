@@ -1026,7 +1026,7 @@ Tests: `packages/observability/logger-consola/test`.
 
 ## @efkit/ui
 
-Purpose: the dialogs, a feature of the browser that every component runtime shares. Each answers with an `Effect`, keeps its state in a small renderer-neutral store, and nothing renders: the runtime's package, `@efkit/ui-ripple` or `@efkit/ui-react`, draws them.
+Purpose: the dialogs and stores, features of the browser that every component runtime shares. A dialog answers with an `Effect` and keeps its state in a small renderer-neutral store; a store is a value with `get` and `subscribe`, and a writable store adds `set`. Nothing renders: the runtime's package, `@efkit/ui-ripple` or `@efkit/ui-react`, draws the dialogs and reads stores with `useStore`.
 
 Band: UI
 
@@ -1034,11 +1034,11 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/ui/ui/src/services/use-dialog.ts` is `useDialog`: `alert`, `confirm` and `prompt`, each an `Effect` that ends with the answer, with `promise()` for an event handler that awaits it. `packages/ui/ui/src/services/render-dialog.ts` is `renderDialog`, which keeps a dialog component and what every dialog says in the context, once per application; until a component is there, the browser's own dialogs answer. `packages/ui/ui/src/services/dialogs.ts` is their state in stores: the context, the dialogs waiting for an answer, and `shown`, the one a host draws.
+- `packages/ui/ui/src/services/use-dialog.ts` is `useDialog`: `alert`, `confirm` and `prompt`, each an `Effect` that ends with the answer, with `promise()` for an event handler that awaits it. `packages/ui/ui/src/services/render-dialog.ts` is `renderDialog`, which keeps a dialog component and what every dialog says in the context, once per application; until a component is there, the browser's own dialogs answer. `packages/ui/ui/src/services/dialogs.ts` is their state in stores: the context, the dialogs waiting for an answer, and `shown`, the one a host draws. `packages/ui/ui/src/services/store.ts` is `createStore`: a writable store whose `set` tells its readers; `packages/ui/ui/src/types/store.ts` declares `Store` and `WritableStore`.
 
-Exports: `useDialog`, `renderDialog`, `dialogs`, the `DialogContext` type and the dialog types.
+Exports: `useDialog`, `renderDialog`, `createStore`, `dialogs`, the `Store`, `WritableStore` and `DialogContext` types and the dialog types.
 
-Tests: `packages/ui/ui/test/dialog.test.ts` hands the dialogs to a view and answers them.
+Tests: `packages/ui/ui/test/dialog.test.ts` hands the dialogs to a view and answers them, and `packages/ui/ui/test/store.test.ts` checks that a store tells its readers.
 
 ## @efkit/ui-platform
 
@@ -1110,7 +1110,7 @@ Tests: `packages/ui/ui-platform-react/test/server` renders views and serves rout
 
 ## @efkit/ui-react
 
-Purpose: the React variant of Efkit's UI features: the dialog, with the package's own dialog component.
+Purpose: the React variant of Efkit's UI features: `useStore`, a store as a component reads it, and the dialog, with the package's own dialog component.
 
 Band: UI
 
@@ -1118,15 +1118,16 @@ Entrypoints: `.`.
 
 Key files:
 
+- `packages/ui/ui-react/src/services/use-store.ts` is `useStore`: a store as a component reads it, through `useSyncExternalStore`, so a change renders the component again; the subscription lives as long as the component.
 - `packages/ui/ui-react/src/services/dialog-host.tsx` is `DialogHost`, which draws each dialog in a portal over the page: the application's, given with `renderDialog`, or the package's `DialogView`, which it gives in its place for as long as it is mounted. `packages/ui/ui-react/src/services/dialog.tsx` is `DialogView`, the package's dialog, styled by itself.
 
-Exports: `DialogHost` and `DialogView`, and the dialogs of `@efkit/ui`, `useDialog`, `renderDialog`, `dialogs` and their types.
+Exports: `useStore`, `DialogHost` and `DialogView`, and the stores and dialogs of `@efkit/ui`, `createStore`, `useDialog`, `renderDialog`, `dialogs` and their types.
 
-Tests: `packages/ui/ui-react/test` mounts `DialogHost` in jsdom.
+Tests: `packages/ui/ui-react/test` mounts `useStore` and `DialogHost` in jsdom.
 
 ## @efkit/ui-ripple
 
-Purpose: the Ripple variant of Efkit's UI features: the dialog, with the package's own dialog component.
+Purpose: the Ripple variant of Efkit's UI features: `useStore`, a store as a component reads it, and the dialog, with the package's own dialog component.
 
 Band: UI
 
@@ -1134,12 +1135,13 @@ Entrypoints: `.`.
 
 Key files:
 
+- `packages/ui/ui-ripple/src/services/use-store.ts` is `useStore`: a store as a component reads it, the store's value in a tracked value that the store's next write updates; the subscription lives as long as the component.
 - `packages/ui/ui-ripple/src/services/dialog-host.tsrx` is the render of `DialogHost`, which draws each dialog in a portal over the page: the application's, given with `renderDialog`, or the package's `DialogView`, which it gives in its place for as long as it is mounted. `packages/ui/ui-ripple/src/services/dialog.tsrx` is the render of `DialogView`, the package's dialog, styled by itself. `dialog-host.ts` and `dialog.ts` are their typed exports: TypeScript reads a `.tsrx` module as `any`, so the public types are declared there.
 - Ripple compiles a component for the server and for the browser, so the package is published as its sources: the application's Vite compiles `src` as it does the application's own components, and `dist` holds the declarations.
 
-Exports: `DialogHost` and `DialogView`, and the dialogs of `@efkit/ui`, `useDialog`, `renderDialog`, `dialogs` and their types.
+Exports: `useStore`, `DialogHost` and `DialogView`, and the stores and dialogs of `@efkit/ui`, `createStore`, `useDialog`, `renderDialog`, `dialogs` and their types.
 
-Tests: `packages/ui/ui-ripple/test` mounts `DialogHost` in jsdom.
+Tests: `packages/ui/ui-ripple/test` mounts `useStore` and `DialogHost` in jsdom.
 
 ## @efkit/vite
 

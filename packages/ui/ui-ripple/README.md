@@ -3,8 +3,8 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-ripple/alpha)](https://www.npmjs.com/package/@efkit/ui-ripple)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-ripple)
 
-`@efkit/ui-ripple` is the Ripple variant of Efkit's UI features. It shows the dialogs of
-`@efkit/ui` with `DialogHost`.
+`@efkit/ui-ripple` is the Ripple variant of Efkit's UI features. It reads a store in a component
+with `useStore`, and shows the dialogs of `@efkit/ui` with `DialogHost`.
 
 Ripple compiles a component for the server and for the browser, so the package is published as its
 sources: the application's Vite compiles the package's `.tsrx` as it does the application's own.
@@ -54,7 +54,25 @@ renderDialog(ConfirmDialog, { title: "Confirm", submitLabel: "Yes", cancelLabel:
 Until the host is there, the browser's own dialogs answer. Dialogs asked together wait in turn,
 and a call that is interrupted closes its dialog.
 
+## Store
+
+`useStore(store)` gives a component a store's value in a tracked value, which the store's next write
+updates, so the template that reads it renders again. The subscription lives as long as the
+component. `createStore(initial)` makes a writable store; a store is any value with `get()` and
+`subscribe(listener)`.
+
+```ts
+import { createStore, useStore } from "@efkit/ui-ripple";
+
+export const count = createStore(0);
+
+export function Counter() @{
+	const value = useStore(count);
+	<button onclick={() => count.set(value.value + 1)}>{value.value}</button>
+}
+```
+
 The [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-ripple) asks
 dialogs on `/dialog`. The
 [Efkit UI guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/ui) has
-the Dialog page.
+the Components and Dialog pages.

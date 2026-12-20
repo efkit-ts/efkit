@@ -1,9 +1,10 @@
 import type { DialogContext, DialogProps } from "@efkit/ui";
 import type { ComponentType } from "react";
 import { dialogs, renderDialog } from "@efkit/ui";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { DialogView } from "./dialog.js";
+import { useStore } from "./use-store.js";
 
 type View = ComponentType<DialogProps>;
 
@@ -18,12 +19,8 @@ const viewOf = (context: DialogContext | undefined): View | undefined =>
  * mounted.
  */
 export function DialogHost() {
-  const context = useSyncExternalStore(
-    dialogs.context.subscribe,
-    dialogs.context.get,
-    dialogs.context.get,
-  );
-  const shown = useSyncExternalStore(dialogs.shown.subscribe, dialogs.shown.get, dialogs.shown.get);
+  const context = useStore(dialogs.context);
+  const shown = useStore(dialogs.shown);
   useEffect(() => {
     if (!dialogs.context.get()) {
       return renderDialog(DialogView);
