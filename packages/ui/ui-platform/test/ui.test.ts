@@ -397,6 +397,9 @@ describe("UI routes", () => {
 
   it("answers 404 outside the pages", async () => {
     expect((await get(AppModule, "/nowhere")).status).toBe(404);
+    const response = await get(AppModule, "/nothing/here", html);
+    expect(response.status).toBe(404);
+    expect(response.body).not.toContain("not-found");
   });
 
   it("fails startup when nothing provides a runtime", async () => {
@@ -483,12 +486,6 @@ describe("UI routes", () => {
       expect(response.status).toBe(404);
       expect(response.body).toContain('<not-found status="404"');
       expect(response.body).not.toContain("<broken>");
-    });
-
-    it("do nothing when no page answers", async () => {
-      const response = await get(AppModule, "/nothing/here", html);
-      expect(response.status).toBe(404);
-      expect(response.body).not.toContain("not-found");
     });
 
     it("reject a matcher that is not a status, a class of statuses, or an error class", () => {

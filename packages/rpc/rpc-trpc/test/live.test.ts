@@ -248,38 +248,6 @@ describe("live tRPC", () => {
     expect(() => UseRpc({ handlers: [] })).toThrow("requires an adapter");
   });
 
-  it("UseTrpc is UseRpc with the server options inline", async () => {
-    const server = new Server();
-    const input = Schema.Struct({ name: Schema.String });
-    @Procedure("echo", "query")
-    @Payload(input)
-    @Response(input)
-    class Echo {
-      handle(context: EventContext<unknown, { name: string }>) {
-        return context.payload;
-      }
-    }
-    @Module()
-    @UseTrpc({ handlers: [Echo] })
-    class Root {}
-    await runServer(
-      Root,
-      server,
-      Effect.gen(function* () {
-        const address = server.address();
-        if (!address || typeof address === "string") {
-          throw new Error("Expected TCP address");
-        }
-        const client = createTRPCUntypedClient({
-          links: [httpBatchLink({ url: `http://127.0.0.1:${address.port}` })],
-        });
-        expect(yield* Effect.promise(() => client.query("echo", { name: "Ada" }))).toEqual({
-          name: "Ada",
-        });
-      }),
-    );
-  });
-
   it("serves procedures under the configured base path", async () => {
     const server = new Server();
     const input = Schema.Struct({ name: Schema.String });

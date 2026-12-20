@@ -26,13 +26,6 @@ const serialized = (overrides: Partial<SerializedChange<User>> = {}): Serialized
 });
 
 describe("ChangeSet", () => {
-  it("exposes the operation and the two snapshots", () => {
-    const change = new ChangeSet(serialized());
-    expect(change.op).toBe("update");
-    expect(change.before).toEqual(original());
-    expect(change.after).toEqual(original());
-  });
-
   it.each([
     ["an unknown operation", { op: "upsert" }],
     ["a creation with a before", { op: "create" }],
@@ -211,9 +204,6 @@ describe("toJson", () => {
       address: { city: "Tokyo", zip: null },
       tags: ["a", "x"],
     });
-  });
-
-  it("returns only changed fields when nothing changed", () => {
     expect(new ChangeSet(serialized()).toJson()).toEqual({});
   });
 

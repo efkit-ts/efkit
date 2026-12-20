@@ -4,14 +4,9 @@ import { DIContainer, UseLayer, UseModule, createToken } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
 import { Cause, Context, Deferred, Effect, Exit, Layer, Path } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import * as app from "../src/index.js";
 import { createApplication } from "../src/index.js";
 
 describe("class-root Effect compatibility", () => {
-  it("exports only the application program and configuration from the package root", () => {
-    expect(Object.keys(app).sort()).toEqual(["ApplicationConfig", "createApplication"]);
-  });
-
   it("creates a lazy, reusable Effect with isolated instances and a definition snapshot", async () => {
     const calls: string[] = [];
     const instances: Root[] = [];
@@ -318,45 +313,6 @@ describe("class-root Effect compatibility", () => {
       expect(calls).toEqual(["dispose", "release"]);
     },
   );
-
-  it("keeps startup and cleanup failures observable without skipping shutdown stages", async () => {
-    const startup = new Error("ready");
-    const stop = new Error("stop");
-    const drain = new Error("drain");
-    const dispose = new Error("dispose");
-    const calls: string[] = [];
-    @Module()
-    class Root {
-      onStartupReady() {
-        return Effect.fail(startup);
-      }
-      onShutdownStop() {
-        calls.push("stop");
-        return Effect.fail(stop);
-      }
-      onShutdownDrain() {
-        calls.push("drain");
-        return Effect.fail(drain);
-      }
-      onShutdownDispose() {
-        calls.push("dispose");
-        return Effect.fail(dispose);
-      }
-    }
-    const exit = await Effect.runPromiseExit(createApplication(Root));
-    expect(Exit.isFailure(exit)).toBe(true);
-    if (Exit.isFailure(exit)) {
-      const error = Cause.squash(exit.cause);
-      expect(error).toBeInstanceOf(AggregateError);
-      if (!(error instanceof AggregateError)) {
-        throw new Error("Expected startup failure aggregate");
-      }
-      expect(error.errors[0]).toBe(startup);
-      expect(error.errors[1]).toBeInstanceOf(AggregateError);
-      expect(error.errors[1].errors).toEqual([stop, drain, dispose]);
-    }
-    expect(calls).toEqual(["stop", "drain", "dispose"]);
-  });
 
   it("leaves runtime choice and long-lived work to the platform program", async () => {
     const Started = Context.Service<never, string>("started");

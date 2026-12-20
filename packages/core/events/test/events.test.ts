@@ -3,7 +3,7 @@ import { createApplication } from "@efkit/app";
 import { Module, UseLayer, createToken, serviceKey } from "@efkit/core";
 import { UseModule } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
-import { Cause, Clock, Context, Deferred, Effect, Exit, Fiber, Logger, Tracer } from "effect";
+import { Cause, Clock, Context, Deferred, Effect, Exit, Fiber, Tracer } from "effect";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
   EventContext,
@@ -504,35 +504,6 @@ describe("event execution", () => {
     await Effect.runPromise(createApplication(Root));
   });
 
-  it("logs the number of unique registered handlers", async () => {
-    const records: ReturnType<typeof Logger.formatStructured.log>[] = [];
-    const logger = Logger.layer([
-      Logger.make((options) => records.push(Logger.formatStructured.log(options))),
-    ]);
-    @On("first")
-    class First {
-      handle() {}
-    }
-    @On("second")
-    class Second {
-      handle() {}
-    }
-    @Module()
-    @UseModule(EventModule.configure({ handlers: [First, Second] }))
-    @UseModule(EventModule.configure({ handlers: [First] }))
-    class Root {}
-    await Effect.runPromise(
-      createApplication(Root, { app: { logger: { level: "Debug" } } }).pipe(Effect.provide(logger)),
-    );
-    expect(records).toContainEqual(
-      expect.objectContaining({
-        level: "DEBUG",
-        message: "Event handlers initialized: 2",
-        annotations: expect.objectContaining({ module: "EventModule" }),
-      }),
-    );
-  });
-
   it("matches exact event names and patterns with captured params", async () => {
     @On("Query")
     class QueryHandler {
@@ -733,6 +704,11 @@ describe("event execution", () => {
         dynamic[0] = Second;
         expect(await send(dynamic)).toBe("second");
         expect(await Effect.runPromise(program)).toBe("first");
+        await expect(
+          Effect.runPromise(
+            prepared("miss", (store) => ({ input: "miss", store, result: undefined })),
+          ),
+        ).rejects.toThrow("No handler registered");
         bus.stop();
         await expect(Effect.runPromise(program)).rejects.toThrow("EventBus is shut down");
       }

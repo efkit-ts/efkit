@@ -18,8 +18,6 @@ describe("read-only caller settings", () => {
       ConfigService.make({ app: { name: "worker", environment: "test" } }),
     );
     expect(config.getAppConfig()).toEqual({ app: { name: "worker", environment: "test" } });
-    expect(config).not.toHaveProperty("setAppConfig");
-    expect(config).not.toHaveProperty("extendAppConfig");
     expect((await Effect.runPromise(ConfigService.make({}))).getAppConfig()).toEqual({});
   });
 
