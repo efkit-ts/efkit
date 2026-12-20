@@ -7,17 +7,17 @@ import {
 
 interface Props {
   base: string;
-  className?: string;
+  className?: string | undefined;
   section: "api" | "documentation" | "extensions" | "ui";
 }
 
-export default function SectionNavigation({ base, className, section }: Props) {
+export default function SectionNavigation({ base, className, section }: Readonly<Props>) {
   return (
     <NavigationMenu className={className} aria-label="Site sections">
       <NavigationMenuList className="gap-4 space-x-0 justify-start ps-0">
         <NavigationMenuItem>
           <NavigationMenuLink
-            className="whitespace-nowrap text-[var(--sl-color-gray-2)] no-underline hover:text-[var(--sl-color-white)] data-[active]:font-bold data-[active]:text-[var(--sl-color-text-accent)]"
+            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:font-bold data-active:text-(--sl-color-text-accent)"
             href={base}
             aria-current={section === "documentation" ? "true" : undefined}
             data-active={section === "documentation" ? "" : undefined}
@@ -27,7 +27,7 @@ export default function SectionNavigation({ base, className, section }: Props) {
         </NavigationMenuItem>
         <NavigationMenuItem>
           <NavigationMenuLink
-            className="whitespace-nowrap text-[var(--sl-color-gray-2)] no-underline hover:text-[var(--sl-color-white)] data-[active]:font-bold data-[active]:text-[var(--sl-color-text-accent)]"
+            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:font-bold data-active:text-(--sl-color-text-accent)"
             href={`${base}extensions/`}
             aria-current={section === "extensions" ? "true" : undefined}
             data-active={section === "extensions" ? "" : undefined}
@@ -37,7 +37,7 @@ export default function SectionNavigation({ base, className, section }: Props) {
         </NavigationMenuItem>
         <NavigationMenuItem>
           <NavigationMenuLink
-            className="whitespace-nowrap text-[var(--sl-color-gray-2)] no-underline hover:text-[var(--sl-color-white)] data-[active]:font-bold data-[active]:text-[var(--sl-color-text-accent)]"
+            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:font-bold data-active:text-(--sl-color-text-accent)"
             href={`${base}ui/`}
             aria-current={section === "ui" ? "true" : undefined}
             data-active={section === "ui" ? "" : undefined}
@@ -47,7 +47,7 @@ export default function SectionNavigation({ base, className, section }: Props) {
         </NavigationMenuItem>
         <NavigationMenuItem>
           <NavigationMenuLink
-            className="whitespace-nowrap text-[var(--sl-color-gray-2)] no-underline hover:text-[var(--sl-color-white)] data-[active]:font-bold data-[active]:text-[var(--sl-color-text-accent)]"
+            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:font-bold data-active:text-(--sl-color-text-accent)"
             href={`${base}reference/packages/`}
             aria-current={section === "api" ? "true" : undefined}
             data-active={section === "api" ? "" : undefined}

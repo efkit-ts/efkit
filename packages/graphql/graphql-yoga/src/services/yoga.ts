@@ -34,8 +34,10 @@ export function yoga(
     },
     provider: {
       token,
-      *use() {
-        return new YogaAdapter(options);
+      use: class extends YogaAdapter {
+        constructor() {
+          super(options);
+        }
       },
     },
     mount: () =>

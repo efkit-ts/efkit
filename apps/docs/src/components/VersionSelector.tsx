@@ -104,10 +104,13 @@ function newestFirst(options: VersionOption[]) {
 
 // With equal numbers an alpha is earlier than the stable release.
 function isLater(alpha: VersionOption, stable: VersionOption) {
-  const numbers = (option: VersionOption) => option.version.split("-")[0].split(".").map(Number);
+  const numbers = (option: VersionOption) =>
+    (option.version.split("-")[0] ?? "").split(".").map(Number);
   const [a, b] = [numbers(alpha), numbers(stable)];
   const index = a.findIndex((part, position) => part !== b[position]);
-  return index !== -1 && a[index] > b[index];
+  const ours = a[index];
+  const theirs = b[index];
+  return ours !== undefined && theirs !== undefined && ours > theirs;
 }
 
 function assembledOptions(options: VersionOption[]) {
@@ -119,7 +122,7 @@ function assembledOptions(options: VersionOption[]) {
   return alpha && isLater(alpha, stable) ? [alpha, stable] : [stable];
 }
 
-export default function VersionSelector({ options: initialOptions }: Props) {
+export default function VersionSelector({ options: initialOptions }: Readonly<Props>) {
   const [options, setOptions] = useState(initialOptions);
   const [assembled, setAssembled] = useState(false);
 
@@ -150,7 +153,7 @@ export default function VersionSelector({ options: initialOptions }: Props) {
       data-options={JSON.stringify(initialOptions)}
       data-pagefind-ignore
     >
-      {!assembled && options.length < 2 && (!current || !majorOf(current)) ? null : (
+      {!current || (!assembled && options.length < 2 && !majorOf(current)) ? null : (
         <DropdownMenu>
           <DropdownMenuTrigger
             className="docs-version-trigger"
@@ -161,13 +164,13 @@ export default function VersionSelector({ options: initialOptions }: Props) {
             <ChevronDown aria-hidden className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="docs-version-menu border-[var(--sl-color-gray-5)] bg-[var(--sl-color-bg-nav)] text-[var(--sl-color-text)]"
+            className="docs-version-menu border-(--sl-color-gray-5) bg-(--sl-color-bg-nav) text-foreground"
             align="end"
             aria-label="Documentation versions"
           >
             {listed.map((option) => (
               <DropdownMenuItem
-                className="focus:bg-[var(--sl-color-gray-6)] focus:text-[var(--sl-color-text)]"
+                className="focus:bg-(--sl-color-gray-6) focus:text-foreground"
                 key={option.href}
                 asChild
               >

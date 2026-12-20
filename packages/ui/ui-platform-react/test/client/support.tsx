@@ -112,7 +112,7 @@ export async function pageDocument(root: ModuleClass, payload: Payload): Promise
     viewOf(root, payload),
     new AbortController().signal,
   );
-  const json = JSON.stringify(payload).replace(/</g, "\\u003c");
+  const json = JSON.stringify(payload).replaceAll("<", String.raw`\u003c`);
   return `<!doctype html><html><head>${head}<script id="${payloadId}" type="application/json">${json}</script></head><body><div id="${rootId}">${body}</div></body></html>`;
 }
 
@@ -144,7 +144,11 @@ export async function open(root: ModuleClass, options: OpenOptions): Promise<() 
     target: page(),
     layer: Layer.empty,
     ...(options.fetch ? { fetch: options.fetch } : {}),
-    fullLoad: options.fullLoad ?? ((target) => void loads.push(target)),
+    fullLoad:
+      options.fullLoad ??
+      ((target) => {
+        loads.push(target);
+      }),
   });
 }
 

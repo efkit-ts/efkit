@@ -4,7 +4,8 @@ class Count {
   value = 100;
 
   bump(delta: number) {
-    return (this.value += delta);
+    this.value += delta;
+    return this.value;
   }
 
   describe() {
@@ -15,7 +16,5 @@ class Count {
 /** Builds one counter for the application that provides it. */
 export const counterService = {
   token: CounterService,
-  *use() {
-    return new Count();
-  },
+  use: Count,
 };

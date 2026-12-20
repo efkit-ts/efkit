@@ -53,11 +53,10 @@ function requestHandlerOf(
   root: HttpPlan["root"],
 ): HandlerClass | undefined {
   const own = uses.find((use) => use.owner === root && use.options?.requestHandler);
-  return own
-    ? own.options!.requestHandler
-    : uses.some((use) => use.options?.requestHandler)
-      ? HttpRequestHandler
-      : undefined;
+  if (own) {
+    return own.options!.requestHandler;
+  }
+  return uses.some((use) => use.options?.requestHandler) ? HttpRequestHandler : undefined;
 }
 
 /** What HttpModule decides from its uses at init, and keeps until start serves it. */

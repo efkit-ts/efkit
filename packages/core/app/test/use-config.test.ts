@@ -24,7 +24,6 @@ declare module "@efkit/core" {
 type Env = Record<string, string | undefined>;
 
 const files = (contents: Record<string, string>) =>
-  // @effect-diagnostics-next-line unstableApiUsage:off
   FileSystem.makeNoop({
     exists: (path) => Effect.succeed(path in contents),
     readFileString: (path) => Effect.succeed(contents[path] ?? ""),

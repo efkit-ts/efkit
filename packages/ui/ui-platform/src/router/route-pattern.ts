@@ -6,6 +6,8 @@ export interface RoutePattern {
 }
 
 /** Compiles a route into the pattern that matches it and the names of its parameters. */
+const escapedMatch = String.raw`\$&`;
+
 export function routePattern(path: string): RoutePattern {
   const keys: string[] = [];
   let specificity = 0;
@@ -26,7 +28,7 @@ export function routePattern(path: string): RoutePattern {
         return "/(.+)";
       }
       specificity += 100;
-      return `/${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
+      return `/${segment.replace(/[.*+?^${}()|[\]\\]/g, escapedMatch)}`;
     })
     .join("");
   return { pattern: new RegExp(`^${segments || "/"}$`), keys, specificity };

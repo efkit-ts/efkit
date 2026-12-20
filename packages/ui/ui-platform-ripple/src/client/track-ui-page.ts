@@ -1,6 +1,9 @@
 import { actionsPath, pageHeader, refreshHeader } from "@efkit/ui-platform";
 import { rippleRpcPath } from "../lib/ripple-rpc-path.js";
 
+const addressOf = (target: URL | Request): string =>
+  target instanceof URL ? target.href : target.url;
+
 /**
  * Routes the calls of `useServerAction`, which Ripple sends to its own path, to the platform's
  * route, and tags them with the page the browser is on; returns what restores fetch. Other
@@ -13,7 +16,7 @@ export function trackPage(
   refresh?: () => Promise<void>,
 ): () => void {
   const routed: typeof globalThis.fetch = (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = typeof input === "string" ? input : addressOf(input);
     if (!url.startsWith(rippleRpcPath)) {
       return fetcher(input, init);
     }

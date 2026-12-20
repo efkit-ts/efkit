@@ -144,7 +144,7 @@ export class Change<T extends object = object> {
     if (this.#patch === undefined || this.#dates.some(([date, time]) => date.getTime() !== time)) {
       this.#patch = this.#diff();
       const dates: (readonly [date: Date, time: number])[] = [];
-      datesIn(this.#current, (date) => void dates.push([date, date.getTime()]));
+      datesIn(this.#current, (date) => dates.push([date, date.getTime()]));
       this.#dates = dates;
     }
     return this.#patch;

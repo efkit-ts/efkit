@@ -1,6 +1,5 @@
 import { SetMetadata } from "@efkit/core";
-import type { UiClass } from "../types/ui.js";
-import type { UiComponent, LayoutOptions } from "../types/ui.js";
+import type { LayoutOptions, UiClass, UiComponent } from "../types/ui.js";
 import { checkSlotNames } from "../lib/check-slot-names.js";
 import { uiLayoutPath } from "../lib/ui-layout-path.js";
 import { metadataTokens } from "../services/ui-metadata.js";

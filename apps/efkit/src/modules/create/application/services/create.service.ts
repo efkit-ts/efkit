@@ -42,22 +42,24 @@ export class CreateService {
     );
     const data = { ...input, manifest, bun };
     const generated = await this.generated(input, data);
-    for (const file of generated) {
-      if (file.path === "pnpm-workspace.yaml" && input.packageManager !== "pnpm") {
-        continue;
-      }
-      const target = this.paths.resolve(directory, file.path);
-      const path = this.paths.relative(directory, target);
-      if (
-        !path ||
-        path === ".." ||
-        path.startsWith(`..${this.paths.sep}`) ||
-        this.paths.isAbsolute(path)
-      ) {
-        throw new Error(`Invalid template path ${file.path}`);
-      }
-      await this.files.create(target, file.content, input.force);
-    }
+    const written = generated
+      .filter((file) => file.path !== "pnpm-workspace.yaml" || input.packageManager === "pnpm")
+      .map((file) => {
+        const target = this.paths.resolve(directory, file.path);
+        const path = this.paths.relative(directory, target);
+        if (
+          !path ||
+          path === ".." ||
+          path.startsWith(`..${this.paths.sep}`) ||
+          this.paths.isAbsolute(path)
+        ) {
+          throw new Error(`Invalid template path ${file.path}`);
+        }
+        return { target, content: file.content };
+      });
+    await Promise.all(
+      written.map((file) => this.files.create(file.target, file.content, input.force)),
+    );
     console.log(`run: ${input.packageManager} install`);
     return directory;
   }
@@ -77,11 +79,10 @@ export class CreateService {
   /** The default application's files, or, for a UI, those with the UI template laid over them. */
   private async generated(input: CreateInput, data: Readonly<Record<string, unknown>>) {
     const files = await this.templates.files("app/default", data);
-    const unwanted = input.ui
-      ? ["tsdown.config.ts", "src/cli.ts", "src/infrastructure/logging/"]
-      : input.cli
-        ? []
-        : ["src/infrastructure/logging/"];
+    const unwanted = [
+      ...(input.ui ? ["tsdown.config.ts", "src/cli.ts"] : []),
+      ...(input.cli ? [] : ["src/infrastructure/logging/"]),
+    ];
     const kept = files.filter(
       (file) => !unwanted.some((path) => file.path.replaceAll("\\", "/").startsWith(path)),
     );

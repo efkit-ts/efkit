@@ -1,6 +1,5 @@
 import type { UiPlan } from "../services/ui-server.js";
-import type { UiClass } from "../types/ui.js";
-import type { Environment, UiSlotView } from "../types/ui.js";
+import type { Environment, UiClass, UiSlotView } from "../types/ui.js";
 import type { Payload } from "./payload.js";
 import { slotNamesOf } from "./slot-names.js";
 

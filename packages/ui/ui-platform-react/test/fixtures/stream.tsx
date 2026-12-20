@@ -52,7 +52,7 @@ export function Dispatched() {
 
 /** `useServerAction` over the answer of the browser's request: an async iterable, which passes through. */
 export function Requested() {
-  const request = useServerAction(async () => Stream.toAsyncIterable(live.changes()));
+  const request = useServerAction(() => Stream.toAsyncIterable(live.changes()));
   const visits = (_input: Ticks) => request();
   return <Following visits={visits} />;
 }

@@ -132,5 +132,6 @@ export function lazyProps(source: string, program: SyntaxNode): string | undefin
   for (const edit of edits.sort((a, b) => b.start - a.start)) {
     code = code.slice(0, edit.start) + edit.text + code.slice(edit.end);
   }
-  return `${code}\n${marked.map((name) => `${name}[${lazyPropsMarker}] = true;`).join("\n")}\n`;
+  const assignments = marked.map((name) => `${name}[${lazyPropsMarker}] = true;`);
+  return `${code}\n${assignments.join("\n")}\n`;
 }

@@ -1,27 +1,32 @@
 import { existsSync, statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
+import { trimBase } from "../src/base-path.mjs";
 
 const root = resolve("dist");
 const origin = "https://docs.invalid";
-const base = (process.env.EFKIT_DOCS_BASE ?? "").replace(/\/+$/, "");
+const base = trimBase(process.env.EFKIT_DOCS_BASE);
 if (base && !/^\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(base)) {
   throw new Error("Invalid documentation base path");
 }
-const pages = new Map();
-
 async function collect(directory) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await collect(path);
-    } else if (entry.name.endsWith(".html")) {
-      pages.set(path, await readFile(path, "utf8"));
-    }
-  }
+  const entries = await readdir(directory, { withFileTypes: true });
+  const parts = await Promise.all(
+    entries.map(async (entry) => {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        return collect(path);
+      }
+      if (entry.name.endsWith(".html")) {
+        return [[path, await readFile(path, "utf8")]];
+      }
+      return [];
+    }),
+  );
+  return parts.flat();
 }
 
-await collect(root);
+const pages = new Map(await collect(root));
 const errors = [];
 const stylesheets = new Map();
 for (const [file, html] of pages) {
@@ -58,9 +63,7 @@ for (const [file, html] of pages) {
       }
       continue;
     }
-    if (pathname.endsWith("/")) {
-      path = join(path, "index.html");
-    } else if (!path.endsWith(".html")) {
+    if (pathname.endsWith("/") || !path.endsWith(".html")) {
       path = join(path, "index.html");
     }
     const content = pages.get(path);

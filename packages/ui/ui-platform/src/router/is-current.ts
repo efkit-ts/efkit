@@ -5,7 +5,10 @@ import { resolveHref } from "./resolve-href.js";
 import { routePattern } from "./route-pattern.js";
 
 /** The pathname an address names, without its query or fragment. */
-const pathOf = (href: string) => href.replace(/[?#].*$/, "") || "/";
+const pathOf = (href: string) => {
+  const end = href.search(/[?#]/);
+  return (end === -1 ? href : href.slice(0, end)) || "/";
+};
 
 /** The pathname and each part of it from the start: `/a/b` is `/a/b`, `/a`, `/`. */
 const prefixes = (pathname: string): string[] => {

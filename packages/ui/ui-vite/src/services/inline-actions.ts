@@ -144,5 +144,6 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
     // Beside the component's first line: a line of its own would move every line down.
     return `${renderer.clientImport}${code}`;
   }
-  return `${code}\n${dispatches ? `${dispatcherImports}\n` : ""}${exported.join("\n")}\n`;
+  const imports = dispatches ? `${dispatcherImports}\n` : "";
+  return `${code}\n${imports}${exported.join("\n")}\n`;
 }

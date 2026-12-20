@@ -79,23 +79,25 @@ export function efkitBrowser(options: ResolvedEfkitOptions): Plugin {
         }
         try {
           const program = this.parse(code, { lang: sourceLang(id) }) as unknown as SyntaxNode;
-          for (const source of decoratorSources(program)) {
-            if (!servers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
-              const file = await this.resolve(source, id).then((found) => found?.id);
-              const efkit = file ? packageOf(file)?.efkit : undefined;
-              servers.set(source, efkit?.server ?? []);
-            }
-            if (!verdicts.has(source)) {
-              verdicts.set(
-                source,
-                await serverOnly(
+          await Promise.all(
+            [...new Set(decoratorSources(program))].map(async (source) => {
+              if (!servers.has(source) && !source.startsWith(".") && !source.startsWith("/")) {
+                const file = await this.resolve(source, id).then((found) => found?.id);
+                const efkit = file ? packageOf(file)?.efkit : undefined;
+                servers.set(source, efkit?.server ?? []);
+              }
+              if (!verdicts.has(source)) {
+                verdicts.set(
                   source,
-                  () => this.resolve(source, id).then((found) => found?.id),
-                  options,
-                ),
-              );
-            }
-          }
+                  await serverOnly(
+                    source,
+                    () => this.resolve(source, id).then((found) => found?.id),
+                    options,
+                  ),
+                );
+              }
+            }),
+          );
           const stripped = stripServerDecorators(
             code,
             program,

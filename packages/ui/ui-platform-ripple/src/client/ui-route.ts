@@ -203,9 +203,10 @@ export function mountedRoute(initial: UiView): MountedRoute {
     if (!at) {
       return rippleElement(() => undefined);
     }
+    const child = levelAt(depth + 1) ? "+child" : "";
     const token = isLazyProps(at.component)
       ? undefined
-      : `${restartToken(at.props)}${levelAt(depth + 1) ? "+child" : ""}${Object.keys(hosted(depth)).join()}`;
+      : `${restartToken(at.props)}${child}${Object.keys(hosted(depth)).join()}`;
     const kept = mounted.get(depth);
     if (kept?.component === at.component && kept.token === token) {
       return kept.element;

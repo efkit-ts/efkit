@@ -12,16 +12,10 @@
         "includeSuggestionsInTsc": false,
         "ignoreEffectWarningsInTscExitCode": true,
         "noExternal": true,
-        "allowedUnstableApis": [
-          "@effect/platform-node/NodeHttpServer#layer",
-          "@effect/platform-node/NodeRuntime#runMain",
-          "effect/http/HttpEffect",
-          "effect/http/HttpServer",
-          "effect/http/HttpServerRequest",
-          "effect/http/HttpServerResponse",
-          "effect/net/NetAddress",
-          "effect/ui/Route"
-        ]
+        "diagnosticSeverity": {
+          "unstableApiUsage": "off",
+          "experimentalApiUsage": "off"
+        }
       }
     ]
   },

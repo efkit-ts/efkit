@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseAst } from "vite";
+import { parseSync } from "vite";
 import type { SyntaxNode } from "../syntax/index.js";
 import type { PageFileRoutes } from "./route-types.js";
 import { globRegExp } from "../lib/glob-regexp.js";
@@ -11,7 +11,13 @@ import { pageRoutes } from "./page-routes.js";
 import { patternOf } from "./pattern-of.js";
 import { routesOptions } from "./routes-option.js";
 
-const parse = (source: string) => parseAst(source, { lang: "ts" }) as unknown as SyntaxNode;
+const parse = (source: string): SyntaxNode => {
+  const result = parseSync("file.ts", source, { lang: "ts", preserveParens: false });
+  if (result.errors.length > 0) {
+    throw new SyntaxError(result.errors.map((error) => error.message).join("\n"));
+  }
+  return result.program as unknown as SyntaxNode;
+};
 
 /**
  * The pages of every `@UseUi(prefix, { routes })` under `root`, whichever module holds it: a glob

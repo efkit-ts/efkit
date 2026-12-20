@@ -20,7 +20,7 @@ function scalar(value: unknown, what: string) {
 /** Fills the path template from `params`; what the template does not use is the query. */
 function expand(template: string, params: Params) {
   const used = new Set<string>();
-  const path = template.replace(/\{([^}]+)\}/g, (_, name: string) => {
+  const path = template.replace(/\{([^{}]+)\}/g, (_, name: string) => {
     const value = params[name];
     if (value === undefined) {
       throw new TypeError(`Missing path parameter ${name} for ${template}`);

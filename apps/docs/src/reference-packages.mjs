@@ -76,7 +76,7 @@ export const referencePackages = groups
       }
       const suffix = subpath === "." ? "" : subpath.slice(2);
       const output = suffix ? `${directory}--${suffix.replaceAll("/", "--")}` : directory;
-      const label = `${manifest.name}${suffix ? `/${suffix}` : ""}`;
+      const label = suffix ? `${manifest.name}/${suffix}` : manifest.name;
       if (directory === "config" && typeof entry === "string" && entry.endsWith(".json")) {
         return {
           kind: "asset",

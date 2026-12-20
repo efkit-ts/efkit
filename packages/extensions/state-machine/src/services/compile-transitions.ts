@@ -55,7 +55,7 @@ export function compileTransitions<
       throw new TypeError(`Command ${command} must state "from" and "to"`);
     }
     const from = Array.isArray(spec.from) ? spec.from : [spec.from];
-    if (command === "" || from.length === 0 || from.some((state) => state === undefined)) {
+    if (command === "" || from.length === 0 || from.includes(undefined)) {
       throw new TypeError(`Command ${command} must leave at least one state`);
     }
     if (spec.to === undefined) {

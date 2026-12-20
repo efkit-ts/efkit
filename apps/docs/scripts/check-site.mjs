@@ -20,7 +20,7 @@ export const checks = Object.freeze([
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const script of ["build", ...checks]) {
-    const result = spawnSync("pnpm", ["run", script], { stdio: "inherit" });
+    const result = spawnSync("pnpm", ["run", script], { stdio: "inherit" }); // NOSONAR: developer toolchain, PATH is trusted
     if (result.error) {
       throw result.error;
     }

@@ -218,6 +218,8 @@ describe("@efkit/rpc-grpc", () => {
     @UseRpc({ adapter: server, handlers: [] })
     class Empty {}
     await Effect.runPromise(runApplication(Empty, Effect.void));
+    const [plan] = planOf(Empty);
+    expect(plan!.services.size).toBe(0);
   });
 
   it("keeps modules that select one adapter on one listener while preserving handler owners", async () => {

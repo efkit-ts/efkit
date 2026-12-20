@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DotenvConfigAdapter, LoadedConfig } from "../src/index.js";
 
 const files = (contents: Record<string, string>) =>
-  // @effect-diagnostics-next-line unstableApiUsage:off
   FileSystem.makeNoop({
     exists: (path) => Effect.succeed(path in contents),
     readFileString: (path) => Effect.succeed(contents[path] ?? ""),

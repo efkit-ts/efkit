@@ -89,12 +89,12 @@ describe("the router of a page", () => {
     click(".go-path");
     await settle();
     expect(`${location.pathname}${location.search}`).toBe("/two/7?tab=x");
-    expect(history.length).toBe(entries);
+    expect(history).toHaveLength(entries);
     click(".go-nine");
     await settle();
     expect(location.pathname).toBe("/two/9");
     expect(text(".where")).toBe("two /two/9 9 -");
-    expect(history.length).toBe(entries + 1);
+    expect(history).toHaveLength(entries + 1);
   });
 
   it("moves by a route constructor, with the argument it takes", async () => {
@@ -105,7 +105,7 @@ describe("the router of a page", () => {
     await settle();
     expect(location.pathname).toBe("/two/7");
     expect(text(".where")).toBe("two /two/7 7 -");
-    expect(history.length).toBe(entries);
+    expect(history).toHaveLength(entries);
   });
 
   it("loads the page again on a refresh, telling the server the browser holds nothing", async () => {

@@ -1,7 +1,6 @@
 import { SetMetadata } from "@efkit/core";
 import { applyDecorators } from "@efkit/core/extension";
-import type { UiClass } from "../types/ui.js";
-import type { UiComponent } from "../types/ui.js";
+import type { UiClass, UiComponent } from "../types/ui.js";
 import { defineSlotName } from "../lib/define-slot-name.js";
 import { metadataTokens } from "../services/ui-metadata.js";
 

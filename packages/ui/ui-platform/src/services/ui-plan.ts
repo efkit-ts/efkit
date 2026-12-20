@@ -1,6 +1,6 @@
 import type { MetadataReader, ModuleUse } from "@efkit/core/contracts";
-import type { UiClass } from "../types/ui.js";
 import type {
+  UiClass,
   UiLayoutDefinition,
   UiModuleOptions,
   UiMounted,

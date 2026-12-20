@@ -45,19 +45,9 @@ export class DefaultModuleComposer implements ModuleComposer {
   ): Map<Token, Provider> {
     const defaults: Provider[] = [
       { token: LifecycleRunner, use: this.lifecycle },
-      {
-        token: DIContainer,
-        *use() {
-          return new EffectDIContainer();
-        },
-      },
+      { token: DIContainer, use: EffectDIContainer },
       // One projection per application: the runtime session attaches it when the application opens.
-      {
-        token: ModuleEffectContext,
-        *use() {
-          return new EffectModuleEffectContext();
-        },
-      },
+      { token: ModuleEffectContext, use: EffectModuleEffectContext },
       // Ambient keys have a provider with that key: reading it through the resolver would cycle.
       {
         token: ApplicationConfig,
@@ -79,7 +69,7 @@ export class DefaultModuleComposer implements ModuleComposer {
       },
       {
         token: ModuleContext,
-        *use() {
+        *use() /* NOSONAR: the graph is read lazily */ {
           return new ModuleContext(getGraph(), graph.root);
         },
       },

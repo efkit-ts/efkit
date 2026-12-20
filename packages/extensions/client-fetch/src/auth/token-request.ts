@@ -20,15 +20,19 @@ function grantParams(options: OAuthClientOptions, state: OAuthState) {
     return Effect.succeed({ grant_type: grant });
   }
   const refresh = state.refreshToken ?? (options.refreshToken && secret(options.refreshToken));
-  return grant === "refresh_token" && refresh
+  if (grant !== "refresh_token") {
+    return Effect.fail(
+      // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+      new TypeError(
+        `OAuth grant "${String(grant)}" is deprecated or unsupported; use client_credentials or refresh_token`,
+      ),
+    );
+  }
+  return refresh
     ? Effect.succeed({ grant_type: grant, refresh_token: refresh })
     : Effect.fail(
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-        new TypeError(
-          grant === "refresh_token"
-            ? "The refresh_token grant requires a refreshToken"
-            : `OAuth grant "${String(grant)}" is deprecated or unsupported; use client_credentials or refresh_token`,
-        ),
+        new TypeError("The refresh_token grant requires a refreshToken"),
       );
 }
 

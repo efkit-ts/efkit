@@ -7,12 +7,13 @@ export function decoratorName(expression: SyntaxNode): string | undefined {
     if (node.type === "Identifier") {
       return node.name;
     }
-    node =
-      node.type === "CallExpression"
-        ? node.callee
-        : node.type === "MemberExpression"
-          ? node.object
-          : undefined;
+    if (node.type === "CallExpression") {
+      node = node.callee;
+    } else if (node.type === "MemberExpression") {
+      node = node.object;
+    } else {
+      node = undefined;
+    }
   }
   return undefined;
 }

@@ -30,7 +30,7 @@ function signatureNames(block) {
   const parts = block.children.find((child) => child.tagName === "p")?.children ?? [];
   const name = parts.findIndex((part) => part.tagName === "strong");
   const generics = parts[name + 1];
-  if (name !== -1 && generics?.type === "text" && /^\s*[:=]?\s*</.test(generics.value)) {
+  if (name !== -1 && generics?.type === "text" && /^\s*(?:[:=]\s*)?</.test(generics.value)) {
     return new Set(
       parts
         .slice(name + 2)
@@ -102,13 +102,15 @@ function groupGenericType(node) {
   ) {
     return;
   }
-  const children = parts.flatMap((part) =>
-    isCode(part)
-      ? part.children
-      : isCodeLink(part)
-        ? [{ ...part, children: part.children[0].children }]
-        : [part],
-  );
+  const children = parts.flatMap((part) => {
+    if (isCode(part)) {
+      return part.children;
+    }
+    if (isCodeLink(part)) {
+      return [{ ...part, children: part.children[0].children }];
+    }
+    return [part];
+  });
   node.children = [{ type: "element", tagName: "code", properties: {}, children }];
 }
 

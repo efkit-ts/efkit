@@ -24,7 +24,7 @@ export function globRegExp(glob: string): RegExp {
     } else if (char === "," && braces > 0) {
       source += "|";
     } else {
-      source += char.replace(/[.+^$()|[\]\\]/g, "\\$&");
+      source += char.replace(/[.+^$()|[\]\\]/g, String.raw`\$&`);
     }
   }
   return new RegExp(`^${source}$`);

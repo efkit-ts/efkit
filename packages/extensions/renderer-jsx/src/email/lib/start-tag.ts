@@ -16,7 +16,7 @@ export function startTagWithStyle(
   style: string,
 ): { readonly text: string; readonly end: number } {
   const tag = source.slice(start);
-  const escaped = style.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const escaped = style.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
   const attribute = `style="${escaped}"`;
   let index = 1;
   while (index < tag.length && !/[\s>/]/.test(tag.charAt(index))) {

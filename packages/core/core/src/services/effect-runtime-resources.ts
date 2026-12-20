@@ -65,11 +65,13 @@ type AcquireResolve = (token: Token, consumer: AcquireConsumer) => Effect.Effect
 type AcquireDemand = (token: Token, consumer: AcquireConsumer) => readonly ProviderPlan[];
 
 function ownerOf(consumer: AcquireConsumer): ModuleClass | undefined {
-  return typeof consumer === "function"
-    ? consumer
-    : "provider" in consumer
-      ? consumer.owners?.values().next().value
-      : consumer.owner;
+  if (typeof consumer === "function") {
+    return consumer;
+  }
+  if ("provider" in consumer) {
+    return consumer.owners?.values().next().value;
+  }
+  return consumer.owner;
 }
 
 /** A factory read of a scoped provider from a singleton factory captures it; reject it. */
@@ -93,22 +95,26 @@ function ownersOf(consumer: AcquireConsumer): ReadonlySet<ModuleClass> | undefin
 
 /** Demands the plans a pre-init factory reads, as a declared dependency of its consumer. */
 function demandFrom(startup: StartupDefinition): AcquireDemand {
-  return (token, consumer) =>
-    startup.planner.demand(
+  return (token, consumer) => {
+    let requester: string;
+    if (typeof consumer === "function") {
+      requester = `${consumer.name} factory`;
+    } else if ("provider" in consumer) {
+      requester = `${tokenName(consumer.provider.token)} factory`;
+    } else {
+      requester = consumer.requester;
+    }
+    return startup.planner.demand(
       [
         {
           owner: ownerOf(consumer) ?? startup.graph.root,
           token,
-          requester:
-            typeof consumer === "function"
-              ? `${consumer.name} factory`
-              : "provider" in consumer
-                ? `${tokenName(consumer.provider.token)} factory`
-                : consumer.requester,
+          requester,
         },
       ],
       true,
     );
+  };
 }
 
 function createAcquisition(
@@ -602,9 +608,8 @@ export class EffectRuntimeResources implements RuntimeResources {
                   for (const [token, acquired] of acquisition.committed) {
                     const winner = winners.get(token);
                     if (
-                      !winner ||
-                      winner.provider !== acquired.provider ||
-                      !sameOwners(winner.owners, acquired.owners)
+                      winner?.provider !== acquired.provider ||
+                      !sameOwners(winner?.owners, acquired.owners)
                     ) {
                       throw new Error(
                         `Cannot replace acquired bootstrap provider: ${tokenName(token)}`,
@@ -615,6 +620,9 @@ export class EffectRuntimeResources implements RuntimeResources {
                 },
                 catch: (error) => error,
               });
+              const bootstrapConfig = startup.applicationConfig
+                ? { applicationConfig: startup.applicationConfig }
+                : {};
               const finalDefinition: ModuleDefinition = {
                 graph: next.graph,
                 providers: next.plans,
@@ -623,9 +631,7 @@ export class EffectRuntimeResources implements RuntimeResources {
                 loggerInstalls: next.loggerInstalls,
                 ...(settings !== base
                   ? { applicationConfig: Context.get(config.context(), ApplicationConfig) }
-                  : startup.applicationConfig
-                    ? { applicationConfig: startup.applicationConfig }
-                    : {}),
+                  : bootstrapConfig),
               };
               session.committing(next.graph);
               startup.setResolvedGraph(next.graph);

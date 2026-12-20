@@ -233,7 +233,7 @@ for (const provider of startupProviders) {
 describe.skipIf(!enabled)("synthetic startup and shutdown bench", () => {
   it("measures planning and binding for 128 class providers", async () => {
     await Effect.runPromise(createApplication(StartupRoot));
-    await reportMedianAsyncNs(
+    const median = await reportMedianAsyncNs(
       "synthetic startup + shutdown",
       async () => {
         await Effect.runPromise(createApplication(MeasuredStartupRoot));
@@ -241,5 +241,6 @@ describe.skipIf(!enabled)("synthetic startup and shutdown bench", () => {
       10,
       30,
     );
+    expect(median).toBeGreaterThan(0);
   });
 });

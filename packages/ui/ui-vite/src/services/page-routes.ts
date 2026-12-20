@@ -27,12 +27,14 @@ function importsOf(program: SyntaxNode): Map<string, RouteImport> {
       continue;
     }
     for (const specifier of statement.specifiers as SyntaxNode[]) {
-      const imported =
-        specifier.type === "ImportDefaultSpecifier"
-          ? "default"
-          : specifier.type === "ImportNamespaceSpecifier"
-            ? "*"
-            : (specifier.imported.name ?? specifier.imported.value);
+      let imported: string;
+      if (specifier.type === "ImportDefaultSpecifier") {
+        imported = "default";
+      } else if (specifier.type === "ImportNamespaceSpecifier") {
+        imported = "*";
+      } else {
+        imported = specifier.imported.name ?? specifier.imported.value;
+      }
       imports.set(specifier.local.name, { specifier: statement.source.value, imported });
     }
   }

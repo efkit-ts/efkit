@@ -43,8 +43,11 @@ export const makePolicyHandle = Effect.fnUntraced(function* <
       if (!Number.isSafeInteger(policy.ttl) || policy.ttl <= 0) {
         throw new TypeError("Invalid cache TTL");
       }
-      const localCapacity = policy.localCapacity === undefined ? 1000 : policy.localCapacity;
-      const localTtl = policy.localTtl === undefined ? 0 : policy.localTtl;
+      if (policy.localCapacity === null || policy.localTtl === null) {
+        throw new TypeError("Invalid local cache settings");
+      }
+      const localCapacity = policy.localCapacity ?? 1000;
+      const localTtl = policy.localTtl ?? 0;
       if (!Number.isSafeInteger(localCapacity) || localCapacity <= 0) {
         throw new TypeError("Invalid local cache capacity");
       }

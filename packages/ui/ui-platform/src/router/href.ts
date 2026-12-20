@@ -89,6 +89,9 @@ export function href<const Path extends RoutePath>(
   const search = new URLSearchParams(queryIndex < 0 ? "" : address.slice(queryIndex + 1));
   addQuery(search, Object.fromEntries(Object.entries(given).filter(([name]) => !taken.has(name))));
   const query = search.size > 0 ? `?${search}` : "";
-  const hash = options?.hash === undefined ? originalHash : options.hash ? `#${options.hash}` : "";
+  let hash = originalHash;
+  if (options?.hash !== undefined) {
+    hash = options.hash ? `#${options.hash}` : "";
+  }
   return `${segments.join("/")}${query}${hash}` as Href;
 }

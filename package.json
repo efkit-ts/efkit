@@ -25,7 +25,7 @@
     "test:bun": "bun x vitest run --config vitest.bun.config.ts",
     "test:bun:integration": "EFKIT_TEST_INTEGRATION=1 bun x vitest run --config vitest.bun.config.ts",
     "test:integration": "EFKIT_TEST_INTEGRATION=1 vitest run",
-    "typecheck": "effect-tsgo tsc --noEmit && effect-tsgo tsc --noEmit -p packages/ui/ui-platform-ripple/tsconfig.json && effect-tsgo tsc --noEmit -p examples/example-ui-ripple/tsconfig.json && effect-tsgo tsc --noEmit -p packages/ui/ui-react/tsconfig.json && effect-tsgo tsc --noEmit -p packages/ui/ui-ripple/tsconfig.json && effect-tsgo tsc --noEmit -p packages/ui/ui-platform-react/tsconfig.json && effect-tsgo tsc --noEmit -p examples/example-ui-react/tsconfig.json"
+    "typecheck": "node scripts/typecheck.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

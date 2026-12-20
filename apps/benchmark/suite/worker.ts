@@ -26,19 +26,26 @@ async function unusedPort() {
   return port;
 }
 
+async function starter(
+  cell: Cell,
+): Promise<(cell: Cell, work: never, port?: number) => Promise<Application>> {
+  if (cell.di) {
+    return cell.stack === "Efkit/uWS"
+      ? (await import("./di-efkit.js")).startEfkitDI
+      : (await import("./di-nest.js")).startNestDI;
+  }
+  return cell.stack === "Efkit/uWS"
+    ? (await import("./efkit.js")).startEfkit
+    : (await import("./nest.js")).startNest;
+}
+
 async function runWorker() {
   const cell = JSON.parse(process.argv[2]!) as Cell;
   const verify = process.argv[3] === "--verify";
   const send = (message: WorkerMessage) => process.send!(message);
   const work = workload.prepare(cell);
   const port = cell.transport === "gRPC" ? await unusedPort() : undefined;
-  const start: (cell: Cell, work: never, port?: number) => Promise<Application> = cell.di
-    ? cell.stack === "Efkit/uWS"
-      ? (await import("./di-efkit.js")).startEfkitDI
-      : (await import("./di-nest.js")).startNestDI
-    : cell.stack === "Efkit/uWS"
-      ? (await import("./efkit.js")).startEfkit
-      : (await import("./nest.js")).startNest;
+  const start = await starter(cell);
   const app = await start(cell, work as Work | DiWork as never, port);
   try {
     if (app.deliver) {

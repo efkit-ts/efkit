@@ -1,6 +1,6 @@
 import type { FeatureFlagsModuleOptions } from "@efkit/feature";
 import { createToken } from "@efkit/core/extension";
-import { it } from "vitest";
+import { expect, it } from "vitest";
 import {
   databaseFeatureFlags,
   Feature,
@@ -46,6 +46,7 @@ it("infers the branch a feature resolves to from its declaration", () => {
     UseFeatures({ features: [Checkout, Enabled, Mixed] }),
     UseFeatureFlags(flags),
   ];
+  expect(declarations).toHaveLength(2);
   return [Service, declarations];
 });
 

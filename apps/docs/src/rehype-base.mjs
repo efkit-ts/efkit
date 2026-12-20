@@ -2,11 +2,13 @@
 // links written in Markdown, such as `[events](/fundamentals/events/)`. When the site is
 // served from a sub-path, as GitHub project pages are, those links would leave the site.
 // This plugin prefixes the base onto them while the Markdown is rendered.
+import { trimBase } from "./base-path.mjs";
+
 const ROOT_ABSOLUTE = /^\/(?!\/)/;
 const REPOSITORY_MAIN = /^https:\/\/github\.com\/efkit-ts\/efkit\/(tree|blob)\/main(?=\/|[?#]|$)/;
 
 export function rehypeBase(options = {}) {
-  const base = (options.base ?? "").replace(/\/+$/, "");
+  const base = trimBase(options.base);
   const releaseTag = options.releaseTag;
   return (tree) => {
     if (!base && !releaseTag) {

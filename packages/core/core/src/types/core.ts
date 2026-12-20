@@ -31,9 +31,9 @@ interface ProviderRegistration {
 }
 
 /** A sync or async generator core runs; each value it yields is read before the generator continues. */
-export interface LazyGenerator<T> {
-  (): Generator<unknown, T, unknown> | AsyncGenerator<unknown, T, unknown>;
-}
+export type LazyGenerator<T> = () =>
+  | Generator<unknown, T, unknown>
+  | AsyncGenerator<unknown, T, unknown>;
 
 export type ProviderLifetime = "singleton" | "request" | "transient";
 

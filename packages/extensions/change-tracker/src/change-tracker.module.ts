@@ -26,7 +26,7 @@ interface TrackerGroup {
  */
 @Module({ deps: [EventModule], visibility: "global" })
 export class ChangeTrackerModule implements ModuleLifecycle<UseChangeTrackerOptions> {
-  #trackers: ChangeTrackerService[] = [];
+  readonly #trackers: ChangeTrackerService[] = [];
 
   static configure(
     options: LazyOptions<UseChangeTrackerOptions>,

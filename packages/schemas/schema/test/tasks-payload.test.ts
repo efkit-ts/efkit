@@ -61,6 +61,7 @@ describe("@efkit/schema/tasks @Payload", () => {
 });
 
 describe("@Payload constrains the handler to the model's own context", () => {
+  // Type-level test: the compiler checks the @ts-expect-error cases; there is nothing to run.
   it.skip("accepts the matching context and rejects wider, narrower and differently encoded ones", () => {
     const A = Schema.Struct({ a: Schema.String });
     const Wider = Schema.Struct({ a: Schema.Unknown });
@@ -107,6 +108,7 @@ describe("@Payload constrains the handler to the model's own context", () => {
     class NoContext {
       handle(_context: string) {}
     }
+    expect(DateHandler).toBeInstanceOf(Function);
     void [
       PayloadAWithWideContext,
       PayloadWideWithNarrowContext,

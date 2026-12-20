@@ -31,7 +31,7 @@ export function listSourceFiles(
   pattern: RegExp,
   { extensions = scripts }: ListOptions = {},
 ): string[] {
-  const modules = new RegExp(`\\.(?:${extensions.join("|")})$`);
+  const modules = new RegExp(String.raw`\.(?:${extensions.join("|")})$`);
   const found: string[] = [];
   const walk = (directory: string, inherited: readonly GitIgnore[]) => {
     const own = readGitIgnore(root, directory);
@@ -58,5 +58,5 @@ export function listSourceFiles(
     }
   };
   walk("", []);
-  return found.sort();
+  return found.sort((a, b) => a.localeCompare(b));
 }

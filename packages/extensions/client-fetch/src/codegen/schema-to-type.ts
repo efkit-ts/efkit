@@ -30,11 +30,10 @@ function object(schema: Schema) {
   if (extra === true || isSchema(extra)) {
     members.push(`[name: string]: ${extra === true ? "unknown" : schemaToType(extra)};`);
   }
-  return members.length === 0
-    ? extra === false
-      ? "Record<string, never>"
-      : "Record<string, unknown>"
-    : `{\n${indent(members.join("\n"))}\n}`;
+  if (members.length === 0) {
+    return extra === false ? "Record<string, never>" : "Record<string, unknown>";
+  }
+  return `{\n${indent(members.join("\n"))}\n}`;
 }
 
 function typeOf(type: unknown, schema: Schema): string {

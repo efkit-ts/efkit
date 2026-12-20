@@ -8,6 +8,13 @@ export function physicalProperties(property: string): string[] | undefined {
   }
   const [, kind, axis, edge = ""] = match;
   const [start, end] = axis === "inline" ? ["left", "right"] : ["top", "bottom"];
-  const sides = edge === "-start" ? [start] : edge === "-end" ? [end] : [start, end];
-  return sides.map((side) => `${kind}-${side}`);
+  const startSide = `${kind}-${start}`;
+  const endSide = `${kind}-${end}`;
+  if (edge === "-start") {
+    return [startSide];
+  }
+  if (edge === "-end") {
+    return [endSide];
+  }
+  return [startSide, endSide];
 }

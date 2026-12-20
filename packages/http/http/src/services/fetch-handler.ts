@@ -15,7 +15,10 @@ export class FetchHandler {
         }
         this.#fetch = fetch;
       }),
-      () => Effect.sync(() => void (this.#fetch = undefined)),
+      () =>
+        Effect.sync(() => {
+          this.#fetch = undefined;
+        }),
     );
   }
 

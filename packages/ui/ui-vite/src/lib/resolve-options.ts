@@ -7,6 +7,13 @@ const rootUrl = (path: string) => `/${path.replace(/^\.?\/+/, "")}`;
 /** Where the Effect devtools listen unless told otherwise. */
 const defaultDevtools = "ws://localhost:34437";
 
+function devtoolsUrl(devtools: EfkitOptions["devtools"]): string | undefined {
+  if (devtools === undefined || devtools === false) {
+    return undefined;
+  }
+  return devtools === true ? defaultDevtools : (devtools.url ?? defaultDevtools);
+}
+
 export function resolveOptions(options: EfkitOptions): ResolvedEfkitOptions {
   return {
     renderer: options.renderer,
@@ -16,12 +23,7 @@ export function resolveOptions(options: EfkitOptions): ResolvedEfkitOptions {
     client: options.client === undefined ? undefined : rootUrl(options.client),
     serverOnly: options.serverOnly ?? [],
     browserSafe: options.browserSafe ?? [],
-    devtools:
-      options.devtools === undefined || options.devtools === false
-        ? undefined
-        : options.devtools === true
-          ? defaultDevtools
-          : (options.devtools.url ?? defaultDevtools),
+    devtools: devtoolsUrl(options.devtools),
     routeTypes:
       options.routeTypes === false
         ? undefined

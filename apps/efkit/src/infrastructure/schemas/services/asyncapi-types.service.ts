@@ -26,6 +26,7 @@ export async function asyncApiTypes(text: string) {
   const models = new Map<string, string>();
   const used = new Map<string, string>();
   const channels = new Map<string, Set<string>>();
+  const tasks: { name: string; payload: object }[] = [];
   for (const channel of document.channels().all()) {
     const address = channel.address() ?? channel.id();
     const names = channels.get(address) ?? new Set<string>();
@@ -48,22 +49,32 @@ export async function asyncApiTypes(text: string) {
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
         throw new Error(`Message ${id} has an unsupported payload schema`);
       }
-      const generated = await generator.generate({ ...payload, title: name });
-      if (!generated.some((model) => model.modelName === name)) {
-        throw new Error(`Cannot generate payload type ${name}`);
-      }
-      for (const model of generated) {
-        const content = `export ${model.result}`;
-        const previous = models.get(model.modelName);
-        if (previous !== undefined && previous !== content) {
-          throw new Error(`Model name collision: ${model.modelName}`);
-        }
-        models.set(model.modelName, content);
-      }
       names.add(name);
+      tasks.push({ name, payload });
     }
     if (names.size) {
       channels.set(address, names);
+    }
+  }
+  const results = await Promise.allSettled(
+    tasks.map(({ name, payload }) => generator.generate({ ...payload, title: name })),
+  );
+  for (const [index, result] of results.entries()) {
+    const { name } = tasks[index]!;
+    if (result.status === "rejected") {
+      throw result.reason;
+    }
+    const generated = result.value;
+    if (!generated.some((model) => model.modelName === name)) {
+      throw new Error(`Cannot generate payload type ${name}`);
+    }
+    for (const model of generated) {
+      const content = `export ${model.result}`;
+      const previous = models.get(model.modelName);
+      if (previous !== undefined && previous !== content) {
+        throw new Error(`Model name collision: ${model.modelName}`);
+      }
+      models.set(model.modelName, content);
     }
   }
   if (!channels.size) {

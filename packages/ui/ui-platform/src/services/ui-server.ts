@@ -3,9 +3,9 @@ import type { HttpEventContext } from "@efkit/http";
 import type { Effect } from "effect";
 import { Context } from "effect";
 import { HttpServerResponse } from "effect/http";
-import type { UiClass } from "../types/ui.js";
 import type {
   Environment,
+  UiClass,
   UiLayoutDefinition,
   UiMounted,
   UiPageDefinition,

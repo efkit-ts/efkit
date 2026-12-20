@@ -19,7 +19,7 @@ function flattenSymbols(entries) {
       return flattenSymbols(entry.entries);
     }
     const directory = entry.href
-      .replace(/[?#].*$/, "")
+      .replace(/[?#].*/, "")
       .split("/")
       .filter(Boolean)
       .at(-2);

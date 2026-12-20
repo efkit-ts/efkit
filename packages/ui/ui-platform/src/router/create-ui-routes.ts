@@ -18,7 +18,7 @@ export function createRoutes(sources: readonly UiRouteSource[]): readonly UiRout
     seen.set(route.path, route);
   }
   return routes
-    .sort((a, b) => b.specificity - a.specificity || a.index - b.index)
+    .toSorted((a, b) => b.specificity - a.specificity || a.index - b.index)
     .map((route) =>
       Object.freeze({
         path: route.path,

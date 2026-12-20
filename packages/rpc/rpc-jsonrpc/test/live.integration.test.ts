@@ -196,8 +196,9 @@ describe("live JSON-RPC", () => {
         }).catch(() => undefined);
         yield* Deferred.await(started);
         controller.abort();
-        yield* Effect.promise(() => pending);
+        const aborted = yield* Effect.promise(() => pending);
         yield* Deferred.await(interrupted);
+        expect(aborted).toBeUndefined();
       }),
     );
   });

@@ -72,7 +72,7 @@ export function DialogView({
   cancelLabel,
   onSubmit,
   onCancel,
-}: DialogProps) {
+}: Readonly<DialogProps>) {
   const [text, setText] = useState(defaultText ?? "");
   const submit = () => onSubmit(kind === "prompt" ? text : undefined);
   return (

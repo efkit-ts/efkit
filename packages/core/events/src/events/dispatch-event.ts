@@ -25,13 +25,27 @@ const declared = new Set([
   "data_base64",
 ]);
 
+/** Removes leading and trailing `_`, `.` and `-`. */
+function trimEdges(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && "_.-".includes(text.charAt(start))) {
+    start++;
+  }
+  while (end > start && "_.-".includes(text.charAt(end - 1))) {
+    end--;
+  }
+  return text.slice(start, end);
+}
+
 /** One event segment: lowercase letters, digits, `_`, `-` and dots, starting with a letter. */
 function segment(text: string): string {
-  const clean = text
-    .toLowerCase()
-    .replace(/[^a-z0-9_.-]+/g, "_")
-    .replace(/\.{2,}/g, ".")
-    .replace(/^[_.-]+|[_.-]+$/g, "");
+  const clean = trimEdges(
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9_.-]+/g, "_")
+      .replace(/\.{2,}/g, "."),
+  );
   return /^[a-z]/.test(clean) ? clean : `e${clean}`;
 }
 

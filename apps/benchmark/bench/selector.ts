@@ -59,14 +59,15 @@ function benchTrie(count: number) {
   };
   // Param correctness spot-check alongside timing.
   const spot = group.select(keyFor(count - 1));
-  if (spot === undefined || spot.params.id !== "42") {
+  if (spot?.params.id !== "42") {
     throw new Error(`param capture broken at count ${count}`);
   }
   return timings;
 }
 
-const row = (cells: readonly string[]) =>
-  cells.map((c, i) => pad(c, i === 0 ? 8 : i === 1 ? 10 : 12)).join("");
+const widths = [8, 10, 12];
+const row = (cells: readonly string[]) => cells.map((c, i) => pad(c, widths[i] ?? 12)).join("");
+const verdict = (nanoseconds: number, budget: number) => (nanoseconds <= budget ? "OK" : "MISS");
 
 console.log(`selector microbenchmark — warmed medians, ns/op (inner=${inner} outer=${outer})`);
 console.log(row(["count", "tier", "hit", "miss"]));
@@ -76,7 +77,7 @@ for (const count of counts) {
   const trie = benchTrie(count);
   const budget =
     count === 512
-      ? `  budgets: hit<=200 ${trie.hit <= 200 ? "OK" : "MISS"}  miss<=100 ${trie.miss <= 100 ? "OK" : "MISS"}`
+      ? `  budgets: hit<=200 ${verdict(trie.hit, 200)}  miss<=100 ${verdict(trie.miss, 100)}`
       : "";
   console.log(row([String(count), "trie", fixed(trie.hit), fixed(trie.miss)]) + budget);
 }

@@ -28,7 +28,7 @@ export function PageA() {
   renders.pageA += 1;
   return (
     <p className="page-a">
-      a
+      {"a"}
       <a className="to-b" href="/b">
         b
       </a>
@@ -43,7 +43,7 @@ export function PageB() {
   renders.pageB += 1;
   return (
     <p className="page-b">
-      b
+      {"b"}
       <a className="to-a" href="/a">
         a
       </a>
@@ -55,7 +55,7 @@ export function PageC() {
   renders.pageC += 1;
   return (
     <p className="page-c">
-      c
+      {"c"}
       <a className="to-a" href="/a">
         a
       </a>

@@ -52,7 +52,8 @@ function compareRates(rates: readonly number[]) {
         return `**${formatted} (baseline)**`;
       }
       const gap = ((fastest - rate) / fastest) * 100;
-      return `${formatted} (${gap < 0.01 ? "<0.01% below" : `-${gap.toFixed(2)}%`})`;
+      const behind = gap < 0.01 ? "<0.01% below" : `-${gap.toFixed(2)}%`;
+      return `${formatted} (${behind})`;
     })
     .join(" | ");
 }

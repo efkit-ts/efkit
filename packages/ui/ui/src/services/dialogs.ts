@@ -39,13 +39,15 @@ function answered(entry: Waiting, value: boolean | string | null): void {
     entries.filter((other) => other !== entry),
   );
   const { kind } = entry.dialog;
-  entry.resume(
-    kind === "confirm"
-      ? Effect.succeed(value === true)
-      : kind === "prompt"
-        ? Effect.succeed(typeof value === "string" ? value : null)
-        : Effect.void,
-  );
+  let answer: Effect.Effect<unknown>;
+  if (kind === "confirm") {
+    answer = Effect.succeed(value === true);
+  } else if (kind === "prompt") {
+    answer = Effect.succeed(typeof value === "string" ? value : null);
+  } else {
+    answer = Effect.void;
+  }
+  entry.resume(answer);
 }
 
 /** The props of each dialog waiting, the same object for as long as it waits. */

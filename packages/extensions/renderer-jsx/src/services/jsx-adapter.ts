@@ -8,11 +8,6 @@ export function jsxRenderer(
 ): AdapterDefinition<JsxRenderer> {
   return {
     token,
-    provider: {
-      token,
-      *use() {
-        return new JsxRenderer();
-      },
-    },
+    provider: { token, use: JsxRenderer },
   };
 }

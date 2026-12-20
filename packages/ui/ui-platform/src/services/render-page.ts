@@ -4,12 +4,12 @@ import type { HttpEventContext } from "@efkit/http";
 import { EventModule } from "@efkit/events";
 import { Cause, Effect, Option } from "effect";
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { UiClass } from "../types/ui.js";
 import type {
   Environment,
   LayoutInput,
   PageInput,
   SlotInput,
+  UiClass,
   UiPlatformContract,
   UiPageView,
   UiSlotView,
@@ -261,7 +261,7 @@ export function createUiServer(
           ...(level === compiled && status !== undefined ? { status } : {}),
         },
       });
-      const views = levels.map(viewOf);
+      const views = levels.map((level, index) => viewOf(level, index));
       const matched = views.at(-1)!;
       const slot = compiled.definition.asSlot;
       const view: UiView = {

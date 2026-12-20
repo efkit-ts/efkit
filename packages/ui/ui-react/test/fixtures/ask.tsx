@@ -1,7 +1,13 @@
 import type { DialogProps } from "@efkit/ui";
 
 /** The application's own dialog: the message, and its two buttons. */
-export function Ask({ message, submitLabel, cancelLabel, onSubmit, onCancel }: DialogProps) {
+export function Ask({
+  message,
+  submitLabel,
+  cancelLabel,
+  onSubmit,
+  onCancel,
+}: Readonly<DialogProps>) {
   return (
     <div className="ask">
       <p>{message}</p>

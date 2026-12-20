@@ -54,7 +54,7 @@ const LevelView = memo(function LevelView({
   return createElement(
     LevelEnvironment,
     { value: level.environment },
-    createElement(level.component as Component, { ...level.props, slots, children }),
+    createElement(level.component as Component, { ...level.props, slots }, children),
   );
 });
 

@@ -52,15 +52,16 @@ const toEnvelope = (namespace: "ws" | "messaging", frame: Frame) => ({
 const adapterToken = Symbol("mock-adapter");
 const input = defineMessage({ name: "Input", fields: { value: { number: 1, type: "string" } } });
 const output = defineMessage({ name: "Output", fields: { value: { number: 1, type: "string" } } });
+const lifecycles = {
+  HTTP: RouteLifecycle,
+  WebSocket: MessageLifecycle,
+  gRPC: RpcLifecycle,
+  Messaging: MessageLifecycle,
+} as const;
 
 function middleware(cell: Cell, work: Work) {
   return work.hooks.map(({ stage, name }) => {
-    const lifecycle =
-      cell.transport === "HTTP"
-        ? RouteLifecycle
-        : cell.transport === "gRPC"
-          ? RpcLifecycle
-          : MessageLifecycle;
+    const lifecycle = lifecycles[cell.transport];
 
     @Middleware()
     class Hook {

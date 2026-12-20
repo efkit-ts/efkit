@@ -20,6 +20,33 @@ function optionalField(
   return Predicate.isObject(field) && field.kind === "optional" && Schema.isSchema(field.schema);
 }
 
+/** How one field reaches the command line: a flag, its schema and the value it reads. */
+function fieldPlan(field: unknown, name: string, visited: Set<object>) {
+  if (optionalField(field)) {
+    return {
+      flags: Flag.optional(Flag.String(name)),
+      schema: Schema.optionalKey(Schema.toCodecStringTree(field.schema)),
+      normalize: (value: unknown) =>
+        Option.isOption(value) ? Option.getOrUndefined(value) : value,
+    };
+  }
+  if (Predicate.isObject(field) && field.kind === "switch") {
+    return {
+      flags: Flag.Boolean(name).pipe(Flag.withDefault(false)),
+      schema: Schema.Boolean,
+      normalize: (value: unknown) => value,
+    };
+  }
+  if (isField(field)) {
+    return {
+      flags: Flag.String(name),
+      schema: Schema.toCodecStringTree(field),
+      normalize: (value: unknown) => value,
+    };
+  }
+  return group(field, `${name}.`, visited);
+}
+
 function group(fields: unknown, prefix: string, visited: Set<object>): PayloadPlan {
   if (!Predicate.isObject(fields) || visited.has(fields)) {
     throw new TypeError("CLI payload must contain non-circular groups of schema fields");
@@ -30,26 +57,7 @@ function group(fields: unknown, prefix: string, visited: Set<object>): PayloadPl
       throw new TypeError(`Invalid CLI payload key: ${key}`);
     }
     const name = prefix + key;
-    const plan = optionalField(field)
-      ? {
-          flags: Flag.optional(Flag.String(name)),
-          schema: Schema.optionalKey(Schema.toCodecStringTree(field.schema)),
-          normalize: (value: unknown) =>
-            Option.isOption(value) ? Option.getOrUndefined(value) : value,
-        }
-      : Predicate.isObject(field) && field.kind === "switch"
-        ? {
-            flags: Flag.Boolean(name).pipe(Flag.withDefault(false)),
-            schema: Schema.Boolean,
-            normalize: (value: unknown) => value,
-          }
-        : isField(field)
-          ? {
-              flags: Flag.String(name),
-              schema: Schema.toCodecStringTree(field),
-              normalize: (value: unknown) => value,
-            }
-          : group(field, `${name}.`, visited);
+    const plan = fieldPlan(field, name, visited);
     return [key, plan] as const;
   });
   visited.delete(fields);

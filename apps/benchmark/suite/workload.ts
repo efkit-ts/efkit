@@ -71,7 +71,8 @@ function prepare(cell: Cell) {
     transport === "HTTP" || transport === "gRPC"
       ? ["guard", "validate", "result"]
       : ["validate", "result"];
-  const count = profile === "Bare" ? 0 : (profile === "Middleware" ? 48 : 6) / stages.length;
+  const handlers = { Bare: 0, DI: 6, Middleware: 48 }[profile];
+  const count = handlers / stages.length;
   const skipLookups = process.env.BENCH_SKIP_LOOKUPS === "1";
   const providers = Array.from({ length: profile === "DI" ? 128 : 0 }, (_, id) => ({
     token: Symbol(`benchmark:${id}`),

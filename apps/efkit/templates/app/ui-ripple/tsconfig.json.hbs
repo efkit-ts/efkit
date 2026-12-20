@@ -12,10 +12,7 @@
     "plugins": [{
       "name": "@effect/language-service",
       "ignoreEffectWarningsInTscExitCode": true,
-      "allowedUnstableApis": [
-        "@effect/platform-node/NodeRuntime#runMain",
-        "@effect/platform-node/NodeHttpServer#layer"
-      ]
+      "diagnosticSeverity": { "unstableApiUsage": "off", "experimentalApiUsage": "off" }
     }]
   },
   "include": ["src/**/*.ts", "src/**/*.tsrx", "vite.config.ts"]

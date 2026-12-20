@@ -79,10 +79,11 @@ try {
   if (write) {
     await mkdir(output, { recursive: true });
   }
-  for (const artifact of artifacts) {
-    const runs = artifact.content.match(/`{3,}/g) ?? [];
-    const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
-    const page = `---
+  await Promise.all(
+    artifacts.map(async (artifact) => {
+      const runs = artifact.content.match(/`{3,}/g) ?? [];
+      const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+      const page = `---
 title: ${artifact.title}
 ---
 
@@ -92,13 +93,14 @@ ${fence}${artifact.language}
 ${artifact.content.trimEnd()}
 ${fence}
 `;
-    const target = join(output, artifact.path);
-    if (write) {
-      await writeFile(target, page);
-    } else {
-      assert.equal(await readFile(target, "utf8"), page, `${artifact.title} is out of date`);
-    }
-  }
+      const target = join(output, artifact.path);
+      if (write) {
+        await writeFile(target, page);
+      } else {
+        assert.equal(await readFile(target, "utf8"), page, `${artifact.title} is out of date`);
+      }
+    }),
+  );
   console.log(
     "Verified generated gRPC, tRPC and JSON-RPC artifacts with no skipped registrations.",
   );

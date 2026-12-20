@@ -1,4 +1,4 @@
-import type { Cell, EventBatch, Transport } from "./types.js";
+import type { Cell, EventBatch, EventMix, Transport } from "./types.js";
 import { dimensions } from "./types.js";
 
 /**
@@ -6,33 +6,37 @@ import { dimensions } from "./types.js";
  * for each transport. Patterns are static-head + param shapes, never
  * ambiguous with each other.
  */
+type Shape = readonly [(index: number) => string, (index: number) => string];
+
+const route = (index: number) => `/e${index}`;
+const events = {
+  map: [(index: number) => `e${index}`, (index: number) => `e${index}`],
+  pattern: [(index: number) => `room${index}.{id}`, (index: number) => `room${index}.42`],
+} satisfies Record<EventMix, Shape>;
+
+/** The route each transport declares, and the concrete key that reaches it, per event mix. */
+const shapes: Record<Transport, Record<EventMix, Shape>> = {
+  HTTP: {
+    map: [route, route],
+    pattern: [(index: number) => `/e${index}/:id`, (index: number) => `/e${index}/42`],
+  },
+  Messaging: events,
+  WebSocket: events,
+  gRPC: {
+    map: [(index: number) => `M${index}`, (index: number) => `e${index}`],
+    pattern: [(index: number) => `M${index}`, (index: number) => `room${index}.42`],
+  },
+};
+
 function batchNames(batch: EventBatch, transport: Transport) {
-  const mid = Math.floor(batch.count / 2);
-  const name = (index: number) =>
-    transport === "HTTP"
-      ? batch.mix === "map"
-        ? `/e${index}`
-        : `/e${index}/:id`
-      : transport === "gRPC"
-        ? `M${index}`
-        : batch.mix === "map"
-          ? `e${index}`
-          : `room${index}.{id}`;
-  const key = (index: number) =>
-    transport === "HTTP"
-      ? batch.mix === "map"
-        ? `/e${index}`
-        : `/e${index}/42`
-      : batch.mix === "map"
-        ? `e${index}`
-        : `room${index}.42`;
-  return { mid, name, key };
+  const [name, key] = shapes[transport][batch.mix];
+  return { mid: Math.floor(batch.count / 2), name, key };
 }
 
 const batchCounts = () =>
   (process.env.BENCH_EVENT_COUNTS ?? "1,32,512")
     .split(",")
-    .map((value) => Number(value))
+    .map(Number)
     .filter((value) => Number.isInteger(value) && value > 0);
 
 /** Batch cells (Bare profile): every transport × mix × count on all three

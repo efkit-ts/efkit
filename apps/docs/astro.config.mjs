@@ -1,3 +1,4 @@
+import { unified } from "@astrojs/markdown-remark";
 import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
@@ -12,6 +13,7 @@ import { validatePromotion } from "./scripts/validate-promotion.mjs";
 import { validateSnapshots } from "./scripts/validate-snapshots.mjs";
 import { verifyPublication } from "./scripts/verify-publication.mjs";
 import { verifyReleaseSnapshot } from "./scripts/verify-release-snapshot.mjs";
+import { trimBase } from "./src/base-path.mjs";
 import { capabilities } from "./src/capabilities.mjs";
 import { referencePackages } from "./src/reference-packages.mjs";
 import { rehypeApiReference } from "./src/rehype-api-reference.mjs";
@@ -21,7 +23,7 @@ import { versions } from "./src/versions.mjs";
 // The deployed site lives under a sub-path (GitHub project pages), so the deploy sets
 // these. Every other build, including the CI checks, serves the site from `/`. Components
 // build links as `${import.meta.env.BASE_URL}path/`, so the base ends with a slash.
-const configuredBase = process.env.EFKIT_DOCS_BASE?.replace(/\/+$/, "");
+const configuredBase = trimBase(process.env.EFKIT_DOCS_BASE);
 const base = configuredBase ? `${configuredBase}/` : undefined;
 // The `llms.txt` files link pages by absolute URL, so a site is always set; a build that is not
 // deployed uses a local address that nothing links to.
@@ -38,11 +40,11 @@ if (process.env.EFKIT_DOCS_RELEASE) {
     referencePackages,
   );
 }
-for (const snapshot of versions) {
-  if (snapshot.status === "stable") {
-    await verifyPublication(snapshot.packages);
-  }
-}
+await Promise.all(
+  versions
+    .filter((snapshot) => snapshot.status === "stable")
+    .map((snapshot) => verifyPublication(snapshot.packages)),
+);
 if (process.env.EFKIT_DOCS_PROMOTE) {
   if (!process.env.EFKIT_DOCS_PROMOTION_BASELINE) {
     throw new Error("A verified pending-site baseline is required for promotion");
@@ -59,7 +61,7 @@ const references = referencePackages
       plugin: reference({
         entryPoints: [entry.declaration],
         output: `api/${entry.output}`,
-        tsconfig: "./tsconfig.json",
+        tsconfig: "./tsconfig.typedoc.json",
         typeDoc: { entryFileName: "index.md", expandParameters: true },
         sidebar: { label: entry.label },
       }),
@@ -67,6 +69,38 @@ const references = referencePackages
       sidebar,
     };
   });
+/**
+ * The application serves `/llms-full.txt` itself, without the generated API reference. The plugin
+ * defines that route unconditionally, and a route defined twice fails a coming Astro.
+ */
+function withoutFullRoute(plugin) {
+  return {
+    ...plugin,
+    hooks: {
+      setup(options) {
+        return plugin.hooks.setup({
+          ...options,
+          addIntegration: (integration) =>
+            options.addIntegration({
+              ...integration,
+              hooks: {
+                "astro:config:setup": (setup) =>
+                  integration.hooks["astro:config:setup"]({
+                    ...setup,
+                    injectRoute: (route) => {
+                      if (route.pattern !== "/llms-full.txt") {
+                        setup.injectRoute(route);
+                      }
+                    },
+                  }),
+              },
+            }),
+        });
+      },
+    },
+  };
+}
+
 const referenceGroups = new Map();
 for (const { group, sidebar } of references) {
   const items = referenceGroups.get(group) ?? [];
@@ -82,16 +116,18 @@ export default defineConfig({
     "/capabilities/websockets/": `${base ?? "/"}capabilities/messaging/#websocket`,
   },
   markdown: {
-    rehypePlugins: [
-      rehypeApiReference,
-      [
-        rehypeBase,
-        {
-          base,
-          releaseTag: process.env.EFKIT_DOCS_RELEASE && `v${process.env.EFKIT_DOCS_RELEASE}`,
-        },
+    processor: unified({
+      rehypePlugins: [
+        rehypeApiReference,
+        [
+          rehypeBase,
+          {
+            base,
+            releaseTag: process.env.EFKIT_DOCS_RELEASE && `v${process.env.EFKIT_DOCS_RELEASE}`,
+          },
+        ],
       ],
-    ],
+    }),
   },
   vite: {
     plugins: [tailwindcss()],
@@ -128,78 +164,80 @@ export default defineConfig({
       },
       plugins: [
         ...references.map(({ plugin }) => plugin),
-        starlightLlmsTxt({
-          projectName: "Efkit",
-          description:
-            "Efkit is a TypeScript application toolkit. Modules register services and handlers; Efkit runs them with Effect and manages their resources. The host runs the application and chooses any network server.",
-          details:
-            "Capabilities such as HTTP, events, messaging, RPC, GraphQL and UI are packages that plug into the module system. Code examples use standard decorators; a page shows Node and Bun tabs where the runtime changes the code, and the UI section uses Ripple. llms-small.txt is the way in: getting started, fundamentals, tooling and the core of the UI guides. The rest of the UI, capabilities, extensions and guides have their own sets, and llms-full.txt holds every page. The generated API reference is not part of these files; the package index lists every package.",
-          optionalLinks: [
-            {
-              label: "GitHub",
-              url: "https://github.com/efkit-ts/efkit",
-              description: "Source, issues and releases",
-            },
-          ],
-          // The abridged file is the way in: what an agent needs to build an application the
-          // Efkit way. The migration guide, the UI reference pages (recipes, slots, the Vite
-          // plugin, how it works, troubleshooting) and the capability, extension and guide pages
-          // are in their own sets and in the full file, and the API reference is generated. A
-          // section of a kept page that only matters later carries `data-llms-full-only`.
-          customSelectors: { small: ["[data-llms-full-only]"] },
-          exclude: [
-            "api/**",
-            "capabilities/**",
-            "contributing/**",
-            "examples/**",
-            "extensions/**",
-            "guides/**",
-            "reference/**",
-            "get-started/nestjs*",
-            "ui/dialog*",
-            "ui/how-it-works*",
-            "ui/recipes*",
-            "ui/slots*",
-            "ui/troubleshooting*",
-            "ui/vite*",
-            ...versions.map(({ slug }) => `${slug}/**`),
-          ],
-          promote: ["index*", "get-started/**"],
-          customSets: [
-            {
-              label: "Get started",
-              paths: ["get-started/**"],
-              description: "Install Efkit and build a first application, HTTP route and CLI",
-            },
-            {
-              label: "Fundamentals",
-              paths: ["fundamentals/**"],
-              description: "Modules, providers, dependency injection and lifecycles",
-            },
-            { label: "Guides", paths: ["guides/**"], description: "Task-sized tutorials" },
-            {
-              label: "Capabilities",
-              paths: ["capabilities/**"],
-              description: "HTTP, events, messaging, RPC, GraphQL and other capabilities",
-            },
-            {
-              label: "Extensions",
-              paths: ["extensions/**"],
-              description: "Extension packages and how to write one",
-            },
-            {
-              label: "UI",
-              paths: ["ui/**"],
-              description:
-                "Pages, layouts and slots with Ripple or React, the Vite plugin and server actions",
-            },
-            {
-              label: "Tooling",
-              paths: ["tooling/**"],
-              description: "The CLI, scaffolding and the compiler",
-            },
-          ],
-        }),
+        withoutFullRoute(
+          starlightLlmsTxt({
+            projectName: "Efkit",
+            description:
+              "Efkit is a TypeScript application toolkit. Modules register services and handlers; Efkit runs them with Effect and manages their resources. The host runs the application and chooses any network server.",
+            details:
+              "Capabilities such as HTTP, events, messaging, RPC, GraphQL and UI are packages that plug into the module system. Code examples use standard decorators; a page shows Node and Bun tabs where the runtime changes the code, and the UI section uses Ripple. llms-small.txt is the way in: getting started, fundamentals, tooling and the core of the UI guides. The rest of the UI, capabilities, extensions and guides have their own sets, and llms-full.txt holds every page. The generated API reference is not part of these files; the package index lists every package.",
+            optionalLinks: [
+              {
+                label: "GitHub",
+                url: "https://github.com/efkit-ts/efkit",
+                description: "Source, issues and releases",
+              },
+            ],
+            // The abridged file is the way in: what an agent needs to build an application the
+            // Efkit way. The migration guide, the UI reference pages (recipes, slots, the Vite
+            // plugin, how it works, troubleshooting) and the capability, extension and guide pages
+            // are in their own sets and in the full file, and the API reference is generated. A
+            // section of a kept page that only matters later carries `data-llms-full-only`.
+            customSelectors: { small: ["[data-llms-full-only]"] },
+            exclude: [
+              "api/**",
+              "capabilities/**",
+              "contributing/**",
+              "examples/**",
+              "extensions/**",
+              "guides/**",
+              "reference/**",
+              "get-started/nestjs*",
+              "ui/dialog*",
+              "ui/how-it-works*",
+              "ui/recipes*",
+              "ui/slots*",
+              "ui/troubleshooting*",
+              "ui/vite*",
+              ...versions.map(({ slug }) => `${slug}/**`),
+            ],
+            promote: ["index*", "get-started/**"],
+            customSets: [
+              {
+                label: "Get started",
+                paths: ["get-started/**"],
+                description: "Install Efkit and build a first application, HTTP route and CLI",
+              },
+              {
+                label: "Fundamentals",
+                paths: ["fundamentals/**"],
+                description: "Modules, providers, dependency injection and lifecycles",
+              },
+              { label: "Guides", paths: ["guides/**"], description: "Task-sized tutorials" },
+              {
+                label: "Capabilities",
+                paths: ["capabilities/**"],
+                description: "HTTP, events, messaging, RPC, GraphQL and other capabilities",
+              },
+              {
+                label: "Extensions",
+                paths: ["extensions/**"],
+                description: "Extension packages and how to write one",
+              },
+              {
+                label: "UI",
+                paths: ["ui/**"],
+                description:
+                  "Pages, layouts and slots with Ripple or React, the Vite plugin and server actions",
+              },
+              {
+                label: "Tooling",
+                paths: ["tooling/**"],
+                description: "The CLI, scaffolding and the compiler",
+              },
+            ],
+          }),
+        ),
         ...(versions.length
           ? [starlightVersions({ current: { label: "Development" }, versions })]
           : []),

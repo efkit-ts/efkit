@@ -94,9 +94,10 @@ project.
 
 ## Site and release checks
 
-The browser checks use Google Chrome on macOS and Chromium on Linux. Set
-`CHROME_PATH` to select another executable. Set `DOCS_SCREENSHOTS_DIR` to an
-existing directory to save browser screenshots.
+The browser checks drive the executable that `CHROME_PATH` names. Without it,
+they run the first Chrome or Chromium that the `PATH` names, and, when the
+`PATH` names none, the Chrome that is installed on the machine. Set
+`DOCS_SCREENSHOTS_DIR` to an existing directory to save browser screenshots.
 
 The development package index and API references are generated from workspace
 manifests and built declaration entrypoints. Signatures show argument types,

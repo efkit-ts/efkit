@@ -23,8 +23,7 @@ export function AppShell({ children, slots }: LayoutProps<unknown, "visitors">) 
       <div className="shell">
         <header>
           <a className="brand" href="/">
-            <img src={logo} alt="" width="28" height="28" />
-            Efkit UI
+            <img src={logo} alt="" width="28" height="28" /> Efkit UI
           </a>
           <nav>
             {link("/", "Home")}
