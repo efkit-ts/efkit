@@ -71,10 +71,62 @@ jobs:
       - run: node --test scripts/test/*.test.mjs apps/docs/scripts/*.test.mjs
       - run: pnpm docs:check
 
-  # Every test on Node: the unit suite, the socket-binding suites and the live-service suites.
+  # The unit suite is sharded across jobs; Vitest distributes files by path hash.
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Run unit tests (shard ${{ matrix.shard }}/3)
+        run: node scripts/run-annotated.mjs pnpm exec vitest run --shard=${{ matrix.shard }}/3
+
+  # Socket-binding and integration suites on Node.
   node:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Cache LaunchDarkly CLI
+        id: cache-ldcli
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/efkit/ldcli
+          key: ldcli-3.16.0-${{ runner.os }}
+      - name: Install the LaunchDarkly CLI
+        if: steps.cache-ldcli.outputs.cache-hit != 'true'
+        # The LaunchDarkly adapter's live test starts `ldcli dev-server`, a local server for flags.
+        run: |
+          version=3.16.0
+          mkdir -p "$HOME/.cache/efkit/ldcli"
+          curl -fsSL "https://github.com/launchdarkly/ldcli/releases/download/v${version}/ldcli_${version}_linux_amd64.tar.gz" \
+            | tar -xz -C "$HOME/.cache/efkit/ldcli"
+      - name: Add the LaunchDarkly CLI to the environment
+        run: echo "EFKIT_TEST_LDCLI=$HOME/.cache/efkit/ldcli/ldcli" >> "$GITHUB_ENV"
+      - name: Run integration tests
+        run: node scripts/run-annotated.mjs pnpm test:integration
+
+  # Live-service tests run beside the main Node job so container startup does not delay the unit suite.
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       redis:
         image: redis:8.4.0-alpine
@@ -130,18 +182,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Run unit tests
-        run: node scripts/run-annotated.mjs pnpm test
-      - name: Install the LaunchDarkly CLI
-        # The LaunchDarkly adapter's live test starts `ldcli dev-server`, a local server for flags.
-        run: |
-          version=3.16.0
-          mkdir -p "$RUNNER_TEMP/ldcli"
-          curl -fsSL "https://github.com/launchdarkly/ldcli/releases/download/v${version}/ldcli_${version}_linux_amd64.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP/ldcli"
-          echo "EFKIT_TEST_LDCLI=$RUNNER_TEMP/ldcli/ldcli" >> "$GITHUB_ENV"
-      - name: Run integration tests
-        run: node scripts/run-annotated.mjs pnpm test:integration
       - name: Run dedicated-service tests
         # The `job` context is not available in job-level `env`, only in steps.
         env:
@@ -194,7 +234,6 @@ jobs:
           node-version: 24.11.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       - name: Assemble the site from the published releases
         # Exercise the same published-snapshot assembly that Docs deploys.
         env:
@@ -205,20 +244,22 @@ jobs:
 
   ci:
     if: always()
-    needs: [changes, check, node, bun, docs]
+    needs: [changes, check, unit, node, services, bun, docs]
     runs-on: ubuntu-latest
     env:
       CHANGES: ${{ needs.changes.result }}
       CHECK: ${{ needs.check.result }}
+      UNIT: ${{ needs.unit.result }}
       NODE: ${{ needs.node.result }}
+      SERVICES: ${{ needs.services.result }}
       BUN: ${{ needs.bun.result }}
       DOCS: ${{ needs.docs.result }}
       DOCS_REQUIRED: ${{ needs.changes.outputs.docs }}
     steps:
       - name: Require all applicable checks
         run: |
-          if [[ "$CHANGES" != success || "$CHECK" != success || "$NODE" != success ||
-                "$BUN" != success ]]; then
+          if [[ "$CHANGES" != success || "$CHECK" != success || "$UNIT" != success ||
+                "$NODE" != success || "$SERVICES" != success || "$BUN" != success ]]; then
             echo "A required CI job did not succeed" >&2
             exit 1
           fi

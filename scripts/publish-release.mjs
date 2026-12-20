@@ -155,56 +155,58 @@ for (const entry of ordered) {
   }
 }
 
-for (const entry of ordered) {
-  let confirmed = false;
-  for (let attempt = 0; attempt < 180; attempt++) {
-    const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(entry.name)}`, {
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (
-      response.status !== 404 &&
-      response.status !== 429 &&
-      response.status < 500 &&
-      !response.ok
-    ) {
-      throw new Error(`Registry verification for ${entry.name} failed: HTTP ${response.status}`);
-    }
-    if (response.ok) {
-      const metadata = await response.json();
+await Promise.all(
+  ordered.map(async (entry) => {
+    let confirmed = false;
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(entry.name)}`, {
+        signal: AbortSignal.timeout(30_000),
+      });
       if (
-        !metadata ||
-        typeof metadata.versions !== "object" ||
-        metadata.versions === null ||
-        typeof metadata["dist-tags"] !== "object" ||
-        metadata["dist-tags"] === null
+        response.status !== 404 &&
+        response.status !== 429 &&
+        response.status < 500 &&
+        !response.ok
       ) {
-        throw new Error(`Invalid registry verification response for ${entry.name}`);
+        throw new Error(`Registry verification for ${entry.name} failed: HTTP ${response.status}`);
       }
-      const published = metadata.versions?.[entry.version];
-      if (published && published.dist?.integrity !== entry.tarball.integrity) {
-        throw new Error(`Published integrity differs for ${entry.name}@${entry.version}`);
+      if (response.ok) {
+        const metadata = await response.json();
+        if (
+          !metadata ||
+          typeof metadata.versions !== "object" ||
+          metadata.versions === null ||
+          typeof metadata["dist-tags"] !== "object" ||
+          metadata["dist-tags"] === null
+        ) {
+          throw new Error(`Invalid registry verification response for ${entry.name}`);
+        }
+        const published = metadata.versions?.[entry.version];
+        if (published && published.dist?.integrity !== entry.tarball.integrity) {
+          throw new Error(`Published integrity differs for ${entry.name}@${entry.version}`);
+        }
+        const previous = registry.get(entry.name);
+        const stable = previous?.["dist-tags"]?.latest;
+        if (
+          plan.channel === "alpha" &&
+          stable &&
+          !semver.prerelease(stable) &&
+          metadata["dist-tags"]?.latest !== stable
+        ) {
+          throw new Error(`Alpha publication changed the stable tag for ${entry.name}`);
+        }
+        if (published && metadata["dist-tags"]?.[plan.channel] === entry.version) {
+          confirmed = true;
+          break;
+        }
       }
-      const previous = registry.get(entry.name);
-      const stable = previous?.["dist-tags"]?.latest;
-      if (
-        plan.channel === "alpha" &&
-        stable &&
-        !semver.prerelease(stable) &&
-        metadata["dist-tags"]?.latest !== stable
-      ) {
-        throw new Error(`Alpha publication changed the stable tag for ${entry.name}`);
-      }
-      if (published && metadata["dist-tags"]?.[plan.channel] === entry.version) {
-        confirmed = true;
-        break;
-      }
+      await delay(2_000);
     }
-    await delay(2_000);
-  }
-  if (!confirmed) {
-    throw new Error(
-      `Registry did not confirm ${entry.name}@${entry.version}; inspect before retrying`,
-    );
-  }
-}
+    if (!confirmed) {
+      throw new Error(
+        `Registry did not confirm ${entry.name}@${entry.version}; inspect before retrying`,
+      );
+    }
+  }),
+);
 execFileSync("git", ["push", "origin", `refs/tags/v${plan.release}`], { stdio: "inherit" }); // NOSONAR: developer toolchain, PATH is trusted
