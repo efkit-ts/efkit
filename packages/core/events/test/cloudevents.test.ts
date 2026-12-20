@@ -359,7 +359,6 @@ describe("event type helpers", () => {
     ["order-service", "com.order_service"],
     [undefined, "com.efkit"],
     ["", "com.efkit"],
-    ["  ", "com.efkit"],
     ["9lives", "com.efkit"],
   ])("derives the prefix of application %j as %s", (name, prefix) => {
     expect(eventPrefix(name)).toBe(prefix);

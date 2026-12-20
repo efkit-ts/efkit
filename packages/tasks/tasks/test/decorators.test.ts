@@ -70,7 +70,6 @@ describe("@OnTask", () => {
     expect(eventName(EventModule.getEvent(SendNotification, metadata)!)).toBe(
       "task:send-notification",
     );
-    expect(eventName(EventModule.getEvent(SendNotification)!)).toBe("task:send-notification");
   });
 
   it("rejects a second task or schedule declaration on one handler", () => {

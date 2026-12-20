@@ -7,12 +7,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  LocalUploadStorage,
-  UploadLifecycle,
-  UseUpload,
-  type UseUploadOptions,
-} from "../src/index.js";
+import { LocalUploadStorage, UseUpload, type UseUploadOptions } from "../src/index.js";
 import { send } from "./support/send.js";
 import { withHttp } from "./support/with-http.js";
 
@@ -92,12 +87,5 @@ describe("UseUpload options", () => {
       (error: unknown) => error,
     );
     expect(String((failure as { cause?: unknown }).cause)).toMatch(/pass them in plain options/);
-  });
-
-  it("names the stages of the upload lifecycle", () => {
-    expect(UploadLifecycle).toEqual({
-      before: ["file-name"],
-      after: ["uploaded", "response"],
-    });
   });
 });

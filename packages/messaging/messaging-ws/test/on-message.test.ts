@@ -1,3 +1,4 @@
+import { NodeSocketServer } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { Module, UseModule, createToken } from "@efkit/core";
 import { layer } from "@efkit/http-uws";
@@ -106,4 +107,12 @@ it("names each WebSocket adapter with a generated token unless one is given", ()
   expect(ws({ server: { url: "/c" } }, named).token).toBe(named);
   expect(ws({ server: { url: "/c" } }, named).provider.token).toBe(named);
   expect(first.channels).toEqual(["/a"]);
+});
+
+it("keeps the upgrade-endpoint mode when no connection is given", () => {
+  const definition = ws({ server: { url: "/shared" } });
+  expect(definition.mount).toBeTypeOf("function");
+  expect(
+    ws({ server: { url: "/own" }, connection: NodeSocketServer.layerWebSocket({ port: 0 }) }).mount,
+  ).toBeUndefined();
 });

@@ -145,13 +145,4 @@ describe("WebSocket on a platform socket server", () => {
     );
     await expect(connect(port, "/echo")).rejects.toBeDefined();
   });
-
-  it("keeps the upgrade-endpoint mode when no connection is given", () => {
-    const definition = ws({ server: { url: "/shared" } });
-    expect(definition.mount).toBeTypeOf("function");
-    expect(
-      ws({ server: { url: "/own" }, connection: NodeSocketServer.layerWebSocket({ port: 0 }) })
-        .mount,
-    ).toBeUndefined();
-  });
 });

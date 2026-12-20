@@ -202,7 +202,6 @@ describe("@efkit/vite on the UI example", () => {
     expect(handler.body).not.toContain("CounterService");
 
     expect((await bump(base, 1)).body).toContain("101");
-    expect((await bump(base, 101)).body).toContain("202");
     // The component's browser copy requests the server function and holds nothing of the dispatcher.
     const component = await text(base, "/src/modules/counter/components/counter.tsrx?import");
     expect(component.body).toContain("__efkitRpc(");

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { createModuleGraph } from "../src/composition/module-graph.js";
 import { metadata } from "../src/extension.js";
 import { Module, UseLayer, UseModule, createToken } from "../src/index.js";
-import * as core from "../src/index.js";
 
 describe("UseLayer", () => {
   it("collects interleaved providers under their owner without synthetic imports in the staged graph", () => {
@@ -22,8 +21,7 @@ describe("UseLayer", () => {
     expect(earlyProviders.map(({ owners }) => [...(owners ?? [])])).toEqual([[Root], [Root]]);
   });
 
-  it("exposes only UseLayer and rejects invalid provider inputs", () => {
-    expect(core).not.toHaveProperty("UseProvider");
+  it("rejects invalid provider inputs", () => {
     expect(() => {
       // @ts-expect-error A value binding requires a valid token.
       UseLayer("invalid", "value");

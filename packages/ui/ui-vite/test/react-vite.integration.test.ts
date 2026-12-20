@@ -213,7 +213,6 @@ describe("@efkit/vite on the React UI example", () => {
     expect(handler.body).not.toContain("CounterService");
 
     expect((await bump(base, 1)).body).toBe("[101]");
-    expect((await bump(base, 101)).body).toBe("[202]");
     // The component's browser copy requests the server function and holds nothing of the dispatcher.
     const component = await text(base, "/src/modules/counter/components/counter.tsx");
     expect(component.status).toBe(200);

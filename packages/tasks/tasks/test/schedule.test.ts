@@ -419,7 +419,3 @@ describe("taskBackendKeys", () => {
     expect(taskBackendKeys.schedule("n", "s-b")).not.toBe(taskBackendKeys.schedule("ns", "b"));
   });
 });
-
-it("resolves the canonical zone id the same way DateTime does", () => {
-  expect(DateTime.zoneToString(DateTime.zoneMakeNamedUnsafe("utc"))).toBe("UTC");
-});

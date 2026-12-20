@@ -58,22 +58,6 @@ const people = [
 ];
 
 describe("CSV record import", () => {
-  it("decodes rows from a CSV request body", async () => {
-    const decoded = await rows(imports.csv(request(csv, "text/csv"), Person));
-    expect(decoded).toEqual(people);
-    expect(typeof decoded[0]?.age).toBe("number");
-  });
-
-  it("decodes rows split across byte chunks", async () => {
-    expect(await rows(imports.csv(request(chunked(csv, 3), "text/csv"), Person))).toEqual(people);
-  });
-
-  it("yields the first row before the body ends", async () => {
-    const import_ = imports.csv(request(openBody(csv), "text/csv"), Person);
-    const head = await Effect.runPromise(import_.pipe(Stream.runHead));
-    expect(Option.getOrThrow(head)).toEqual(people[0]);
-  });
-
   it("rejects any media type other than text/csv", async () => {
     const rejected = await failure(imports.csv(request(csv, "application/json"), Person));
     expect(rejected).toBeInstanceOf(RecordImportRejected);
@@ -171,6 +155,18 @@ const ndjsonText =
 const arrayText = '[{"name":"Ada","age":36},{"name":"Grace","age":45},{"name":"Linus","age":28}]';
 
 const formats: readonly RecordFormat[] = [
+  {
+    name: "CSV",
+    contentType: "text/csv",
+    expected: "text/csv",
+    text: csv,
+    firstRecord: "name,age\nAda,36\n",
+    badRecord: "name,age\nAda,old\n",
+    oversizedRecord: "name,age\nA very long name,36\n",
+    limitError: "CsvError",
+    decode: (source, limit = false) =>
+      imports.csv(source, Person, limit ? { maxRecordSize: 16 } : {}),
+  },
   {
     name: "NDJSON",
     contentType: "application/x-ndjson",
