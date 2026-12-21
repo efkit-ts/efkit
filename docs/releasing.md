@@ -12,7 +12,8 @@ release. On `main`, the highest Conventional Commit impact since the last
 stable release selects a major, minor or patch version. On `next`, a
 releasable commit advances the alpha sequence; after a stable release, the
 next automatic alpha starts at least at the next minor version. The planner
-uses published tags from both branches to validate the selected version.
+uses published tags from both branches and the versions already published on
+npm to validate and advance the selected version.
 An automatic release requires a releasable commit in the push that passed CI.
 Non-breaking commits of type `docs`, `chore`, or `ci`, or scoped to `docs` or
 `ci`, do not trigger a release, even when earlier feature or fix commits remain
@@ -78,12 +79,15 @@ when a major is excluded from the site.
 A release can publish only part of its package set. The workflow records the
 packed tarballs and checks npm for existing versions and their integrity before
 publishing or retrying. It refuses to overwrite a conflicting version or move a
-channel backward. Registry verification waits up to six minutes per package for
-cached metadata to refresh. If npm or GitHub fails, inspect the run and its
+channel backward. Registry verification waits up to fifteen minutes per package
+for the registry to confirm the published version and channel tag. Automatic
+releases advance past versions already published on npm, even when a failed run
+did not create their tag. If npm or GitHub fails, inspect the run and its
 release artifact before rerunning it; never delete or overwrite a published
-version. To retry, use the same source commit and exact requested version.
-The rerun rebuilds the tarballs and stops if their integrity differs from an
-already-published version. A completed release on that commit is left unchanged.
+version. To retry the same version, use the same source commit and exact
+requested version. The rerun rebuilds the tarballs and stops if their integrity
+differs from an already-published version. A completed release on that commit is
+left unchanged.
 
 A release request for a commit superseded by a newer release on the same
 channel is rejected.
