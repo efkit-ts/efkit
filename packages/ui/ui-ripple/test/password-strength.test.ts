@@ -1,7 +1,11 @@
 import { createPasswordStrength } from "@efkit/ui-ripple/password-strength";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
-import { PasswordPolicyProbe, PasswordStrengthProbe } from "./fixtures/password-strength.tsrx";
+import {
+  PasswordOverrideProbe,
+  PasswordPolicyProbe,
+  PasswordStrengthProbe,
+} from "./fixtures/password-strength.tsrx";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 120));
 
@@ -28,7 +32,7 @@ function setInput(target: HTMLElement, next: string): void {
 }
 
 describe("Ripple password strength hook", () => {
-  it("validates policy and exposes native password input props without strength loading", async () => {
+  it("handles password state and validates policy without strength loading", async () => {
     const target = render(PasswordPolicyProbe, "short");
     await settle();
     const input = target.querySelector<HTMLInputElement>(".password")!;
@@ -38,6 +42,7 @@ describe("Ripple password strength hook", () => {
     expect(input.getAttribute("autocapitalize")).toBe("none");
     expect(input.getAttribute("autocorrect")).toBe("off");
     expect(input.value).toBe("short");
+    expect(text(target, ".password-value")).toBe("short");
 
     expect(text(target, ".policy-valid")).toBe("false");
     expect(text(target, ".policy-rules")).toBe("minLength:false,upper:false,digit:false");
@@ -50,12 +55,28 @@ describe("Ripple password strength hook", () => {
     setInput(target, "Password1");
     await settle();
     expect(input.value).toBe("Password1");
+    expect(text(target, ".password-value")).toBe("Password1");
     expect(text(target, ".policy-valid")).toBe("true");
     expect(text(target, ".policy-rules")).toBe("minLength:true,upper:true,digit:true");
 
     setInput(target, "password");
     await settle();
     expect(text(target, ".policy-valid")).toBe("false");
+
+    target.querySelector<HTMLButtonElement>(".password-clear")!.click();
+    await settle();
+    expect(input.value).toBe("");
+    expect(text(target, ".password-value")).toBe("");
+    expect(text(target, ".policy-valid")).toBe("false");
+  });
+
+  it("lets consumer input overrides win", async () => {
+    const target = render(PasswordOverrideProbe, "");
+    await settle();
+    const input = target.querySelector<HTMLInputElement>(".password")!;
+    expect(input.type).toBe("password");
+    expect(input.autocomplete).toBe("current-password");
+    expect(input.name).toBe("password");
   });
 
   it("estimates strength lazily and reports score, label, feedback and suggestions", async () => {
@@ -64,6 +85,7 @@ describe("Ripple password strength hook", () => {
     expect(text(target, ".strength-score")).toBe("");
     expect(text(target, ".strength-number")).toBe("");
     await settle();
+    expect(text(target, ".password-value")).toBe("password");
     expect(text(target, ".policy-valid")).toBe("false");
     expect(text(target, ".strength-status")).toBe("ready");
     expect(text(target, ".strength-score")).toBe("0");
@@ -80,6 +102,7 @@ describe("Ripple password strength hook", () => {
     expect(text(target, ".policy-rules")).toBe(
       "minLength:true,special:true,lower:true,upper:true,digit:true",
     );
+    expect(text(target, ".password-value")).toBe("v3ry-L0ng!Random#Passphrase-9876");
     expect(text(target, ".strength-status")).toBe("ready");
     expect(text(target, ".strength-score")).toBe("4");
     expect(text(target, ".strength-label")).toBe("Very strong");

@@ -82,22 +82,33 @@ export interface PasswordStrengthState {
   readonly suggestions?: readonly string[] | undefined;
 }
 
-/** Default props for a native password input. */
+/** The structural event the generated password input props read. */
+export interface PasswordInputEvent {
+  readonly currentTarget: EventTarget | null;
+  readonly target?: EventTarget | null;
+}
+
+/** Props for a native password input, bound to the current password state. */
 export interface PasswordInputProps {
   readonly type: "password";
+  readonly value: string;
   readonly autoComplete: string;
   readonly spellCheck: boolean;
   readonly autoCapitalize: "none";
   readonly autoCorrect: "off";
+  onChange(this: void, event: PasswordInputEvent): void;
+  onInput(this: void, event: PasswordInputEvent): void;
 }
 
-/** The password input binding. */
+/** The password input binding: native props for a password input. */
 export interface PasswordInputBinding {
   getProps<T extends object = {}>(this: void, overrides?: T): PasswordInputProps & T;
 }
 
 /** The controller returned by the password strength hook. */
 export interface PasswordStrengthControl {
+  password(this: void): string;
+  setPassword(this: void, password: string): void;
   input(this: void): PasswordInputBinding;
   policy(this: void): PasswordPolicyResult;
   strength(this: void): PasswordStrengthResult;
@@ -117,9 +128,10 @@ export interface PasswordStrengthEstimator {
   estimate(this: void, password: string): PasswordEstimate;
 }
 
-/** What a controller reads: the current password and strength state. */
+/** What a controller reads and writes: the current password and strength state. */
 export interface PasswordControllerSource {
-  value(this: void): string;
+  password(this: void): string;
+  setPassword(this: void, password: string): void;
   strength(this: void): PasswordStrengthState;
 }
 

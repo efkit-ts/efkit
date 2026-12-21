@@ -8,18 +8,16 @@ import {
   createPasswordPolicy,
   createPasswordStrengthEvaluator,
 } from "@efkit/ui/password-strength";
-import { effect, track } from "ripple";
-
-/** A reactive password value: a tracked string, a getter, or a plain string. */
-export type PasswordStrengthValue = string | (() => string) | { readonly value: string };
+import { createRefKey, effect, track } from "ripple";
 
 /** Creates a Ripple hook for one password policy and optional strength estimator. */
 export function createPasswordStrength(
   options?: PasswordStrengthOptions,
-): (value: PasswordStrengthValue) => PasswordStrengthControl {
+): (defaultValue?: string) => PasswordStrengthControl {
   const policy = createPasswordPolicy(options);
   const enabled = policy.strengthEnabled;
-  return function usePasswordStrength(value: PasswordStrengthValue): PasswordStrengthControl {
+  return function usePasswordStrength(defaultValue?: string): PasswordStrengthControl {
+    const value = track(defaultValue ?? "");
     const strength = track<PasswordStrengthState>(
       enabled ? { enabled: true, status: "loading" } : { enabled: false, status: "disabled" },
     );
@@ -29,25 +27,42 @@ export function createPasswordStrength(
         strength.value = next;
       },
     });
-    const readValue = (): string => {
-      if (typeof value === "string") {
-        return value;
-      }
-      if (typeof value === "function") {
-        return value();
-      }
-      return value.value;
+    const readValue = (): string => value.value;
+    const writeValue = (next: string): void => {
+      value.value = next;
     };
     effect(() => () => evaluator.dispose());
     effect(() => {
-      evaluator.evaluate(readValue());
+      evaluator.evaluate(value.value);
     });
-    return createPasswordController(policy, {
-      value: readValue,
+    const control = createPasswordController(policy, {
+      password: readValue,
+      setPassword: writeValue,
       strength: () => {
         void strength.value;
-        return evaluator.stateFor(readValue());
+        return evaluator.stateFor(value.value);
       },
     });
+    const refKey = createRefKey();
+    const inputRef = (element: Element | null) => {
+      if (!element || !("value" in element)) {
+        return;
+      }
+      const input = element as HTMLInputElement;
+      const next = readValue();
+      if (input.value !== next) {
+        input.value = next;
+      }
+    };
+    return {
+      ...control,
+      input: () => ({
+        ...control.input(),
+        getProps: <T extends object = {}>(overrides?: T) => ({
+          ...control.input().getProps(overrides),
+          [refKey]: inputRef,
+        }),
+      }),
+    };
   };
 }

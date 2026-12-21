@@ -79,9 +79,11 @@ accepts `"E164"`/`"E.164"`, `"INTERNATIONAL"`, `"NATIONAL"` and `"RFC3966"`.
 estimator behind `createPasswordStrength` in the runtime packages.
 `createPasswordPolicy(options?)` validates configuration once and returns a synchronous
 `validate(password)` with rule names, booleans and messages. `createPasswordController(policy,
-source)` builds `input()`, `policy()`, `strength()`, `feedback()` and `suggestions()` over the
-current password and strength state, and `createPasswordStrengthEvaluator(options)` runs lazy
-evaluation while ignoring stale async results and unchanged passwords.
+source)` builds `password()`, `setPassword()`, `input()` (native `getProps()` with `value`,
+`onChange` and `onInput`), `policy()`, `strength()`, `feedback()` and `suggestions()` over a
+source with `password()`, `setPassword()` and `strength()`, and
+`createPasswordStrengthEvaluator(options)` runs lazy evaluation while ignoring stale async
+results and unchanged passwords.
 
 `strength` is disabled by default. When enabled with `strength: { enabled: true }` (or `true`),
 `loadPasswordStrengthEstimator()` dynamically imports `@zxcvbn-ts/core`,

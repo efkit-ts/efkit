@@ -1,5 +1,4 @@
 import { createPasswordStrength } from "@efkit/ui-ripple/password-strength";
-import { track } from "ripple";
 
 const useEnabled = createPasswordStrength({
   minLength: 12,
@@ -15,15 +14,10 @@ export function PasswordStrengthProbe({
 }: {
   readonly initialPassword?: string;
 }) @{
-  const password = track(initialPassword);
-  const control = useEnabled(password);
+  const control = useEnabled(initialPassword);
   <>
-    <input
-      class="password"
-      value={password.value}
-      oninput={(event) => (password.value = event.currentTarget.value)}
-      {...control.input().getProps()}
-    />
+    <input class="password" {...control.input().getProps()} />
+    <span class="password-value">{control.password()}</span>
     <span class="policy-valid">{String(control.policy().valid)}</span>
     <span class="policy-rules">
       {control.policy().rules.map((rule) => `${rule.name}:${rule.valid}`).join(",")}
@@ -36,7 +30,16 @@ export function PasswordStrengthProbe({
     <span class="feedback-warning">{control.feedback().warning ?? ""}</span>
     <span class="feedback-suggestions">{control.feedback().suggestions.join("|")}</span>
     <span class="suggestions">{control.suggestions().join("|")}</span>
+    <button class="password-clear" onclick={() => control.setPassword("")}>clear</button>
   </>
+}
+
+export function PasswordOverrideProbe() @{
+  const control = useEnabled("");
+  <input
+    class="password"
+    {...control.input().getProps({ autoComplete: "current-password", name: "password" })}
+  />
 }
 
 const useDisabled = createPasswordStrength({
@@ -50,15 +53,10 @@ export function PasswordPolicyProbe({
 }: {
   readonly initialPassword?: string;
 }) @{
-  const password = track(initialPassword);
-  const control = useDisabled(password);
+  const control = useDisabled(initialPassword);
   <>
-    <input
-      class="password"
-      value={password.value}
-      oninput={(event) => (password.value = event.currentTarget.value)}
-      {...control.input().getProps()}
-    />
+    <input class="password" {...control.input().getProps()} />
+    <span class="password-value">{control.password()}</span>
     <span class="policy-valid">{String(control.policy().valid)}</span>
     <span class="policy-rules">
       {control.policy().rules.map((rule) => `${rule.name}:${rule.valid}`).join(",")}
@@ -68,5 +66,6 @@ export function PasswordPolicyProbe({
     <span class="strength-number">{control.strength().asNumber() ?? ""}</span>
     <span class="feedback-warning">{control.feedback().warning ?? ""}</span>
     <span class="suggestions">{control.suggestions().join("|")}</span>
+    <button class="password-clear" onclick={() => control.setPassword("")}>clear</button>
   </>
 }

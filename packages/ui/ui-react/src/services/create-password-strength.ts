@@ -13,10 +13,11 @@ import { useEffect, useRef, useState } from "react";
 /** Creates a React hook for one password policy and optional strength estimator. */
 export function createPasswordStrength(
   options?: PasswordStrengthOptions,
-): (value: string) => PasswordStrengthControl {
+): (defaultValue?: string) => PasswordStrengthControl {
   const policy = createPasswordPolicy(options);
   const enabled = policy.strengthEnabled;
-  return function usePasswordStrength(value: string): PasswordStrengthControl {
+  return function usePasswordStrength(defaultValue?: string): PasswordStrengthControl {
+    const [value, setValue] = useState(() => defaultValue ?? "");
     const evaluatorRef = useRef<PasswordStrengthEvaluator | undefined>(undefined);
     const mountedRef = useRef(true);
     const [, setVersion] = useState(0);
@@ -41,7 +42,8 @@ export function createPasswordStrength(
       evaluator.evaluate(value);
     }, [evaluator, value]);
     return createPasswordController(policy, {
-      value: () => value,
+      password: () => value,
+      setPassword: setValue,
       strength: () => evaluator.stateFor(value),
     });
   };

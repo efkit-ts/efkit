@@ -338,14 +338,13 @@ defaults to the `format` option (`"E164"`) and accepts `"E164"`/`"E.164"`, `"INT
 ## Password strength
 
 `@efkit/ui-react/password-strength` exports `createPasswordStrength(options?)`, which compiles a
-policy once and returns `usePasswordStrength(value)`. The hook accepts the externally controlled
-password value and returns `input()`, `policy()`, `strength()`, `feedback()` and `suggestions()`.
-Policy validation is synchronous; zxcvbn strength estimation is disabled by default and loads
-dynamically only when enabled with `strength: { enabled: true }`.
+policy once and returns `usePasswordStrength(defaultValue?)`. The hook owns the password state and returns
+`password()`, `setPassword()`, `input()`, `policy()`, `strength()`, `feedback()` and
+`suggestions()`. Policy validation is synchronous; zxcvbn strength estimation is disabled by
+default and loads dynamically only when enabled with `strength: { enabled: true }`.
 
 ```tsx
 import { createPasswordStrength } from "@efkit/ui-react/password-strength";
-import { useState } from "react";
 
 const usePasswordStrength = createPasswordStrength({
   minLength: 12,
@@ -355,22 +354,21 @@ const usePasswordStrength = createPasswordStrength({
 });
 
 export function PasswordField() {
-  const [password, setPassword] = useState("");
-  const control = usePasswordStrength(password);
+  const control = usePasswordStrength();
   return (
     <>
-      <input
-        type="password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        {...control.input().getProps()}
-      />
+      <input {...control.input().getProps()} />
       <progress max={4} value={control.strength().asNumber() ?? 0} />
       <p>{control.strength().label}</p>
     </>
   );
 }
 ```
+
+`usePasswordStrength("initial")` starts the internal state with a value. `control.password()`
+reads it and `control.setPassword(password)` updates it. `input().getProps(overrides?)` returns
+`type: "password"`, `value`, `onChange`, `onInput`, `autoComplete: "new-password"`,
+`spellCheck: false`, `autoCapitalize: "none"` and `autoCorrect: "off"`; consumer overrides win.
 
 Character rules are opt-in: omitted or `enabled: false` disables a category, and `min` defaults
 to `1` when enabled. `strength()` reports `disabled`, `loading`, `ready` or `error` with score

@@ -1,5 +1,4 @@
 export { createPasswordStrength } from "./services/create-password-strength.js";
-export type { PasswordStrengthValue } from "./services/create-password-strength.js";
 export {
   createPasswordController,
   createPasswordPolicy,
@@ -12,6 +11,7 @@ export type {
   PasswordEstimate,
   PasswordFeedback,
   PasswordInputBinding,
+  PasswordInputEvent,
   PasswordInputProps,
   PasswordPolicy,
   PasswordPolicyResult,

@@ -2,6 +2,7 @@ import type {
   PasswordControllerSource,
   PasswordFeedback,
   PasswordInputBinding,
+  PasswordInputEvent,
   PasswordInputProps,
   PasswordPolicy,
   PasswordStrengthControl,
@@ -18,13 +19,22 @@ const STRENGTH_LABELS: Readonly<Record<PasswordStrengthScore, string>> = {
   4: "Very strong",
 };
 
-const BASE_INPUT_PROPS: PasswordInputProps = {
+const BASE_INPUT_PROPS = {
   type: "password",
   autoComplete: "new-password",
   spellCheck: false,
   autoCapitalize: "none",
   autoCorrect: "off",
-};
+} as const;
+
+function readEventValue(event: PasswordInputEvent): string {
+  const target = event.currentTarget ?? event.target ?? null;
+  if (!target || typeof target !== "object") {
+    return "";
+  }
+  const value = (target as { readonly value?: unknown }).value;
+  return typeof value === "string" ? value : "";
+}
 
 function strengthResult(state: PasswordStrengthState): PasswordStrengthResult {
   if (state.status === "ready" && state.score !== undefined) {
@@ -61,13 +71,24 @@ export function createPasswordController(
   policy: PasswordPolicy,
   source: PasswordControllerSource,
 ): PasswordStrengthControl {
+  const setFromEvent = (event: PasswordInputEvent): void => {
+    source.setPassword(readEventValue(event));
+  };
   const input: PasswordInputBinding = {
     getProps: <T extends object = {}>(overrides?: T): PasswordInputProps & T =>
-      ({ ...BASE_INPUT_PROPS, ...overrides }) as PasswordInputProps & T,
+      ({
+        ...BASE_INPUT_PROPS,
+        value: source.password(),
+        onChange: setFromEvent,
+        onInput: setFromEvent,
+        ...overrides,
+      }) as PasswordInputProps & T,
   };
   return {
+    password: () => source.password(),
+    setPassword: (password) => source.setPassword(password),
     input: () => input,
-    policy: () => policy.validate(source.value()),
+    policy: () => policy.validate(source.password()),
     strength: () => strengthResult(source.strength()),
     feedback: () => feedbackResult(source.strength()),
     suggestions: () => feedbackResult(source.strength()).suggestions,

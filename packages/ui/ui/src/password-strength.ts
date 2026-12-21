@@ -8,6 +8,7 @@ export type {
   PasswordEstimate,
   PasswordFeedback,
   PasswordInputBinding,
+  PasswordInputEvent,
   PasswordInputProps,
   PasswordPolicy,
   PasswordPolicyResult,

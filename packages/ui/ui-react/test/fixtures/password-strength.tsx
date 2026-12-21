@@ -1,5 +1,4 @@
 import { createPasswordStrength } from "@efkit/ui-react/password-strength";
-import { useState } from "react";
 
 const useEnabled = createPasswordStrength({
   minLength: 12,
@@ -15,19 +14,14 @@ export function PasswordStrengthProbe({
 }: {
   readonly initialPassword?: string;
 }) {
-  const [password, setPassword] = useState(initialPassword);
-  const control = useEnabled(password);
+  const control = useEnabled(initialPassword);
   const policy = control.policy();
   const strength = control.strength();
   const feedback = control.feedback();
   return (
     <div>
-      <input
-        className="password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        {...control.input().getProps()}
-      />
+      <input className="password" {...control.input().getProps()} />
+      <span className="password-value">{control.password()}</span>
       <span className="policy-valid">{String(policy.valid)}</span>
       <span className="policy-rules">
         {policy.rules.map((rule) => `${rule.name}:${rule.valid}`).join(",")}
@@ -40,7 +34,20 @@ export function PasswordStrengthProbe({
       <span className="feedback-warning">{feedback.warning ?? ""}</span>
       <span className="feedback-suggestions">{feedback.suggestions.join("|")}</span>
       <span className="suggestions">{control.suggestions().join("|")}</span>
+      <button className="password-clear" onClick={() => control.setPassword("")}>
+        clear
+      </button>
     </div>
+  );
+}
+
+export function PasswordOverrideProbe() {
+  const control = useEnabled("");
+  return (
+    <input
+      className="password"
+      {...control.input().getProps({ autoComplete: "current-password", name: "password" })}
+    />
   );
 }
 
@@ -55,19 +62,14 @@ export function PasswordPolicyProbe({
 }: {
   readonly initialPassword?: string;
 }) {
-  const [password, setPassword] = useState(initialPassword);
-  const control = useDisabled(password);
+  const control = useDisabled(initialPassword);
   const policy = control.policy();
   const strength = control.strength();
   const feedback = control.feedback();
   return (
     <div>
-      <input
-        className="password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        {...control.input().getProps()}
-      />
+      <input className="password" {...control.input().getProps()} />
+      <span className="password-value">{control.password()}</span>
       <span className="policy-valid">{String(policy.valid)}</span>
       <span className="policy-rules">
         {policy.rules.map((rule) => `${rule.name}:${rule.valid}`).join(",")}
@@ -77,6 +79,9 @@ export function PasswordPolicyProbe({
       <span className="strength-number">{strength.asNumber() ?? ""}</span>
       <span className="feedback-warning">{feedback.warning ?? ""}</span>
       <span className="suggestions">{control.suggestions().join("|")}</span>
+      <button className="password-clear" onClick={() => control.setPassword("")}>
+        clear
+      </button>
     </div>
   );
 }

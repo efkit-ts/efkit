@@ -10,8 +10,12 @@ import { describe, expect, it, vi } from "vitest";
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function createSource(password: string, strength: PasswordStrengthState) {
+  let current = password;
   return {
-    value: () => password,
+    password: () => current,
+    setPassword: (next: string) => {
+      current = next;
+    },
     strength: () => strength,
   };
 }
@@ -145,25 +149,53 @@ describe("password policy", () => {
 });
 
 describe("password controller", () => {
-  it("exposes input defaults and lets consumer overrides win", () => {
+  it("binds the current value and change handlers to native input props", () => {
     const policy = createPasswordPolicy({ minLength: 4 });
-    const control = createPasswordController(
-      policy,
-      createSource("abcd", { enabled: false, status: "disabled" }),
-    );
-    expect(control.input().getProps()).toEqual({
+    const source = createSource("abcd", { enabled: false, status: "disabled" });
+    const control = createPasswordController(policy, source);
+    const props = control.input().getProps();
+    expect(props).toMatchObject({
       type: "password",
+      value: "abcd",
       autoComplete: "new-password",
       spellCheck: false,
       autoCapitalize: "none",
       autoCorrect: "off",
     });
-    const props = control.input().getProps({ autoComplete: "current-password", name: "password" });
+    expect(typeof props.onChange).toBe("function");
+    expect(typeof props.onInput).toBe("function");
+    expect(control.password()).toBe("abcd");
+
+    props.onChange({ currentTarget: { value: "typed" } as unknown as EventTarget });
+    expect(source.password()).toBe("typed");
+    expect(control.password()).toBe("typed");
+    expect(control.input().getProps().value).toBe("typed");
+
+    props.onInput({ currentTarget: { value: "input" } as unknown as EventTarget });
+    expect(control.password()).toBe("input");
+
+    control.setPassword("programmatic");
+    expect(control.password()).toBe("programmatic");
+    expect(control.input().getProps().value).toBe("programmatic");
+    expect(control.policy().valid).toBe(true);
+  });
+
+  it("lets consumer overrides win over the generated input props", () => {
+    const policy = createPasswordPolicy({ minLength: 4 });
+    const source = createSource("abcd", { enabled: false, status: "disabled" });
+    const control = createPasswordController(policy, source);
+    const customChange = () => undefined;
+    const props = control.input().getProps({
+      autoComplete: "current-password",
+      name: "password",
+      value: "override",
+      onChange: customChange,
+    });
     expect(props.autoComplete).toBe("current-password");
     expect(props.name).toBe("password");
-    expect("value" in props).toBe(false);
-    expect("onChange" in props).toBe(false);
-    expect(control.policy().valid).toBe(true);
+    expect(props.value).toBe("override");
+    expect(props.onChange).toBe(customChange);
+    expect(props.onInput).toBe(control.input().getProps().onInput);
   });
 
   it("returns disabled, loading, error and ready strength results", () => {
