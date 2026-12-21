@@ -1,5 +1,4 @@
-import type { ModuleClass } from "@efkit/core/contracts";
-import { createModuleRuntime, Module } from "@efkit/core";
+import { createBus, On } from "@efkit/event-bus";
 import {
   CloudEventCodec,
   eventPrefix,
@@ -10,7 +9,6 @@ import {
 } from "@efkit/events";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { prepareEventBus } from "../src/events/prepare-event-bus.js";
 
 const base = {
   specversion: "1.0",
@@ -192,11 +190,6 @@ describe("CloudEventCodec rejects malformed envelopes", () => {
 });
 
 describe("CloudEventCodec boundary dispatch", () => {
-  const runner = createModuleRuntime().lifecycle;
-
-  @Module()
-  class Owner {}
-
   it("decodes once at the boundary and keeps the internal dispatch identity", async () => {
     const seen: {
       eventName: string;
@@ -206,6 +199,7 @@ describe("CloudEventCodec boundary dispatch", () => {
       input: unknown;
       received: unknown;
     }[] = [];
+    @On("messaging:order_paid")
     class Handler {
       handle(context: EventContext<unknown>) {
         seen.push({
@@ -224,19 +218,8 @@ describe("CloudEventCodec boundary dispatch", () => {
         return "handled";
       }
     }
-    // A declaration carries its routed identity as the event key, as `@On` registers it.
-    const key = Symbol("messaging:order_paid");
-    const bus = prepareEventBus({
-      routes: new Map([[key, { handler: new Handler(), before: [], after: [] }]]),
-      runner,
-      module: Owner as ModuleClass,
-      matchers: new Map([
-        [
-          Handler as HandlerClass,
-          { event: key, matcher: { kind: "text", text: "messaging:order_paid" } },
-        ],
-      ]),
-    });
+    const handlers = Object.freeze([Handler as unknown as HandlerClass]);
+    const bus = createBus({ before: [], after: [] }, { handlers });
     const event = CloudEventCodec.decodeBinary(
       {
         "ce-specversion": "1.0",
@@ -263,7 +246,6 @@ describe("CloudEventCodec boundary dispatch", () => {
       correlationId: "corr-7",
       causationId: "inv-41",
     });
-    const handlers = Object.freeze([Handler as HandlerClass]);
     const result = await Effect.runPromise(
       bus.dispatchMessageContextEffect(
         internal.eventName,

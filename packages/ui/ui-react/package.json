@@ -10,6 +10,34 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "import": "./dist/dialog.js"
+    },
+    "./form": {
+      "types": "./dist/form.d.ts",
+      "import": "./dist/form.js"
+    },
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js"
+    },
+    "./services": {
+      "types": "./dist/services.d.ts",
+      "import": "./dist/services.js"
+    },
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "import": "./dist/auth.js"
+    },
+    "./phone-number": {
+      "types": "./dist/phone-number.d.ts",
+      "import": "./dist/phone-number.js"
+    },
+    "./password-strength": {
+      "types": "./dist/password-strength.d.ts",
+      "import": "./dist/password-strength.js"
     }
   },
   "scripts": {
@@ -17,14 +45,16 @@
   },
   "devDependencies": {
     "@efkit/ui": "workspace:*",
-    "@types/react": "19.3.3",
+    "@efkit/ui-platform-react": "workspace:*",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "peerDependencies": {
     "@efkit/ui": "workspace:^",
+    "@efkit/ui-platform-react": "workspace:^",
     "effect": "^4.2.0",
     "react": "^19",
     "react-dom": "^19"

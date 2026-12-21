@@ -155,13 +155,27 @@ for (const entry of ordered) {
   }
 }
 
-await Promise.all(
-  ordered.map(async (entry) => {
-    let confirmed = false;
-    for (let attempt = 0; attempt < 180; attempt++) {
-      const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(entry.name)}`, {
-        signal: AbortSignal.timeout(30_000),
-      });
+const verificationAttempts = 450;
+const verificationDelayMs = 2_000;
+
+async function verifyEntry(entry) {
+  const encodedName = encodeURIComponent(entry.name);
+  const encodedVersion = encodeURIComponent(entry.version);
+  const versionUrl = `https://registry.npmjs.org/${encodedName}/${encodedVersion}`;
+  const tagsUrl = `https://registry.npmjs.org/-/package/${encodedName}/dist-tags`;
+  for (let attempt = 0; attempt < verificationAttempts; attempt++) {
+    let versionResponse;
+    let tagsResponse;
+    try {
+      [versionResponse, tagsResponse] = await Promise.all([
+        fetch(versionUrl, { signal: AbortSignal.timeout(30_000) }),
+        fetch(tagsUrl, { signal: AbortSignal.timeout(30_000) }),
+      ]);
+    } catch {
+      await delay(verificationDelayMs);
+      continue;
+    }
+    for (const response of [versionResponse, tagsResponse]) {
       if (
         response.status !== 404 &&
         response.status !== 429 &&
@@ -170,43 +184,45 @@ await Promise.all(
       ) {
         throw new Error(`Registry verification for ${entry.name} failed: HTTP ${response.status}`);
       }
-      if (response.ok) {
-        const metadata = await response.json();
-        if (
-          !metadata ||
-          typeof metadata.versions !== "object" ||
-          metadata.versions === null ||
-          typeof metadata["dist-tags"] !== "object" ||
-          metadata["dist-tags"] === null
-        ) {
-          throw new Error(`Invalid registry verification response for ${entry.name}`);
-        }
-        const published = metadata.versions?.[entry.version];
-        if (published && published.dist?.integrity !== entry.tarball.integrity) {
-          throw new Error(`Published integrity differs for ${entry.name}@${entry.version}`);
-        }
-        const previous = registry.get(entry.name);
-        const stable = previous?.["dist-tags"]?.latest;
-        if (
-          plan.channel === "alpha" &&
-          stable &&
-          !semver.prerelease(stable) &&
-          metadata["dist-tags"]?.latest !== stable
-        ) {
-          throw new Error(`Alpha publication changed the stable tag for ${entry.name}`);
-        }
-        if (published && metadata["dist-tags"]?.[plan.channel] === entry.version) {
-          confirmed = true;
-          break;
-        }
+    }
+    let versionReady = false;
+    if (versionResponse.ok) {
+      const manifest = await versionResponse.json();
+      if (!manifest || typeof manifest !== "object" || manifest.version !== entry.version) {
+        throw new Error(`Invalid registry verification response for ${entry.name}`);
       }
-      await delay(2_000);
+      if (manifest.dist?.integrity !== entry.tarball.integrity) {
+        throw new Error(`Published integrity differs for ${entry.name}@${entry.version}`);
+      }
+      versionReady = true;
     }
-    if (!confirmed) {
-      throw new Error(
-        `Registry did not confirm ${entry.name}@${entry.version}; inspect before retrying`,
-      );
+    let tagsReady = false;
+    if (tagsResponse.ok) {
+      const tags = await tagsResponse.json();
+      if (!tags || typeof tags !== "object" || Array.isArray(tags)) {
+        throw new Error(`Invalid registry verification response for ${entry.name}`);
+      }
+      const previous = registry.get(entry.name);
+      const stable = previous?.["dist-tags"]?.latest;
+      if (
+        plan.channel === "alpha" &&
+        stable &&
+        !semver.prerelease(stable) &&
+        tags.latest !== stable
+      ) {
+        throw new Error(`Alpha publication changed the stable tag for ${entry.name}`);
+      }
+      tagsReady = tags[plan.channel] === entry.version;
     }
-  }),
-);
+    if (versionReady && tagsReady) {
+      return;
+    }
+    await delay(verificationDelayMs);
+  }
+  throw new Error(
+    `Registry did not confirm ${entry.name}@${entry.version}; inspect before retrying`,
+  );
+}
+
+await Promise.all(ordered.map(verifyEntry));
 execFileSync("git", ["push", "origin", `refs/tags/v${plan.release}`], { stdio: "inherit" }); // NOSONAR: developer toolchain, PATH is trusted

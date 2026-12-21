@@ -1,6 +1,6 @@
 import type { MetadataReader, ModuleClass, ServiceClass } from "@efkit/core/contracts";
+import { methodsFor } from "@efkit/event-bus";
 import type { EventLifecycle, MiddlewareClass, StageMethod } from "../types/events.js";
-import { methodsFor } from "./methods-for.js";
 
 export function middlewareCatalog(metadata: MetadataReader) {
   const services = new Map<ServiceClass, Set<ModuleClass>>();

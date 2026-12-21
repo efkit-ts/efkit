@@ -8,8 +8,7 @@
       "@/*": ["./src/*"]
     }
   },
-  // Starlight declares the components the application overrides as virtual modules, in a file
-  // that nothing else references.
-  "include": [".astro/types.d.ts", "node_modules/@astrojs/starlight/virtual-internal.d.ts", "**/*"],
+  // Starlight declares the components the application overrides as virtual modules.
+  "include": [".astro/types.d.ts", "**/*"],
   "exclude": ["dist", "examples"]
 }

@@ -1,5 +1,4 @@
 import type { Path, PlatformError } from "effect";
-import { generateApiPaths } from "@efkit/client-fetch";
 import { Effect, FileSystem, Result, Schema, Stream } from "effect";
 import { Yaml } from "effect/encoding";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -11,6 +10,7 @@ import { fromPromise } from "../../../lib/promise.lib.js";
 import { ProtobufGenerationFailed } from "../errors/protobuf-generation-failed.errors.js";
 import { asyncApiTypes } from "./asyncapi-types.service.js";
 import { graphqlTypes } from "./graphql-types.service.js";
+import { generateApiPaths } from "./openapi-paths.service.js";
 
 const captureLimit = 1024 * 1024;
 

@@ -1,7 +1,7 @@
 import type { LayoutProps } from "@efkit/ui-platform-react";
 import logo from "@assets/efkit-mark.svg?url";
 import { href, useRouter } from "@efkit/ui-platform-react/router";
-import { DialogHost } from "@efkit/ui-react";
+import { DialogHost } from "@efkit/ui-react/dialog";
 
 /**
  * The shell every page renders inside. React hoists the title and the meta tags into `<head>`;

@@ -24,11 +24,11 @@
   },
   "dependencies": {
     "@efkit/compiler": "workspace:*",
-    "ignore": "7.0.16"
+    "ignore": "7.0.18"
   },
   "devDependencies": {
-    "@effect/platform-browser": "4.2.0",
-    "vite": "8.3.8"
+    "@effect/platform-browser": "4.2.1",
+    "vite": "8.4.4"
   },
   "peerDependencies": {
     "@effect/platform-browser": "^4.2.0",

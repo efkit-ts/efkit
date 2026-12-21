@@ -1,7 +1,7 @@
 import type { InvocationResult, ModuleClass } from "@efkit/core/contracts";
 import type { EventContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
-import type { Effect, Schema } from "effect";
+import type { Context, Effect, Schema } from "effect";
 import type { Any as AnyRoute, ParamFields, SearchFields } from "effect/ui/Route";
 import type { RoutePattern } from "../router/route-pattern.js";
 
@@ -22,6 +22,11 @@ export interface Environment {
    * services the owner can see. The scope closes when the call settles or `signal` aborts.
    */
   run<A>(work: () => Work<A>, signal?: AbortSignal): Promise<A>;
+  /**
+   * Resolves a service from the page environment synchronously, when it is already built: the
+   * browser's Layer context, or the server's projected module context.
+   */
+  resolve<I, S>(token: Context.Key<I, S>): S | undefined;
 }
 
 /** A component native to the renderer; `@Page`, `@Layout` and `@Slot` pair their module with it. */

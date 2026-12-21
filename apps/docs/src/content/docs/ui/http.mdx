@@ -1,0 +1,133 @@
+---
+title: HTTP client
+description: Call an HTTP API with Effect HttpClient, typed ApiRequest descriptors, parsing and generic header providers.
+---
+
+`@efkit/ui/http` exports `createHttpClient`, a browser HTTP client built on Effect's `HttpClient`
+and `FetchHttpClient`. Typed requests use descriptors from `createApi` in `@efkit/utils` and return
+only parsed data as an Effect with `.promise()`. Raw `get` and `request({})` calls return the raw
+`HttpClientResponse`. The client hides its EventBus handler and middleware, owns the default
+transport, and can be closed to drain work and release resources.
+
+```ts
+import { createApi } from "@efkit/utils";
+import { createHttpClient } from "@efkit/ui/http";
+
+const api = createApi();
+const http = createHttpClient({ baseUrl: "https://api.example.com" });
+
+const orders = await http.request(api.get("/orders")).promise();
+const response = await http.get("/health").promise();
+```
+
+With an OpenAPI-generated `Paths` interface, `createApi<Paths>()` types paths, query parameters,
+bodies and declared error responses. The builder only constructs the relative descriptor; the
+client owns the base URL, headers, transport and parsing.
+
+## Configuration
+
+`createHttpClient(config?)` accepts:
+
+- `baseUrl`: prepended to relative URLs; absolute URLs are left unchanged.
+- `headers`: static default headers or a `() => Effect<Headers.Input, E>` provider called for each
+  request. Provider headers win over request headers, which win over client defaults.
+- `timeout`: a duration that fails a request that gets no response in time and aborts its fetch.
+- `fetch` and `requestInit`: fetch implementation and default fetch options such as `credentials`,
+  `cache` and `redirect`.
+- `parser`: default response parser; JSON when omitted.
+- `httpClient`: an already configured Effect `HttpClient` instead of the default
+  `FetchHttpClient` transport.
+
+`createHttpClient` does not read browser globals at module evaluation, so importing it on the
+server is safe. `close()` drains in-flight work, closes the internal bus and releases the owned
+transport; later requests fail.
+
+## Typed requests and parsing
+
+`http.request(apiRequest, options?)` returns the parsed body as an Effect with `.promise()`.
+There is no response wrapper: pass `{ schema }` with an Effect `Schema` or a parser function, or
+`{ parser }` with a parser function, to override the default JSON parser. A parser is a function
+from `HttpClientResponse` to an Effect producing the data; parser errors are part of the typed error
+union.
+
+```ts
+import { Schema } from "effect";
+
+const Order = Schema.Struct({
+  id: Schema.String,
+  item: Schema.String,
+  quantity: Schema.Number,
+});
+
+const order = await http.request(api.get("/orders/{id}", { id: "1" }), { schema: Order }).promise();
+```
+
+`204`, `205`, `content-length: 0` and empty bodies yield `undefined` without calling the parser.
+Non-2xx responses fail with an `ApiError` (`_tag: "ApiError"`) carrying `status`, the parsed JSON
+`body` when present, and the live `response`. Raw calls do not parse or map status.
+
+## Header providers and auth
+
+A header provider is any function returning an Effect of headers. `@efkit/ui/auth` exports
+`authHeaders(auth)`, which reads the current access token (renewing it when needed) and sends it as
+a bearer token, or returns no header when no user is signed in. The HTTP client itself has no auth
+or OIDC dependency; provider failures propagate through the request error union.
+
+```ts
+import { authHeaders, createAuth } from "@efkit/ui/auth";
+import { createHttpClient } from "@efkit/ui/http";
+
+const auth = createAuth();
+const http = createHttpClient({
+  baseUrl: "https://api.example.com",
+  headers: authHeaders(auth),
+});
+
+const token = await auth.accessToken().promise();
+```
+
+Use a custom provider for API keys or other credentials:
+
+```ts
+import { Effect } from "effect";
+
+const http = createHttpClient({
+  headers: () => Effect.succeed({ "x-api-key": apiKey }),
+});
+```
+
+## Raw requests
+
+Raw access stays untyped and returns the `HttpClientResponse`:
+
+```ts
+import { Effect } from "effect";
+
+const response = await http.get("/health", { headers: { accept: "application/json" } }).promise();
+const raw = await http
+  .request({ method: "POST", url: "/events", query: { source: "web" }, body: { kind: "ping" } })
+  .promise();
+
+const text = await Effect.runPromise(response.text);
+```
+
+Plain bodies are JSON-encoded; an Effect `HttpBody` value is sent as it is. Raw requests still use
+the base URL, headers, header provider and timeout.
+
+## Effect usage
+
+Typed and raw requests are Effects with no remaining environment requirement, so they compose with
+`yield*` and other Effect code:
+
+```ts
+import { Effect } from "effect";
+
+const program = Effect.gen(function* () {
+  const order = yield* http.request(api.get("/orders/{id}", { id: "1" }));
+  return order;
+});
+```
+
+Interrupting a request aborts its fetch. A request timeout fails with an `HttpClientError` and
+aborts the fetch; response body reads happen outside that timeout and can be bounded separately with
+Effect combinators. Call `http.close()` when the client is no longer needed.

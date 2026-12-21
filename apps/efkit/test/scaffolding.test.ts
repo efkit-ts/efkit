@@ -783,8 +783,8 @@ describe("database scaffolding", () => {
         dependencies: Record<string, string>;
       };
       expect(manifest.dependencies).toMatchObject({
-        "@mikro-orm/core": "7.2.13",
-        "@mikro-orm/sqlite": "7.2.13",
+        "@mikro-orm/core": "7.2.16",
+        "@mikro-orm/sqlite": "7.2.16",
         "@efkit/mikro-orm": "latest",
       });
 

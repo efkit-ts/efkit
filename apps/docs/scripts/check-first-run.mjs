@@ -17,6 +17,7 @@ const baseNames = [
   "config",
   "core",
   "create",
+  "event-bus",
   "events",
   "http",
   "http-uws",

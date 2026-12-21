@@ -1,32 +1,40 @@
-import type { DialogContext, DialogProps } from "@efkit/ui";
+import type { DialogProps } from "@efkit/ui/dialog";
 import type { ComponentType } from "react";
-import { dialogs, renderDialog } from "@efkit/ui";
+import { DialogService, shownDialog } from "@efkit/ui/dialog";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import type { DialogHostProps } from "../types/dialog-host.js";
+import { dialogOptions } from "./dialog-options.js";
 import { DialogView } from "./dialog.js";
-import { useStore } from "./use-store.js";
+import { useService } from "./use-service.js";
+import { useSubscriptionRef } from "./use-subscription-ref.js";
 
 type View = ComponentType<DialogProps>;
 
-/** The dialog the application gave with `renderDialog`; absent until it gives one. */
-const viewOf = (context: DialogContext | undefined): View | undefined =>
-  context?.view as View | undefined;
-
 /**
  * The dialogs' host, once in the root layout: for as long as a dialog is shown, it draws it in a
- * portal over the page. It draws the dialog the application gave with `renderDialog(view, options)`
- * and, until then, the package's `DialogView`, which it gives in its place for as long as it is
- * mounted.
+ * portal over the page. It draws the view in the dialog context, or the view it is given, or the
+ * package's `DialogView` until the application gives its own.
  */
-export function DialogHost() {
-  const context = useStore(dialogs.context);
-  const shown = useStore(dialogs.shown);
+export function DialogHost({ view, options }: DialogHostProps) {
+  const service = useService(DialogService);
+  const state = useSubscriptionRef(service?.state);
+  const title = options?.title;
+  const submitLabel = options?.submitLabel;
+  const cancelLabel = options?.cancelLabel;
   useEffect(() => {
-    if (!dialogs.context.get()) {
-      return renderDialog(DialogView);
+    if (!service) {
+      return;
     }
-  }, []);
-  const View = viewOf(context) ?? DialogView;
-  // A portal needs the document: nothing is drawn while the server renders, when no dialog waits.
-  return shown ? createPortal(<View {...shown} />, document.body) : null;
+    if (view === undefined && service.state.value.context !== undefined) {
+      return;
+    }
+    return service.render(view ?? DialogView, dialogOptions(title, submitLabel, cancelLabel));
+  }, [service, view, title, submitLabel, cancelLabel]);
+  const shown = service && state ? shownDialog(service, state) : undefined;
+  if (!shown || typeof document === "undefined") {
+    return null;
+  }
+  const View = (state?.context?.view as View | undefined) ?? view ?? DialogView;
+  return createPortal(<View {...shown} />, document.body);
 }

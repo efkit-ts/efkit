@@ -16,6 +16,7 @@ import { reactUiPlatform } from "../../src/services/react-renderer.js";
 /** An environment that runs nothing: the server render of a test's page reads no service. */
 const environment = {
   run: (work: () => unknown) => Promise.resolve(work()),
+  resolve: () => undefined,
 } as Environment;
 
 /** What the server sends for a page: its route, what each `handle()` returned for its layouts, and its slots. */

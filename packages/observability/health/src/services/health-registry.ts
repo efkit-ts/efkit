@@ -49,11 +49,12 @@ export class HealthRegistry implements HealthCheckRegistry {
   }
 
   check(): Effect.Effect<HealthReport, unknown> {
+    const checks = this.checks;
     return Effect.gen({ self: this }, function* () {
       const services = new Map<string, { status: HealthStatus }>();
       const probes = this.probes;
       let healthy = true;
-      for (const service of this.checks) {
+      for (const service of checks) {
         const available = yield* check(service.name, service.run);
         services.set(service.name, { status: available ? "healthy" : "unhealthy" });
         healthy = available && healthy;

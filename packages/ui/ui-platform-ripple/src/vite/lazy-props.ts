@@ -82,14 +82,12 @@ function lazyComponent(component: SyntaxNode): SourceEdit[] | undefined {
       const read = `__props.${props.get(node.name)}`;
       // `{ data }` in an object is `{ data: __props.data }`.
       const shorthand = parent?.type === "Property" && parent.shorthand && parent.value === node;
-      if (
-        !(
-          parent?.type === "Property" &&
-          parent.shorthand &&
-          parent.key === node &&
-          parent.value !== node
-        )
-      ) {
+      if (!(
+        parent?.type === "Property" &&
+        parent.shorthand &&
+        parent.key === node &&
+        parent.value !== node
+      )) {
         edits.push({
           start: node.start,
           end: node.end,

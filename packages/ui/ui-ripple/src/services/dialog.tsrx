@@ -1,4 +1,4 @@
-import type { DialogProps } from "@efkit/ui";
+import type { DialogProps } from "@efkit/ui/dialog";
 import { track } from "ripple";
 
 /** The render of `DialogView`, which `dialog.ts` types. */

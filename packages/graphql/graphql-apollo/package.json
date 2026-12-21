@@ -16,7 +16,7 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "@apollo/server": "5.5.2"
+    "@apollo/server": "5.5.5"
   },
   "devDependencies": {
     "@efkit/core": "workspace:*",
@@ -24,8 +24,8 @@
     "@efkit/graphql": "workspace:*",
     "@efkit/http": "workspace:*",
     "@efkit/rpc": "workspace:*",
-    "@types/node": "24.10.1",
-    "effect": "4.2.0",
+    "@types/node": "26.6.12",
+    "effect": "4.2.1",
     "graphql": "16.15.0"
   },
   "peerDependencies": {

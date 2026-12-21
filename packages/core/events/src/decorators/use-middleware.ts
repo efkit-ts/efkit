@@ -1,4 +1,5 @@
 import { metadata } from "@efkit/core/extension";
+import { eventMetadata } from "@efkit/event-bus";
 import type {
   HandlerClass,
   MiddlewareClass,
@@ -7,7 +8,6 @@ import type {
   UnparameterizedMiddleware,
 } from "../types/events.js";
 import { middlewareRegistrations } from "../events/middleware-registrations.js";
-import { eventMetadata } from "../metadata/metadata-keys.js";
 
 /** Handler classes only. Declare module-level middleware in `EventModule` options. */
 type Target = HandlerClass;

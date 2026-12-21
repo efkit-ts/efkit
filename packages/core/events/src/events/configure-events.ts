@@ -2,10 +2,9 @@ import type { MetadataReader, ModuleClass, Provider, ServiceClass } from "@efkit
 import { serviceKey } from "@efkit/core";
 import { LifecycleRunner, ModuleEffectContext, OperationScope } from "@efkit/core/contracts";
 import { isModule } from "@efkit/core/extension";
+import { buildEventBus, EventBus } from "@efkit/event-bus";
 import type { AppMiddlewareEntry, EventUse } from "../types/events.js";
-import { EventBus } from "../services/event-bus.js";
 import { appMiddleware } from "./app-middleware.js";
-import { buildEventBus } from "./build-event-bus.js";
 import { declaredMiddleware } from "./declared-middleware.js";
 import { errorRoutes } from "./error-routes-plan.js";
 import { eventLifecycles } from "./lifecycles.js";

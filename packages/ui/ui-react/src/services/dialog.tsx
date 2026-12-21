@@ -1,4 +1,4 @@
-import type { DialogProps } from "@efkit/ui";
+import type { DialogProps } from "@efkit/ui/dialog";
 import { useState } from "react";
 
 const css = `

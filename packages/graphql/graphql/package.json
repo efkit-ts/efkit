@@ -23,7 +23,7 @@
     "@efkit/events": "workspace:*",
     "@efkit/rpc": "workspace:*",
     "@efkit/schema": "workspace:*",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "graphql": "16.15.0"
   },
   "peerDependencies": {

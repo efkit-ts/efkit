@@ -1,4 +1,4 @@
-import { useDialog } from "@efkit/ui-react";
+import { useDialog } from "@efkit/ui-react/dialog";
 import { useState } from "react";
 import { askInTurn } from "../hooks/ask-in-turn.hooks.js";
 

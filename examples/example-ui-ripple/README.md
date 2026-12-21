@@ -1,7 +1,7 @@
 # Efkit UI example
 
 Pages, layouts and slots as handlers, mounted by the modules that own them, rendered on the server with Ripple and hydrated in the browser.
-Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
+Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1.
 The example's `tsconfig.json` selects Ripple's compiler and JSX types for the TSRX editor extension.
 
 From the repository root:

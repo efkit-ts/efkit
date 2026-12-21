@@ -4,7 +4,9 @@
  */
 export { useDispatcher } from "./use-dispatcher.js";
 export { useServerAction } from "./use-server-action.js";
+export { useEffectCallback } from "./use-effect-callback.js";
 export { rpc } from "./rpc.js";
+export { LevelEnvironment } from "../services/level-environment.js";
 export type { RpcOptions } from "./rpc.js";
 export { ReactBrowser } from "./react-browser.js";
 export type { ReactBrowserOptions } from "./react-browser.js";
@@ -20,3 +22,4 @@ export type {
   PageRouteProps,
   SlotProps,
 } from "../types/props.js";
+export type { Environment } from "@efkit/ui-platform";

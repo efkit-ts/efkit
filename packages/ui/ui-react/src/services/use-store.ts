@@ -1,4 +1,4 @@
-import type { Store } from "@efkit/ui";
+import type { Store } from "@efkit/ui/store";
 import { useCallback, useSyncExternalStore } from "react";
 
 /**

@@ -38,5 +38,9 @@ uses all of it.
 Pages stream with `RippleUiPlatform.layer({ streaming: true })`: the shell is
 written as soon as it is ready. The built server runs on Node or Bun.
 
+`useDispatcher`, `useServerAction` and `useEffectCallback` come from
+`@efkit/ui-platform-ripple/hydration`; `useEffectCallback` runs a generator, Effect or
+async function locally in the page environment without a server roundtrip.
+
 The [Efkit UI guide](https://github.com/efkit-ts/efkit/tree/next/apps/docs/src/content/docs/ui)
 covers components, hydration, server actions, and the limits of navigation.

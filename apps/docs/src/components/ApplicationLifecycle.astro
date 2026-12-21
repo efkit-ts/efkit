@@ -32,28 +32,28 @@ const phases = [
 
 <figure class="lifecycle">
   <ol class="phases" role="list">
-    {
-      phases.map(({ title, stages }, index) => (
-        <li class="phase">
-          <div class="phase-heading">
-            <span class="number" aria-hidden="true">0{index + 1}</span>
-            <strong>{title}</strong>
-          </div>
-          <ol class="stages" role="list">
-            {stages.map(([stage, description]) => (
-              <li>
-                <code>{stage}</code>
-                <span>{description}</span>
-              </li>
-            ))}
-          </ol>
-        </li>
-      ))
-    }
+    {phases.map(({ title, stages }, index) => (
+      <li class="phase">
+        <div class="phase-heading">
+          <span class="number" aria-hidden="true">
+            0{index + 1}
+          </span>
+          <strong>{title}</strong>
+        </div>
+        <ol class="stages" role="list">
+          {stages.map(([stage, description]) => (
+            <li>
+              <code>{stage}</code>
+              <span>{description}</span>
+            </li>
+          ))}
+        </ol>
+      </li>
+    ))}
   </ol>
   <figcaption>
-    A startup failure or interruption skips execution and runs cleanup.
-    Once execution starts, completion, failure, or interruption leads to shutdown.
+    A startup failure or interruption skips execution and runs cleanup. Once execution starts,
+    completion, failure, or interruption leads to shutdown.
   </figcaption>
 </figure>
 

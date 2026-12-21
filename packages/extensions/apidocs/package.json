@@ -24,7 +24,7 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.0",
+    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/cli": "workspace:*",
     "@efkit/core": "workspace:*",
@@ -33,7 +33,7 @@
     "@efkit/messaging": "workspace:*",
     "@efkit/schema": "workspace:*",
     "@efkit/schema-cli": "workspace:*",
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "peerDependencies": {
     "@efkit/core": "workspace:^",

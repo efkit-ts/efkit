@@ -1,12 +1,22 @@
-import { Effect, Fiber } from "effect";
+import { Context, Effect, Fiber, Layer, Stream, SubscriptionRef } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DialogOptions, DialogProps } from "../src/index.js";
-import { dialogs, renderDialog, useDialog } from "../src/index.js";
-
-const { alert, confirm, prompt } = useDialog();
+import type { DialogOptions, DialogProps, DialogServiceShape } from "../src/index.js";
+import { DialogService, dialogLayer, dialogOf, shownDialog } from "../src/index.js";
 
 /** Lets a call reach the view, which runs once the Effect is running. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Builds one page's dialog service from its Layer. */
+async function service(): Promise<DialogServiceShape> {
+  return Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const context = yield* Layer.build(dialogLayer);
+        return Context.get(context, DialogService);
+      }),
+    ),
+  );
+}
 
 /** The browser's own dialogs, which record what they are asked. */
 function browser() {
@@ -15,20 +25,29 @@ function browser() {
   return own;
 }
 
-/** Puts the page in the browser and gives the dialogs a view, which reads them from `dialogs.shown`; `drawn` lists each one it shows. */
-function rendered(options?: DialogOptions) {
+/** Puts the page in the browser and gives its dialog service a view; `drawn` lists each dialog it shows. */
+function rendered(svc: DialogServiceShape, options?: DialogOptions) {
   browser();
   const drawn: (DialogProps | undefined)[] = [];
-  const forget = dialogs.shown.subscribe((props) => {
-    drawn.push(props);
-  });
-  const restore = renderDialog({}, options);
+  let last: DialogProps | undefined;
+  const fiber = Effect.runFork(
+    Stream.runForEach(SubscriptionRef.changes(svc.state), (state) =>
+      Effect.sync(() => {
+        const next = shownDialog(svc, state);
+        if (next !== last) {
+          last = next;
+          drawn.push(next);
+        }
+      }),
+    ),
+  );
+  const restore = svc.render({}, options);
   return {
     drawn,
-    showing: () => dialogs.shown.get()!,
+    showing: () => shownDialog(svc, SubscriptionRef.getUnsafe(svc.state)),
     stop: () => {
       restore();
-      forget();
+      Effect.runFork(Fiber.interrupt(fiber));
     },
   };
 }
@@ -37,9 +56,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("useDialog", () => {
-  it("answers with the browser's own dialog, which takes the message and the default text", async () => {
+describe("DialogService", () => {
+  it("answers with the browser's own dialog when no view is set, taking the message and default text", async () => {
     const own = browser();
+    const svc = await service();
+    const { alert, confirm, prompt } = dialogOf(svc);
 
     await Effect.runPromise(alert("Saved"));
     expect(await confirm("Delete?").promise()).toBe(true);
@@ -50,29 +71,44 @@ describe("useDialog", () => {
   });
 
   it("fails where there is no browser, instead of waiting for an answer", async () => {
+    const svc = await service();
+    const { alert } = dialogOf(svc);
     // Even with a view given: while the server renders, nothing could answer it.
-    const restore = renderDialog({});
+    const restore = svc.render({});
     await expect(Effect.runPromise(alert("Saved"))).rejects.toThrow(
       /A dialog is asked in the browser/,
     );
-    expect(dialogs.waiting.get()).toEqual([]);
+    expect(SubscriptionRef.getUnsafe(svc.state).waiting).toEqual([]);
     restore();
   });
 
-  it("keeps the view and the options in the context, as long as the view is given", () => {
-    expect(dialogs.context.get()).toBeUndefined();
-    const { stop } = rendered({ submitLabel: "Yes" });
-    expect(dialogs.context.get()).toEqual({
-      view: {},
+  it("keeps one SubscriptionRef for the view and the queue, restoring only the same view", async () => {
+    const svc = await service();
+    expect(SubscriptionRef.isSubscriptionRef(svc.state)).toBe(true);
+    expect(SubscriptionRef.getUnsafe(svc.state).context).toBeUndefined();
+
+    const first = {};
+    const second = {};
+    const restoreFirst = svc.render(first, { submitLabel: "Yes" });
+    expect(SubscriptionRef.getUnsafe(svc.state).context).toEqual({
+      view: first,
       options: { submitLabel: "Yes" },
     });
 
-    stop();
-    expect(dialogs.context.get()).toBeUndefined();
+    const restoreSecond = svc.render(second);
+    restoreFirst();
+    expect(SubscriptionRef.getUnsafe(svc.state).context?.view).toBe(second);
+
+    restoreSecond();
+    expect(SubscriptionRef.getUnsafe(svc.state).context?.view).toBe(first);
+    restoreFirst();
+    expect(SubscriptionRef.getUnsafe(svc.state).context).toBeUndefined();
   });
 
   it("hands the view each dialog with what it says, and ends with its answer", async () => {
-    const { drawn, showing, stop } = rendered();
+    const svc = await service();
+    const { confirm } = dialogOf(svc);
+    const { drawn, showing, stop } = rendered(svc);
     const confirmed = confirm("Delete?", { title: "Users" }).promise();
     await settle();
     expect(drawn).toEqual([
@@ -87,17 +123,19 @@ describe("useDialog", () => {
       },
     ]);
 
-    showing().onSubmit();
+    showing()!.onSubmit();
     await expect(confirmed).resolves.toBe(true);
     expect(showing()).toBeUndefined();
     stop();
   });
 
   it("lets the application say what every dialog says, and a call say otherwise", async () => {
-    const { showing, stop } = rendered({ submitLabel: "Yes", cancelLabel: "No" });
+    const svc = await service();
+    const { confirm } = dialogOf(svc);
+    const { showing, stop } = rendered(svc, { submitLabel: "Yes", cancelLabel: "No" });
     const asked = confirm("Delete?", { submitLabel: "Delete" }).promise();
     await settle();
-    const dialog = showing();
+    const dialog = showing()!;
 
     dialog.onCancel();
     await expect(asked).resolves.toBe(false);
@@ -106,14 +144,16 @@ describe("useDialog", () => {
   });
 
   it("ends a prompt with the text it submits, or with null when it is cancelled", async () => {
-    const { showing, stop } = rendered();
+    const svc = await service();
+    const { prompt } = dialogOf(svc);
+    const { showing, stop } = rendered(svc);
     const entered = prompt("Name?", { defaultText: "Ada" }).promise();
     await settle();
-    const dialog = showing();
+    const dialog = showing()!;
     dialog.onSubmit("Grace");
     const cancelled = prompt("Name?").promise();
     await settle();
-    showing().onCancel();
+    showing()!.onCancel();
 
     await expect(entered).resolves.toBe("Grace");
     await expect(cancelled).resolves.toBeNull();
@@ -122,10 +162,12 @@ describe("useDialog", () => {
   });
 
   it("ends an alert when it is dismissed, and gives it no cancel label", async () => {
-    const { showing, stop } = rendered();
+    const svc = await service();
+    const { alert } = dialogOf(svc);
+    const { showing, stop } = rendered(svc);
     const told = alert("Saved").promise();
     await settle();
-    const dialog = showing();
+    const dialog = showing()!;
     expect(dialog).toMatchObject({ kind: "alert", message: "Saved", submitLabel: "OK" });
     expect(dialog).not.toHaveProperty("cancelLabel");
 
@@ -134,37 +176,56 @@ describe("useDialog", () => {
     stop();
   });
 
-  it("shows the next dialog once the one before it is answered", async () => {
-    const { drawn, showing, stop } = rendered();
+  it("shows the next dialog once the one before it is answered, in order", async () => {
+    const svc = await service();
+    const { prompt } = dialogOf(svc);
+    const { drawn, showing, stop } = rendered(svc);
     const first = prompt("First?").promise();
     const second = prompt("Second?").promise();
     await settle();
     expect(drawn).toHaveLength(1);
 
-    showing().onSubmit("one");
+    showing()!.onSubmit("one");
     await expect(first).resolves.toBe("one");
-    showing().onSubmit("two");
+    showing()!.onSubmit("two");
     await expect(second).resolves.toBe("two");
     expect(drawn.map((props) => props?.message)).toEqual(["First?", "Second?", undefined]);
     stop();
   });
 
   it("closes the dialog of a call that is interrupted before an answer", async () => {
-    const { showing, stop } = rendered();
+    const svc = await service();
+    const { confirm } = dialogOf(svc);
+    const { showing, stop } = rendered(svc);
     const fiber = Effect.runFork(confirm("Delete?"));
     await settle();
-    expect(showing()).toMatchObject({ kind: "confirm" });
+    const dialog = showing()!;
+    expect(dialog).toMatchObject({ kind: "confirm" });
 
     await Effect.runPromise(Fiber.interrupt(fiber));
     expect(showing()).toBeUndefined();
     // Nothing waits any more: an answer reaches nobody and throws nothing.
-    expect(() => showing()?.onSubmit()).not.toThrow();
+    expect(() => dialog.onSubmit()).not.toThrow();
+    stop();
+  });
+
+  it("caches the props of each waiting dialog", async () => {
+    const svc = await service();
+    const { confirm } = dialogOf(svc);
+    const { showing, stop } = rendered(svc);
+    const asked = confirm("Delete?").promise();
+    await settle();
+    const state = SubscriptionRef.getUnsafe(svc.state);
+    expect(shownDialog(svc, state)).toBe(showing());
+    showing()!.onSubmit();
+    await asked;
     stop();
   });
 
   it("yields its answer to an Effect", async () => {
     browser();
-
+    const svc = await service();
+    const { alert, confirm } = dialogOf(svc);
     const answer = await Effect.runPromise(
       Effect.gen(function* () {
         yield* alert("Saved");
@@ -175,11 +236,24 @@ describe("useDialog", () => {
   });
 
   it("answers with the browser's own dialog again once the view is removed", async () => {
-    const { stop } = rendered();
+    const svc = await service();
+    const { confirm } = dialogOf(svc);
+    const { stop } = rendered(svc);
     const own = browser();
     stop();
 
     expect(await confirm("Delete?").promise()).toBe(true);
     expect(own.confirm).toHaveBeenCalledWith("Delete?");
+  });
+
+  it("falls back to the browser's own dialog without a service", async () => {
+    const own = browser();
+    const { alert, confirm, prompt } = dialogOf();
+    await Effect.runPromise(alert("Saved"));
+    expect(await confirm("Delete?").promise()).toBe(true);
+    expect(await prompt("Name?").promise()).toBe("Ada");
+    expect(own.alert).toHaveBeenCalledWith("Saved");
+    expect(own.confirm).toHaveBeenCalledWith("Delete?");
+    expect(own.prompt).toHaveBeenCalledWith("Name?", undefined);
   });
 });

@@ -10,13 +10,79 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "import": "./dist/dialog.js"
+    },
+    "./form": {
+      "types": "./dist/form.d.ts",
+      "import": "./dist/form.js"
+    },
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js"
+    },
+    "./event-bus": {
+      "types": "./dist/event-bus.d.ts",
+      "import": "./dist/event-bus.js"
+    },
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "import": "./dist/auth.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js"
+    },
+    "./phone-number": {
+      "types": "./dist/phone-number.d.ts",
+      "import": "./dist/phone-number.js"
+    },
+    "./password-strength": {
+      "types": "./dist/password-strength.d.ts",
+      "import": "./dist/password-strength.js"
     }
   },
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
+  "devDependencies": {
+    "@efkit/event-bus": "workspace:*",
+    "@efkit/utils": "workspace:*",
+    "@zxcvbn-ts/core": "4.3.0",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "@zxcvbn-ts/language-en": "4.1.2",
+    "effect": "4.2.1",
+    "libphonenumber-js": "1.13.19",
+    "oidc-client-ts": "3.5.0"
+  },
   "peerDependencies": {
-    "effect": "^4.2.0"
+    "@efkit/event-bus": "workspace:^",
+    "@efkit/utils": "workspace:^",
+    "@zxcvbn-ts/core": "^4.3.0",
+    "@zxcvbn-ts/language-common": "^4.2.0",
+    "@zxcvbn-ts/language-en": "^4.1.2",
+    "effect": "^4.2.0",
+    "libphonenumber-js": "^1.13.19",
+    "oidc-client-ts": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "oidc-client-ts": {
+      "optional": true
+    },
+    "libphonenumber-js": {
+      "optional": true
+    },
+    "@zxcvbn-ts/core": {
+      "optional": true
+    },
+    "@zxcvbn-ts/language-common": {
+      "optional": true
+    },
+    "@zxcvbn-ts/language-en": {
+      "optional": true
+    }
   },
   "efkit": {
     "browser": true

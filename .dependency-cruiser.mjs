@@ -80,6 +80,13 @@ const forbidden = [
     to: { dependencyTypes: ["core"] },
   },
   {
+    name: "event-bus-no-node-builtins",
+    severity: "error",
+    comment: "The standalone event bus runs in browsers and cannot depend on Node builtins.",
+    from: { path: "^packages/core/event-bus/src/" },
+    to: { dependencyTypes: ["core"] },
+  },
+  {
     name: "core-imports-only-utils",
     severity: "error",
     comment: "Core depends on utils; capabilities depend on core.",

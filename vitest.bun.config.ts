@@ -10,6 +10,7 @@ import base from "./vitest.config.js";
 const areas = [
   "packages/core/app/test",
   "packages/core/core/test",
+  "packages/core/event-bus/test",
   "packages/core/events/test",
   "packages/core/utils/test",
   "packages/cli/cli/test",

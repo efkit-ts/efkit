@@ -1,17 +1,17 @@
 ---
 import { getCollection } from "astro:content";
-import config from "virtual:starlight/user-config";
 import LanguageSelect from "virtual:starlight/components/LanguageSelect";
 import Search from "virtual:starlight/components/Search";
 import SiteTitle from "virtual:starlight/components/SiteTitle";
 import SocialIcons from "virtual:starlight/components/SocialIcons";
 import ThemeSelect from "virtual:starlight/components/ThemeSelect";
+import config from "virtual:starlight/user-config";
+import type { VersionOption } from "./VersionSelector";
 import { versions } from "../versions.mjs";
 import HeaderShell from "./HeaderShell";
 import SectionNavigation from "./SectionNavigation.astro";
-import VersionSelector from "./VersionSelector";
-import type { VersionOption } from "./VersionSelector";
 import { Separator } from "./ui/separator";
+import VersionSelector from "./VersionSelector";
 
 const showSearch =
   config.pagefind || config.components.Search !== "@astrojs/starlight/components/Search.astro";
@@ -41,7 +41,8 @@ const versionOptions = [{ label: "Development", slug: "", status: "development" 
             : "stable",
       current: version.slug === (activeVersion?.slug ?? ""),
       href: `${base}/${path ? `${path}/` : ""}${available ? "" : "?page-unavailable=1"}`,
-      label: currentBuild && release ? `v${release.split(".")[0]}` : (version.label ?? version.slug),
+      label:
+        currentBuild && release ? `v${release.split(".")[0]}` : (version.label ?? version.slug),
       version: currentBuild && release ? release : (version.label ?? version.slug),
     };
   },
@@ -49,14 +50,18 @@ const versionOptions = [{ label: "Development", slug: "", status: "development" 
 ---
 
 <HeaderShell>
-  <div class="title-wrapper"><SiteTitle /></div>
+  <div class="title-wrapper">
+    <SiteTitle />
+  </div>
   <SectionNavigation class="header-sections" />
   <div class="header-versions">
     <VersionSelector client:load options={versionOptions} />
   </div>
   <div class="header-search print:hidden">{showSearch && <Search />}</div>
   <div class="right-group">
-    <div class="social-icons"><SocialIcons /></div>
+    <div class="social-icons">
+      <SocialIcons />
+    </div>
     <Separator className="h-8 bg-(--sl-color-gray-5)" orientation="vertical" />
     <ThemeSelect />
     <LanguageSelect />

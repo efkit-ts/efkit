@@ -2,6 +2,8 @@ packages:
   - packages/*/*
   - apps/*
   - examples/*
+overrides:
+  '@astrojs/starlight>@astrojs/mdx': 8.1.1
 allowBuilds:
   '@apollo/protobufjs': true
   '@hyperjump/json-pointer': true
@@ -13,10 +15,8 @@ allowBuilds:
   msgpackr-extract: true
   protobufjs: true
   sharp: true
-overrides:
-  '@astrojs/starlight>@astrojs/mdx': 6.0.2
 minimumReleaseAgeExclude:
-  - '@effect/platform-node-shared@4.2.0'
-  - '@effect/platform-node@4.2.0'
-  - '@effect/vitest@4.2.0'
-  - effect@4.2.0
+  - '@effect/platform-node-shared@4.2.1'
+  - '@effect/platform-node@4.2.1'
+  - '@effect/vitest@4.2.1'
+  - effect@4.2.1

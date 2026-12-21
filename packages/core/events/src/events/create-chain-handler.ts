@@ -70,9 +70,9 @@ export function createChainHandler<const Steps extends readonly [Step, ...Step[]
     private steps?: readonly { handle(input: unknown): unknown }[];
 
     handle(context: Context): Effect.Effect<Output, unknown, unknown> {
+      const steps = (this.steps ??= readers.map((read) => read(this)));
       return Effect.gen({ self: this }, function* () {
         let value: unknown = context;
-        const steps = (this.steps ??= readers.map((read) => read(this)));
         for (const step of steps) {
           value = yield* invoke(() => step.handle(value));
         }

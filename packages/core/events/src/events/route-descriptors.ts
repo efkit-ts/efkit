@@ -1,4 +1,5 @@
 import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
+import { eventMetadata, eventName, methodsFor, ordered } from "@efkit/event-bus";
 import type {
   EventDeclaration,
   EventKey,
@@ -13,10 +14,6 @@ import type {
 import type { middlewareCatalog } from "./middleware-catalog.js";
 import type { middlewareReplacements } from "./middleware-replacements.js";
 import type { moduleMiddleware } from "./module-middleware.js";
-import { eventMetadata } from "../metadata/metadata-keys.js";
-import { eventName } from "./event-name.js";
-import { methodsFor } from "./methods-for.js";
-import { ordered } from "./ordered.js";
 import { validateMiddlewareStages } from "./validate-middleware-stages.js";
 
 function attachParameters(method: StageMethod, registration: MiddlewareRegistration): StageMethod {

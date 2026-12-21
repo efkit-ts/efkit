@@ -8,7 +8,7 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@effect/platform-node": "4.2.0",
+    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/cli": "workspace:*",
     "@efkit/core": "workspace:*",
@@ -20,8 +20,8 @@
     "@efkit/rpc-trpc": "workspace:*",
     "@efkit/schema": "workspace:*",
     "@efkit/schema-cli": "workspace:*",
-    "effect": "4.2.0",
-    "socket.io": "4.8.1"
+    "effect": "4.2.1",
+    "socket.io": "4.8.4"
   },
   "devDependencies": {
     "@efkit/compiler": "workspace:*",

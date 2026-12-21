@@ -1,5 +1,5 @@
-import type { Store, WritableStore } from "@efkit/ui-react";
-import { createStore, useStore } from "@efkit/ui-react";
+import { useStore } from "@efkit/ui-react/store";
+import { createStore, type Store, type WritableStore } from "@efkit/ui/store";
 
 const source = createStore(0);
 let listeners = 0;

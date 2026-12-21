@@ -1,5 +1,5 @@
-import type { Store, WritableStore } from "@efkit/ui-ripple";
-import { createStore, useStore } from "@efkit/ui-ripple";
+import { createStore, type Store, type WritableStore } from "@efkit/ui/store";
+import { useStore } from "@efkit/ui-ripple/store";
 
 const source = createStore(0);
 let listeners = 0;
