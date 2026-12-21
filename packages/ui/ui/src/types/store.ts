@@ -8,3 +8,11 @@ export interface Store<A> {
 export interface WritableStore<A> extends Store<A> {
   set(this: void, value: A): void;
 }
+
+/** A string key-value store with asynchronous reads and writes, such as Web Storage. */
+export interface StateStore {
+  set(key: string, value: string): Promise<void>;
+  get(key: string): Promise<string | null>;
+  remove(key: string): Promise<string | null>;
+  getAllKeys(): Promise<string[]>;
+}

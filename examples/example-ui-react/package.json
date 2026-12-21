@@ -9,8 +9,8 @@
     "start": "node dist/server/main.js"
   },
   "dependencies": {
-    "@effect/platform-browser": "4.2.0",
-    "@effect/platform-node": "4.2.0",
+    "@effect/platform-browser": "4.2.1",
+    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/http": "workspace:*",
@@ -18,7 +18,7 @@
     "@efkit/ui-platform-react": "workspace:*",
     "@efkit/ui-react": "workspace:*",
     "@efkit/vite": "workspace:*",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -26,9 +26,9 @@
     "@efkit/config": "workspace:*",
     "@efkit/events": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5",
-    "vite": "8.3.8"
+    "vite": "8.4.4"
   }
 }

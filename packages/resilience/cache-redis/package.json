@@ -16,13 +16,13 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.0",
+    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/cache": "workspace:*",
     "@efkit/core": "workspace:*",
-    "@types/node": "24.10.1",
-    "effect": "4.2.0",
-    "redis": "6.3.1"
+    "@types/node": "26.6.12",
+    "effect": "4.2.1",
+    "redis": "6.4.0"
   },
   "peerDependencies": {
     "@efkit/cache": "workspace:^",

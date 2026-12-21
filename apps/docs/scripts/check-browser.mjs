@@ -295,7 +295,7 @@ try {
   assert.equal((await page.request.get(new URL(favicon, server.url).href)).status(), 200);
   const brandingFonts = await page.evaluate(async () => {
     await document.fonts.ready;
-    await document.fonts.load('italic 400 1em "Inter Variable"');
+    await document.fonts.load('italic 400 1em "Geist Variable"');
     return {
       wordmarks: [...document.querySelectorAll(".site-title")].map((element) => {
         const style = getComputedStyle(element);
@@ -311,16 +311,16 @@ try {
       features: getComputedStyle(document.body).fontFeatureSettings,
       monoFeatures: getComputedStyle(document.querySelector("code")).fontFeatureSettings,
       monoFamily: getComputedStyle(document.querySelector("code")).fontFamily,
-      interLoaded: [...document.fonts].some(
+      sansLoaded: [...document.fonts].some(
         (font) =>
-          font.family.includes("Inter Variable") &&
+          font.family.includes("Geist Variable") &&
           font.style === "normal" &&
           font.weight === "100 900" &&
           font.status === "loaded",
       ),
-      interItalicLoaded: [...document.fonts].some(
+      sansItalicLoaded: [...document.fonts].some(
         (font) =>
-          font.family.includes("Inter Variable") &&
+          font.family.includes("Geist Variable") &&
           font.style === "italic" &&
           font.weight === "100 900" &&
           font.status === "loaded",
@@ -329,26 +329,18 @@ try {
   });
   assert.equal(brandingFonts.wordmarks.length, 1);
   for (const wordmark of brandingFonts.wordmarks) {
-    assert.match(wordmark.family, /Inter Variable/);
+    assert.match(wordmark.family, /Geist Variable/);
     assert.equal(wordmark.weight, "700");
     assert.ok(Math.abs(wordmark.tracking + 0.06) < 0.002);
   }
-  assert.match(brandingFonts.monoFamily, /IBM Plex Mono/);
-  assert.match(brandingFonts.body, /Inter Variable/);
+  assert.match(brandingFonts.monoFamily, /Geist Mono Variable/);
+  assert.match(brandingFonts.body, /Geist Variable/);
   assert.equal(brandingFonts.size, "14px");
   assert.equal(brandingFonts.variations, "normal");
-  assert.equal(brandingFonts.interLoaded, true, "The self-hosted Inter variable font did not load");
-  assert.equal(
-    brandingFonts.interItalicLoaded,
-    true,
-    "The Inter variable italic font did not load",
-  );
-  for (const feature of ["cv02", "cv03", "cv04", "cv11"]) {
-    assert.match(brandingFonts.features, new RegExp(feature));
-  }
-  for (const feature of ["ss02", "zero"]) {
-    assert.match(brandingFonts.monoFeatures, new RegExp(feature));
-  }
+  assert.equal(brandingFonts.sansLoaded, true, "The self-hosted Geist variable font did not load");
+  assert.equal(brandingFonts.sansItalicLoaded, true, "The Geist variable italic font did not load");
+  assert.equal(brandingFonts.features, "normal");
+  assert.equal(brandingFonts.monoFeatures, "normal");
   const logo = await page.evaluate(async (source) => {
     const svg = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
     const image = new Image();
@@ -528,7 +520,7 @@ try {
       rightGap: char(after, after.textContent.indexOf(">")).left - text.right,
     };
   });
-  assert.match(generic.family, /IBM Plex Mono/);
+  assert.match(generic.family, /Geist Mono Variable/);
   assert.equal(generic.size, generic.optionSize);
   assert.ok(Math.abs(generic.leftGap) < 1 && Math.abs(generic.rightGap) < 1);
   assert.equal(await page.getByRole("heading", { name: "I", exact: true }).count(), 0);
@@ -1043,6 +1035,10 @@ try {
   assert.equal(await fileTabs.locator(".code-tabs-filename").getAttribute("role"), null);
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 800 });
+    await page.waitForFunction((expected) => window.innerWidth === expected, width);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
     const positions = await fileTabs.evaluate((element) => {
       const file = element.querySelector(".code-tabs-filename").getBoundingClientRect();
       const tab = element.querySelector('[role="tab"]').getBoundingClientRect();
@@ -1122,7 +1118,7 @@ try {
   );
   assert.deepEqual(
     (await uiSidebar.locator(".group-label").allTextContents()).map((text) => text.trim()),
-    ["Build", "Run", "Extensions", "Help"],
+    ["Build", "Run", "Features", "Help"],
   );
   assert.deepEqual(
     (await uiSidebar.locator(":scope ul a").allTextContents()).map((text) => text.trim()),
@@ -1134,7 +1130,10 @@ try {
       "Components",
       "Server and browser",
       "How it works",
+      "Forms",
       "Dialog",
+      "Auth",
+      "HTTP client",
       "Recipes",
       "Troubleshooting",
     ],

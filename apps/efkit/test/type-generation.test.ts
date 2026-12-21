@@ -1,7 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
-import { generateApiPaths } from "@efkit/client-fetch";
 import { Module } from "@efkit/core";
 import { Payload, Query, UseGraphql } from "@efkit/graphql";
 import { yoga } from "@efkit/graphql-yoga";
@@ -17,6 +16,7 @@ import type { TypeGenerationInput } from "../src/contracts/dtos/type-generation.
 import { asyncApiTypes } from "../src/infrastructure/schemas/services/asyncapi-types.service.js";
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
 import { graphqlTypes } from "../src/infrastructure/schemas/services/graphql-types.service.js";
+import { generateApiPaths } from "../src/infrastructure/schemas/services/openapi-paths.service.js";
 import { fileWriter } from "./support/file-writer.js";
 import { platformPath } from "./support/platform-path.js";
 import { schemaSource } from "./support/schema-source.js";

@@ -11,6 +11,26 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./src/index.ts"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "import": "./src/dialog.ts"
+    },
+    "./form": {
+      "types": "./dist/form.d.ts",
+      "import": "./src/form.ts"
+    },
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "import": "./src/store.ts"
+    },
+    "./services": {
+      "types": "./dist/services.d.ts",
+      "import": "./src/services.ts"
+    },
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "import": "./src/auth.ts"
     }
   },
   "scripts": {
@@ -18,11 +38,13 @@
   },
   "devDependencies": {
     "@efkit/ui": "workspace:*",
-    "effect": "4.2.0",
+    "@efkit/ui-platform-ripple": "workspace:*",
+    "effect": "4.2.1",
     "ripple": "0.6.1"
   },
   "peerDependencies": {
     "@efkit/ui": "workspace:^",
+    "@efkit/ui-platform-ripple": "workspace:^",
     "effect": "^4.2.0",
     "ripple": "^0.6.1"
   },

@@ -10,13 +10,51 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "import": "./dist/dialog.js"
+    },
+    "./form": {
+      "types": "./dist/form.d.ts",
+      "import": "./dist/form.js"
+    },
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js"
+    },
+    "./event-bus": {
+      "types": "./dist/event-bus.d.ts",
+      "import": "./dist/event-bus.js"
+    },
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "import": "./dist/auth.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js"
     }
   },
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
+  "devDependencies": {
+    "@efkit/event-bus": "workspace:*",
+    "@efkit/utils": "workspace:*",
+    "effect": "4.2.1",
+    "oidc-client-ts": "3.5.0"
+  },
   "peerDependencies": {
-    "effect": "^4.2.0"
+    "@efkit/event-bus": "workspace:^",
+    "@efkit/utils": "workspace:^",
+    "effect": "^4.2.0",
+    "oidc-client-ts": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "oidc-client-ts": {
+      "optional": true
+    }
   },
   "efkit": {
     "browser": true

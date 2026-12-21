@@ -122,12 +122,29 @@ try {
   await copyFile(join(root, "src/lib/utils.ts"), join(fixture, "src/lib/utils.ts"));
   await copyFile(join(root, "src/styles/site.css"), join(fixture, "src/styles/site.css"));
   await Promise.all(
-    ["rehype-api-reference.mjs", "rehype-base.mjs", "section-base.mjs", "site-sections.mjs"].map(
-      (module) => copyFile(join(root, "src", module), join(fixture, "src", module)),
-    ),
+    [
+      "base-path.mjs",
+      "rehype-api-reference.mjs",
+      "rehype-base.mjs",
+      "section-base.mjs",
+      "site-sections.mjs",
+    ].map((module) => copyFile(join(root, "src", module), join(fixture, "src", module))),
   );
   await copyFile(join(root, "ec.config.mjs"), join(fixture, "ec.config.mjs"));
-  await write("package.json", '{"name":"version-test","private":true,"type":"module"}');
+  const docsManifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+  await write(
+    "package.json",
+    JSON.stringify(
+      {
+        name: "version-test",
+        private: true,
+        type: "module",
+        dependencies: docsManifest.dependencies,
+      },
+      null,
+      2,
+    ),
+  );
   await write(
     "astro.config.mjs",
     `import react from "@astrojs/react";
@@ -192,7 +209,8 @@ export const collections = {
   const productionConfig = (await readFile(join(root, "astro.config.mjs"), "utf8"))
     .replaceAll('"./scripts/', '"../scripts/')
     .replace('"./src/reference-packages.mjs"', '"../src/reference-packages.mjs"')
-    .replace('"./src/capabilities.mjs"', '"../src/capabilities.mjs"');
+    .replace('"./src/capabilities.mjs"', '"../src/capabilities.mjs"')
+    .replace('"./src/base-path.mjs"', '"../src/base-path.mjs"');
   await write("astro.guard.config.mjs", productionConfig);
   const guarded = spawnSync(
     join(root, "node_modules/.bin/astro"),

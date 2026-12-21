@@ -16,7 +16,7 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "es-toolkit": "1.53.2",
+    "es-toolkit": "1.54.0",
     "jmespath": "0.16.0"
   },
   "devDependencies": {

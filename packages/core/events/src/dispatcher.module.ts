@@ -6,11 +6,10 @@ import type {
   ModuleLifecycle,
 } from "@efkit/core/contracts";
 import { Module, serviceKey } from "@efkit/core";
+import { EventBus, eventMetadata } from "@efkit/event-bus";
 import type { HandlerClass } from "./types/events.js";
 import { EventModule } from "./event.module.js";
-import { eventMetadata } from "./metadata/metadata-keys.js";
 import { Dispatcher } from "./services/dispatcher.js";
-import { EventBus } from "./services/event-bus.js";
 
 interface DispatcherModuleOptions {
   readonly handlers: readonly HandlerClass[];

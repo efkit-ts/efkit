@@ -1,7 +1,6 @@
 import type { DIContainer, OperationScope } from "@efkit/core/contracts";
 import type { FactoryHost } from "@efkit/core/runtime";
-import type { Context } from "effect";
-import { Effect } from "effect";
+import { Context, Effect } from "effect";
 import type { Environment, Work } from "../types/ui.js";
 import { uiHost } from "./ui-host.js";
 import { uiWork } from "./ui-work.js";
@@ -47,6 +46,23 @@ export class PageEnvironment implements Environment {
 
   effect<A>(work: () => Work<A>): Effect.Effect<A, unknown, unknown> {
     return uiWork(work, this.#host);
+  }
+
+  resolve<I, S>(token: Context.Key<I, S>): S | undefined {
+    const resolved = Context.getOrUndefined(this.#context, token);
+    if (resolved !== undefined) {
+      return resolved;
+    }
+    if (!this.#host) {
+      return undefined;
+    }
+    // Module providers are read through the container's Effect; an already-committed provider
+    // resolves synchronously, while a missing or scoped one has no synchronous value.
+    try {
+      return Effect.runSync(this.#host.resolve(token as never)) as S | undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   run<A>(work: () => Work<A>, signal?: AbortSignal): Promise<A> {

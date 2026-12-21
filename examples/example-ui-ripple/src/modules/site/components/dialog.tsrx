@@ -1,4 +1,4 @@
-import { useDialog } from "@efkit/ui-ripple";
+import { useDialog } from "@efkit/ui-ripple/dialog";
 import { track } from "ripple";
 import { askInTurn } from "../hooks/ask-in-turn.hooks.js";
 

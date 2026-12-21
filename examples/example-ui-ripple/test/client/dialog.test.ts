@@ -1,4 +1,6 @@
-import { dialogs } from "@efkit/ui-ripple";
+import type { Environment } from "@efkit/ui-platform-ripple/hydration";
+import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
+import { dialogLayer } from "@efkit/ui-ripple/dialog";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
 import { DialogPage } from "./fixtures/dialog.tsrx";
@@ -7,17 +9,21 @@ import { DialogPage } from "./fixtures/dialog.tsrx";
 const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 
 let unmount: (() => void) | undefined;
-afterEach(() => {
+let environment: (Environment & { dispose(): Promise<void> }) | undefined;
+afterEach(async () => {
   unmount?.();
   unmount = undefined;
+  await environment?.dispose();
+  environment = undefined;
   document.body.innerHTML = "";
-  dialogs.waiting.set([]);
 });
 
 /** Puts the browser on the dialog page, as the root layout renders it. */
-function open(): HTMLElement {
+async function open(): Promise<HTMLElement> {
+  const created = await createClientEnvironment(dialogLayer);
+  environment = created;
   const target = document.body.appendChild(document.createElement("div"));
-  unmount = mount(DialogPage, { target });
+  unmount = mount(DialogPage, { target, props: { environment: created } });
   return target;
 }
 
@@ -31,7 +37,7 @@ const click = (selector: string) =>
 
 describe("the dialog example", () => {
   it("shows nothing until a dialog is asked, then what the call said, over the page", async () => {
-    const target = open();
+    const target = await open();
     await settle();
     expect(element(".efkit-dialog")).toBeNull();
 
@@ -44,7 +50,7 @@ describe("the dialog example", () => {
   });
 
   it("ends the call with the dialog's answer", async () => {
-    open();
+    await open();
     await settle();
     click(".ask-confirm");
     await settle();
@@ -62,7 +68,7 @@ describe("the dialog example", () => {
   });
 
   it("gives a prompt its default text and ends it with what was typed, or with null", async () => {
-    open();
+    await open();
     await settle();
     click(".ask-prompt");
     await settle();
@@ -83,7 +89,7 @@ describe("the dialog example", () => {
   });
 
   it("asks two dialogs in turn from one Effect", async () => {
-    open();
+    await open();
     await settle();
     click(".ask-sequence");
     await settle();

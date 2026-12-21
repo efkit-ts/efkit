@@ -1,4 +1,3 @@
-import { generateApiPaths } from "@efkit/client-fetch";
 import { Effect } from "effect";
 import { CommandLine } from "effect/process";
 import type { DatabaseOrm, ScaffoldInput } from "../../../contracts/dtos/scaffold.dto.js";
@@ -16,6 +15,7 @@ import { declareModuleSettings } from "../../../lib/module-settings.lib.js";
 import { patchModule } from "../../../lib/patch-module.lib.js";
 import { fromPromise } from "../../../lib/promise.lib.js";
 import { sourceLinks } from "../../../lib/source-links.lib.js";
+import { generateApiPaths } from "../../schemas/services/openapi-paths.service.js";
 
 type ScaffoldPackages = { dependencies: string[]; devDependencies: string[] };
 type ScaffoldFile = { path: string; content: string };

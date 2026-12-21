@@ -1,5 +1,6 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { rootId } from "@efkit/ui-platform";
+import { dialogLayer } from "@efkit/ui/dialog";
 import { Effect, Layer } from "effect";
 import { hydrate } from "ripple";
 import { mountUi } from "./mount-ui.js";
@@ -26,7 +27,14 @@ export const RippleBrowser = {
       if (!target) {
         throw new Error(`The page has no #${rootId} element to mount into`);
       }
-      return { target, layer: options.services ?? Layer.empty };
+      return {
+        target,
+        layer: Layer.merge(dialogLayer, options.services ?? Layer.empty) as Layer.Layer<
+          never,
+          unknown,
+          never
+        >,
+      };
     });
   },
   /** Hydrates the root module's page, routes server-action calls to the platform, and unmounts on interrupt. */

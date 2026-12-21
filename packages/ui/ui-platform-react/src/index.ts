@@ -1,8 +1,10 @@
 export { ReactUiPlatform } from "./services/react-ui-platform.js";
 export { reactUiPlatform } from "./services/react-renderer.js";
 export { registerServerFunctions } from "@efkit/ui-platform";
+export { LevelEnvironment } from "./services/level-environment.js";
 export { useDispatcher } from "./client/use-dispatcher.js";
 export { useServerAction } from "./client/use-server-action.js";
+export { useEffectCallback } from "./client/use-effect-callback.js";
 export type { ReactUiPlatformOptions } from "./services/react-renderer.js";
 export type {
   ErrorPageProps,

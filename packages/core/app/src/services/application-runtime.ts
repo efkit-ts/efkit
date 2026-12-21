@@ -326,6 +326,7 @@ export class ApplicationRuntime {
   }
 
   #startup(): Effect.Effect<void, unknown> {
+    const { root, declarations, settings } = this;
     return this.runtime.lifecycle
       .runEffect({
         name: "startup",
@@ -336,11 +337,11 @@ export class ApplicationRuntime {
             hooks: [
               () =>
                 Effect.gen({ self: this }, function* () {
-                  const startup = this.runtime.composer.prepare(this.root, this.declarations);
+                  const startup = this.runtime.composer.prepare(root, declarations);
                   this.#prepared = yield* this.runtime.resources.prepareEffect(
                     {
                       ...startup,
-                      ...(this.settings ? { applicationConfig: this.settings } : {}),
+                      ...(settings ? { applicationConfig: settings } : {}),
                     },
                     this.#scope,
                   );

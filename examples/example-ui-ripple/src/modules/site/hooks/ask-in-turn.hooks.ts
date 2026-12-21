@@ -1,4 +1,4 @@
-import type { Dialog } from "@efkit/ui-ripple";
+import type { Dialog } from "@efkit/ui-ripple/dialog";
 import { Effect } from "effect";
 
 /** Asks two dialogs in turn from one Effect, each awaited with `yield*`: the second's answer is the result. */

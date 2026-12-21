@@ -234,8 +234,11 @@ export default defineConfig({
               "guides/**",
               "reference/**",
               "get-started/nestjs*",
+              "ui/auth*",
               "ui/dialog*",
+              "ui/forms*",
               "ui/how-it-works*",
+              "ui/http*",
               "ui/recipes*",
               "ui/slots*",
               "ui/troubleshooting*",
@@ -370,8 +373,13 @@ export default defineConfig({
               ],
             },
             {
-              label: "Extensions",
-              items: [{ label: "Dialog", link: "/ui/dialog/" }],
+              label: "Features",
+              items: [
+                { label: "Forms", link: "/ui/forms/" },
+                { label: "Dialog", link: "/ui/dialog/" },
+                { label: "Auth", link: "/ui/auth/" },
+                { label: "HTTP client", link: "/ui/http/" },
+              ],
             },
             {
               label: "Help",

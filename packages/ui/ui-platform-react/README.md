@@ -42,7 +42,9 @@ Everything server-side is the same as with Ripple: the decorators (`@Page`, `@La
   `SlotProps`, `PageRouteProps`, `ErrorPageProps`) come from this package, where `children` and
   `slots.x` are React nodes.
 - `useRouter` and `href` come from `@efkit/ui-platform-react/router`; the call hooks
-  `useDispatcher` and `useServerAction` from `@efkit/ui-platform-react/hydration`.
+  `useDispatcher`, `useServerAction` and `useEffectCallback` from `@efkit/ui-platform-react/hydration`.
+  `useEffectCallback` runs a generator, Effect or async function locally in the page environment
+  without a server roundtrip.
 - React renders the document, so a page's `<title>`, `<meta>` and `<link>` are hoisted into
   `<head>`, where the platform puts the browser's script and stylesheets after them; a layout
   writes only its own head markup.

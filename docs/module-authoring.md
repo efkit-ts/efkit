@@ -159,7 +159,7 @@ export const MessageLifecycle = Object.freeze({
 ### Declare the handler's event
 
 A handler class implements `handle(context)` and declares its event with `On` from
-`@efkit/events`. The name is exact or a pattern. HTTP's `Get(path)` is `On("GET:<path>")`. gRPC's
+`@efkit/event-bus` (re-exported by `@efkit/events`). The name is exact or a pattern. HTTP's `Get(path)` is `On("GET:<path>")`. gRPC's
 `Unary(method)` is `On("<package>:<service>.<rpc>")`, so this handler serves the event
 `greeter.v1:Greeter.SayHello`:
 
@@ -204,7 +204,8 @@ registered it.
 ## Middleware
 
 Mark the class with `@Middleware()` and mark each method that hooks a stage with
-`@OnStage(lifecycle, stage, options?)`. Both come from `@efkit/events`.
+`@OnStage(lifecycle, stage, options?)`. Both come from `@efkit/event-bus` (re-exported by
+`@efkit/events`).
 
 ```ts
 @Middleware()

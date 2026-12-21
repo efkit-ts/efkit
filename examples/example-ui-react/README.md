@@ -5,7 +5,7 @@ modules, rendered on the server with React and hydrated in the browser. Only the
 differs from the Ripple example: the components are `.tsx` files, and the call hooks come from
 `@efkit/ui-platform-react/hydration`.
 
-Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
+Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1.
 
 From the repository root:
 

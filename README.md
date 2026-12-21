@@ -26,7 +26,7 @@ and lifecycles.
 ## Get started
 
 Use Node.js 24.11 or later in the 24.x line, or Node.js 26 or later.
-The examples use pnpm 12.23.0.
+The examples use pnpm 12.30.1.
 
 Create a project and choose Node and pnpm at the prompts:
 

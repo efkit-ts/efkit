@@ -1,7 +1,7 @@
+import type { CloudEvent } from "@efkit/event-bus";
 import { Clock, Result, Schema } from "effect";
 import { SecureRandom, WebCrypto } from "effect/crypto";
 import { decode as decodeBase64, encode as encodeBase64 } from "effect/encoding/Base64";
-import type { CloudEvent } from "../types/cloudevent.js";
 import type { EventDispatchOptions } from "../types/events.js";
 import { CloudEventSchema } from "./cloud-event-schema.js";
 import { parseEventType } from "./parse-event-type.js";

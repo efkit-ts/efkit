@@ -1,6 +1,6 @@
 import "@assets/base.css";
 import Logo from "@assets/logo.svg";
-import { DialogHost } from "@efkit/ui-ripple";
+import { DialogHost } from "@efkit/ui-ripple/dialog";
 import { href } from "@efkit/ui-platform/router";
 import { useRouter } from "@efkit/ui-platform-ripple/router";
 import type { LayoutProps } from "@efkit/ui-platform";

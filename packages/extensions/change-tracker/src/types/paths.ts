@@ -26,10 +26,9 @@ type Pointers<T, Prefix extends string, Depth extends readonly unknown[]> = [
 ] extends [6]
   ? never
   : T extends readonly unknown[]
-    ?
-        | `${Prefix}/${number}`
-        | `${Prefix}/-`
-        | Pointers<T[number], `${Prefix}/${number}`, [...Depth, unknown]>
+    ? | `${Prefix}/${number}`
+      | `${Prefix}/-`
+      | Pointers<T[number], `${Prefix}/${number}`, [...Depth, unknown]>
     : T extends Atom
       ? never
       : object extends T
@@ -37,9 +36,8 @@ type Pointers<T, Prefix extends string, Depth extends readonly unknown[]> = [
         : {
             [K in Keys<T>]: T[K] extends Function
               ? never
-              :
-                  | `${Prefix}/${Escape<K>}`
-                  | Pointers<T[K], `${Prefix}/${Escape<K>}`, [...Depth, unknown]>;
+              : | `${Prefix}/${Escape<K>}`
+                | Pointers<T[K], `${Prefix}/${Escape<K>}`, [...Depth, unknown]>;
           }[Keys<T>];
 
 /**

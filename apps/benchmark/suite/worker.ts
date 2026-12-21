@@ -115,6 +115,6 @@ try {
   await runWorker();
 } finally {
   if (process.connected) {
-    process.disconnect();
+    process.disconnect?.();
   }
 }

@@ -194,6 +194,10 @@ const alias = [
     ),
   },
   {
+    find: "@efkit/event-bus",
+    replacement: fileURLToPath(new URL("./packages/core/event-bus/src/index.ts", import.meta.url)),
+  },
+  {
     find: "@efkit/events/chain",
     replacement: fileURLToPath(new URL("./packages/core/events/src/chain.ts", import.meta.url)),
   },
@@ -330,6 +334,12 @@ const alias = [
     ),
   },
   {
+    find: /^@efkit\/ui-platform-react\/environment$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-react/src/environment.ts", import.meta.url),
+    ),
+  },
+  {
     find: /^@efkit\/ui-platform-react\/router$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform-react/src/router/index.ts", import.meta.url),
@@ -346,8 +356,16 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/index.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/ui-react\/auth$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/auth.ts", import.meta.url)),
+  },
+  {
     find: /^@efkit\/ui-ripple$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-ripple\/auth$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/auth.ts", import.meta.url)),
   },
   {
     find: /^@efkit\/ui-platform-react$/,
@@ -374,6 +392,12 @@ const alias = [
     ),
   },
   {
+    find: /^@efkit\/ui-platform-ripple\/environment$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-ripple/src/environment.ts", import.meta.url),
+    ),
+  },
+  {
     find: /^@efkit\/ui-platform-ripple$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform-ripple/src/index.ts", import.meta.url),
@@ -386,6 +410,14 @@ const alias = [
   {
     find: /^@efkit\/ui$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui\/auth$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/auth.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui\/http$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/http.ts", import.meta.url)),
   },
 ];
 

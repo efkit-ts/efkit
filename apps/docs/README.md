@@ -29,7 +29,7 @@ primary in dark mode for readable text, links and icons.
 | Text secondary   | `#64748B` |
 | Border / divider | `#E2E8F0` |
 
-Inter Variable is the reading font. IBM Plex Mono is the code font. Both fonts
+Geist Variable is the reading font. Geist Mono Variable is the code font. Both fonts
 are self-hosted through Fontsource; visitors do not contact an external font
 service.
 

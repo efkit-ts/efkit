@@ -1,8 +1,8 @@
-import type { Effect } from "effect";
+import type { Effect, SubscriptionRef } from "effect";
 
 /**
- * What a dialog says beside its message: an application sets it for every dialog in
- * `renderDialog`, and a call for its own.
+ * What a dialog says beside its message: an application sets it for every dialog in the
+ * dialog context, and a call for its own.
  */
 export interface DialogOptions {
   /** Its title. */
@@ -54,4 +54,32 @@ export interface Dialog {
   confirm(this: void, message: string, options?: DialogOptions): DialogEffect<boolean>;
   /** Ends with the text that was entered, or `null` when the dialog is dismissed. */
   prompt(this: void, message: string, options?: PromptOptions): DialogEffect<string | null>;
+}
+
+/**
+ * What an application gives its dialogs, as a provider would give a context: `view` is what shows
+ * them, for a component of the application's to draw, and `options` what every dialog says.
+ */
+export interface DialogContext<View = unknown> {
+  readonly view: View;
+  readonly options: DialogOptions;
+}
+
+/** A dialog asked and not yet answered, with the call that waits for its answer. */
+export interface Waiting {
+  readonly dialog: AskedDialog;
+  resume(answer: Effect.Effect<unknown>): void;
+}
+
+/** The state of the page's dialogs: the view context, and the dialogs waiting oldest first. */
+export interface DialogState {
+  readonly context: DialogContext | undefined;
+  readonly waiting: readonly Waiting[];
+}
+
+/** The page's dialog service: its state, the calls that ask, and the view context it shows. */
+export interface DialogServiceShape {
+  readonly state: SubscriptionRef.SubscriptionRef<DialogState>;
+  ask<A>(props: AskedDialog): DialogEffect<A>;
+  render(view: unknown, options?: DialogOptions): () => void;
 }

@@ -7,8 +7,8 @@ says which checks to run for a change. Terms follow [GLOSSARY.md](../GLOSSARY.md
 
 ## Prerequisites
 
-Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0. `package.json` is the source of truth for both:
-`engines.node` is `^24.11.0 || >=26.0.0` and `packageManager` is `pnpm@12.23.0`. `pnpm-lock.yaml`
+Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. `package.json` is the source of truth for both:
+`engines.node` is `^24.11.0 || >=26.0.0` and `packageManager` is `pnpm@12.30.1`. `pnpm-lock.yaml`
 pins the same pnpm version. CI runs on Node.js 24.11.0.
 
 ## Install

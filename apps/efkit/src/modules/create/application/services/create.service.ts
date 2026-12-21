@@ -197,7 +197,7 @@ export class CreateService {
       version: "0.0.0",
       private: true,
       type: "module",
-      ...(input.packageManager === "pnpm" ? { packageManager: "pnpm@12.23.0" } : {}),
+      ...(input.packageManager === "pnpm" ? { packageManager: "pnpm@12.30.1" } : {}),
       efkit: { packageManager: input.packageManager },
       scripts: {
         ...scripts,

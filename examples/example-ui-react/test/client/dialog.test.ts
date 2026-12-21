@@ -1,5 +1,7 @@
-import { DialogHost, dialogs } from "@efkit/ui-react";
-import { createElement, Fragment } from "react";
+import type { Environment } from "@efkit/ui-platform-react/hydration";
+import { LevelEnvironment, createClientEnvironment } from "@efkit/ui-platform-react/hydration";
+import { DialogHost, dialogLayer } from "@efkit/ui-react/dialog";
+import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { DialogDemo } from "../../src/modules/site/components/dialog.tsx";
@@ -8,17 +10,28 @@ import { DialogDemo } from "../../src/modules/site/components/dialog.tsx";
 const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 
 let root: Root | undefined;
-afterEach(() => {
+let environment: (Environment & { dispose(): Promise<void> }) | undefined;
+afterEach(async () => {
   root?.unmount();
   root = undefined;
+  await environment?.dispose();
+  environment = undefined;
   document.body.innerHTML = "";
-  dialogs.waiting.set([]);
 });
 
 /** Puts the browser on the dialog page, as the root layout renders it. */
-function open(): void {
+async function open(): Promise<void> {
+  const created = await createClientEnvironment(dialogLayer);
+  environment = created;
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  root.render(createElement(Fragment, null, createElement(DialogHost), createElement(DialogDemo)));
+  root.render(
+    createElement(
+      LevelEnvironment,
+      { value: created },
+      createElement(DialogHost),
+      createElement(DialogDemo),
+    ),
+  );
 }
 
 /** The page shows the dialog in a portal over the page, so the document holds it, not the root. */
@@ -30,7 +43,7 @@ const click = (selector: string) =>
 
 describe("the dialog example", () => {
   it("shows nothing until a dialog is asked, then what the call said, over the page", async () => {
-    open();
+    await open();
     await settle();
     expect(element(".efkit-dialog")).toBeNull();
 
@@ -42,7 +55,7 @@ describe("the dialog example", () => {
   });
 
   it("ends the call with the dialog's answer", async () => {
-    open();
+    await open();
     await settle();
     click(".ask-confirm");
     await settle();
@@ -60,7 +73,7 @@ describe("the dialog example", () => {
   });
 
   it("gives a prompt its default text and ends it with what was typed, or with null", async () => {
-    open();
+    await open();
     await settle();
     click(".ask-prompt");
     await settle();
@@ -83,7 +96,7 @@ describe("the dialog example", () => {
   });
 
   it("asks two dialogs in turn from one Effect", async () => {
-    open();
+    await open();
     await settle();
     click(".ask-sequence");
     await settle();

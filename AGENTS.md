@@ -38,12 +38,13 @@ READMEs document installation, public APIs and runtime behavior.
   `Duration`, `Scope`, ...) over hand-written equivalents. Effect is an allowed
   dependency of every package; wrap or configure what it provides rather than
   reimplementing it.
-- Before designing a feature or package, or adding a dependency, check the
-  [Effect API adoption tracker](./docs/effect-adoption.md#effect-api-table) for
-  modules that cover the need. Never use `rejected` or `unhelpful` modules.
-  Re-evaluate `unhelpful` rows whenever a new package is created. Skip the
-  table's "Unlikely to be used" section unless the user asks. Maintain the
-  table with the `effect-api-table` skill.
+- Before designing a feature or package, or adding a dependency, scan the
+  [Effect API adoption tracker](./docs/effect-adoption.md#effect-api-table),
+  including its "Unlikely to be used" section, for modules that cover the need
+  and for unused modules worth adopting, and suggest them to the user. Never
+  use `rejected` or `unhelpful` modules. Re-evaluate `unhelpful` rows whenever
+  a new package is created. Maintain the table with the `effect-api-table`
+  skill.
 - Compose or return Effects inside hooks, providers and middleware; keep
   `Effect.runPromise` and `Effect.runSync` at host/API boundaries.
 - Core depends on utils. Capability modules depend on core and other capabilities,
@@ -121,7 +122,7 @@ bloat; do not copy their structure or add concepts to match it.
 
 Commands and tooling: see [Development](./docs/development.md).
 
-- Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0. Reuse tsdown,
+- Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. Reuse tsdown,
   tsrs, Rolldown, Oxlint, Oxfmt, Vitest, Knip and dependency-cruiser.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
   server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for service-key

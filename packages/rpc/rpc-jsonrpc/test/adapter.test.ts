@@ -192,7 +192,11 @@ describe("JSON-RPC adapter", () => {
         handle() {
           return Deferred.succeed(started, undefined).pipe(
             Effect.andThen(Effect.never),
-            Effect.onInterrupt(() => Effect.sync(() => void state.interrupted++)),
+            Effect.onInterrupt(() =>
+              Effect.sync(() => {
+                state.interrupted++;
+              }),
+            ),
           );
         }
       }

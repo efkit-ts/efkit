@@ -19,7 +19,7 @@
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "reflect-metadata": "0.2.2",
     "sql.js": "1.17.0",
     "typeorm": "1.1.4"

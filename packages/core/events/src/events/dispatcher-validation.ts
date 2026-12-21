@@ -1,7 +1,6 @@
+import { Middleware, OnStage } from "@efkit/event-bus";
 import { Effect, Schema } from "effect";
 import type { EventContext, EventLifecycle, HandlerClass } from "../types/events.js";
-import { Middleware } from "../decorators/middleware.js";
-import { OnStage } from "../decorators/on-stage.js";
 
 export function dispatcherValidation(
   lifecycle: EventLifecycle,

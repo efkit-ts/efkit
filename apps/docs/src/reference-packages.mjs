@@ -17,7 +17,7 @@ if (
 }
 
 const groups = [
-  ["Foundation", ["core", "app", "utils", "events"]],
+  ["Foundation", ["core", "app", "utils", "event-bus", "events"]],
   ["HTTP", ["http", "rest", "upload", "storage", "http-uws"]],
   [
     "RPC and GraphQL",

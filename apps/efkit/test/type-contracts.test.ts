@@ -1,11 +1,13 @@
 import type { MessagingClient } from "@efkit/client";
-import { fetchApi } from "@efkit/client-fetch";
+import { fetchClient } from "@efkit/client-fetch";
+import { createApi } from "@efkit/utils";
 import { expectTypeOf, it } from "vitest";
 import type { Channels } from "./fixtures/generated/channels.js";
 import type { Paths } from "./fixtures/generated/paths.js";
 
 it("accepts generated paths and channel maps", () => {
-  expectTypeOf(fetchApi<Paths>()).toBeObject();
+  expectTypeOf(createApi<Paths>()).toBeObject();
+  expectTypeOf(fetchClient()).toBeObject();
 });
 
 function check(client: MessagingClient<Channels>) {

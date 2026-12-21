@@ -6,7 +6,7 @@ description: Set up the workspace, run the checks, test, build and write documen
 ## Set up
 
 1. Fork the repository and clone your fork.
-2. Install Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0. `corepack enable`
+2. Install Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. `corepack enable`
    installs the pnpm version that `package.json` names.
 3. Run `pnpm install` at the repository root. It installs every workspace
    package and enables the Git hooks.

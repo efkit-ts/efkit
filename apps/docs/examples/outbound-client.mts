@@ -1,11 +1,10 @@
-import type { HttpClient } from "effect/http";
 import { createApplication } from "@efkit/app";
 import { UseClient } from "@efkit/client";
-import { fetchClient } from "@efkit/client-fetch";
+import { fetchClient, type FetchClient } from "@efkit/client-fetch";
 import { createToken, Module, type ModuleContext } from "@efkit/core";
 import { Effect } from "effect";
 
-const Api = createToken<HttpClient.HttpClient>("api");
+const Api = createToken<FetchClient>("api");
 const fakeFetch: typeof fetch = async (input) => {
   const url = input instanceof Request ? input.url : input.toString();
   return new Response(`Reply from ${url}`);

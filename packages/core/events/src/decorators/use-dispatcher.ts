@@ -1,6 +1,7 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
 import { applyDecorators, metadata } from "@efkit/core/extension";
+import { eventMetadata } from "@efkit/event-bus";
 import { Schema } from "effect";
 import type { DispatcherOptions, DispatcherRegistration } from "../types/dispatcher.js";
 import type { HandlerClass } from "../types/events.js";
@@ -8,7 +9,6 @@ import { DispatcherModule } from "../dispatcher.module.js";
 import { EventModule } from "../event.module.js";
 import { DispatcherLifecycle } from "../events/dispatcher-lifecycle.js";
 import { dispatcherValidation } from "../events/dispatcher-validation.js";
-import { eventMetadata } from "../metadata/metadata-keys.js";
 
 export function UseDispatcher<const R extends readonly (DispatcherRegistration | HandlerClass)[]>(
   options: DispatcherOptions<R>,

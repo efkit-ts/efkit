@@ -6,11 +6,12 @@ import { ClientLifecycle, UseClient } from "@efkit/client";
 import { Module, createToken } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
 import { Effect, Exit, Fiber } from "effect";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClientRequest, HttpClientResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
+import type { FetchClient } from "../src/index.js";
 import { fetchClient } from "../src/index.js";
 
-const Api = createToken<HttpClient.HttpClient>("api");
+const Api = createToken<FetchClient>("api");
 
 /** A fetch that records the request and stays open until its signal aborts. */
 function hanging() {
@@ -26,7 +27,7 @@ function hanging() {
 
 function app(
   options: Parameters<typeof fetchClient>[0],
-  execute: (client: HttpClient.HttpClient) => Effect.Effect<unknown, unknown>,
+  execute: (client: FetchClient) => Effect.Effect<unknown, unknown>,
 ) {
   @Module()
   @UseClient({ token: Api, client: fetchClient(options) })
@@ -64,6 +65,38 @@ describe("fetch client", () => {
     expect(seen[0]?.url).toBe("https://api.test/v1/orders");
     expect(seen[0]?.headers.get("x-team")).toBe("a");
     expect(seen[0]?.headers.get("accept")).toBe("application/json");
+  });
+
+  it("leaves absolute URLs unchanged when a base URL is configured", async () => {
+    const seen: string[] = [];
+    const impl = (async (input: URL | string) => {
+      seen.push(String(input));
+      return new Response("ok");
+    }) as typeof fetch;
+    await Effect.runPromise(
+      app({ baseUrl: "https://api.test/v1", fetch: impl }, (client) =>
+        Effect.gen(function* () {
+          yield* client.get("https://other.test/orders");
+          yield* client.request({ method: "GET", url: "https://other.test/raw" });
+        }),
+      ),
+    );
+    expect(seen).toEqual(["https://other.test/orders", "https://other.test/raw"]);
+  });
+
+  it("applies timeout and abort to raw request calls", async () => {
+    const { impl, seen } = hanging();
+    await Effect.runPromise(
+      app({ fetch: impl, timeout: "20 millis" }, (client) =>
+        Effect.gen(function* () {
+          const exit = yield* Effect.exit(
+            client.request({ method: "GET", url: "https://api.test/slow" }),
+          );
+          expect(Exit.isFailure(exit)).toBe(true);
+        }),
+      ),
+    );
+    expect(seen[0]?.signal.aborted).toBe(true);
   });
 
   it("aborts the fetch when a request is interrupted", async () => {
@@ -126,7 +159,7 @@ describe("fetch client", () => {
     function appWith(
       options: Parameters<typeof fetchClient>[0],
       middleware: readonly MiddlewareEntry[],
-      execute: (client: HttpClient.HttpClient) => Effect.Effect<unknown, unknown>,
+      execute: (client: FetchClient) => Effect.Effect<unknown, unknown>,
     ) {
       @Module()
       @UseClient({ token: Api, client: fetchClient(options), middleware })
@@ -190,7 +223,7 @@ describe("fetch client", () => {
           log.push("mark");
         }
       }
-      const Plain = createToken<HttpClient.HttpClient>("plain");
+      const Plain = createToken<FetchClient>("plain");
       @Module()
       @UseClient({ token: Api, client: fetchClient({ fetch: echo(log) }), middleware: [Refuse] })
       @UseClient({ token: Plain, client: fetchClient({ fetch: echo(log) }), middleware: [Mark] })
@@ -212,7 +245,7 @@ describe("fetch client", () => {
       expect(() =>
         UseClient({
           token: Api,
-          client: { acquire: {} as HttpClient.HttpClient },
+          client: { acquire: {} as FetchClient },
           middleware: [],
         })(class Root {} as never),
       ).toThrow(TypeError);

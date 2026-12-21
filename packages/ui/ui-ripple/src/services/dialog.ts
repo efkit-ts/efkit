@@ -1,4 +1,4 @@
-import type { DialogProps } from "@efkit/ui";
+import type { DialogProps } from "@efkit/ui/dialog";
 import type { Component } from "ripple";
 import { DialogView as view } from "./dialog.tsrx";
 

@@ -23,6 +23,7 @@ const environment = (name: string) =>
   ({
     name,
     run: (work: () => unknown) => Promise.resolve(work()),
+    resolve: () => undefined,
   }) as Environment;
 
 type PageView = NonNullable<UiView["page"]>;

@@ -14,6 +14,7 @@ export class TerminalCapabilitySelector extends CapabilitySelector {
     super();
   }
   select(capability: string | undefined, adapter: string | undefined, addable: boolean) {
+    const prompter = this.prompter;
     return Effect.gen({ self: this }, function* () {
       const candidates = capabilities.filter((spec) => !addable || spec.addable);
       if (
@@ -27,7 +28,7 @@ export class TerminalCapabilitySelector extends CapabilitySelector {
           }),
         );
       }
-      const selected = yield* this.prompter.choose(
+      const selected = yield* prompter.choose(
         capability,
         addable ? "feature" : "capability",
         candidates.map((spec) => spec.capability),
@@ -36,7 +37,7 @@ export class TerminalCapabilitySelector extends CapabilitySelector {
         (candidate) => candidate.capability === selected,
       )!;
       const chosen = spec.adapters.length
-        ? yield* this.prompter.choose(adapter, "adapter", spec.adapters)
+        ? yield* prompter.choose(adapter, "adapter", spec.adapters)
         : "default";
       if (!spec.adapters.length && adapter !== undefined) {
         return yield* Effect.fail(

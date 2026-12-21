@@ -1,7 +1,7 @@
+import { EventBus } from "@efkit/event-bus";
 import { Effect } from "effect";
 import type { DispatcherInput, DispatcherResult } from "../types/dispatcher.js";
 import type { EventDispatchOptions, EventKey, HandlerClass } from "../types/events.js";
-import { EventBus } from "./event-bus.js";
 
 export class Dispatcher {
   constructor(
