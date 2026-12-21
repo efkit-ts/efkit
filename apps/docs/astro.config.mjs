@@ -239,6 +239,8 @@ export default defineConfig({
               "ui/forms*",
               "ui/how-it-works*",
               "ui/http*",
+              "ui/password-strength*",
+              "ui/phone-number*",
               "ui/recipes*",
               "ui/slots*",
               "ui/troubleshooting*",
@@ -379,6 +381,8 @@ export default defineConfig({
                 { label: "Dialog", link: "/ui/dialog/" },
                 { label: "Auth", link: "/ui/auth/" },
                 { label: "HTTP client", link: "/ui/http/" },
+                { label: "Phone number", link: "/ui/phone-number/" },
+                { label: "Password strength", link: "/ui/password-strength/" },
               ],
             },
             {

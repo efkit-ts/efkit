@@ -1134,6 +1134,8 @@ try {
       "Dialog",
       "Auth",
       "HTTP client",
+      "Phone number",
+      "Password strength",
       "Recipes",
       "Troubleshooting",
     ],
