@@ -360,12 +360,36 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/auth.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/ui-react\/phone-number$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-react/src/phone-number.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-react\/password-strength$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-react/src/password-strength.ts", import.meta.url),
+    ),
+  },
+  {
     find: /^@efkit\/ui-ripple$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/index.ts", import.meta.url)),
   },
   {
     find: /^@efkit\/ui-ripple\/auth$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/auth.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-ripple\/phone-number$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-ripple/src/phone-number.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-ripple\/password-strength$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-ripple/src/password-strength.ts", import.meta.url),
+    ),
   },
   {
     find: /^@efkit\/ui-platform-react$/,
@@ -418,6 +442,16 @@ const alias = [
   {
     find: /^@efkit\/ui\/http$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui/src/http.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui\/phone-number$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/phone-number.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui\/password-strength$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui/src/password-strength.ts", import.meta.url),
+    ),
   },
 ];
 

@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-ripple/alpha)](https://www.npmjs.com/package/@efkit/ui-ripple)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-ripple)
 
-`@efkit/ui-ripple` is the Ripple variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services` and `./auth`. It reads a store in a component
+`@efkit/ui-ripple` is the Ripple variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./phone-number` and `./password-strength`. It reads a store in a component
 with `useStore`, resolves a page service with `useService`, follows a `SubscriptionRef` with
 `useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, and follows a browser OIDC
 auth context with `useAuth` from `@efkit/ui-ripple/auth`.
@@ -262,6 +262,83 @@ const form = useForm(SignupForm, {
 While a check is pending the field is `Validating`; `validate()` returns `false` until it settles,
 and `parse()` starts missing checks and awaits pending ones before validating. Only the latest
 generation commits; thrown or rejected checks map to a message consistently.
+
+## Phone number
+
+`@efkit/ui-ripple/phone-number` exports `usePhoneNumber(defaultValue?, options?)`, which keeps the
+phone number in tracked local state and follows the lazily imported `libphonenumber-js` module
+(an optional peer of `@efkit/ui`). Until the dynamic import resolves the input shows the raw text
+and `valid()` is `false`; then it formats as you type with `AsYouType` and validates.
+
+```ts
+import { usePhoneNumber } from "@efkit/ui-ripple/phone-number";
+
+export function PhoneField() @{
+	const control = usePhoneNumber("901234567", {
+		format: "E164",
+		defaultCountry: "VN",
+	});
+	<>
+		<select {...control.country().getProps()}>
+			<option value="">Country</option>
+			@for (const country of control.country().options(); key country) {
+				<option value={country}>{country}</option>
+			}
+		</select>
+		<input {...control.number().getProps()} />
+		<p>{control.format()}</p>
+		<p>{control.format("INTERNATIONAL")}</p>
+		<p>{control.valid() ? "Valid" : "Invalid"}</p>
+	</>
+}
+```
+
+`value()` returns `{ country, number }` with E.164 digits without the leading `+`; `format()`
+defaults to the `format` option (`"E164"`) and accepts `"E164"`/`"E.164"`, `"INTERNATIONAL"`,
+`"NATIONAL"` and `"RFC3966"`. `number()` and `country()` expose `value()`, `setValue()` and
+`getProps()`. The entrypoint also re-exports `createPhoneNumberState`,
+`createPhoneNumberControl` and `loadPhoneNumberLibrary` from `@efkit/ui/phone-number`.
+
+## Password strength
+
+`@efkit/ui-ripple/password-strength` exports `createPasswordStrength(options?)`, which compiles a
+policy once and returns `usePasswordStrength(value)`. The value may be a Ripple tracked string,
+a getter such as `() => password.value`, or a plain string. The hook returns `input()`,
+`policy()`, `strength()`, `feedback()` and `suggestions()`. Policy validation is synchronous;
+zxcvbn strength estimation is disabled by default and loads dynamically only when enabled with
+`strength: { enabled: true }`.
+
+```ts
+import { createPasswordStrength } from "@efkit/ui-ripple/password-strength";
+import { track } from "ripple";
+
+const usePasswordStrength = createPasswordStrength({
+  minLength: 12,
+  upper: { enabled: true, exclude: "OI" },
+  digit: { enabled: true },
+  strength: { enabled: true },
+});
+
+export function PasswordField() @{
+  const password = track("");
+  const control = usePasswordStrength(password);
+  <>
+    <input
+      type="password"
+      value={password.value}
+      oninput={(event) => (password.value = event.currentTarget.value)}
+      {...control.input().getProps()}
+    />
+    <progress max={4} value={control.strength().asNumber() ?? 0} />
+    <p>{control.strength().label}</p>
+  </>
+}
+```
+
+Character rules are opt-in: omitted or `enabled: false` disables a category, and `min` defaults
+to `1` when enabled. `strength()` reports `disabled`, `loading`, `ready` or `error` with score
+`0`–`4`, label, `max: 4` and `asNumber()` (`undefined` unless ready). The entrypoint re-exports
+the core policy, controller, evaluator, loader and types from `@efkit/ui/password-strength`.
 
 `useStore(store)` gives a component a store's value in a tracked value, which the store's next write
 updates, so the template that reads it renders again. The subscription lives as long as the

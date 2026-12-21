@@ -31,6 +31,14 @@
     "./auth": {
       "types": "./dist/auth.d.ts",
       "import": "./src/auth.ts"
+    },
+    "./phone-number": {
+      "types": "./dist/phone-number.d.ts",
+      "import": "./src/phone-number.ts"
+    },
+    "./password-strength": {
+      "types": "./dist/password-strength.d.ts",
+      "import": "./src/password-strength.ts"
     }
   },
   "scripts": {

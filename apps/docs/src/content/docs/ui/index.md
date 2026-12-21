@@ -28,13 +28,17 @@ snippet shows `./home.tsrx`.
    current limits of navigation.
 7. Build a [form](/ui/forms/) on Effect Schema with JSON Pointer fields,
    arrays, async checks and Effect parsing.
-8. Ask the user with a [dialog](/ui/dialog/): `alert`, `confirm` and `prompt`
-   that every runtime shares.
-9. Sign in with [browser OIDC auth](/ui/auth/): discovery or supplied
-   metadata, a reactive auth store and token-free state.
-10. Call an API with the [HTTP client](/ui/http/): typed requests, raw
+8. Collect a [phone number](/ui/phone-number/): local state, as-you-type
+   formatting, validation and a lazily loaded `libphonenumber-js`.
+9. Check a [password](/ui/password-strength/): configurable policy rules and
+   optional lazily loaded zxcvbn strength estimation.
+10. Ask the user with a [dialog](/ui/dialog/): `alert`, `confirm` and `prompt`
+    that every runtime shares.
+11. Sign in with [browser OIDC auth](/ui/auth/): discovery or supplied
+    metadata, a reactive auth store and token-free state.
+12. Call an API with the [HTTP client](/ui/http/): typed requests, raw
     responses, parsers and generic header providers.
-11. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
+13. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
     and find a message in [troubleshooting](/ui/troubleshooting/).
 
 The [CLI tutorials](/get-started/installation/) offer Node and Bun examples

@@ -3,10 +3,12 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui/alpha)](https://www.npmjs.com/package/@efkit/ui)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui)
 
-The dialogs, stores, forms, standalone event bus factory, optional browser OIDC auth context and
-optional HTTP client, features of the browser that every component runtime shares, in one package.
-Each feature has its own entrypoint: `./dialog`, `./form`, `./store`, `./event-bus`, and the optional
-`./auth` and `./http`; the root barrel re-exports the non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
+The dialogs, stores, forms, phone number control, password policy and optional strength
+estimator, standalone event bus factory, optional browser OIDC auth context and optional HTTP
+client, features of the browser that every component runtime shares, in one package. Each feature
+has its own entrypoint: `./dialog`, `./form`, `./store`, `./event-bus`, and the optional
+`./phone-number`, `./password-strength`, `./auth` and `./http`; the root barrel re-exports the
+non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
 `Layer`, keeps its queue and view context in one `SubscriptionRef`, and renders nothing: the
 runtime's package, `@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog`, draws it with `DialogHost` or a
 component of the application's own.
@@ -56,6 +58,36 @@ and returns what restores the previous context when the view is still the same o
 Dialogs asked together wait in turn, and a call that is interrupted closes its dialog. The
 [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-ripple) asks dialogs
 on `/dialog`.
+
+## Phone number
+
+`@efkit/ui/phone-number` is the renderer-neutral phone number control behind `usePhoneNumber`
+in the runtime packages. `createPhoneNumberState(defaultValue?, options?)` makes the local state
+from a string or `{ country?, number? }`, and `createPhoneNumberControl(source, options?)` binds
+`value()`, `format(format?)`, `valid()`, `number()` and `country()` to a source with `get()`,
+`update(change)` and `library()`. `libphonenumber-js` is an optional peer dependency and is
+loaded with a shared dynamic `import()` through `loadPhoneNumberLibrary()`; until it resolves the
+control returns raw text and `valid()` is `false`. `number()` formats as you type with
+`AsYouType` and `country().options()` lists the supported countries once loaded.
+
+`value()` returns `{ country, number }` with the E.164 digits without the leading `+`; `format()`
+accepts `"E164"`/`"E.164"`, `"INTERNATIONAL"`, `"NATIONAL"` and `"RFC3966"`.
+
+## Password strength
+
+`@efkit/ui/password-strength` holds the framework-independent policy and optional strength
+estimator behind `createPasswordStrength` in the runtime packages.
+`createPasswordPolicy(options?)` validates configuration once and returns a synchronous
+`validate(password)` with rule names, booleans and messages. `createPasswordController(policy,
+source)` builds `input()`, `policy()`, `strength()`, `feedback()` and `suggestions()` over the
+current password and strength state, and `createPasswordStrengthEvaluator(options)` runs lazy
+evaluation while ignoring stale async results and unchanged passwords.
+
+`strength` is disabled by default. When enabled with `strength: { enabled: true }` (or `true`),
+`loadPasswordStrengthEstimator()` dynamically imports `@zxcvbn-ts/core`,
+`@zxcvbn-ts/language-common` and `@zxcvbn-ts/language-en`, shares one initialization promise and
+caches the initialized estimator; when disabled, zxcvbn and its dictionaries are never loaded.
+The three zxcvbn packages are optional peer dependencies.
 
 ## Store
 
