@@ -319,6 +319,88 @@ await test("release preparation applies automatic versioning and exact overrides
   }
 });
 
+await test("automatic releases advance past untagged npm versions while explicit retries reuse them", async () => {
+  for (const { requested, expected } of [
+    { requested: "", expected: "3.2.0-alpha.4" },
+    { requested: "3.2.0-alpha.3", expected: "3.2.0-alpha.3" },
+  ]) {
+    const temporary = await mkdtemp(path.join(tmpdir(), "efkit-release-npm-"));
+    const root = path.join(temporary, "repo");
+    const env = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      HUSKY: "0",
+    };
+    try {
+      await mkdir(path.join(root, "packages/core/cache"), { recursive: true });
+      await mkdir(path.join(root, "packages/core/core"), { recursive: true });
+      await mkdir(path.join(root, "packages/core/utils"), { recursive: true });
+      await mkdir(path.join(root, "apps/efkit"), { recursive: true });
+      const git = (...args) =>
+        execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: "pipe" }).trim();
+      git("init", "-q", "-b", "next");
+      git("config", "user.name", "Efkit Test");
+      git("config", "user.email", "efkit-test@example.invalid");
+      git("config", "commit.gpgsign", "false");
+      const write = (file, data) => writeFile(path.join(root, file), data);
+      await write(
+        "packages/core/cache/package.json",
+        JSON.stringify({ name: "@efkit/cache", version: "3.2.0-alpha.2" }),
+      );
+      await write(
+        "packages/core/core/package.json",
+        JSON.stringify({ name: "@efkit/core", version: "3.2.0-alpha.2" }),
+      );
+      await write(
+        "packages/core/utils/package.json",
+        JSON.stringify({ name: "@efkit/utils", version: "3.2.0-alpha.2" }),
+      );
+      await write("apps/efkit/package.json", JSON.stringify({ private: true }));
+      git("add", ".");
+      git("commit", "-qm", "feat: alpha source");
+      git("tag", "v3.2.0-alpha.2");
+      await write("README.md", "# Alpha\n");
+      git("add", ".");
+      git("commit", "-qm", "fix: next alpha");
+      const source = git("rev-parse", "HEAD");
+      const release = path.join(temporary, "release");
+      const result = spawnSync(
+        process.execPath,
+        [
+          "--import",
+          fileURLToPath(new URL("./prepare-preload.mjs", import.meta.url)),
+          fileURLToPath(new URL("../prepare-release.mjs", import.meta.url)),
+          "alpha",
+          requested,
+        ],
+        {
+          cwd: root,
+          env: {
+            ...env,
+            RELEASE_OUTPUT: release,
+            MOCK_NPM_DIST_TAGS: JSON.stringify({
+              "@efkit/core": { latest: "3.1.0", alpha: "3.2.0-alpha.3" },
+              "@efkit/utils": { latest: "3.2.0-alpha.2", alpha: "3.2.0-alpha.3" },
+            }),
+          },
+          encoding: "utf8",
+        },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      const plan = JSON.parse(await readFile(path.join(release, "publish-plan.json"), "utf8"));
+      assert.equal(plan.release, expected);
+      assert.equal(plan.source, source);
+      assert.deepEqual(
+        plan.plan[0].map((entry) => entry.version),
+        [expected, expected, expected],
+      );
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  }
+});
+
 await test("automatic releases use the triggering push, not older unreleased commits", async () => {
   const temporary = await mkdtemp(path.join(tmpdir(), "efkit-release-push-"));
   const root = path.join(temporary, "repo");
