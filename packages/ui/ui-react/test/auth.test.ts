@@ -1,7 +1,7 @@
 import type { Environment } from "@efkit/ui-platform-react/environment";
-import type { Auth, AuthEffect, AuthServiceToken, AuthState } from "@efkit/ui-react/auth";
+import type { Auth, AuthEffect, AuthServiceToken, AuthState } from "@efkit/ui-react/oidc-client";
 import { createClientEnvironment, LevelEnvironment } from "@efkit/ui-platform-react/hydration";
-import { AuthService, AuthStore, createAuthService } from "@efkit/ui-react/auth";
+import { AuthService, AuthStore, createOidcClient } from "@efkit/ui-react/oidc-client";
 import { createStore, type WritableStore } from "@efkit/ui/store";
 import { Effect, Layer } from "effect";
 import { createElement } from "react";
@@ -98,7 +98,7 @@ describe("React useAuth", () => {
   });
 
   it("follows the configured token's state and delegates actions to its service", async () => {
-    const token = createAuthService();
+    const token = createOidcClient();
     const { auth, store, calls } = fakeAuth();
     const target = render(await page(auth, store, token), token);
     await settle();

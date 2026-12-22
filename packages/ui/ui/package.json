@@ -27,9 +27,13 @@
       "types": "./dist/event-bus.d.ts",
       "import": "./dist/event-bus.js"
     },
+    "./oidc-client": {
+      "types": "./dist/oidc-client.d.ts",
+      "import": "./dist/oidc-client.js"
+    },
     "./auth": {
-      "types": "./dist/auth.d.ts",
-      "import": "./dist/auth.js"
+      "types": "./dist/oidc-client.d.ts",
+      "import": "./dist/oidc-client.js"
     },
     "./http": {
       "types": "./dist/http.d.ts",

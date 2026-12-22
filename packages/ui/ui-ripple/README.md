@@ -3,10 +3,10 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-ripple/alpha)](https://www.npmjs.com/package/@efkit/ui-ripple)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-ripple)
 
-`@efkit/ui-ripple` is the Ripple variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./ws` and `./sse`. It reads a store in a component
+`@efkit/ui-ripple` is the Ripple variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./oidc-client`, `./ws` and `./sse`. It reads a store in a component
 with `useStore`, resolves a page service with `useService`, follows a `SubscriptionRef` with
 `useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, follows a browser OIDC
-auth service with `useAuth` from `@efkit/ui-ripple/auth`, and follows and subscribes to a WebSocket
+auth service with `useAuth` from `@efkit/ui-ripple/oidc-client`, and follows and subscribes to a WebSocket
 service with `useWs`, `useWsEvent` and `useWsEvents` from `@efkit/ui-ripple/ws`.
 
 Ripple compiles a component for the server and for the browser, so the package is published as its
@@ -62,15 +62,15 @@ and a call that is interrupted closes its dialog.
 
 ## Auth
 
-Declare a token with `createAuthService(options?)` in a shared module imported before browser
+Declare a token with `createOidcClient(options?)` in a shared module imported before browser
 mount. `useAuth(token)` follows that service's state in a tracked value and starts it in a
 Ripple effect. Templates read `state.value`; multiple components can share the same token
 because `start()` is idempotent.
 
 ```ts
-import { createAuthService, useAuth } from "@efkit/ui-ripple/auth";
+import { createOidcClient, useAuth } from "@efkit/ui-ripple/oidc-client";
 
-const AccountAuth = createAuthService({ authority: "https://idp.example.com", clientId: "orders-web" });
+const AccountAuth = createOidcClient({ authority: "https://idp.example.com", clientId: "orders-web" });
 
 export function Account() @{
 	const { state, signIn, signOut, accessToken } = useAuth(AccountAuth);
@@ -96,7 +96,7 @@ export function Account() @{
 The hook returns `{ state, refetch, signIn, signOut, renew, handleCallback, accessToken }`;
 `refetch` delegates to `auth.start()`. The tracked state never contains tokens; read them through
 `accessToken()`. The entrypoint re-exports the core auth APIs and types, including
-`createAuthService`, `authHeaders`, `storageStore` and `AuthError`. `@efkit/ui/auth` is an optional peer
+`createOidcClient`, `authHeaders`, `storageStore` and `AuthError`. `@efkit/ui/oidc-client` is an optional peer
 entrypoint of `@efkit/ui` backed by `oidc-client-ts`; `authHeaders(auth)` from that entrypoint
 adapts the resolved `Auth` service to the header provider accepted by `@efkit/ui/http`.
 

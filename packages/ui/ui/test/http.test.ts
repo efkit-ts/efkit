@@ -7,8 +7,8 @@ import {
   type HttpClient as EffectHttpClient,
 } from "effect/http";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { AuthError, authHeaders } from "../src/auth.js";
 import { createHttpClient, type ResponseParser } from "../src/http.js";
+import { AuthError, authHeaders } from "../src/oidc-client.js";
 
 type Order = { id: string; item: string; quantity: number };
 type NewOrder = { item: string; quantity: number };

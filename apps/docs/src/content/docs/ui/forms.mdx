@@ -54,7 +54,7 @@ export function SignupPage() @{
 	});
 	<form
 		novalidate
-		onsubmit={(event) => {
+		onSubmit={(event) => {
 			event.preventDefault();
 			void form.parse().promise();
 		}}
@@ -174,6 +174,30 @@ A field's `errors()` returns messages from `Validation` rules or rejected schema
 Error display is application-owned: render errors when `field.edited() || form.submitted()` (or
 another policy). Rejected errors show immediately and clear on the next change of that field.
 
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { useField, useFormContext } from "@efkit/ui-ripple/form";
+
+function EmailField() @{
+	const context = useFormContext(SignupForm);
+	const email = useField(SignupForm, "/email");
+	<>
+		<input
+			{...context.field("/email").getProps("input:email")}
+			aria-invalid={email.value._tag === "Invalid" || undefined}
+		/>
+		@if (email.value._tag === "Invalid") {
+			<p role="alert">{email.value.errors[0]}</p>
+		}
+	</>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
 ```tsx
 import { useField, useFormContext } from "@efkit/ui-react/form";
 
@@ -192,6 +216,9 @@ function EmailField() {
 }
 ```
 
+</TabItem>
+</Tabs>
+
 In React, `useField(token, path)` returns the field state and follows only that field; in Ripple it
 returns a tracked value, so templates read `email.value.errors[0]`. `form.errors()` returns field
 errors for the form and `context.errors()` returns field errors for the context view, each as
@@ -207,6 +234,47 @@ stays internal to the hook. `field(path)` and `array(path)` resolve against the 
 set and throw outside it; writes go through to the root form, `validate()` validates only its
 active fields and `errors()` returns only its fields. `parse()` and `reset()` stay on the root
 form.
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+function AccountStep({ onNext }: { onNext: () => void }) @{
+	const account = useFormContext(CheckoutForm, {
+		fields: ["/email", "/password"],
+	});
+	<fieldset>
+		<input {...account.field("/email").getProps("input:email")} />
+		<input {...account.field("/password").getProps("input:password")} />
+		<button
+			type="button"
+			onClick={() => {
+				if (account.validate()) {
+					onNext();
+				}
+			}}
+		>
+			Next
+		</button>
+	</fieldset>
+}
+
+function AddressStep({ onBack }: { onBack: () => void }) @{
+	const address = useFormContext(CheckoutForm, {
+		fields: ["/address"], // covers /address/city and /address/zip
+	});
+	<fieldset>
+		<input {...address.field("/address/city").getProps("input")} />
+		<input {...address.field("/address/zip").getProps("input")} />
+		<button type="button" onClick={onBack}>
+			Back
+		</button>
+	</fieldset>
+}
+```
+
+</TabItem>
+<TabItem label="React">
 
 ```tsx
 function AccountStep({ onNext }: { onNext: () => void }) {
@@ -249,6 +317,9 @@ function AddressStep({ onBack }: { onBack: () => void }) {
 }
 ```
 
+</TabItem>
+</Tabs>
+
 `account.values()` contains only its selected fields, and `account.errors()` only that slice's
 errors. `account.field("/address/city")` throws because it is outside the selected fields; use
 `useField(CheckoutForm, path)` for one field outside a context.
@@ -287,6 +358,37 @@ active row views; pass `includeRemoved: true` to show removed rows as disabled f
 row's reactive `removed` flag. Use `row.index` for field paths when removed rows are skipped, and
 use `at(index)`/`items()` as plain handles rather than hooks.
 
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+function SignupPage() @{
+	const form = useForm(SignupForm, { initialValues: { addresses: [] } });
+	const addresses = form.field("/addresses");
+	<form>
+		@for (const row of addresses.items(); key row.index) {
+			<AddressRow index={row.index} />
+		}
+		<button type="button" onClick={() => addresses.append({ street: "", zip: "" })}>
+			Add address
+		</button>
+	</form>
+}
+
+function AddressRow({ index }: { index: number }) @{
+	const row = useFormContext(SignupForm, {
+		fields: [`/addresses/${index}`],
+	});
+	<>
+		<input {...row.field(`/addresses/${index}/street`).getProps("input")} />
+		<input {...row.field(`/addresses/${index}/zip`).getProps("input")} />
+	</>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
 ```tsx
 function SignupPage() {
   const form = useForm(SignupForm, { initialValues: { addresses: [] } });
@@ -316,6 +418,9 @@ function AddressRow({ index }: { index: number }) {
 }
 ```
 
+</TabItem>
+</Tabs>
+
 `parse()` compacts active rows before schema validation and maps schema issue pointers from
 compacted indices back to the original row pointers.
 
@@ -327,7 +432,12 @@ generator yielding Effects/services. It receives the field value and all values,
 messages (empty means valid), and in components runs in the page environment so it can use page
 services.
 
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
 ```ts
+import { useForm } from "@efkit/ui-ripple/form";
+
 const form = useForm(SignupForm, {
   initialValues: { email: "", name: "" },
   checks: {
@@ -351,6 +461,38 @@ const form = useForm(SignupForm, {
 });
 ```
 
+</TabItem>
+<TabItem label="React">
+
+```ts
+import { useForm } from "@efkit/ui-react/form";
+
+const form = useForm(SignupForm, {
+  initialValues: { email: "", name: "" },
+  checks: {
+    // Normal function: synchronous messages.
+    "/name": (name) => (String(name).trim() === "" ? ["Name is required"] : []),
+    // Async function: Promise of messages.
+    "/email": async (email) =>
+      (await isEmailTaken(String(email))) ? ["Email is already taken"] : [],
+    // Generator: yields the page service and returns messages.
+    "/emailGenerator": function* (email) {
+      const users = yield* Users;
+      return (yield* users.isEmailTaken(String(email))) ? ["Email is already taken"] : [];
+    },
+    // Effect: same contract when Effect composition is needed.
+    "/emailEffect": (email) =>
+      Effect.gen(function* () {
+        const users = yield* Users;
+        return (yield* users.isEmailTaken(String(email))) ? ["Email is already taken"] : [];
+      }),
+  },
+});
+```
+
+</TabItem>
+</Tabs>
+
 The form keeps the latest checks map, one `AsyncResult` per checked field and one running fiber per
 pointer. On a change to a checked field that passes its synchronous rules, the previous check is
 cancelled, the result becomes pending and a new check runs; only the latest generation commits.
@@ -367,22 +509,57 @@ handlers; `yield* form.parse()` in an Effect generator yields the parsed data or
 tagged `FormInvalid` error carrying control `values` and `errors`. `FormNotReady` is the token-level
 failure when no instance is active.
 
-```ts
-const submit = useEffectCallback(function* () {
-  const data = yield* SignupForm.submitted;
-  yield* save(data);
-});
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
 
-<form
-  novalidate
-  onSubmit={(event) => {
-    event.preventDefault();
-    submit();
-  }}
->
-  ...
-</form>
+```ts
+import { useEffectCallback } from "@efkit/ui-platform-ripple/hydration";
+
+function SignupPage() @{
+	const submit = useEffectCallback(function* () {
+		const data = yield* SignupForm.submitted;
+		yield* save(data);
+	});
+	<form
+		novalidate
+		onSubmit={(event) => {
+			event.preventDefault();
+			void submit();
+		}}
+	>
+		...
+	</form>
+}
 ```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import { useEffectCallback } from "@efkit/ui-platform-react/hydration";
+
+function SignupPage() {
+  const submit = useEffectCallback(function* () {
+    const data = yield* SignupForm.submitted;
+    yield* save(data);
+  });
+
+  return (
+    <form
+      novalidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      ...
+    </form>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
 
 `useEffectCallback` from `@efkit/ui-platform-react/hydration` or
 `@efkit/ui-platform-ripple/hydration` runs a generator, Effect or async function locally in the

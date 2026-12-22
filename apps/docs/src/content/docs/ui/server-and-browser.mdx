@@ -157,7 +157,7 @@ document is what holds the head the server wrote. The host waits for the
 browser to finish parsing the document, so an entry loaded before the page
 still finds it.
 
-`createAuthService`, `createHttpClient`, `createWsClient` and `createSseClient` register their layers automatically.
+`createOidcClient`, `createHttpClient`, `createWsClient` and `createSseClient` register their layers automatically.
 At mount, the browser environment snapshots the declarations from imported modules and builds
 its own instances, available through `useService` or `yield*`. A declaration made after startup
 is included only in later environments. Registration opens no connections during SSR.

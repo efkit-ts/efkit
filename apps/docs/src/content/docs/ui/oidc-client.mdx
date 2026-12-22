@@ -1,19 +1,19 @@
 ---
-title: Auth
+title: OIDC client
 description: Add browser OIDC sign-in with a layer service, discovery or supplied metadata, a reactive store and token-free state.
 ---
 
 import { TabItem, Tabs } from "@astrojs/starlight/components";
 
-`@efkit/ui/auth` is an optional browser OIDC service built on `oidc-client-ts`.
-`createAuthService(options?)` returns a distinct token and registers its layer for browser startup.
+`@efkit/ui/oidc-client` is an optional browser OIDC service built on `oidc-client-ts`.
+`createOidcClient(options?)` returns a distinct token and registers its layer for browser startup.
 Declare the token in a shared module imported before mounting the browser app. Each browser
 environment builds and disposes its own service and state.
 
 ```ts
-import { createAuthService } from "@efkit/ui/auth";
+import { createOidcClient } from "@efkit/ui/oidc-client";
 
-export const AccountAuth = createAuthService({
+export const AccountAuth = createOidcClient({
   authority: "https://idp.example.com",
   clientId: "orders-web",
 });
@@ -36,9 +36,9 @@ static. Supplying metadata skips discovery; `signingKeys` skips the JWKS request
 merges into fetched metadata.
 
 ```ts
-import { createAuthService } from "@efkit/ui/auth";
+import { createOidcClient } from "@efkit/ui/oidc-client";
 
-const AccountAuth = createAuthService({
+const AccountAuth = createOidcClient({
   authority: "https://idp.example.com",
   clientId: "orders-web",
   metadata: {
@@ -111,15 +111,15 @@ the validated value. Only paths starting with `/` and not `//` are accepted.
 
 `storageStore(storage, { prefix? })` and the `StateStore` interface are exported from
 `@efkit/ui/store`, so any feature can adapt Web Storage without depending on auth. It falls back to memory when
-storage is unavailable or throws; `@efkit/ui/auth` re-exports it for compatibility and uses it for
+storage is unavailable or throws; `@efkit/ui/oidc-client` re-exports it for compatibility and uses it for
 its default stores. Custom `stateStore` and `userStore` values can replace the defaults; `AuthState`
 itself is never persisted.
 
 ```ts
 import { storageStore } from "@efkit/ui/store";
-import { createAuthService } from "@efkit/ui/auth";
+import { createOidcClient } from "@efkit/ui/oidc-client";
 
-const AccountAuth = createAuthService({
+const AccountAuth = createOidcClient({
   stateStore: storageStore(typeof window === "undefined" ? undefined : window.localStorage, {
     prefix: "orders.auth.",
   }),
@@ -135,7 +135,7 @@ const AccountAuth = createAuthService({
 <TabItem label="Ripple">
 
 ```ts
-import { useAuth } from "@efkit/ui-ripple/auth";
+import { useAuth } from "@efkit/ui-ripple/oidc-client";
 import { AccountAuth } from "./auth.js";
 
 export function Account() @{
@@ -162,7 +162,7 @@ export function Account() @{
 <TabItem label="React">
 
 ```tsx
-import { useAuth } from "@efkit/ui-react/auth";
+import { useAuth } from "@efkit/ui-react/oidc-client";
 import { AccountAuth } from "./auth.js";
 
 export function Account() {

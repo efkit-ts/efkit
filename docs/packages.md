@@ -1050,7 +1050,7 @@ holds one active `Form`, with instance-specific `initialValues`, Effect `Validat
 Schema v1 parsing and JSON Pointer addresses. `DialogService.layer()` provides the page-scoped
 `Dialog` facade and `DialogStore`; `createStore` builds a subscribable store and `storageStore`
 adapts Web Storage to `StateStore`. `createEventBus` builds a browser-safe bus for a UI lifecycle.
-`createAuthService(options?)` returns a distinct token for the optional `oidc-client-ts` wrapper. `createHttpClient` returns a
+`createOidcClient(options?)` returns a distinct token for the optional `oidc-client-ts` wrapper. `createHttpClient` returns a
 distinct token for typed or raw requests through Effect `HttpClient`/`FetchHttpClient` and a hidden
 EventBus lifecycle. `createWsClient` returns a distinct token for an Effect `Socket` client that
 speaks `@efkit/messaging-ws` CloudEvents and owns pattern subscriptions, reconnect and heartbeat.
@@ -1060,14 +1060,14 @@ React and Ripple provide the rendering and hooks.
 
 Band: UI
 
-Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./event-bus`, `./auth`, `./http`, `./ws`. The root barrel re-exports dialog, form, store and event-bus; `@efkit/ui/auth` has the optional peer dependency `oidc-client-ts` (`^3.5.0`); `@efkit/ui/http` consumes `@efkit/utils` and `@efkit/event-bus`; `@efkit/ui/ws` consumes `@efkit/events` and `@efkit/event-bus`.
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./event-bus`, `./oidc-client` (also exported as the deprecated `./auth` alias), `./http`, `./ws`. The root barrel re-exports dialog, form, store and event-bus; `@efkit/ui/oidc-client` has the optional peer dependency `oidc-client-ts` (`^3.5.0`); `@efkit/ui/http` consumes `@efkit/utils` and `@efkit/event-bus`; `@efkit/ui/ws` consumes `@efkit/events` and `@efkit/event-bus`.
 
 Key files:
 
-- `packages/ui/ui/src/dialog.ts`, `form.ts`, `store.ts`, `event-bus.ts`, `auth.ts`, `http.ts`, `ws.ts` and `index.ts` are the public entrypoint barrels. `packages/ui/ui/src/services/dialog-service.ts` is `DialogService`, the page's dialog token and static `layer()`, whose shape is the `Dialog` facade; `packages/ui/ui/src/services/dialog-store.ts` is `DialogStore`, the state context token; `packages/ui/ui/src/services/create-dialog-store.ts` is `createDialogStore`, which creates one `SubscriptionRef<DialogState>` and the store's `ask` and `render`; `packages/ui/ui/src/services/dialog-of.ts` is `dialogOf(store)`, which binds `alert`, `confirm` and `prompt` to the store or falls back to the browser's own dialogs; `packages/ui/ui/src/services/shown-dialog.ts` is `shownDialog(store, state)`, which derives the first waiting dialog's `DialogProps`. `packages/ui/ui/src/types/dialog.ts` declares the dialog, service and state types. `packages/ui/ui/src/services/store.ts` is `createStore`: a writable store whose `set` tells its readers; `packages/ui/ui/src/services/storage-store.ts` is `storageStore`, which adapts Web Storage to a `StateStore` with memory fallback; `packages/ui/ui/src/types/store.ts` declares `Store`, `WritableStore` and `StateStore`.
+- `packages/ui/ui/src/dialog.ts`, `form.ts`, `store.ts`, `event-bus.ts`, `oidc-client.ts`, `http.ts`, `ws.ts` and `index.ts` are the public entrypoint barrels. `packages/ui/ui/src/services/dialog-service.ts` is `DialogService`, the page's dialog token and static `layer()`, whose shape is the `Dialog` facade; `packages/ui/ui/src/services/dialog-store.ts` is `DialogStore`, the state context token; `packages/ui/ui/src/services/create-dialog-store.ts` is `createDialogStore`, which creates one `SubscriptionRef<DialogState>` and the store's `ask` and `render`; `packages/ui/ui/src/services/dialog-of.ts` is `dialogOf(store)`, which binds `alert`, `confirm` and `prompt` to the store or falls back to the browser's own dialogs; `packages/ui/ui/src/services/shown-dialog.ts` is `shownDialog(store, state)`, which derives the first waiting dialog's `DialogProps`. `packages/ui/ui/src/types/dialog.ts` declares the dialog, service and state types. `packages/ui/ui/src/services/store.ts` is `createStore`: a writable store whose `set` tells its readers; `packages/ui/ui/src/services/storage-store.ts` is `storageStore`, which adapts Web Storage to a `StateStore` with memory fallback; `packages/ui/ui/src/types/store.ts` declares `Store`, `WritableStore` and `StateStore`.
 - `packages/ui/ui/src/services/form.ts` is `createForm(schema, options)`, which normalizes the schema and returns a token; `packages/ui/ui/src/services/form-instance.ts` is `createFormInstance`, the form-level and sub-context state, field bindings, arrays, checks, validation and `parse()`; `packages/ui/ui/src/services/form-field.ts` and `field-props.ts` build cached fields and their native prop getters; `packages/ui/ui/src/lib/form-schema.ts`, `form-values.ts`, `field-event.ts` and `form-effect.ts` derive field rules, handle JSON Pointer values, read native events and attach `.promise()`; `packages/ui/ui/src/errors/form-invalid.ts` and `form-not-ready.ts` declare the tagged errors; `packages/ui/ui/src/types/form.ts` declares the form types.
 - `packages/ui/ui/src/services/create-event-bus.ts` is `createEventBus(lifecycle, options)`, which delegates to `@efkit/event-bus`'s `createBus` without an `EventModule`, application or module graph. Each bus owns the handler and middleware instances it creates. `packages/ui/ui/src/types/event-bus.ts` declares `CreateEventBusOptions`.
-- `packages/ui/ui/src/services/create-auth-service.ts` registers each auth token's layer with its
+- `packages/ui/ui/src/services/create-oidc-client.ts` registers each OIDC client token's layer with its
   own store. `auth-layer.ts` builds and scopes `createAuthRuntime` in `services/auth.ts` for both
   configured and explicitly provided auth. `auth-options.ts` resolves browser defaults and
   validates settings and metadata; `auth-manager.ts` wraps `UserManager`, validates lazy discovery
@@ -1084,7 +1084,7 @@ Key files:
   together with explicitly supplied services, which take precedence. Each environment owns its
   instances and their scoped cleanup.
 
-Exports: `./dialog` exports `DialogService`, `DialogStore`, `dialogOf`, `shownDialog` and dialog types; `./form` exports `createForm`, `FormInvalid`, `FormNotReady` and form, field, field-prop and state types; `./store` exports `createStore`, `storageStore` and store/storage types; `./event-bus` exports `createEventBus` and `CreateEventBusOptions`; `./auth` exports `createAuthService`, `AuthService`, `AuthStore`, `authHeaders`, `AuthError` and auth types; `./http`, `./ws` and `./sse` export `createHttpClient`, `createWsClient` and `createSseClient` with their respective types. The root barrel exports the dialog, form, store, event-bus and HTTP APIs and types.
+Exports: `./dialog` exports `DialogService`, `DialogStore`, `dialogOf`, `shownDialog` and dialog types; `./form` exports `createForm`, `FormInvalid`, `FormNotReady` and form, field, field-prop and state types; `./store` exports `createStore`, `storageStore` and store/storage types; `./event-bus` exports `createEventBus` and `CreateEventBusOptions`; `./oidc-client` exports `createOidcClient`, `AuthService`, `AuthStore`, `authHeaders`, `AuthError` and auth types; `./http`, `./ws` and `./sse` export `createHttpClient`, `createWsClient` and `createSseClient` with their respective types. The root barrel exports the dialog, form, store, event-bus and HTTP APIs and types.
 
 Tests: `packages/ui/ui/test/form.test.ts` covers tokens, fields, validation, nested pointers, arrays, sub-contexts, async checks, Standard Schema parsing and prop getters; `packages/ui/ui/test/auth.test.ts` covers defaults, supplied metadata, lazy discovery and issuer validation, storage bridging, callbacks, URL cleanup, returnTo validation, event projection, sign-in/out, token freshness, SSR and disposal; `packages/ui/ui/test/http.test.ts` covers typed and raw requests, base URL/headers/provider precedence, authHeaders, parsers/schema, empty and non-2xx responses, timeout, interruption, custom transport/fetch/requestInit, close/drain and client isolation; `packages/ui/ui/test/dialog.test.ts` builds `DialogService.layer()`, hands the dialogs to a view and answers them; `packages/ui/ui/test/store.test.ts` checks that a store tells its readers; `packages/ui/ui/test/event-bus.test.ts` covers the UI event bus factory; `packages/ui/ui/test/ws.test.ts` covers connection state, socket ids, local lifecycle events, pattern subscriptions, control frames, reconnection, close-code policy, heartbeat and dispose; `packages/ui/ui/test/ws-network.test.ts` covers offline/online, visibility and page lifecycle.
 
@@ -1162,7 +1162,7 @@ Purpose: the React variant of Efkit's UI features: `useStore`, `useService` and 
 
 Band: UI
 
-Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./ws`. The root barrel re-exports the dialog, form, store and services APIs; `./auth` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types.
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./oidc-client` (also exported as the deprecated `./auth` alias), `./ws`. The root barrel re-exports the dialog, form, store and services APIs; `./oidc-client` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types.
 
 Key files:
 
@@ -1174,7 +1174,7 @@ Key files:
   The hooks under `packages/ui/ui-react/src/ws/` and `packages/ui/ui-react/src/sse/` resolve the
   passed client token, follow its connection state and execute handlers in the page environment.
 
-Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./auth` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
+Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./oidc-client` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
 
 Tests: `packages/ui/ui-react/test` mounts `useStore`, `DialogHost`, `useAuth` and the WebSocket hooks in jsdom.
 
@@ -1184,7 +1184,7 @@ Purpose: the Ripple variant of Efkit's UI features: `useStore`, `useService` and
 
 Band: UI
 
-Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./ws`. The root barrel re-exports the dialog, form, store and services APIs; `./auth` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types.
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./oidc-client` (also exported as the deprecated `./auth` alias), `./ws`. The root barrel re-exports the dialog, form, store and services APIs; `./oidc-client` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types.
 
 Key files:
 
@@ -1197,7 +1197,7 @@ Key files:
   environment.
 - Ripple compiles a component for the server and for the browser, so the package is published as its sources: the application's Vite compiles `src` as it does the application's own components, and `dist` holds the declarations.
 
-Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./auth` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
+Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./oidc-client` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
 
 Tests: `packages/ui/ui-ripple/test` mounts `useStore`, `DialogHost`, `useAuth` and the WebSocket hooks in jsdom.
 

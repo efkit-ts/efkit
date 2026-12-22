@@ -1,4 +1,4 @@
-import { useAuth, type AuthServiceToken } from "@efkit/ui-react/auth";
+import { useAuth, type AuthServiceToken } from "@efkit/ui-react/oidc-client";
 
 export function AuthProbe({ token }: { readonly token?: AuthServiceToken | undefined }) {
   const { state, refetch, signIn, signOut, renew, handleCallback, accessToken } = useAuth(token);

@@ -6,7 +6,7 @@
 The dialogs, stores, forms, standalone event bus factory, optional browser OIDC auth service,
 and optional HTTP, WebSocket and server-sent event services, features of the browser that every component
 runtime shares, in one package. Each feature has its own entrypoint: `./dialog`, `./form`,
-`./store`, `./event-bus`, and the optional `./auth`, `./http`, `./ws` and `./sse`; the root barrel re-exports
+`./store`, `./event-bus`, and the optional `./oidc-client`, `./http`, `./ws` and `./sse`; the root barrel re-exports
 the non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
 `Layer`, keeps its queue and view context in one `SubscriptionRef`, and renders nothing: the
 runtime's package, `@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog`, draws it with `DialogHost` or a
@@ -67,7 +67,7 @@ variant packages read a store in a component with `useStore`.
 
 `storageStore(storage, { prefix? })` adapts a Web Storage-compatible object to a `StateStore`
 (`get`, `set`, `remove`, `getAllKeys`) and falls back to memory when storage is unavailable or
-throws. It is exported from `@efkit/ui/store` (and the root barrel); `@efkit/ui/auth` re-exports it and uses it for its default
+throws. It is exported from `@efkit/ui/store` (and the root barrel); `@efkit/ui/oidc-client` re-exports it and uses it for its default
 `stateStore` and `userStore`.
 
 ## Event bus
@@ -105,17 +105,17 @@ runner, operation scope and module-effect-context inputs. `CreateEventBusOptions
 
 ## Auth
 
-The optional `@efkit/ui/auth` entrypoint wraps `oidc-client-ts` in a renderer-neutral service.
-`createAuthService(options?)` returns a distinct token and registers its layer for browser startup.
+The optional `@efkit/ui/oidc-client` entrypoint wraps `oidc-client-ts` in a renderer-neutral service.
+`createOidcClient(options?)` returns a distinct token and registers its layer for browser startup.
 Declare it in a shared module imported before mounting. Each browser environment builds its own
 `Auth` service and store; the token's `.layer` is also available for explicitly provided Effects
 and tests. `oidc-client-ts` is an optional peer dependency.
 
 ```ts
-import { createAuthService } from "@efkit/ui/auth";
+import { createOidcClient } from "@efkit/ui/oidc-client";
 import { Effect } from "effect";
 
-const AccountAuth = createAuthService({
+const AccountAuth = createOidcClient({
   authority: "https://idp.example.com",
   clientId: "orders-web",
 });
@@ -147,7 +147,7 @@ public `dispose()` on the service.
 
 `stateStore` defaults to `localStorage` with the `efkit.auth.` prefix and `userStore` to
 `sessionStorage` with the same prefix, both through `storageStore` from `@efkit/ui/store`. Components use
-`useAuth(AccountAuth)` from `@efkit/ui-react/auth` or `@efkit/ui-ripple/auth`; `authHeaders(auth)` adapts the
+`useAuth(AccountAuth)` from `@efkit/ui-react/oidc-client` or `@efkit/ui-ripple/oidc-client`; `authHeaders(auth)` adapts the
 resolved `Auth` service to the generic header provider accepted by `@efkit/ui/http`.
 
 ## HTTP
@@ -184,7 +184,7 @@ configured `parser` overrides the default JSON parser. `204`, `205`, content-len
 bodies yield `undefined`; non-2xx responses fail with an `ApiError` (`_tag: "ApiError"`, `status`,
 parsed `body`, live `response`). A header provider's headers win over request headers, which win
 over client defaults; provider and parser failures propagate in the typed error union.
-`authHeaders(auth)` from `@efkit/ui/auth` is the optional OIDC adapter; `@efkit/ui/http` has no
+`authHeaders(auth)` from `@efkit/ui/oidc-client` is the optional OIDC adapter; `@efkit/ui/http` has no
 auth dependency. `close()` drains/closes the internal bus and releases the transport, and the layer
 finalizer calls it. `createHttpClient` reads no browser globals at module evaluation, so SSR
 loading is safe.

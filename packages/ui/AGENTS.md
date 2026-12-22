@@ -36,7 +36,7 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
   `WsStore`).
 - Layer: `Token.layer(options?)` for a fixed token and `token.layer` for a configured service.
   Do not export a separate `xLayer` value.
-- Configured token factory: `createAuthService` for OIDC and `create<Capability>Client`
+- Configured token factory: `createOidcClient` for OIDC and `create<Capability>Client`
   for transports (for example `createHttpClient`). It returns a token, never a live instance.
 - Runtime hook: `use<CapabilityName>(...)`.
 
@@ -44,7 +44,7 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
 
 - A fixed service has a static layer, such as `DialogService.layer()`.
   The layer builds the store layer and the service layer; the service `yield*`s its store.
-- A configured feature (`createAuthService`, `createHttpClient`, `createWsClient`, `createSseClient`) returns a
+- A configured feature (`createOidcClient`, `createHttpClient`, `createWsClient`, `createSseClient`) returns a
   distinct token with `.layer` and registers that layer with the shared client declarations.
   Register definitions, not live instances; registration must not build clients or read browser globals.
   Auth, WebSocket and SSE hooks resolve the read-only store from the token rather than from a shared key.
