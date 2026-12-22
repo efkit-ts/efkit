@@ -1,45 +1,9 @@
-import type { ModuleClass } from "@efkit/core/contracts";
-import { createApplication } from "@efkit/app";
-import { Module, UseModule } from "@efkit/core";
-import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer } from "effect";
-import { HttpServer, HttpServerResponse } from "effect/http";
+import { Module } from "@efkit/core";
+import { Effect } from "effect";
+import { HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { testHost } from "#test-host";
+import { serveApplication } from "#test-platform";
 import { Get, Post, Sse, UseHttp, type HttpEventContext } from "../src/index.js";
-
-/** Serves `root` on the test host until `body` settles, then interrupts the application. */
-function runServer(root: ModuleClass, body: (origin: string) => Promise<void>): Promise<void> {
-  return Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const services = yield* Layer.build(testHost());
-        const origin = HttpServer.formatAddress(
-          Context.get(services, HttpServer.HttpServer).address,
-        );
-        const done = yield* Deferred.make<void>();
-        @Module()
-        @UseModule(root)
-        class TestRoot {
-          onApplicationExecute() {
-            return Effect.promise(() => body(origin)).pipe(Deferred.into(done));
-          }
-        }
-        const fiber = yield* Effect.forkScoped(
-          createApplication(TestRoot).pipe(Effect.provideContext(services)),
-        );
-        yield* Effect.raceFirst(Deferred.await(done), Fiber.await(fiber));
-        yield* Fiber.interrupt(fiber);
-        const exit = yield* Fiber.await(fiber);
-        if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
-          return yield* Effect.failCause(exit.cause);
-        }
-        if (!(yield* Deferred.isDone(done))) {
-          return yield* Effect.die(new Error("Application exited before the test body completed"));
-        }
-      }),
-    ),
-  );
-}
 
 async function readUntil(reader: ReadableStreamDefaultReader<Uint8Array>, text: string) {
   const decoder = new TextDecoder();
@@ -70,7 +34,7 @@ describe("HTTP on the test host", () => {
     @UseHttp({ handlers: [Echo] })
     class Root {}
 
-    await runServer(Root, async (origin) => {
+    await serveApplication(Root, async (origin) => {
       const response = await fetch(`${origin}/echo?name=a%20b`, { headers: { "x-trace": "t-1" } });
       expect(response.status).toBe(201);
       expect(response.headers.get("x-served-by")).toBe("efkit");
@@ -99,7 +63,7 @@ describe("HTTP on the test host", () => {
     const payload = JSON.stringify({ items });
     expect(payload.length).toBeGreaterThan(512 * 1024);
 
-    await runServer(Root, async (origin) => {
+    await serveApplication(Root, async (origin) => {
       const response = await fetch(`${origin}/size`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -124,7 +88,7 @@ describe("HTTP on the test host", () => {
     @UseHttp({ handlers: [Events] })
     class Root {}
 
-    await runServer(Root, async (origin) => {
+    await serveApplication(Root, async (origin) => {
       const response = await fetch(`${origin}/events`);
       expect(response.headers.get("content-type")).toMatch(/^text\/event-stream/);
       const reader = response.body!.getReader();
@@ -151,7 +115,7 @@ describe("HTTP on the test host", () => {
     class Root {}
 
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-    await runServer(Root, async (origin) => {
+    await serveApplication(Root, async (origin) => {
       reader = (await fetch(`${origin}/events`)).body!.getReader();
       await readUntil(reader, "data: tick\n\n");
     });
@@ -164,5 +128,24 @@ describe("HTTP on the test host", () => {
     })().catch(() => "aborted");
     const hung = new Promise((resolve) => setTimeout(resolve, 2_000, "hung"));
     expect(await Promise.race([drained, hung])).not.toBe("hung");
+  });
+
+  it("starts, serves, stops and releases its port", async () => {
+    @Get("/ping")
+    class Ping {
+      handle() {
+        return HttpServerResponse.text("pong");
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Ping] })
+    class Root {}
+
+    let served = "";
+    await serveApplication(Root, async (origin) => {
+      served = origin;
+      expect(await (await fetch(`${origin}/ping`)).text()).toBe("pong");
+    });
+    await expect(fetch(`${served}/ping`)).rejects.toThrow();
   });
 });

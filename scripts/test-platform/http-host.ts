@@ -1,17 +1,16 @@
-// The HTTP host of the test suites, imported as `#test-host`. A test is written against Effect's
-// platform-agnostic `HttpServer`; the runner picks the adapter an application's runtime would
-// provide: Bun's server on Bun, `node:http` on Node, and uWebSockets on Node when
-// `EFKIT_TEST_HOST=uws`, for HTTP and WebSocket alike.
 import type { Etag, HttpPlatform, HttpServer, HttpServerError } from "effect/http";
 import { Effect, Layer } from "effect";
+import { currentPlatform, type TestPlatform } from "./platform.js";
 
-export function testHost(): Layer.Layer<
-  HttpServer.HttpServer | HttpPlatform.HttpPlatform | Etag.Generator,
-  HttpServerError.ServeError
-> {
+export type HttpHost = HttpServer.HttpServer | HttpPlatform.HttpPlatform | Etag.Generator;
+
+/** The HTTP and WebSocket server of the platform, on a free port. */
+export function httpHost(
+  platform: TestPlatform = currentPlatform,
+): Layer.Layer<HttpHost, HttpServerError.ServeError> {
   return Layer.unwrap(
     Effect.promise(async () => {
-      if ("bun" in process.versions) {
+      if (platform === "bun") {
         // Shutdown interrupts open requests and sockets at once, on every host: a graceful drain
         // would wait for streaming responses, such as SSE, that never end on their own.
         return (await import("@effect/platform-bun/BunHttpServer")).layer({
@@ -19,8 +18,8 @@ export function testHost(): Layer.Layer<
           disablePreemptiveShutdown: true,
         });
       }
-      const { NodeHttpServer } = await import("@effect/platform-node");
-      if (process.env.EFKIT_TEST_HOST === "uws") {
+      const NodeHttpServer = await import("@effect/platform-node/NodeHttpServer");
+      if (platform === "uws") {
         const uws = await import("@efkit/http-uws");
         return Layer.merge(uws.layer({ port: 0 }), NodeHttpServer.layerHttpServices);
       }

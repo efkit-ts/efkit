@@ -50,8 +50,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Static checks only. Tests run in the platform, unit, integration and services jobs, so they are not
-  # repeated here.
+  # Static checks only. Test suites run in the unit, integration and services jobs.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -68,41 +67,44 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
-      # The build needs Node's pipe handles for tsrs. Dependency-cruiser needs Node to load tsc.
-      - run: bun scripts/run-annotated.mjs pnpm build
+      # tsrs async supports Bun. dependency-cruiser needs its Node shebang: `bun x` without `--bun`
+      # checks all 2167 modules; `--bun` only checks 121 and reports a missing TypeScript transpiler.
+      - run: bun scripts/run-annotated.mjs bun --bun run build
       - run: bun scripts/run-annotated.mjs bun --bun run typecheck
       - run: bun scripts/run-annotated.mjs bun --bun run lint
       - run: bun scripts/run-annotated.mjs bun --bun run knip
-      - run: bun scripts/run-annotated.mjs pnpm deps
-      - run: bun scripts/run-annotated.mjs bun --bun run platform:check
+      - run: bun scripts/run-annotated.mjs bun x depcruise --progress cli-feedback packages apps examples scripts
       - run: bun scripts/run-annotated.mjs bun --bun run format:check
       - run: git diff --exit-code
       - run: bun test scripts/test/*.test.mjs apps/docs/scripts/*.test.mjs
       - run: bun --bun run docs:check
 
-  # The platform tests, the only suites run on more than one runtime: what Bun, Node and Node
-  # with uWebSockets.js do differently at the HTTP and WebSocket host, plus suites whose library
-  # runs on one runtime only (uWebSockets.js, tsrs's synchronous API on Node).
-  platform:
-    name: platform (${{ matrix.name }})
+  # Every suite runs on Bun, Node and Node with uWebSockets.js. Node hosts use three Vitest shards.
+  unit:
+    name: unit (${{ matrix.target }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: bun
-            runtime: bun
-            run: pnpm test:bun
-          - name: node
-            runtime: node
-            run: pnpm test:node
-          - name: uws
-            runtime: node
-            run: pnpm test:node
+          - target: bun
+          - target: node
+            shard: 1
+          - target: node
+            shard: 2
+          - target: node
+            shard: 3
+          - target: uws
             host: uws
+            shard: 1
+          - target: uws
+            host: uws
+            shard: 2
+          - target: uws
+            host: uws
+            shard: 3
     env:
-      EFKIT_TEST_PLATFORM: 1
       EFKIT_TEST_HOST: ${{ matrix.host }}
     steps:
       - uses: actions/checkout@v7
@@ -111,44 +113,52 @@ jobs:
         with:
           node-version: 24.11.0
           cache: pnpm
-      - if: matrix.host != 'uws'
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.5.0
-      - run: pnpm install --frozen-lockfile
-      - if: matrix.runtime == 'bun'
-        run: bun --bun x tsdown --config-loader unrun
-      - if: matrix.host == 'uws'
-        run: pnpm exec tsdown --config-loader unrun
-      # Compiler checks exercise the built declarations.
-      - if: matrix.name == 'node'
-        run: pnpm build
-      - name: Run platform tests
-        run: ${{ matrix.runtime }} scripts/run-annotated.mjs ${{ matrix.run }}
-
-  # Runtime-neutral unit suites run once.
-  unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24.11.0
-          cache: pnpm
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - name: Run unit tests
+      - if: matrix.target == 'uws'
+        run: pnpm exec tsdown --config-loader unrun
+      - if: matrix.target != 'uws'
+        run: bun --bun run build
+      - name: Run tests on Bun
+        if: matrix.target == 'bun'
         run: bun scripts/run-annotated.mjs pnpm test:bun
+      - name: Run tests on Node shard
+        if: matrix.target == 'node'
+        run: bun scripts/run-annotated.mjs pnpm exec vitest run --shard=${{ matrix.shard }}/3
+      - name: Run tests on uWebSockets.js shard
+        if: matrix.target == 'uws'
+        run: bun scripts/run-annotated.mjs pnpm exec vitest run --shard=${{ matrix.shard }}/3
 
-  # Runtime-neutral integration suites run once; native host suites run in platform.
+  # Socket-binding integration suites run on every platform; Node hosts use three shards.
   integration:
+    name: integration (${{ matrix.target }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: bun
+          - target: node
+            shard: 1
+          - target: node
+            shard: 2
+          - target: node
+            shard: 3
+          - target: uws
+            host: uws
+            shard: 1
+          - target: uws
+            host: uws
+            shard: 2
+          - target: uws
+            host: uws
+            shard: 3
+    env:
+      EFKIT_TEST_INTEGRATION: "1"
+      EFKIT_TEST_HOST: ${{ matrix.host }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -160,7 +170,12 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - if: matrix.target == 'uws'
+        # The uWebSockets.js native addon requires Node's module loader.
+        run: pnpm exec tsdown --config-loader unrun
+      - if: matrix.target != 'uws'
+        run: bun --bun run build
+      - run: bun --bun --cwd examples/example-grpc run build
       - name: Cache LaunchDarkly CLI
         id: cache-ldcli
         uses: actions/cache@v6
@@ -178,12 +193,38 @@ jobs:
       - name: Add the LaunchDarkly CLI to the environment
         run: echo "EFKIT_TEST_LDCLI=$HOME/.cache/efkit/ldcli/ldcli" >> "$GITHUB_ENV"
       - name: Run integration tests
-        run: bun scripts/run-annotated.mjs pnpm test:integration
+        if: matrix.target == 'bun'
+        run: bun scripts/run-annotated.mjs pnpm test:bun
+      - name: Run integration tests on Node shard
+        if: matrix.target == 'node'
+        run: bun scripts/run-annotated.mjs pnpm exec vitest run --shard=${{ matrix.shard }}/3
+      - name: Run integration tests on uWebSockets.js shard
+        if: matrix.target == 'uws'
+        run: bun scripts/run-annotated.mjs pnpm exec vitest run --shard=${{ matrix.shard }}/3
 
   # Live-service tests run separately so container startup does not delay the other suites.
   services:
+    name: services (${{ matrix.target }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: bun
+            shard: ""
+          - target: node
+            shard: 1
+          - target: node
+            shard: 2
+          - target: node
+            shard: 3
+          - target: uws
+            shard: 1
+          - target: uws
+            shard: 2
+          - target: uws
+            shard: 3
     services:
       redis:
         image: redis:8.4.0-alpine
@@ -228,6 +269,7 @@ jobs:
           --health-timeout 10s
           --health-retries 20
     env:
+      EFKIT_TEST_HOST: ${{ matrix.target == 'uws' && 'uws' || '' }}
       EFKIT_TEST_KAFKA_BROKER: "127.0.0.1:19092"
       EFKIT_TEST_KAFKA_DISPOSABLE: "1"
     steps:
@@ -241,8 +283,13 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - name: Run dedicated-service tests
+      - if: matrix.target == 'uws'
+        # The uWebSockets.js native addon requires Node's module loader.
+        run: pnpm exec tsdown --config-loader unrun
+      - if: matrix.target != 'uws'
+        run: bun --bun run build
+      - name: Run dedicated-service tests on Bun
+        if: matrix.target == 'bun'
         # The `job` context is not available in job-level `env`, only in steps.
         env:
           EFKIT_TEST_REDIS_URL: "redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}"
@@ -253,7 +300,32 @@ jobs:
           packages/tasks/tasks-bullmq/test/live.test.ts
           packages/tasks/tasks-agenda/test/live.test.ts
           packages/messaging/messaging-kafka/test/broker.test.ts
-      - run: bun scripts/run-annotated.mjs pnpm --filter @efkit/docs check:kafka-example
+      - name: Run dedicated-service tests on Node shard
+        if: matrix.target == 'node'
+        env:
+          EFKIT_TEST_REDIS_URL: "redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}"
+          EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports['27017'] }}/"
+        run: >-
+          bun scripts/run-annotated.mjs pnpm exec vitest run
+          packages/resilience/cache-redis/test
+          packages/tasks/tasks-bullmq/test/live.test.ts
+          packages/tasks/tasks-agenda/test/live.test.ts
+          packages/messaging/messaging-kafka/test/broker.test.ts
+          --shard=${{ matrix.shard }}/3
+      - name: Run dedicated-service tests on uWebSockets.js shard
+        if: matrix.target == 'uws'
+        env:
+          EFKIT_TEST_REDIS_URL: "redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}"
+          EFKIT_TEST_MONGODB_URI: "mongodb://127.0.0.1:${{ job.services.mongo.ports['27017'] }}/"
+        run: >-
+          bun scripts/run-annotated.mjs pnpm exec vitest run
+          packages/resilience/cache-redis/test
+          packages/tasks/tasks-bullmq/test/live.test.ts
+          packages/tasks/tasks-agenda/test/live.test.ts
+          packages/messaging/messaging-kafka/test/broker.test.ts
+          --shard=${{ matrix.shard }}/3
+      - if: matrix.target == 'bun'
+        run: bun scripts/run-annotated.mjs bun --bun --cwd apps/docs run check:kafka-example
 
   docs:
     needs: changes
@@ -285,12 +357,11 @@ jobs:
 
   ci:
     if: always()
-    needs: [changes, check, platform, unit, integration, services, docs]
+    needs: [changes, check, unit, integration, services, docs]
     runs-on: ubuntu-latest
     env:
       CHANGES: ${{ needs.changes.result }}
       CHECK: ${{ needs.check.result }}
-      PLATFORM: ${{ needs.platform.result }}
       UNIT: ${{ needs.unit.result }}
       INTEGRATION: ${{ needs.integration.result }}
       SERVICES: ${{ needs.services.result }}
@@ -299,7 +370,7 @@ jobs:
     steps:
       - name: Require all applicable checks
         run: |
-          if [[ "$CHANGES" != success || "$CHECK" != success || "$PLATFORM" != success ||
+          if [[ "$CHANGES" != success || "$CHECK" != success ||
                 "$UNIT" != success || "$INTEGRATION" != success || "$SERVICES" != success ]]; then
             echo "A required CI job did not succeed" >&2
             exit 1

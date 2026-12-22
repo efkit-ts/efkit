@@ -1,10 +1,10 @@
-import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { platformServices } from "#test-platform";
 import { capabilities } from "../src/contracts/consts/capabilities.js";
 import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
 import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
@@ -21,7 +21,7 @@ const run = (
     Error,
     ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
   >,
-) => Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
+) => Effect.runPromise(effect.pipe(Effect.provide(platformServices())));
 
 const root = process.cwd();
 const app = resolve(root, "apps/efkit");
@@ -102,6 +102,7 @@ export function executeSmoke(module: ModuleContext) {
 const settingsSource = `
 import { createApplication } from "@efkit/app";
 import { AppModule } from "../src/app.js";
+import { platformServices } from "#test-platform";
 
 const programs = [
   createApplication(AppModule, {

@@ -9,7 +9,7 @@ import { Context, Deferred, Effect, Layer, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { expect, it } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import { yoga } from "../src/index.js";
 import { runApplication } from "./run-application.js";
 
@@ -56,7 +56,7 @@ it("shares one HTTP listener with all RPC adapters", async () => {
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const services = yield* Layer.build(testHost());
+        const services = yield* Layer.build(httpHost());
         const server = Context.get(services, HttpServer.HttpServer);
         yield* runApplication(
           Root,
@@ -143,7 +143,7 @@ it.each(["trpc", "yoga", "apollo"] as const)(
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(testHost());
+          const services = yield* Layer.build(httpHost());
           const server = Context.get(services, HttpServer.HttpServer);
           yield* runApplication(
             Root,

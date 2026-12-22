@@ -68,15 +68,14 @@ Run these from the repository root. Each is a script in `package.json`.
 | `pnpm lint:fix`          | Runs the lint steps with Oxlint suggestions and applies safe fixes to `.tsrx` files.                                                                                                |
 | `pnpm knip`              | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                                                   |
 | `pnpm deps`              | Runs dependency-cruiser over `packages`, `apps`, `examples` and `scripts`, skipping generated build output, and reports imports that break package layering.                        |
-| `pnpm test`              | Runs runtime-neutral unit tests once on Bun.                                                                                                                                        |
-| `pnpm test:integration`  | Runs runtime-neutral `*.integration.test.ts` suites once on Bun.                                                                                                                    |
+| `pnpm test`              | Runs unit tests on Bun, Node and Node with uWebSockets.js.                                                                                                                          |
+| `pnpm test:integration`  | Runs `*.integration.test.ts` suites on Bun, Node and Node with uWebSockets.js.                                                                                                      |
 | `pnpm test:bun`          | Runs the Bun test target on Bun 1.5.0 or later.                                                                                                                                     |
-| `pnpm test:node`         | Runs Vitest on Node, including the Node and uWebSockets.js targets in platform mode.                                                                                                |
-| `pnpm test:platform`     | Runs the Bun, Node and uWebSockets.js platform targets, including the tsrs-bound compiler checks on Node.                                                                           |
-| `pnpm platform:check`    | Runs `scripts/check-platform-tests.mjs`: every package source file that branches on the runtime or host is served by a platform test of its package.                                |
+| `pnpm test:node`         | Runs the test suite on Node.                                                                                                                                                        |
+| `pnpm test:uws`          | Runs the test suite on Node with the uWebSockets.js HTTP host.                                                                                                                      |
 | `pnpm format`            | Formats the workspace with Oxfmt and `.tsrx` files with `@tsrx/oxc`.                                                                                                                |
 | `pnpm format:check`      | Checks workspace and `.tsrx` formatting.                                                                                                                                            |
-| `pnpm check`             | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm platform:check`, `pnpm test` and `pnpm format:check`, in that order.                              |
+| `pnpm check`             | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm test` and `pnpm format:check`, in that order.                                                     |
 | `pnpm docs:check`        | Runs `scripts/check-docs.mjs`: links, repository paths, opening lines and the index of the agent documents.                                                                         |
 | `pnpm docs:site:check`   | Builds the documentation site, then runs the `@efkit/docs` checks `apps/docs/scripts/check-site.mjs` lists.                                                                         |
 | `pnpm benchmark:verify`  | Builds the workspace and the benchmark, then runs the benchmark suite with `--verify`: every cell is exercised, no timings are taken and no report is written.                      |
@@ -86,6 +85,10 @@ Run these from the repository root. Each is a script in `package.json`.
 | `pnpm example:grpc:bun`  | Builds the workspace and gRPC example, then starts its built server on Bun.                                                                                                         |
 | `pnpm example:uws`       | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                                        |
 | `pnpm example:ui-ripple` | Builds the workspace and the UI example, then starts the server-rendered pages.                                                                                                     |
+
+When running dependency-cruiser under Bun, use `bun x depcruise` without `--bun` so its
+Node shebang runs it on Node. Running it with `--bun` scans only part of the workspace and
+reports a missing TypeScript transpiler.
 
 [releasing.md](./releasing.md) has the release procedure. [performance.md](./performance.md)
 describes the two benchmark commands.
@@ -188,33 +191,20 @@ default severity.
 
 ## Tests
 
-- Tests run in two stages. Platform tests prove what differs between runtimes and run on Bun, on
-  Node and on Node with uWebSockets.js; unit tests run once. CI runs them as its `platform` and
-  `unit` jobs.
-- `pnpm test` runs application behavior once on Bun, including the React and Ripple server,
-  cache, and JSX/email tests. UI fixtures use the Node compiler to prepare service-key wiring;
-  their test code and server execution run on Bun.
-- An application never runs on a named runtime; the runtime replaces Effect's platform services
-  with its own. A test that serves HTTP or WebSocket therefore takes its host from
-  `testHost()` in `#test-host` ([scripts/test-host.ts](../scripts/test-host.ts)) and reads the
-  address from Effect's `HttpServer`. Bun serves it on Bun's server, Node on `node:http`, and
-  Node with `EFKIT_TEST_HOST=uws` on `@efkit/http-uws`.
-- A `*.platform.test.ts` file holds only what a runtime or host can change: HTTP and WebSocket
-  behavior on a real host, such as request bodies, streaming, close codes, client aborts and
-  shutdown. Each serves through `#test-host`. `pnpm test:platform` sets `EFKIT_TEST_PLATFORM=1`
-  and runs these files on Bun, Node and uWebSockets.js. The uWebSockets.js target also runs the
-  native adapter and its example. The Node target also runs the compiler and the TypeScript
-  profiles, which call tsrs's synchronous API: it reads Node's private pipe handles, which
-  Bun's `child_process` does not have. A platform assertion is not repeated as a unit assertion.
-- `pnpm platform:check` fails when a package source file branches on the runtime or host and no
-  platform test of its package serves through `#test-host`.
+- Every test runs on Bun, Node and Node with uWebSockets.js. CI runs Bun once and splits each Node
+  target into three Vitest shards. `pnpm test` runs the unit suites on all three targets.
+- Application tests use `#test-platform` for the platform services and HTTP host. It selects Bun's
+  server and services, Node's `node:http` and services, or uWebSockets.js with Node services.
+  The uWebSockets.js adapter and example suites run only on that target because Bun cannot load
+  the native Node addon.
+- Tests that bind or connect to a real socket use `*.integration.test.ts`. `pnpm test:integration`
+  sets `EFKIT_TEST_INTEGRATION=1` and runs those suites on all three targets, including the Vite
+  build and dev server on UI examples and the built gRPC example.
 - Under `bun --bun`, `vitest.config.ts` removes the `node` Bun puts on the path, so child `node`,
   `pnpm`, `tsdown` and `vite` processes run on Node while the application under test runs on
-  `process.execPath`. The CLI tests that change the working directory run in forked processes,
-  and the Bun projects expose `Bun.gc(true)` as `gc()` for the cache's memory-retention tests.
-- `pnpm test:integration` sets `EFKIT_TEST_INTEGRATION=1` and runs the
-  `*.integration.test.ts` files for runtime-neutral socket and service behavior, including the
-  Vite build and dev server on the UI examples and the built gRPC example.
+  `process.execPath`. CLI tests that change the working directory run in forked processes.
+  Memory-retention tests use `collectGarbage()` from `#test-platform` rather than a runtime-specific
+  garbage-collection flag.
 - The live test of `@efkit/feature-launchdarkly` starts `ldcli dev-server`, the local server the
   LaunchDarkly CLI ships for testing flags. `EFKIT_TEST_LDCLI` names that binary; it is `ldcli`
   on the path when unset, and the test is skipped when the CLI is absent. CI's `integration` job

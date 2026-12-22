@@ -7,7 +7,7 @@ import { Cause, Context, Deferred, Effect, Layer, References } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
 import { describe, expect, it, vi } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import type { WsEventHandler } from "../src/index.js";
 import { JsonCodec, On, UseWS } from "../src/index.js";
 import { runUntilDone } from "./run-until-done.js";
@@ -47,7 +47,7 @@ function serve(body: (http: string, ws: string, errors: EventErrorContext[]) => 
   return Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const services = yield* Layer.build(testHost());
+        const services = yield* Layer.build(httpHost());
         const server = Context.get(services, HttpServer.HttpServer);
         const http = HttpServer.formatAddress(server.address);
         const done = Deferred.makeUnsafe<void>();

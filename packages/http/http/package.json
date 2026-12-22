@@ -19,7 +19,6 @@
     "file-type": "22.4.0"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",

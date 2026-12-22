@@ -7,7 +7,6 @@ import type {
   EventLifecycle,
 } from "@efkit/events";
 import type { Scope } from "effect";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import {
   applyDecorators,
@@ -66,6 +65,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { platformServices } from "#test-platform";
 import type {
   HttpEventContext,
   HttpEventHandler,
@@ -2249,8 +2249,8 @@ describe("HTTP event handlers", () => {
                 }),
               ),
             ).toEqual({ fields: { title: "hello" }, files: 1 });
-          }).pipe(Effect.provide(NodeServices.layer)),
-        (app) => app.pipe(Effect.provide(NodeServices.layer)),
+          }).pipe(Effect.provide(platformServices())),
+        (app) => app.pipe(Effect.provide(platformServices())),
       );
     } finally {
       await rm(directory, { recursive: true, force: true });

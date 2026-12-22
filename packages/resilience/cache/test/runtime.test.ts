@@ -18,6 +18,7 @@ import {
 import { Persistable, Persistence } from "effect/persistence";
 import { TestClock } from "effect/testing";
 import { expect, expectTypeOf, vi } from "vitest";
+import { collectGarbage } from "#test-platform";
 import type { CacheAdapter } from "../src/types/cache.js";
 import { CacheError } from "../src/errors/cache-error.js";
 import { cache } from "../src/runtime/cache.js";
@@ -902,135 +903,123 @@ it.each(["write", "invalidate"] as const)(
   },
 );
 
-it.skipIf(typeof globalThis.gc !== "function")(
-  "releases caller arguments while an interrupted detached write remains pending",
-  async () => {
-    const scope = await Effect.runPromise(Scope.make());
-    const context = await Effect.runPromise(Layer.buildWithScope(Persistence.layerMemory, scope));
-    const real = Context.get(context, Persistence.Persistence);
-    let markStarted!: () => void;
-    const started = new Promise<void>((resolve) => {
-      markStarted = resolve;
-    });
-    let settle!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      settle = resolve;
-    });
-    const store: CacheAdapter = {
-      persistence: {
-        make: (options) =>
-          Effect.map(real.make(options), (inner) => ({
-            ...inner,
-            set: () =>
-              Effect.tryPromise({
-                try: () => {
-                  markStarted();
-                  return pending;
-                },
-                catch: (cause) => new Persistence.PersistenceError({ message: "write", cause }),
-              }),
-          })),
+/** Collects until every reference is released; a reference still alive after a few rounds is retained. */
+async function collected(refs: readonly WeakRef<object>[]): Promise<void> {
+  for (let round = 0; round < 10 && refs.some((ref) => ref.deref()); round++) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    await collectGarbage();
+  }
+}
+
+it("releases caller arguments while an interrupted detached write remains pending", async () => {
+  const scope = await Effect.runPromise(Scope.make());
+  const context = await Effect.runPromise(Layer.buildWithScope(Persistence.layerMemory, scope));
+  const real = Context.get(context, Persistence.Persistence);
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve;
+  });
+  let settle!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  const store: CacheAdapter = {
+    persistence: {
+      make: (options) =>
+        Effect.map(real.make(options), (inner) => ({
+          ...inner,
+          set: () =>
+            Effect.tryPromise({
+              try: () => {
+                markStarted();
+                return pending;
+              },
+              catch: (cause) => new Persistence.PersistenceError({ message: "write", cause }),
+            }),
+        })),
+    },
+  };
+  const handle = await Effect.runPromise(
+    makePolicyHandle({
+      adapter: store,
+      kind: "effect",
+      policy: {
+        namespace: "detached-weak",
+        ttl: 100,
+        localTtl: 100,
+        key: (arg: { id: string }) => [arg.id],
+        schema: Schema.String,
       },
-    };
+    }).pipe(Effect.provideService(Scope.Scope, scope)),
+  );
+  const refs = await (async () => {
+    const argument = { id: "x", value: "private" };
+    const tracer = Object.assign(Object.create(Tracer.nativeTracer) as Tracer.Tracer, {
+      argument,
+    });
+    const loader = () => Effect.sync(() => argument.value);
+    const fiber = Effect.runFork(
+      handle.getEffect([argument], loader).pipe(Effect.withTracer(tracer)),
+    );
+    await started;
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    return [new WeakRef(argument), new WeakRef(tracer), new WeakRef(loader)];
+  })();
+  await collected(refs);
+  for (const ref of refs) {
+    expect(ref.deref()).toBeUndefined();
+  }
+  settle();
+  await Effect.runPromise(Scope.close(scope, Exit.void));
+});
+
+it("releases transient caller and acquisition context while retaining L1", async () => {
+  const scope = await Effect.runPromise(Scope.make());
+  const context = await Effect.runPromise(Layer.buildWithScope(Persistence.layerMemory, scope));
+  const store = { persistence: Context.get(context, Persistence.Persistence) };
+  const Acquisition = Context.Service<object>("test/cache-acquisition");
+  const acquired = await (async () => {
+    const transient = { acquisition: "transient" };
     const handle = await Effect.runPromise(
       makePolicyHandle({
         adapter: store,
         kind: "effect",
         policy: {
-          namespace: "detached-weak",
-          ttl: 100,
-          localTtl: 100,
+          namespace: "weak",
+          ttl: 10000,
+          localTtl: 10000,
           key: (arg: { id: string }) => [arg.id],
           schema: Schema.String,
         },
-      }).pipe(Effect.provideService(Scope.Scope, scope)),
+      }).pipe(
+        Effect.provideService(Scope.Scope, scope),
+        Effect.provideService(Acquisition, transient),
+      ),
     );
-    const refs = await (async () => {
-      const argument = { id: "x", value: "private" };
-      const tracer = Object.assign(Object.create(Tracer.nativeTracer) as Tracer.Tracer, {
-        argument,
-      });
-      const loader = () => Effect.sync(() => argument.value);
-      const fiber = Effect.runFork(
-        handle.getEffect([argument], loader).pipe(Effect.withTracer(tracer)),
-      );
-      await started;
-      await Effect.runPromise(Fiber.interrupt(fiber));
-      return [new WeakRef(argument), new WeakRef(tracer), new WeakRef(loader)];
-    })();
-    for (let i = 0; i < 200; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      globalThis.gc?.();
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      if (refs.every((ref) => !ref.deref())) {
-        break;
-      }
-    }
-    for (const ref of refs) {
-      expect(ref.deref()).toBeUndefined();
-    }
-    settle();
-    await Effect.runPromise(Scope.close(scope, Exit.void));
-  },
-);
-
-it.skipIf(typeof globalThis.gc !== "function")(
-  "releases transient caller and acquisition context while retaining L1",
-  async () => {
-    const scope = await Effect.runPromise(Scope.make());
-    const context = await Effect.runPromise(Layer.buildWithScope(Persistence.layerMemory, scope));
-    const store = { persistence: Context.get(context, Persistence.Persistence) };
-    const Acquisition = Context.Service<object>("test/cache-acquisition");
-    const acquired = await (async () => {
-      const transient = { acquisition: "transient" };
-      const handle = await Effect.runPromise(
-        makePolicyHandle({
-          adapter: store,
-          kind: "effect",
-          policy: {
-            namespace: "weak",
-            ttl: 10000,
-            localTtl: 10000,
-            key: (arg: { id: string }) => [arg.id],
-            schema: Schema.String,
-          },
-        }).pipe(
-          Effect.provideService(Scope.Scope, scope),
-          Effect.provideService(Acquisition, transient),
-        ),
-      );
-      return { handle, reference: new WeakRef(transient) };
-    })();
-    const refs = await (async () => {
-      const argument = { id: "one", value: "saved" };
-      const tracer = Object.assign(Object.create(Tracer.nativeTracer) as Tracer.Tracer, {
-        argument,
-      });
-      const loader = () => Effect.sync(() => argument.value);
-      expect(
-        await Effect.runPromise(
-          acquired.handle.getEffect([argument], loader).pipe(Effect.withTracer(tracer)),
-        ),
-      ).toBe("saved");
-      return [new WeakRef(argument), new WeakRef(tracer), new WeakRef(loader)];
-    })();
-    for (let i = 0; i < 200; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      globalThis.gc?.();
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      if (!acquired.reference.deref() && refs.every((ref) => !ref.deref())) {
-        break;
-      }
-    }
-    expect(acquired.reference.deref()).toBeUndefined();
-    for (const ref of refs) {
-      expect(ref.deref()).toBeUndefined();
-    }
+    return { handle, reference: new WeakRef(transient) };
+  })();
+  const refs = await (async () => {
+    const argument = { id: "one", value: "saved" };
+    const tracer = Object.assign(Object.create(Tracer.nativeTracer) as Tracer.Tracer, {
+      argument,
+    });
+    const loader = () => Effect.sync(() => argument.value);
     expect(
       await Effect.runPromise(
-        acquired.handle.getEffect([{ id: "one" }], () => Effect.succeed("miss")),
+        acquired.handle.getEffect([argument], loader).pipe(Effect.withTracer(tracer)),
       ),
     ).toBe("saved");
-    await Effect.runPromise(Scope.close(scope, Exit.void));
-  },
-);
+    return [new WeakRef(argument), new WeakRef(tracer), new WeakRef(loader)];
+  })();
+  await collected([acquired.reference, ...refs]);
+  expect(acquired.reference.deref()).toBeUndefined();
+  for (const ref of refs) {
+    expect(ref.deref()).toBeUndefined();
+  }
+  expect(
+    await Effect.runPromise(
+      acquired.handle.getEffect([{ id: "one" }], () => Effect.succeed("miss")),
+    ),
+  ).toBe("saved");
+  await Effect.runPromise(Scope.close(scope, Exit.void));
+});

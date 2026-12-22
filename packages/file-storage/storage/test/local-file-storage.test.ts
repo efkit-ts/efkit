@@ -1,10 +1,10 @@
-import { NodeServices } from "@effect/platform-node";
 import { LocalFileStorage } from "@efkit/storage";
 import { Cause, Effect, Exit, Stream } from "effect";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { platformServices } from "#test-platform";
 
 const directories: string[] = [];
 const png = Uint8Array.from(
@@ -35,7 +35,7 @@ describe("LocalFileStorage", () => {
     const { directory, storage } = await setup();
     const key = await Effect.runPromise(
       Effect.scoped(storage.save(Stream.make(png.subarray(0, 20), png.subarray(20)))).pipe(
-        Effect.provide(NodeServices.layer),
+        Effect.provide(platformServices()),
       ),
     );
     expect(await readFile(key)).toEqual(Buffer.from(png));
@@ -58,7 +58,7 @@ describe("LocalFileStorage", () => {
           yield* storage.save(Stream.succeed(png));
           return yield* Effect.fail("failed");
         }),
-      ).pipe(Effect.provide(NodeServices.layer), Effect.exit),
+      ).pipe(Effect.provide(platformServices()), Effect.exit),
     );
     expect(Exit.isFailure(result)).toBe(true);
     if (Exit.isFailure(result)) {
@@ -78,7 +78,7 @@ describe("LocalFileStorage", () => {
             Stream.concat(Stream.fail(failure)),
           ),
         )
-        .pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.exit),
+        .pipe(Effect.scoped, Effect.provide(platformServices()), Effect.exit),
     );
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {

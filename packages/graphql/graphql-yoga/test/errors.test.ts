@@ -5,7 +5,7 @@ import { Context, Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { expect, it } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import { yoga } from "../src/index.js";
 import { runApplication } from "./run-application.js";
 
@@ -28,7 +28,7 @@ it.each([
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const services = yield* Layer.build(testHost());
+        const services = yield* Layer.build(httpHost());
         const origin = HttpServer.formatAddress(
           Context.get(services, HttpServer.HttpServer).address,
         );

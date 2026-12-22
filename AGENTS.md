@@ -138,6 +138,8 @@ Commands and tooling: see [Development](./docs/development.md).
   exception does not make an Efkit-built library require `reflect-metadata`.
 - Keep the Effect dependency pin consistent across packages.
 - Keep package builds independent of workspace source aliases.
+- Run non-test tooling, including release and documentation workflows, on Bun
+  unless a required library cannot run there.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
 - Treat a warning from a build, type-check, lint, test or documentation check
@@ -201,26 +203,23 @@ A runtime performance change: read [Performance](./docs/performance.md) first.
 - Unit tests do not bind real sockets. A test that listens on or connects to a
   port is named `*.integration.test.ts`; `pnpm test` skips it and
   `pnpm test:integration` runs it, as the CI `integration` job does.
-- A test runs once, on Bun, the default runtime. It runs on another runtime or
-  host only when the code under test does not behave the same on each:
-  - Its behavior depends on the host or runtime library the application runs
-    on, such as Bun's server, `node:http` or uWebSockets.js, or it branches on
-    the runtime or host. Such a test is a `*.platform.test.ts` file serving
-    through `#test-host`; `pnpm test:platform` runs it on Bun, Node and Node
-    with uWebSockets.js, and `pnpm platform:check` requires one for every
-    package source file that branches on the runtime or host.
-  - A library it depends on runs on only one runtime, such as uWebSockets.js
-    or tsrs's synchronous API on Node. Name the library and the missing
-    runtime capability next to the test's target in `vitest.config.ts`.
-
-  Using a runtime API that both runtimes document the same way, such as
-  `node:*` modules, `Buffer` or `DecompressionStream`, is not a reason. Neither
-  is a failure on Bun: decide first whether the test or the application is
-  wrong, and fix that.
+- Every test runs on Bun, Node, and Node with uWebSockets.js. Use
+  `#test-platform` for the platform services and HTTP host so each target
+  exercises the same test case. uWebSockets.js's native adapter and example
+  tests run only on the uWebSockets.js target because Bun cannot load that
+  Node addon.
+- Do not pin tests to a runtime just because they fail there. First decide
+  whether the test is wrong or the application is wrong; a platform restriction
+  is justified only when the feature's core library is unavailable on that
+  runtime or the runtime requires a different library. Document that reason
+  beside the target in `vitest.config.ts`.
+- Tests must not depend on runtime-specific garbage-collection flags or APIs.
+  Use `collectGarbage()` from `#test-platform` when deterministic collection is
+  required.
 
 - In a test, build tooling a project declares for Node (`node`, `pnpm`,
   `tsdown`, `vite`) runs on Node from the path; the application under test
-  runs on `process.execPath`. Do not repeat a platform case as a unit test.
+  runs on `process.execPath`.
 - Preserve behavioral coverage before reducing test size. Passing remaining
   tests does not prove coverage equivalence.
 - Review test files over 400 lines for overlap, but do not remove distinct

@@ -9,7 +9,7 @@ import type {
   ObjectLiteralElementLike,
   SourceFile,
 } from "tsrs/ast";
-import type { Checker, Symbol as TypeSymbol, Type } from "tsrs/sync";
+import type { Checker, Symbol as TypeSymbol, Type } from "tsrs/async";
 import {
   SyntaxKind,
   isArrowFunction,
@@ -27,8 +27,9 @@ import {
   isSetAccessorDeclaration,
   isStringLiteral,
 } from "tsrs/ast";
-import { SymbolFlags, TypeFlags } from "tsrs/sync";
+import { SymbolFlags, TypeFlags } from "tsrs/async";
 import type { ServiceAccess } from "../types/compiler.js";
+import { children } from "./children.js";
 
 /** The `@efkit/core` types a generator argument is written against; core's driver runs it, not the method. */
 export interface LazyTypes {
@@ -51,7 +52,7 @@ type ServiceUse = {
 } & ({ readonly token: TokenReference } | { readonly error: string });
 
 /** Follow import and re-export aliases; `getAliasedSymbol` accepts an alias only. */
-function dereference(checker: Checker, symbol: TypeSymbol): TypeSymbol {
+async function dereference(checker: Checker, symbol: TypeSymbol): Promise<TypeSymbol> {
   return symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 }
 
@@ -79,7 +80,11 @@ function useFactory(node: Node): boolean {
 }
 
 /** A generator expression passed where core's `LazyGenerator` or `LazyOptions` is expected. */
-function lazyArgument(node: FunctionExpression, checker: Checker, lazy: LazyTypes): boolean {
+async function lazyArgument(
+  node: FunctionExpression,
+  checker: Checker,
+  lazy: LazyTypes,
+): Promise<boolean> {
   if (!node.asteriskToken || (!lazy.generator && !lazy.options)) {
     return false;
   }
@@ -88,23 +93,29 @@ function lazyArgument(node: FunctionExpression, checker: Checker, lazy: LazyType
     return false;
   }
   const index = call.arguments.findIndex((argument) => argument.pos === node.pos);
-  const parameter = checker.getResolvedSignature(call)?.getParameters()[index];
+  const parameter = (await (await checker.getResolvedSignature(call))?.getParameters())?.[index];
   return parameter
-    ? isLazyType(checker.getTypeOfSymbolAtLocation(parameter, node), checker, lazy)
+    ? isLazyType(await checker.getTypeOfSymbolAtLocation(parameter, node), checker, lazy)
     : false;
 }
 
-function isLazyType(type: Type, checker: Checker, lazy: LazyTypes): boolean {
-  const symbol = type.getAliasSymbol() ?? type.getSymbol();
-  if (
-    symbol &&
-    [lazy.generator, lazy.options].some(
-      (canonical) => canonical?.id === dereference(checker, symbol).id,
-    )
-  ) {
-    return true;
+async function isLazyType(type: Type, checker: Checker, lazy: LazyTypes): Promise<boolean> {
+  const symbol = (await type.getAliasSymbol()) ?? (await type.getSymbol());
+  if (symbol) {
+    const { id } = await dereference(checker, symbol);
+    if ([lazy.generator, lazy.options].some((canonical) => canonical?.id === id)) {
+      return true;
+    }
   }
-  return type.isUnionType() && type.getTypes().some((item) => isLazyType(item, checker, lazy));
+  if (!type.isUnionType()) {
+    return false;
+  }
+  for (const item of await type.getTypes()) {
+    if (await isLazyType(item, checker, lazy)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function diagnostic(node: Node, message: string): string {
@@ -114,21 +125,24 @@ function diagnostic(node: Node, message: string): string {
 }
 
 /** Only the canonical `@efkit/core` export, found by symbol identity through any alias. */
-function isServiceKey(
+async function isServiceKey(
   call: CallExpression,
   checker: Checker,
   canonical: TypeSymbol | undefined,
-): boolean {
+): Promise<boolean> {
   if (!canonical || call.arguments.length !== 1) {
     return false;
   }
-  const symbol = checker.getSymbolAtLocation(call.expression);
-  return symbol !== undefined && dereference(checker, symbol).id === canonical.id;
+  const symbol = await checker.getSymbolAtLocation(call.expression);
+  return symbol !== undefined && (await dereference(checker, symbol)).id === canonical.id;
 }
 
-function tokenReference(argument: Node, checker: Checker): TokenReference | undefined {
+async function tokenReference(
+  argument: Node,
+  checker: Checker,
+): Promise<TokenReference | undefined> {
   if (isIdentifier(argument)) {
-    const symbol = checker.getResolvedSymbol(argument);
+    const symbol = await checker.getResolvedSymbol(argument);
     return symbol && { reference: argument.text, symbol, binding: argument, namespaced: false };
   }
   if (
@@ -137,7 +151,7 @@ function tokenReference(argument: Node, checker: Checker): TokenReference | unde
     isIdentifier(argument.expression) &&
     isIdentifier(argument.name)
   ) {
-    const symbol = checker.getSymbolAtLocation(argument.name);
+    const symbol = await checker.getSymbolAtLocation(argument.name);
     return (
       symbol && {
         reference: argument.getText(),
@@ -151,32 +165,45 @@ function tokenReference(argument: Node, checker: Checker): TokenReference | unde
 }
 
 /** A class declaration, or a `const Token = createToken(...)` through its statement, at the top level. */
-function declaredAtModuleLevel(symbol: TypeSymbol, source: SourceFile): boolean {
-  return (symbol.declarations ?? []).some((handle) => {
-    const declaration = handle.resolve();
+async function declaredAtModuleLevel(symbol: TypeSymbol, source: SourceFile): Promise<boolean> {
+  for (const handle of symbol.declarations ?? []) {
+    const declaration = await handle.resolve();
     if (declaration === undefined) {
-      return false;
+      continue;
     }
     const statement =
       declaration.kind === SyntaxKind.VariableDeclaration
         ? declaration.parent?.parent
         : declaration;
-    return (
+    if (
       statement !== undefined &&
       statement.parent?.kind === SyntaxKind.SourceFile &&
       statement.getSourceFile().fileName === source.fileName
-    );
-  });
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** A `createToken` result: its type is an `ESSymbol` intersection, unlike a class instance. */
-function isSymbolToken(checker: Checker, symbol: TypeSymbol, location: Node): boolean {
-  const type = checker.getTypeOfSymbolAtLocation(symbol, location);
-  const symbolType = (candidate: Type): boolean =>
-    candidate.isUnionType() || candidate.isIntersectionType()
-      ? candidate.getTypes().some(symbolType)
-      : (candidate.flags & TypeFlags.ESSymbolLike) !== 0;
-  return symbolType(type);
+async function isSymbolToken(
+  checker: Checker,
+  symbol: TypeSymbol,
+  location: Node,
+): Promise<boolean> {
+  const symbolType = async (candidate: Type): Promise<boolean> => {
+    if (!candidate.isUnionType() && !candidate.isIntersectionType()) {
+      return (candidate.flags & TypeFlags.ESSymbolLike) !== 0;
+    }
+    for (const item of await candidate.getTypes()) {
+      if (await symbolType(item)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  return symbolType(await checker.getTypeOfSymbolAtLocation(symbol, location));
 }
 
 function shadowed(call: CallExpression, reference: string, where: string): string {
@@ -189,13 +216,13 @@ function shadowed(call: CallExpression, reference: string, where: string): strin
 type ResolvedToken = { readonly token: TokenReference } | { readonly error: string };
 
 /** The fact references the token beside the class, so it must reach the same class from there. */
-function resolveToken(
+async function resolveToken(
   call: CallExpression,
   checker: Checker,
   target: ClassDeclaration,
   source: SourceFile,
-): ResolvedToken {
-  const token = tokenReference(call.arguments[0]!, checker);
+): Promise<ResolvedToken> {
+  const token = await tokenReference(call.arguments[0]!, checker);
   const notAToken = (): ResolvedToken => ({
     error: diagnostic(
       call,
@@ -205,23 +232,23 @@ function resolveToken(
   if (!token) {
     return notAToken();
   }
-  const resolved = dereference(checker, token.symbol);
+  const resolved = await dereference(checker, token.symbol);
   if (
     !(resolved.flags & SymbolFlags.Class) &&
-    !isSymbolToken(checker, resolved, call.arguments[0]!)
+    !(await isSymbolToken(checker, resolved, call.arguments[0]!))
   ) {
-    const module = checker.resolveName(token.reference, SymbolFlags.Value, source);
-    return module && dereference(checker, module).flags & SymbolFlags.Class
+    const module = await checker.resolveName(token.reference, SymbolFlags.Value, source);
+    return module && (await dereference(checker, module)).flags & SymbolFlags.Class
       ? { error: shadowed(call, token.reference, "where it is read") }
       : notAToken();
   }
-  const binding = checker.getResolvedSymbol(token.binding);
+  const binding = await checker.getResolvedSymbol(token.binding);
   const imported = (symbol: TypeSymbol | undefined): boolean =>
     Boolean(symbol && symbol.flags & SymbolFlags.Alias);
   // `Token` names a module-level class or symbol token of this file, or an import; `Tokens.Token` needs the namespace import.
   const reachable = token.namespaced
     ? imported(binding)
-    : imported(token.symbol) || declaredAtModuleLevel(token.symbol, source);
+    : imported(token.symbol) || (await declaredAtModuleLevel(token.symbol, source));
   if (!reachable) {
     return {
       error: diagnostic(
@@ -230,7 +257,7 @@ function resolveToken(
       ),
     };
   }
-  const visible = checker.resolveName(token.binding.text, SymbolFlags.Value, target);
+  const visible = await checker.resolveName(token.binding.text, SymbolFlags.Value, target);
   return !binding || !visible || visible.id !== binding.id
     ? { error: shadowed(call, token.reference, "where the class is declared") }
     : { token };
@@ -271,63 +298,66 @@ interface Receiver {
  * Calls lexically inside instance-method bodies, at any depth. Parameter initialisers are
  * skipped: a receiver hoisted into the body is not in their scope.
  */
-function serviceUses(
+async function serviceUses(
   target: ClassDeclaration,
   checker: Checker,
   canonical: TypeSymbol,
   lazy: LazyTypes,
-): { readonly uses: ServiceUse[]; readonly hoists: readonly number[] } {
+): Promise<{ readonly uses: ServiceUse[]; readonly hoists: readonly number[] }> {
   const source = target.getSourceFile();
   const uses: ServiceUse[] = [];
   const hoists = new Set<number>();
-  const visit = (node: Node, receiver: Receiver): void => {
+  const visit = async (node: Node, receiver: Receiver): Promise<void> => {
     // A nested class body, and a class expression, is not one of this class's instance methods.
     if (isClassDeclaration(node) || isClassExpression(node)) {
       return;
     }
     // A factory core runs keeps its reads to itself: they are resolved when the factory runs.
-    if (useFactory(node) || (isFunctionExpression(node) && lazyArgument(node, checker, lazy))) {
+    if (
+      useFactory(node) ||
+      (isFunctionExpression(node) && (await lazyArgument(node, checker, lazy)))
+    ) {
       return;
     }
-    if (isCallExpression(node) && isServiceKey(node, checker, canonical)) {
-      const resolved = resolveToken(node, checker, target, source);
+    if (isCallExpression(node) && (await isServiceKey(node, checker, canonical))) {
+      const resolved = await resolveToken(node, checker, target, source);
       uses.push({ position: node.end - 1, hoisted: receiver.hoisted, ...resolved });
       if (receiver.hoisted) {
         hoists.add(bodyStart(receiver.body));
       }
     }
     if (isArrowFunction(node)) {
-      visit(node.body, receiver);
+      await visit(node.body, receiver);
       return;
     }
     const nested = nestedFunctionBody(node);
     if (nested) {
-      visit(nested, { hoisted: true, body: receiver.body });
+      await visit(nested, { hoisted: true, body: receiver.body });
       return;
     }
-    node.forEachChild((child) => {
-      visit(child, receiver);
-    });
+    for (const child of children(node)) {
+      await visit(child, receiver);
+    }
   };
   for (const member of target.members) {
     if (isMethodDeclaration(member) && member.body && !isStatic(member)) {
-      visit(member.body, { hoisted: false, body: member.body });
+      await visit(member.body, { hoisted: false, body: member.body });
     }
   }
   return { uses, hoists: [...hoists] };
 }
 
 /** The `serviceKey` reads of a class's instance methods, or undefined when it has none. */
-export function serviceAccess(
+export async function serviceAccess(
   target: ClassDeclaration,
   checker: Checker,
   canonical: TypeSymbol | undefined,
   lazy: LazyTypes,
-): ServiceAccess | undefined {
+): Promise<ServiceAccess | undefined> {
   if (!canonical) {
     return undefined;
   }
-  const { uses, hoists } = serviceUses(target, checker, canonical, lazy);
+  const { uses, hoists } = await serviceUses(target, checker, canonical, lazy);
   if (!uses.length) {
     return undefined;
   }
@@ -341,7 +371,7 @@ export function serviceAccess(
   const tokens = new Map<number, string>();
   for (const use of uses) {
     if ("token" in use) {
-      const id = dereference(checker, use.token.symbol).id;
+      const { id } = await dereference(checker, use.token.symbol);
       if (!tokens.has(id)) {
         tokens.set(id, use.token.reference);
       }

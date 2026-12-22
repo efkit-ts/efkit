@@ -17,7 +17,7 @@ import {
 } from "graphql";
 import { buildSchemaSync, getMetadataStorage } from "type-graphql";
 import { describe, expect, it, vi } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import { yoga } from "../src/index.js";
 import { runApplication } from "./run-application.js";
 
@@ -117,7 +117,7 @@ describe("GraphQL RPC adapters", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(testHost());
+          const services = yield* Layer.build(httpHost());
           origin = HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address);
           yield* runApplication(
             Root,
@@ -162,7 +162,7 @@ describe("GraphQL RPC adapters", () => {
           createApplication(Root, {
             app: { logger: { level: "None" } },
           }),
-        ).pipe(Effect.provide(testHost())),
+        ).pipe(Effect.provide(httpHost())),
       );
     } catch (error) {
       failure = error;
@@ -184,7 +184,7 @@ describe("GraphQL RPC adapters", () => {
     @UseGraphql({ adapter, handlers: [Plain] })
     class Root {}
     return expect(
-      Effect.runPromise(Effect.scoped(createApplication(Root)).pipe(Effect.provide(testHost()))),
+      Effect.runPromise(Effect.scoped(createApplication(Root)).pipe(Effect.provide(httpHost()))),
     ).rejects.toThrow("registered RPC handler");
   });
 
@@ -221,7 +221,7 @@ describe("GraphQL RPC adapters", () => {
           createApplication(Root, {
             app: { logger: { level: "None" } },
           }),
-        ).pipe(Effect.provide(testHost())),
+        ).pipe(Effect.provide(httpHost())),
       );
     } catch (error) {
       failure = error;
@@ -277,7 +277,7 @@ describe("GraphQL RPC adapters", () => {
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
-            const services = yield* Layer.build(testHost());
+            const services = yield* Layer.build(httpHost());
             const origin = HttpServer.formatAddress(
               Context.get(services, HttpServer.HttpServer).address,
             );
@@ -339,7 +339,7 @@ describe("GraphQL RPC adapters", () => {
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
-            const services = yield* Layer.build(testHost());
+            const services = yield* Layer.build(httpHost());
             const origin = HttpServer.formatAddress(
               Context.get(services, HttpServer.HttpServer).address,
             );

@@ -3,7 +3,7 @@ import { Query, Subscription, UseGraphql } from "@efkit/graphql";
 import { Context, Deferred, Effect, Layer, Schema, Stream } from "effect";
 import { HttpServer } from "effect/http";
 import { describe, expect, it, vi } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import { yoga } from "../src/index.js";
 import { readSse } from "./read-sse.js";
 import { runApplication } from "./run-application.js";
@@ -56,7 +56,7 @@ describe("GraphQL subscriptions", () => {
         await Effect.runPromise(
           Effect.scoped(
             Effect.gen(function* () {
-              const services = yield* Layer.build(testHost());
+              const services = yield* Layer.build(httpHost());
               const server = Context.get(services, HttpServer.HttpServer);
               const url = `${HttpServer.formatAddress(server.address)}/api/graphql`;
               yield* runApplication(

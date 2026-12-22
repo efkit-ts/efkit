@@ -1,17 +1,22 @@
-import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+{{#if bun}}import { BunHttpServer, BunRuntime } from "@effect/platform-bun";{{else}}import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";{{/if}}
 import { createApplication } from "@efkit/app";
 import { ReactUiPlatform } from "@efkit/ui-platform-react";
 import { Effect } from "effect";
+{{#unless bun}}
 import { createServer } from "node:http";
+{{/unless}}
 import { AppModule } from "./app.js";
 import { config } from "./config/application.js";
 
 const port = Number(process.env.PORT ?? 3000);
 
 // The host provides the HTTP server and the component runtime, side by side.
-NodeRuntime.runMain(
+{{#if bun}}BunRuntime{{else}}NodeRuntime{{/if}}.runMain(
   createApplication(AppModule, config).pipe(
-    Effect.provide([NodeHttpServer.layer(createServer, { port }), ReactUiPlatform.layer()]),
+    Effect.provide([
+      {{#if bun}}BunHttpServer.layer({ port }){{else}}NodeHttpServer.layer(createServer, { port }){{/if}},
+      ReactUiPlatform.layer(),
+    ]),
   ),
 );
 

@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
 import { Module, UseModule } from "@efkit/core";
@@ -21,6 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSchemaSync, getMetadataStorage } from "type-graphql";
 import { expect, it, vi } from "vitest";
+import { platformServices } from "#test-platform";
 import { UseSchemaCli } from "../src/index.js";
 
 it("emits selected TypeGraphQL schema declarations without starting a server", async () => {
@@ -101,7 +101,7 @@ it("emits selected TypeGraphQL schema declarations without starting a server", a
           version: "1.0.0",
           args: ["schema:generate", "--type=graphql", "--module=first", "--format=yaml"],
         }),
-        Effect.provide(NodeServices.layer),
+        Effect.provide(platformServices()),
       ),
     );
     expect(await readFile(join(out, "first/schema.graphql"), "utf8")).toBe(files[0].content);

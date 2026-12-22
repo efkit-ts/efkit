@@ -17,7 +17,7 @@ import { createTRPCUntypedClient, httpBatchLink, httpBatchStreamLink } from "@tr
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Schema } from "effect";
 import { HttpServer } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import { Procedure, TrpcAdapter, UseTrpc, trpcServer } from "../src/index.js";
 
 /** `@Payload` and `@Response` as `@efkit/schema/trpc` declares them, without a test-only dependency on it. */
@@ -34,7 +34,7 @@ async function runServer(
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const services = yield* Layer.build(testHost());
+        const services = yield* Layer.build(httpHost());
         origin = HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address);
         const done = yield* Deferred.make<void>();
         @Module()
@@ -348,7 +348,7 @@ describe("live tRPC", () => {
     const services = await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          return yield* Layer.build(testHost());
+          return yield* Layer.build(httpHost());
         }),
       ),
     );

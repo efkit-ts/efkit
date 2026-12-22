@@ -1,6 +1,5 @@
 import type { CommandContext, CommandPayload } from "@efkit/cli";
 import type { ModuleContext } from "@efkit/core";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation, Command, Optional, Switch, UseCli } from "@efkit/cli";
 import { Module, serviceKey, UseLayer } from "@efkit/core";
@@ -23,6 +22,7 @@ import { createServer as createSocket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { platformServices, type PlatformServices } from "#test-platform";
 import { CapabilitySelector } from "../src/contracts/abstracts/capability-selector.abstract.js";
 import { ConnectionCatalog } from "../src/contracts/abstracts/connection-catalog.abstract.js";
 import { Installer } from "../src/contracts/abstracts/installer.abstract.js";
@@ -53,9 +53,9 @@ const fixture = join(process.cwd(), "apps/efkit/test/fixtures/process/child.mjs"
 const proto = 'syntax = "proto3";\n';
 const halfMiB = (1024 * 1024) / 2;
 
-const settle = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>) =>
-  Effect.runPromise(Effect.provide(effect, NodeServices.layer));
-const failure = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>): Promise<E> =>
+const settle = <A, E>(effect: Effect.Effect<A, E, PlatformServices>) =>
+  Effect.runPromise(Effect.provide(effect, platformServices()));
+const failure = <A, E>(effect: Effect.Effect<A, E, PlatformServices>): Promise<E> =>
   settle(Effect.flip(effect));
 const descriptors = () =>
   [0, 1, 2].map((fd) => {
@@ -122,7 +122,7 @@ class Generate {
 class CliRoot {}
 
 interface CommandHandler {
-  handle(context: CommandContext): Effect.Effect<unknown, unknown, NodeServices.NodeServices>;
+  handle(context: CommandContext): Effect.Effect<unknown, unknown, PlatformServices>;
 }
 
 afterEach(() => {
@@ -366,7 +366,7 @@ describe("scoped child processes", () => {
             capability: "plain",
             install: true,
             force: false,
-          }).pipe(Effect.provide(NodeServices.layer));
+          }).pipe(Effect.provide(platformServices()));
         }
       }
       await settle(createApplication(ModuleAddRoot, { app: { logger: { level: "None" } } }));
@@ -404,7 +404,7 @@ describe("scoped child processes", () => {
     const cli = (...args: string[]) =>
       createApplication(CliRoot, { app: { logger: { level: "None" } } }).pipe(
         Effect.provideService(CliInvocation, { name: "test", version: "1.0.0", args }),
-        Effect.provide(NodeServices.layer),
+        Effect.provide(platformServices()),
       );
     try {
       process.chdir(directory);

@@ -6,7 +6,7 @@ import { Client, HTTPTransport, RequestManager } from "@open-rpc/client-js";
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Schema } from "effect";
 import { HttpServer } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import { JsonRpcMethod, UseJsonRpc } from "../src/index.js";
 import { schema } from "./support/schema.js";
 
@@ -19,7 +19,7 @@ async function runServer(
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const services = yield* Layer.build(testHost());
+        const services = yield* Layer.build(httpHost());
         origin = HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address);
         const done = yield* Deferred.make<void>();
         @Module()

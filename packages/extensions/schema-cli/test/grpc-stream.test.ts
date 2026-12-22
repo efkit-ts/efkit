@@ -1,6 +1,5 @@
 import type { GrpcStreamContext, GrpcStreamEventHandler } from "@efkit/rpc-grpc";
 import type { ClientWritableStream, ServiceError } from "@grpc/grpc-js";
-import { NodeServices } from "@effect/platform-node";
 import { Module, serviceKey, UseLayer } from "@efkit/core";
 import { UseRpc } from "@efkit/rpc";
 import { Stream, Unary, defineMessage, grpcServer } from "@efkit/rpc-grpc";
@@ -13,6 +12,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, afterAll, describe, expect, it } from "vitest";
+import { platformServices } from "#test-platform";
 import { protoFilesFromGraph } from "./proto-files.js";
 import { protoMethod } from "./proto-method.test-helper.js";
 import { runApplication } from "./run-application.test-helper.js";
@@ -94,7 +94,7 @@ async function serveWithClient(
         );
         yield* Effect.promise(() => run(client, method));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(Effect.provide(platformServices())),
   );
 }
 

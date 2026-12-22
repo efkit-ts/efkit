@@ -8,7 +8,7 @@ import { createTRPCUntypedClient, httpBatchLink } from "@trpc/client";
 import { Context, Deferred, Effect, Layer, Schema } from "effect";
 import { HttpServer } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import { RateLimit, UseRateLimiter } from "../src/index.js";
 import { runBackground } from "./run-background.js";
 
@@ -65,7 +65,7 @@ describe("tRPC rate limiting", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(testHost());
+          const services = yield* Layer.build(httpHost());
           origin = HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address);
           yield* runBackground(
             createApplication(Root, { app: { logger: { level: "None" } } }).pipe(

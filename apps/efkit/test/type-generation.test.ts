@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
 import { Module } from "@efkit/core";
@@ -12,6 +11,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { platformServices } from "#test-platform";
 import type { TypeGenerationInput } from "../src/contracts/dtos/type-generation.dto.js";
 import { asyncApiTypes } from "../src/infrastructure/schemas/services/asyncapi-types.service.js";
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
@@ -21,7 +21,7 @@ import { fileWriter } from "./support/file-writer.js";
 import { platformPath } from "./support/platform-path.js";
 import { schemaSource } from "./support/schema-source.js";
 const generate = (generator: DefaultTypeGenerator, input: TypeGenerationInput) =>
-  Effect.runPromise(generator.generate(input).pipe(Effect.provide(NodeServices.layer)));
+  Effect.runPromise(generator.generate(input).pipe(Effect.provide(platformServices())));
 
 describe("client type generation", () => {
   it("generates GraphQL schema types using the validated SDL document", async () => {
@@ -80,7 +80,7 @@ describe("client type generation", () => {
           version: "1.0.0",
           args: ["schema:generate", "--type=graphql"],
         }),
-        Effect.provide(NodeServices.layer),
+        Effect.provide(platformServices()),
       ),
     );
     const source = join(directory, "all/schema.graphql");
@@ -270,11 +270,11 @@ describe("client type generation", () => {
     const root = process.cwd();
     const directory = await mkdtemp(join(tmpdir(), "efkit-proto-test-"));
     try {
-      await mkdir(join(directory, "node_modules/.bin"), { recursive: true });
-      await symlink(
-        join(root, "apps/efkit/node_modules/.bin/proto-loader-gen-types"),
-        join(directory, "node_modules/.bin/proto-loader-gen-types"),
-      );
+      const script = "node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types.js";
+      await mkdir(join(directory, "node_modules/@grpc/proto-loader/build/bin"), {
+        recursive: true,
+      });
+      await symlink(join(root, "apps/efkit", script), join(directory, script));
       process.chdir(directory);
       const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       await generate(generator, {

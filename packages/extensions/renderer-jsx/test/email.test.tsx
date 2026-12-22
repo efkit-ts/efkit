@@ -1,7 +1,6 @@
 import type { ModuleContext } from "@efkit/core";
 import type { Renderer } from "@efkit/renderer";
 import type { Component } from "@kitajs/html";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { UseRenderer } from "@efkit/renderer";
@@ -10,6 +9,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { platformServices } from "#test-platform";
 import {
   Body,
   Button,
@@ -77,7 +77,7 @@ async function withStylesheet<T>(css: string, test: (cssFile: string) => Promise
 
 /** Runs an application on the Node platform, whose file system reads a stylesheet. */
 const run = (Root: new () => unknown): Promise<void> =>
-  Effect.runPromise(Effect.provide(createApplication(Root), NodeServices.layer));
+  Effect.runPromise(Effect.provide(createApplication(Root), platformServices()));
 
 const document = (body: string) =>
   `<!doctype html><html lang="en" dir="ltr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><meta name="x-apple-disable-message-reformatting"/></head><body class="efkit-body" lang="en" dir="ltr" style="margin: 0; padding: 0">${body}</body></html>`;

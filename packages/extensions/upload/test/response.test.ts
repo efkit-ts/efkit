@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
 import { Module } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
 import { Response } from "@efkit/schema/http";
@@ -8,6 +7,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { platformServices } from "#test-platform";
 import type { UploadContext } from "../src/index.js";
 import { UploadLifecycle, UseUpload } from "../src/index.js";
 import { json } from "./support/response-json.js";
@@ -61,7 +61,7 @@ describe("UseUpload responses", () => {
           expect(response.status).toBe(202);
           expect(yield* json(response)).toEqual({ files: [{ name: "a.txt" }] });
         }),
-      NodeServices.layer,
+      platformServices(),
     );
   });
 
@@ -91,7 +91,7 @@ describe("UseUpload responses", () => {
             fields: { caption: "holiday" },
           });
         }),
-      NodeServices.layer,
+      platformServices(),
     );
   });
 
@@ -120,7 +120,7 @@ describe("UseUpload responses", () => {
           expect(response.headers["content-type"]).toBe("text/plain");
           expect(yield* text(response)).toBe("a.txt");
         }),
-      NodeServices.layer,
+      platformServices(),
     );
   });
 
@@ -154,7 +154,7 @@ describe("UseUpload responses", () => {
           const several = yield* sendHandled(app, "/uploads", form("a.txt", "b.txt"));
           expect(several.status).toBe(500);
         }),
-      NodeServices.layer,
+      platformServices(),
     );
   });
 

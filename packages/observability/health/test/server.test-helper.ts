@@ -3,7 +3,7 @@ import type { ModuleClass } from "@efkit/core/extension";
 import { createApplication } from "@efkit/app";
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer } from "effect";
 import { HttpServer } from "effect/http";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 
 class TestBody extends Context.Service<
   TestBody,
@@ -18,7 +18,7 @@ export class ServerTest {
   static withServer(root: ModuleClass, use: (url: string, module: ModuleContext) => Promise<void>) {
     return Effect.runPromise(
       Effect.gen(function* () {
-        const services = yield* Layer.build(testHost());
+        const services = yield* Layer.build(httpHost());
         const server = Context.get(services, HttpServer.HttpServer);
         const done = yield* Deferred.make<void>();
         const app = yield* Effect.forkScoped(

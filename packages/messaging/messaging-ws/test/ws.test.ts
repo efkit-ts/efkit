@@ -15,7 +15,7 @@ import { UseMessaging } from "@efkit/messaging";
 import { Context, Effect, Layer, References, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { testHost } from "#test-host";
+import { httpHost } from "#test-platform";
 import type { WsAdapter, WsCodec, WsEventContext, WsEventHandler } from "../src/index.js";
 import { JsonCodec, On, UseWS, ws } from "../src/index.js";
 import { wsClient } from "./ws-client.test-helper.js";
@@ -197,7 +197,7 @@ describe("@efkit/messaging-ws", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(testHost());
+          const services = yield* Layer.build(httpHost());
           const server = Context.get(services, HttpServer.HttpServer);
           const url = HttpServer.formatAddress(server.address);
           const wsUrl = url.replace("http:", "ws:");

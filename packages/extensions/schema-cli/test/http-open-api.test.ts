@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
 import { Module, createToken, serviceKey } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
@@ -14,11 +13,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { parse } from "yaml";
+import { platformServices } from "#test-platform";
 import { writeFiles } from "../src/lib/write-files.js";
 
 // `writeFiles` is an Effect over the platform's FileSystem and Path.
 const write = (...args: Parameters<typeof writeFiles>) =>
-  Effect.runPromise(Effect.provide(writeFiles(...args), NodeServices.layer));
+  Effect.runPromise(Effect.provide(writeFiles(...args), platformServices()));
 
 it("emits declared routes, parameters, bodies and responses with their server prefix", async () => {
   const User = Schema.Struct({ name: Schema.String });

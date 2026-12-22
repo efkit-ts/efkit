@@ -178,8 +178,10 @@ export class DefaultTypeGenerator extends TypeGenerator {
   private protobuf(input: TypeGenerationInput, text: string) {
     return Effect.scoped(
       Effect.gen({ self: this }, function* () {
-        const binary = this.path.resolve("node_modules/.bin/proto-loader-gen-types");
-        if (!(yield* fromPromise(() => this.writer.exists(binary)))) {
+        const script = this.path.resolve(
+          "node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types.js",
+        );
+        if (!(yield* fromPromise(() => this.writer.exists(script)))) {
           return yield* Effect.fail(
             new TypeGenerationError({ message: "install @grpc/proto-loader in the project" }),
           );
@@ -196,9 +198,11 @@ export class DefaultTypeGenerator extends TypeGenerator {
         const output = this.path.join(temp, "output");
         yield* Effect.scoped(
           run(
-            ChildProcess.make(binary, ["--grpcLib=@grpc/grpc-js", "--outDir", output, proto], {
-              detached: false,
-            }),
+            ChildProcess.make(
+              process.execPath,
+              [script, "--grpcLib=@grpc/grpc-js", "--outDir", output, proto],
+              { detached: false },
+            ),
             input.schema,
           ),
         );
