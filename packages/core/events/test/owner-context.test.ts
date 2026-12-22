@@ -46,36 +46,21 @@ async function withApp(
 }
 
 describe("owner Effect context in dispatch", () => {
-  it("lets a handler read an Effect-key provider of its own module", async () => {
+  it("lets a handler read an Effect-key provider and a native Layer service of its own module", async () => {
     @On("hello")
     class Hello {
       *handle() {
-        return (yield* Greeting).text;
+        return `${(yield* Greeting).text}:${(yield* Parting).text}`;
       }
     }
     @Module()
     @UseLayer({ token: Greeting, use: { text: "hi" } })
+    @UseLayer(Layer.succeed(Parting)({ text: "later" }))
     @UseEvents({ handlers: [Hello] })
     class Greetings {}
     await withApp(Greetings, async (app, bus) => {
-      await expect(bus.dispatch("hello")).resolves.toBe("hi");
+      await expect(bus.dispatch("hello")).resolves.toBe("hi:later");
       expect(app.get(ModuleEffectContext).affects(Greetings)).toBe(true);
-    });
-  });
-
-  it("reads a native Layer service declared by the module", async () => {
-    @On("parting")
-    class PartingHandler {
-      *handle() {
-        return (yield* Parting).text;
-      }
-    }
-    @Module()
-    @UseLayer(Layer.succeed(Parting)({ text: "later" }))
-    @UseEvents({ handlers: [PartingHandler] })
-    class Partings {}
-    await withApp(Partings, async (_app, bus) => {
-      await expect(bus.dispatch("parting")).resolves.toBe("later");
     });
   });
 

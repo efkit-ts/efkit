@@ -67,25 +67,9 @@ async function withAppTimeout(
 }
 
 describe("application-wide timeout", () => {
-  it("bounds a handler that declares no budget of its own", async () => {
-    @On("slow")
-    class Slow {
-      handle() {
-        return Effect.never;
-      }
-    }
-    await withAppTimeout({ handlers: [Slow] }, "20 millis", async (bus) => {
-      const started = Date.now();
-      await expect(bus.dispatch("slow")).rejects.toMatchObject({
-        _tag: "EventTimeoutError",
-        event: "slow",
-        timeout: 20,
-      });
-      expect(elapsed(started)).toBeLessThan(1000);
-    });
-  });
-
   it.each([
+    ["an application budget alone", "20 millis", undefined, undefined, 20],
+    ["a handler budget alone", undefined, "20 millis", undefined, 20],
     ["an application budget shorter than the handler", "1 second", "10 millis", undefined, 10],
     [
       "an application budget shorter than the handler and caller",
@@ -99,7 +83,7 @@ describe("application-wide timeout", () => {
   ] as const)(
     "lets the shortest of the application, handler and caller budgets win (%s)",
     async (_name, appTimeout, handlerTimeout, callerTimeout, expected) => {
-      @On("budgeted", { timeout: handlerTimeout })
+      @On("budgeted", handlerTimeout === undefined ? {} : { timeout: handlerTimeout })
       class Budgeted {
         handle() {
           return Effect.never;
@@ -505,24 +489,6 @@ describe("execution budgets", () => {
 });
 
 describe("handler budgets", () => {
-  it("applies an @On budget to a dispatch that passes none", async () => {
-    @On("rebuild", { timeout: "20 millis" })
-    class Rebuild {
-      handle() {
-        return Effect.never;
-      }
-    }
-    await withBus([Rebuild], {}, async (bus) => {
-      const started = Date.now();
-      await expect(bus.dispatch("rebuild")).rejects.toMatchObject({
-        _tag: "EventTimeoutError",
-        event: "rebuild",
-        timeout: 20,
-      });
-      expect(elapsed(started)).toBeLessThan(1000);
-    });
-  });
-
   it("counts middleware toward an @On budget", async () => {
     const Lifecycle = { before: ["delay"], after: [] } as const satisfies EventLifecycle;
     let handled = false;

@@ -1,8 +1,10 @@
 import { Context, Effect, Layer } from "effect";
-import type { SseClient, SseOptions, SseStatus } from "../types/sse.js";
+import type { SseClient, SseOptions, SseService, SseStatus, SseStore } from "../types/sse.js";
 import type { WritableStore } from "../types/store.js";
-import { SseStore } from "./sse-store.js";
+import { clientServices } from "./client-services.js";
 import { createStore } from "./store.js";
+
+let sequence = 0;
 
 interface Connection {
   readonly source: EventSource;
@@ -115,7 +117,7 @@ function createClient(
   };
 
   return {
-    client: SseService.of({
+    client: {
       get status() {
         return store.get();
       },
@@ -127,7 +129,7 @@ function createClient(
       },
       close: () => release("closed"),
       on,
-    }),
+    } satisfies SseClient,
     dispose: () => {
       disposed = true;
       release("closed");
@@ -136,21 +138,24 @@ function createClient(
   };
 }
 
-/** A page-scoped client for one server-sent event endpoint. */
-export class SseService extends Context.Service<SseService, SseClient>()("efkit/ui/SseService") {
-  static layer(options: SseOptions): Layer.Layer<SseService | SseStore> {
-    const serviceLayer = Layer.effect(
-      SseService,
-      Effect.gen(function* () {
-        const store = yield* SseStore;
-        const runtime = createClient(store, options);
-        yield* Effect.addFinalizer(() => Effect.sync(runtime.dispose));
-        return runtime.client;
-      }),
-    );
-    return Layer.provideMerge(
-      serviceLayer,
-      Layer.sync(SseStore, () => createStore<SseStatus>("idle")),
-    );
-  }
+/** Registers an EventSource client layer for browser startup and returns its distinct service token. */
+export function createSseClient(options: SseOptions): SseService {
+  const id = ++sequence;
+  const token = Context.Service<SseService, SseClient>(`efkit/ui/SseService#${id}`);
+  const store = Context.Service<SseStore, WritableStore<SseStatus>>(`efkit/ui/SseStore#${id}`);
+  const clientLayer = Layer.effect(
+    token,
+    Effect.gen(function* () {
+      const status = yield* store;
+      const runtime = createClient(status, options);
+      yield* Effect.addFinalizer(() => Effect.sync(runtime.dispose));
+      return runtime.client;
+    }),
+  );
+  const layer = Layer.provideMerge(
+    clientLayer,
+    Layer.sync(store, () => createStore<SseStatus>("idle")),
+  );
+  clientServices.register(layer);
+  return Object.assign(token, { layer, store });
 }

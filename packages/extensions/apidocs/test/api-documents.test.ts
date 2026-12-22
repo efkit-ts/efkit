@@ -3,7 +3,6 @@ import type { EventErrorContext } from "@efkit/events";
 import type { HttpEventContext } from "@efkit/http";
 import type { MessagingAdapter } from "@efkit/messaging";
 import type { Scope } from "effect";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
 import { createToken, Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
@@ -22,6 +21,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { platformServices } from "#test-platform";
 import type { ApiAdapter } from "../src/index.js";
 import { UseAsyncApi } from "../src/asyncapi.js";
 import { UseDocumentsApi } from "../src/index.js";
@@ -102,7 +102,7 @@ it("serves the same selected module document as the CLI", async () => {
           version: "1",
           args: ["schema:generate", "--type=openapi", "--module=users"],
         }),
-        Effect.provide(NodeServices.layer),
+        Effect.provide(platformServices()),
       ),
     );
     const expected = JSON.parse(await readFile(join(out, "users/http.openapi.json"), "utf8"));

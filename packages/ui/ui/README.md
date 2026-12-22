@@ -151,7 +151,8 @@ resolved `Auth` service to the generic header provider accepted by `@efkit/ui/ht
 
 The optional `@efkit/ui/http` entrypoint exports `createHttpClient`, which returns an `HttpService`
 token (one per call) for a browser HTTP client over Effect's `HttpClient` and `FetchHttpClient` with
-a hidden EventBus lifecycle. `HttpService.layer` provides the client and closes it with the layer
+a hidden EventBus lifecycle. The factory registers its layer for browser startup.
+`HttpService.layer` provides the client and closes it with the layer
 scope; `HttpService.create()` returns an unmanaged client for plain code and tests. Typed requests
 take a descriptor from `createApi` in `@efkit/utils` and return parsed data as an Effect with
 `.promise()`; raw `request({})` and `get` return the raw `HttpClientResponse` without parsing or
@@ -175,7 +176,7 @@ const order = await http.request(api.get("/orders/{id}", { id: "1" })).promise()
 const response = await http.get("/health").promise();
 await http.close();
 
-// Browser page code: provide HttpService.layer and resolve the client with yield* HttpService.
+// Browser page code resolves the automatically registered client with yield* HttpService.
 ```
 
 A typed request accepts `{ schema }` (an Effect `Schema` or a parser function) or `{ parser }`; a
@@ -190,25 +191,32 @@ loading is safe.
 
 ## WebSocket
 
-The optional `@efkit/ui/ws` entrypoint exports `WsService` and `WsStore`. `WsService.layer(options?)`
-provides the browser WebSocket client for `@efkit/messaging-ws` endpoints and its state store; the
+The optional `@efkit/ui/ws` entrypoint exports `createWsClient(options?)`. Each call creates a
+distinct token and registers its `.layer` for browser startup, providing a client for one
+`@efkit/messaging-ws` endpoint. The
 `WsClient` shape has `socketId`, `status`, `connect()`, `close()` and `on(pattern, listener)`. It
 speaks the endpoint's CloudEvents JSON frames over Effect `Socket`, reads no browser globals and
 opens nothing until the first hook or `connect()` call, so importing it on the server is safe.
 
 ```ts
-import { WsService } from "@efkit/ui/ws";
+import { createWsClient } from "@efkit/ui/ws";
 import { Effect } from "effect";
 
-const wsLayer = WsService.layer({ url: "/ws", prefix: "com.acme" });
+const Products = createWsClient({ url: "/products/ws", prefix: "com.acme" });
+const Chat = createWsClient({ url: "/chat/ws", prefix: "com.acme" });
 const program = Effect.gen(function* () {
-  const ws = yield* WsService;
+  const ws = yield* Products;
   ws.on("product_update:{prodId}", (event) => {
     console.log(event.name, event.params?.prodId, event.data);
   });
   ws.connect();
 });
 ```
+
+Declare clients in shared modules imported before browser mount. Every browser environment builds
+its own snapshot of registered layers and owns their cleanup; later declarations apply to later
+environments. Explicit browser `services` take precedence, and a token's `.layer` remains available
+for standalone Effects and tests.
 
 `url` defaults to `/ws` and resolves relative to the page; a function URL is re-evaluated for each
 attempt. `prefix` defaults to `com.efkit` and must match the application's CloudEvents prefix
@@ -240,11 +248,12 @@ subscription matching.
 
 ## Server-sent events
 
-Provide `SseService.layer({ url: "/events" })` from `@efkit/ui/sse` in the browser layer to listen to
-an `@Sse` endpoint with native `EventSource`. Resolve `yield* SseService` in the browser
+Define `const Events = createSseClient({ url: "/events" })` from `@efkit/ui/sse` before browser
+mount. The factory automatically registers its layer to listen to an `@Sse` endpoint with native `EventSource`.
+Resolve `yield* Events` in the browser
 environment and call `sse.on("message", handler)` for default events or pass an exact event name.
 The callback receives a `MessageEvent<string>` with `data` and `lastEventId`. `on` returns the
-unsubscribe function. Listeners share the page's connection. The client exposes `status`,
+unsubscribe function. Listeners using the same token share its connection. The client exposes `status`,
 `connect()` and `close()`; page layer disposal releases the source. Components use `useSse`
 and `useSseEvent` from `@efkit/ui-react/sse` or `@efkit/ui-ripple/sse`. See the
 [SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).

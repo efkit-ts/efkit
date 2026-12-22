@@ -31,7 +31,6 @@
     "postcss": "8.5.35"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/renderer": "workspace:*",

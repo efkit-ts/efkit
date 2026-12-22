@@ -38,14 +38,10 @@ function rejection(run: () => unknown): string {
 }
 
 describe("CloudEventCodec structured mode", () => {
-  it("round-trips the full envelope", () => {
-    const decoded = CloudEventCodec.decode(CloudEventCodec.encode(orderPaid));
-    expect(decoded).toEqual(orderPaid);
-  });
-
-  it("accepts the payload as bytes or text", () => {
+  it("round-trips the full envelope from text or bytes", () => {
     const payload = CloudEventCodec.encode(orderPaid);
-    expect(CloudEventCodec.decode(bytes(payload))).toEqual(CloudEventCodec.decode(payload));
+    expect(CloudEventCodec.decode(payload)).toEqual(orderPaid);
+    expect(CloudEventCodec.decode(bytes(payload))).toEqual(orderPaid);
   });
 
   it("carries binary data as data_base64", () => {
@@ -131,13 +127,9 @@ describe("CloudEventCodec extension attributes", () => {
     expect(CloudEventCodec.decodeBinary(headers, body)).toEqual(event);
   });
 
-  it("carries a structured extension value in structured mode", () => {
+  it("carries a structured extension value in structured mode and refuses it in binary mode", () => {
     const event: CloudEvent = { ...base, data: undefined, custom: { nested: true } };
     expect(CloudEventCodec.decode(CloudEventCodec.encode(event))).toEqual(event);
-  });
-
-  it("refuses a structured extension value in binary mode instead of corrupting it", () => {
-    const event: CloudEvent = { ...base, data: undefined, custom: { nested: true } };
     expect(rejection(() => CloudEventCodec.encodeBinary(event))).toBe(
       'CloudEvents attribute "custom" must be a string in binary mode',
     );

@@ -1,9 +1,9 @@
-import "@assets/base.css";
-import Logo from "@assets/logo.svg";
-import { DialogHost } from "@efkit/ui-ripple/dialog";
-import { href } from "@efkit/ui-platform/router";
-import { useRouter } from "@efkit/ui-platform-ripple/router";
-import type { LayoutProps } from "@efkit/ui-platform";
+import "@assets/base.css"
+import type { LayoutProps } from "@efkit/ui-platform"
+import Logo from "@assets/logo.svg"
+import { useRouter } from "@efkit/ui-platform-ripple/router"
+import { href } from "@efkit/ui-platform/router"
+import { DialogHost } from "@efkit/ui-ripple/dialog"
 
 /**
  * The shell every page renders inside. Its `<head>` holds the document's own tags; Efkit writes
@@ -11,7 +11,7 @@ import type { LayoutProps } from "@efkit/ui-platform";
  * a build.
  */
 export function AppShell({ children, slots }: LayoutProps<unknown, "visitors">) @{
-	const router = useRouter();
+	const router = useRouter()
 	<>
 		<head>
 			<meta charset="utf-8" />
@@ -20,13 +20,35 @@ export function AppShell({ children, slots }: LayoutProps<unknown, "visitors">) 
 		</head>
 		<div class="shell">
 			<header>
-				<a class="brand" href="/"><Logo />Efkit UI</a>
+				<a class="brand" href="/">
+					<Logo />
+					Efkit UI
+				</a>
 				<nav>
-					<a href={href("/")} aria-current={router.isCurrent(href("/")) ? "page" : false}>Home</a>
-					<a href={href("/users")} aria-current={router.isCurrent(href("/users")) ? "page" : false}>Users</a>
-					<a href={href("/dashboard")} aria-current={router.isCurrent(href("/dashboard")) ? "page" : false}>Dashboard</a>
-					<a href={href("/counter")} aria-current={router.isCurrent(href("/counter")) ? "page" : false}>Counter</a>
-					<a href={href("/dialog")} aria-current={router.isCurrent(href("/dialog")) ? "page" : false}>Dialog</a>
+					<a href={href("/")} aria-current={router.isCurrent(href("/")) ? "page" : false}>
+						Home
+					</a>
+					<a href={href("/users")} aria-current={router.isCurrent(href("/users")) ? "page" : false}>
+						Users
+					</a>
+					<a
+						href={href("/dashboard")}
+						aria-current={router.isCurrent(href("/dashboard")) ? "page" : false}
+					>
+						Dashboard
+					</a>
+					<a
+						href={href("/counter")}
+						aria-current={router.isCurrent(href("/counter")) ? "page" : false}
+					>
+						Counter
+					</a>
+					<a
+						href={href("/dialog")}
+						aria-current={router.isCurrent(href("/dialog")) ? "page" : false}
+					>
+						Dialog
+					</a>
 				</nav>
 			</header>
 			<main>{children}</main>

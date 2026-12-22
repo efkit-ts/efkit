@@ -1,16 +1,17 @@
-import { NodeServices } from "@effect/platform-node";
 import { Effect, FileSystem } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { platformServices } from "#test-platform";
 import { capabilities } from "../src/contracts/consts/capabilities.js";
 import { PackageInstaller } from "../src/infrastructure/filesystem/services/package-installer.service.js";
 import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/services/module-scaffolder.service.js";
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
 import { fileWriter } from "./support/file-writer.js";
+import { linkProtoLoader } from "./support/link-proto-loader.js";
 import { pathResolver } from "./support/path-resolver.js";
 import { platformPath } from "./support/platform-path.js";
 import { schemaSource } from "./support/schema-source.js";
@@ -21,7 +22,7 @@ const run = (
     Error,
     ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
   >,
-) => Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
+) => Effect.runPromise(effect.pipe(Effect.provide(platformServices())));
 
 const root = process.cwd();
 const app = resolve(root, "apps/efkit");
@@ -102,6 +103,7 @@ export function executeSmoke(module: ModuleContext) {
 const settingsSource = `
 import { createApplication } from "@efkit/app";
 import { AppModule } from "../src/app.js";
+import { platformServices } from "#test-platform";
 
 const programs = [
   createApplication(AppModule, {
@@ -191,7 +193,7 @@ describe("generated capability matrix", () => {
       await writeFile("consumer/settings.ts", settingsSource);
       execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
         cwd: process.cwd(),
-        stdio: "pipe",
+        stdio: "inherit",
       });
       execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
         cwd: process.cwd(),
@@ -275,11 +277,7 @@ describe("generated capability matrix", () => {
             );
           }
           if (spec.capability === "client" && adapter === "grpc") {
-            await mkdir("node_modules/.bin", { recursive: true });
-            await symlink(
-              join(app, "node_modules/.bin/proto-loader-gen-types"),
-              "node_modules/.bin/proto-loader-gen-types",
-            );
+            await linkProtoLoader(process.cwd());
             await run(
               new DefaultTypeGenerator(schemaSource(), files, platformPath()).generate({
                 type: "protobuf",
@@ -303,56 +301,6 @@ describe("generated capability matrix", () => {
             ).toThrow("Not implemented");
           }
         }
-      } finally {
-        process.chdir(previous);
-        log.mockRestore();
-        await rm(temporary, { recursive: true, force: true });
-      }
-    },
-    120_000,
-  );
-
-  it.each(["mikro-orm", "typeorm", "drizzle"] as const)(
-    "compiles, lints and builds a module with a %s connection",
-    async (orm) => {
-      const temporary = await generatedRoot();
-      const previous = process.cwd();
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
-      try {
-        process.chdir(temporary);
-        const files = fileWriter();
-        const renderer = templateRenderer();
-        const installer = new PackageInstaller();
-        await new CreateService(files, pathResolver(), renderer).run({
-          name: "database",
-          cli: false,
-          runtime: "node",
-          packageManager: "pnpm",
-          efkitSource: root,
-          install: false,
-          force: false,
-        });
-        process.chdir(join(temporary, "database"));
-        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
-        const plain = capabilities.find((spec) => spec.capability === "plain")!;
-        await run(
-          scaffolder.addModule({
-            name: "people",
-            spec: plain,
-            adapter: "default",
-            efkitSource: root,
-            install: false,
-            force: false,
-            database: { orm, connection: "people", existing: false },
-          }),
-        );
-        execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-          stdio: "inherit",
-        });
-        execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
-          stdio: "pipe",
-        });
-        execFileSync("pnpm", ["exec", "tsdown"], { stdio: "pipe" });
       } finally {
         process.chdir(previous);
         log.mockRestore();

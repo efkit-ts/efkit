@@ -1,15 +1,22 @@
-import { track } from "ripple";
-import { theme } from "./theme.tsrx";
+import { track } from "ripple"
+import { theme } from "./theme.tsrx"
 
 export function Home() @{
-	const clicks = track(0);
+	const clicks = track(0)
 	<>
-		<button class="clicks mb-4 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700" onClick={() => clicks.value++}>{`Clicked ${clicks.value} times in the browser`}</button>
-		<p class="theme-note">A shared Ripple theme, <span class="accent">composed with Tailwind CSS</span>.</p>
+		<button
+			class="clicks mb-4 rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+			onClick={() => clicks.value++}
+		>{`Clicked ${clicks.value} times in the browser`}</button>
+		<p class="theme-note">
+			A shared Ripple theme, <span class="accent">composed with Tailwind CSS</span>.
+		</p>
 		<ul class="tour">
 			<li>
 				<a href="/users">/users</a>
-				<span>A section: a layout over <code>/users</code> with its own data, and a list page.</span>
+				<span>
+					A section: a layout over <code>/users</code> with its own data, and a list page.
+				</span>
 			</li>
 			<li>
 				<a href="/users/2">/users/2</a>
@@ -21,7 +28,10 @@ export function Home() @{
 			</li>
 			<li>
 				<a href="/dashboard?range=week">/dashboard?range=week</a>
-				<span>Stats loaded by the page's handler in its module scope, and the request's query as context.</span>
+				<span>
+					Stats loaded by the page's handler in its module scope, and the request's query as
+					context.
+				</span>
 			</li>
 		</ul>
 		<style apply={theme}>

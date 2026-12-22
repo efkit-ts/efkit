@@ -1,18 +1,17 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { API } from "tsrs/sync";
+import { API } from "tsrs/async";
 import { describe, expect, it } from "vitest";
 import { analyze } from "../src/compiler/tsrs-analyzer.js";
 
 describe("tsrs serviceKey analysis", () => {
-  it("returns each class's direct tokens, call-site edits and deferred diagnostics", () => {
-    using api = new API({ cwd: process.cwd() });
+  it("returns each class's direct tokens, call-site edits and deferred diagnostics", async () => {
+    await using api = new API({ cwd: process.cwd() });
     const file = realpathSync(
       fileURLToPath(new URL("./fixtures/service-keys.ts", import.meta.url)),
     );
-    const entries = analyze(
-      api,
-      fileURLToPath(new URL("./fixtures/tsconfig.json", import.meta.url)),
+    const entries = (
+      await analyze(api, fileURLToPath(new URL("./fixtures/tsconfig.json", import.meta.url)))
     ).get(file);
     if (!entries) {
       throw new Error("Missing fixture analysis");

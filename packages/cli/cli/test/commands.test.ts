@@ -7,7 +7,6 @@ import type {
 } from "@efkit/cli";
 import type { Class, ModuleClass } from "@efkit/core/contracts";
 import type { EventErrorContext } from "@efkit/events";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import {
   CliInvocation,
@@ -28,13 +27,14 @@ import { inspectModuleGraph } from "@efkit/core/runtime";
 import { EventModule, Middleware, OnError, OnStage, UseMiddleware } from "@efkit/events";
 import { Effect, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { platformServices } from "#test-platform";
 import { commandBindings } from "../src/commands/bindings.js";
 
 function run(root: ModuleClass, args: readonly string[]) {
   return Effect.runPromise(
     createApplication(root, { app: { logger: { level: "None" } } }).pipe(
       Effect.provideService(CliInvocation, { name: "test-cli", version: "1.0.0", args }),
-      Effect.provide(NodeServices.layer),
+      Effect.provide(platformServices()),
     ),
   );
 }

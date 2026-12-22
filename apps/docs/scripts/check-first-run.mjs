@@ -137,8 +137,47 @@ async function verifyGreetingServer() {
   });
 }
 
+async function verifyLocalSourceScaffolding() {
+  const project = join(directory, "local-source");
+  run(
+    process.execPath,
+    [
+      join(root, "apps/efkit/dist/create.js"),
+      "local-source",
+      "--runtime",
+      "node",
+      "--package-manager",
+      "pnpm",
+      "--efkit-source",
+      root,
+      "--install",
+    ],
+    directory,
+  );
+  run(
+    "pnpm",
+    [
+      "exec",
+      "efkit",
+      "module:add",
+      "--name",
+      "user",
+      "--capability",
+      "plain",
+      "--efkit-source",
+      root,
+    ],
+    project,
+  );
+  assert.ok(await readFile(join(project, "src/modules/user/user.module.ts"), "utf8"));
+  run("pnpm", ["install"], project);
+  run("pnpm", ["build"], project);
+  assert.match(run(process.execPath, ["dist/index.js"], project), /Application initialized/);
+}
+
 try {
   await mkdir(packages);
+  await verifyLocalSourceScaffolding();
   const tarballs = new Map(
     await Promise.all(
       names.map(async (name) => {
@@ -158,7 +197,6 @@ try {
       }),
     );
   } else {
-    run("pnpm", ["--filter", "@efkit/create", "build"], root);
     run(
       "pnpm",
       [

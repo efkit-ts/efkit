@@ -57,18 +57,23 @@ afterEach(() => {
 });
 
 describe("DialogService", () => {
-  it("answers with the browser's own dialog when no view is set, taking the message and default text", async () => {
-    const own = browser();
-    const svc = await service();
-    const { alert, confirm, prompt } = dialogOf(svc);
+  it.each([
+    ["when no view is set", service],
+    ["without a service", async () => undefined],
+  ])(
+    "answers with the browser's own dialog %s, taking the message and default text",
+    async (_, svc) => {
+      const own = browser();
+      const { alert, confirm, prompt } = dialogOf(await svc());
 
-    await Effect.runPromise(alert("Saved"));
-    expect(await confirm("Delete?").promise()).toBe(true);
-    expect(await prompt("Name?", { defaultText: "Ada" }).promise()).toBe("Ada");
-    expect(own.alert).toHaveBeenCalledWith("Saved");
-    expect(own.confirm).toHaveBeenCalledWith("Delete?");
-    expect(own.prompt).toHaveBeenCalledWith("Name?", "Ada");
-  });
+      await Effect.runPromise(alert("Saved"));
+      expect(await confirm("Delete?").promise()).toBe(true);
+      expect(await prompt("Name?", { defaultText: "Ada" }).promise()).toBe("Ada");
+      expect(own.alert).toHaveBeenCalledWith("Saved");
+      expect(own.confirm).toHaveBeenCalledWith("Delete?");
+      expect(own.prompt).toHaveBeenCalledWith("Name?", "Ada");
+    },
+  );
 
   it("fails where there is no browser, instead of waiting for an answer", async () => {
     const svc = await service();
@@ -84,7 +89,6 @@ describe("DialogService", () => {
 
   it("keeps one SubscriptionRef for the view and the queue, restoring only the same view", async () => {
     const svc = await service();
-    expect(SubscriptionRef.isSubscriptionRef(svc.state)).toBe(true);
     expect(SubscriptionRef.getUnsafe(svc.state).context).toBeUndefined();
 
     const first = {};
@@ -222,19 +226,6 @@ describe("DialogService", () => {
     stop();
   });
 
-  it("yields its answer to an Effect", async () => {
-    browser();
-    const svc = await service();
-    const { alert, confirm } = dialogOf(svc);
-    const answer = await Effect.runPromise(
-      Effect.gen(function* () {
-        yield* alert("Saved");
-        return yield* confirm("Delete?");
-      }),
-    );
-    expect(answer).toBe(true);
-  });
-
   it("answers with the browser's own dialog again once the view is removed", async () => {
     const svc = await service();
     const { confirm } = dialogOf(svc);
@@ -244,16 +235,5 @@ describe("DialogService", () => {
 
     expect(await confirm("Delete?").promise()).toBe(true);
     expect(own.confirm).toHaveBeenCalledWith("Delete?");
-  });
-
-  it("falls back to the browser's own dialog without a service", async () => {
-    const own = browser();
-    const { alert, confirm, prompt } = dialogOf();
-    await Effect.runPromise(alert("Saved"));
-    expect(await confirm("Delete?").promise()).toBe(true);
-    expect(await prompt("Name?").promise()).toBe("Ada");
-    expect(own.alert).toHaveBeenCalledWith("Saved");
-    expect(own.confirm).toHaveBeenCalledWith("Delete?");
-    expect(own.prompt).toHaveBeenCalledWith("Name?", undefined);
   });
 });

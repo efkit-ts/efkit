@@ -134,9 +134,10 @@ export class CreateService {
   }
 
   private uiManifest(input: CreateInput, efkit: Efkit, create: string) {
+    const platform = input.runtime === "bun" ? "@effect/platform-bun" : "@effect/platform-node";
     const dependencies: Record<string, string> = {
       "@effect/platform-browser": versions["@effect/platform-browser"]!,
-      "@effect/platform-node": versions["@effect/platform-node"]!,
+      [platform]: versions[platform]!,
       "@efkit/app": efkit("app"),
       "@efkit/core": efkit("core"),
       "@efkit/events": efkit("events"),
@@ -169,6 +170,7 @@ export class CreateService {
       "@efkit/vite": efkit("ui-vite"),
       "@tailwindcss/vite": versions["@tailwindcss/vite"]!,
       "@types/node": versions["@types/node"]!,
+      ...(input.runtime === "bun" ? { "bun-types": versions["bun-types"]! } : {}),
       oxlint: versions["oxlint"]!,
       oxfmt: versions["oxfmt"]!,
       tailwindcss: versions["tailwindcss"]!,

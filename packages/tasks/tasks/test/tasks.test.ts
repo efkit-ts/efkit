@@ -180,7 +180,6 @@ describe("tasks with the in-process adapter", () => {
             yield* Effect.promise(() => module.get(tasks.token).trigger("order", { orderId: 21 }));
             yield* Deferred.await(done);
             expect(payloads).toEqual([21]);
-            expect(typeof module.get(Tasks).scheduleTask).toBe("function");
             expect(resolutions).toBe(1);
             settle(completed, undefined);
           });

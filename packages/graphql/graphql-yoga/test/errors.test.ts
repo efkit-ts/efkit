@@ -1,10 +1,11 @@
 import { Module } from "@efkit/core";
 import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
 import { apollo } from "@efkit/graphql-apollo";
-import { Effect, Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
+import { HttpServer } from "effect/http";
 import { GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
-import { Server } from "node:http";
 import { expect, it } from "vitest";
+import { httpHost } from "#test-platform";
 import { yoga } from "../src/index.js";
 import { runApplication } from "./run-application.js";
 
@@ -15,7 +16,6 @@ it.each([
   const schema = new GraphQLSchema({
     query: new GraphQLObjectType({ name: "Query", fields: { fail: { type: GraphQLString } } }),
   });
-  const server = new Server();
   @GraphqlOperation({ kind: "query", name: "fail" })
   class Fail {
     handle() {
@@ -28,16 +28,15 @@ it.each([
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+        const services = yield* Layer.build(httpHost());
+        const origin = HttpServer.formatAddress(
+          Context.get(services, HttpServer.HttpServer).address,
+        );
         yield* runApplication(
           Root,
           Effect.gen(function* () {
-            const address = server.address();
-            if (!address || typeof address === "string") {
-              throw new Error("Expected TCP address");
-            }
             yield* Effect.promise(async () => {
-              const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
+              const response = await fetch(`${origin}/graphql`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ query: "{ fail }" }),
@@ -53,4 +52,3 @@ it.each([
     ),
   );
 });
-import { NodeHttpServer } from "@effect/platform-node";

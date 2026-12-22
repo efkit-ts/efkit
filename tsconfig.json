@@ -30,6 +30,7 @@
         "./examples/example-ui-ripple/src/shared/*",
         "./examples/example-ui-react/src/shared/*"
       ],
+      "#test-platform": ["./scripts/test-platform/index.ts"],
       "@efkit/messaging-socketio": ["./packages/messaging/messaging-socketio/src/index.ts"],
       "@efkit/rpc-trpc": ["./packages/rpc/rpc-trpc/src/index.ts"],
       "@efkit/rpc-jsonrpc": ["./packages/rpc/rpc-jsonrpc/src/index.ts"],
@@ -152,7 +153,13 @@
       "@efkit/vite/syntax": ["./packages/ui/ui-vite/src/syntax/index.ts"]
     }
   },
-  "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "*.config.ts"],
+  "include": [
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "apps/**/*.ts",
+    "scripts/test-platform/**/*.ts",
+    "*.config.ts"
+  ],
   "exclude": [
     ".agents/**",
     "packages/ui/ui-platform-ripple/**",

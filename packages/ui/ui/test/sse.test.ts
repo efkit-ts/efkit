@@ -1,5 +1,5 @@
-import { SseService } from "@efkit/ui/sse";
-import { ManagedRuntime } from "effect";
+import { createSseClient } from "@efkit/ui/sse";
+import { Layer, ManagedRuntime } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 class TestSource extends EventTarget {
@@ -46,9 +46,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it("shares a lazy connection for named and default events and closes after the last listener", async () => {
-  const runtime = ManagedRuntime.make(SseService.layer({ url: "/events", withCredentials: true }));
+  const Events = createSseClient({ url: "/events", withCredentials: true });
+  const runtime = ManagedRuntime.make(Events.layer);
   try {
-    const sse = await runtime.runPromise(SseService);
+    const sse = await runtime.runPromise(Events);
     expect(sse.status).toBe("idle");
     expect(TestSource.instances).toHaveLength(0);
 
@@ -89,10 +90,46 @@ it("shares a lazy connection for named and default events and closes after the l
   }
 });
 
+it("keeps two endpoints' subscriptions, status and cleanup independent in one layer", async () => {
+  const Products = createSseClient({ url: "/products/events" });
+  const Chat = createSseClient({ url: "/chat/events" });
+  const runtime = ManagedRuntime.make(Layer.merge(Products.layer, Chat.layer));
+  try {
+    const products = await runtime.runPromise(Products);
+    const chat = await runtime.runPromise(Chat);
+    const productStatus = await runtime.runPromise(Products.store);
+    const chatStatus = await runtime.runPromise(Chat.store);
+    const productHandler = vi.fn();
+    const chatHandler = vi.fn();
+    products.on("message", productHandler);
+    chat.on("message", chatHandler);
+    const [feed, messages] = TestSource.instances;
+    expect(feed?.url).toBe("/products/events");
+    expect(messages?.url).toBe("/chat/events");
+    feed!.open();
+    expect(productStatus.get()).toBe("connected");
+    expect(chatStatus.get()).toBe("connecting");
+
+    const product = feed!.emit("message", "product", "one");
+    products.close();
+    messages!.open();
+    const message = messages!.emit("message", "chat", "two");
+    expect(productHandler.mock.calls).toEqual([[product]]);
+    expect(chatHandler.mock.calls).toEqual([[message]]);
+    expect(productStatus.get()).toBe("closed");
+    expect(chatStatus.get()).toBe("connected");
+    expect(messages!.close).not.toHaveBeenCalled();
+  } finally {
+    await runtime.dispose();
+  }
+  expect(TestSource.instances[1]?.close).toHaveBeenCalledOnce();
+});
+
 it("preserves native retries, stops on a terminal error, and resumes existing subscriptions on connect", async () => {
   const onError = vi.fn();
-  const runtime = ManagedRuntime.make(SseService.layer({ url: "/events", onError }));
-  const sse = await runtime.runPromise(SseService);
+  const Events = createSseClient({ url: "/events", onError });
+  const runtime = ManagedRuntime.make(Events.layer);
+  const sse = await runtime.runPromise(Events);
   const handler = vi.fn();
   const stop = sse.on("error", handler);
   const source = TestSource.instances[0]!;
@@ -143,9 +180,10 @@ it("preserves native retries, stops on a terminal error, and resumes existing su
 });
 
 it("closes a live connection and does not reopen on subscribe until explicitly resumed", async () => {
-  const runtime = ManagedRuntime.make(SseService.layer({ url: "/events" }));
+  const Events = createSseClient({ url: "/events" });
+  const runtime = ManagedRuntime.make(Events.layer);
   try {
-    const sse = await runtime.runPromise(SseService);
+    const sse = await runtime.runPromise(Events);
     sse.connect();
     const first = TestSource.instances[0]!;
     first.open();

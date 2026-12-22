@@ -1,3 +1,4 @@
+export { clientServices } from "./services/client-services.js";
 export { DialogService, DialogStore, dialogOf, shownDialog } from "./dialog.js";
 export type {
   Dialog,

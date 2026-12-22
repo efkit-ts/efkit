@@ -1,8 +1,7 @@
 import type { SseClient, SseHandler } from "@efkit/ui-ripple/sse";
 import type { SseStatus } from "@efkit/ui/sse";
 import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
-import { SseService } from "@efkit/ui-ripple/sse";
-import { SseStore } from "@efkit/ui/sse";
+import { createSseClient } from "@efkit/ui-ripple/sse";
 import { createStore } from "@efkit/ui/store";
 import { Context, Layer } from "effect";
 import { mount } from "ripple";
@@ -20,10 +19,11 @@ it("runs a Ripple generator with page services until unmount", async () => {
   });
   const store = createStore<SseStatus>("idle");
   const connect = vi.fn();
+  const Events = createSseClient({ url: "/events" });
   const environment = await createClientEnvironment(
     Layer.mergeAll(
-      Layer.succeed(SseService, { status: "idle", connect, close: vi.fn(), on }),
-      Layer.succeed(SseStore, store),
+      Layer.succeed(Events, { status: "idle", connect, close: vi.fn(), on }),
+      Layer.succeed(Events.store, store),
       Layer.succeed(Label, "product"),
     ),
   );
@@ -33,7 +33,7 @@ it("runs a Ripple generator with page services until unmount", async () => {
     const label = yield* Label;
     seen(label, event);
   }
-  const unmount = mount(SseProbe, { target, props: { environment, handler } });
+  const unmount = mount(SseProbe, { target, props: { token: Events, environment, handler } });
   try {
     await expect.poll(() => on.mock.calls.length).toBe(1);
     expect(on).toHaveBeenCalledExactlyOnceWith("message", expect.any(Function));

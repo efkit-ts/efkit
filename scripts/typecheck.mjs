@@ -14,6 +14,7 @@ const projects = [
 for (const [command, args] of [
   ["effect-tsgo", ["tsc", "--noEmit"]],
   ...projects,
+  ["node", ["scripts/tsrx.mjs", "typecheck"]],
   ["pnpm", ["--filter", "@efkit/docs", "typecheck"]],
 ]) {
   const result = spawnSync(command, args, { stdio: "inherit" });

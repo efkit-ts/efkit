@@ -78,41 +78,22 @@ function run<A>(
 }
 
 describe("application test runner", () => {
-  it.effect("propagates startup failure without waiting for execute", () =>
+  it.effect.each(["startup", "shutdown"] as const)("propagates %s failure", (stage) =>
     Effect.gen(function* () {
+      const failure = Effect.die(new Error(`${stage} failed`));
       const result = yield* Effect.exit(
         run(
           (execute) => {
             @Module()
             class Root {
               onStartupStart() {
-                return Effect.die(new Error("startup failed"));
+                return stage === "startup" ? failure : Effect.void;
               }
-              onApplicationExecute(module: ModuleContext) {
-                return execute(module);
-              }
-            }
-            return Root;
-          },
-          () => Effect.void,
-        ),
-      );
-      expect(Exit.isFailure(result) && Cause.pretty(result.cause)).toContain("startup failed");
-    }),
-  );
-
-  it.effect("propagates shutdown failure", () =>
-    Effect.gen(function* () {
-      const result = yield* Effect.exit(
-        run(
-          (execute) => {
-            @Module()
-            class Root {
               onApplicationExecute(module: ModuleContext) {
                 return execute(module);
               }
               onShutdownDispose() {
-                return Effect.die(new Error("shutdown failed"));
+                return stage === "shutdown" ? failure : Effect.void;
               }
             }
             return Root;
@@ -120,7 +101,7 @@ describe("application test runner", () => {
           () => Effect.void,
         ),
       );
-      expect(Exit.isFailure(result) && Cause.pretty(result.cause)).toContain("shutdown failed");
+      expect(Exit.isFailure(result) && Cause.pretty(result.cause)).toContain(`${stage} failed`);
     }),
   );
 });

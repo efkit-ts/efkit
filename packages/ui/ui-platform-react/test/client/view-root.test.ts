@@ -1,7 +1,8 @@
 import { Module } from "@efkit/core";
 import { Layout, Page, UseUi, payloadPath } from "@efkit/ui-platform";
 import { Layer } from "effect";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountUi } from "../../src/client/mount-ui.js";
 import { PageA, PageB, PageC, Section, Shell, renders } from "../fixtures/navigation.tsx";
 import {
@@ -46,14 +47,18 @@ const fetcher = (async (input: RequestInfo | URL) => {
 let unmount: (() => void) | undefined;
 
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   for (const key of Object.keys(renders) as (keyof typeof renders)[]) {
     renders[key] = 0;
   }
 });
 
-afterEach(() => {
-  unmount?.();
+afterEach(async () => {
+  await act(async () => {
+    unmount?.();
+  });
   unmount = undefined;
+  vi.unstubAllGlobals();
   document.body.innerHTML = "";
   document.head.innerHTML = "";
 });

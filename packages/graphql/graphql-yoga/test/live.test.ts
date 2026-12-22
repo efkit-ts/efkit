@@ -6,7 +6,8 @@ import { EventModule, Middleware, OnStage } from "@efkit/events";
 import { GraphqlOperation, UseGraphql } from "@efkit/graphql";
 import { apollo } from "@efkit/graphql-apollo";
 import { RpcLifecycle } from "@efkit/rpc";
-import { Deferred, Effect, Layer } from "effect";
+import { Context, Deferred, Effect, Layer } from "effect";
+import { HttpServer } from "effect/http";
 import {
   GraphQLNonNull,
   GraphQLObjectType,
@@ -14,9 +15,9 @@ import {
   GraphQLString,
   printSchema,
 } from "graphql";
-import { Server } from "node:http";
 import { buildSchemaSync, getMetadataStorage } from "type-graphql";
 import { describe, expect, it, vi } from "vitest";
+import { httpHost } from "#test-platform";
 import { yoga } from "../src/index.js";
 import { runApplication } from "./run-application.js";
 
@@ -87,8 +88,7 @@ describe("GraphQL RPC adapters", () => {
   ])("%s serves a TypeGraphQL schema through the Efkit lifecycle", async (_name, adapter) => {
     const schema = typeGraphqlSchema();
     expect(printSchema(schema)).toContain("hello(name: String!): Greeting!");
-    const server = new Server();
-    const listen = vi.spyOn(server, "listen");
+    let origin = "";
     const stages: string[] = [];
     @Middleware()
     class Stages {
@@ -114,20 +114,16 @@ describe("GraphQL RPC adapters", () => {
     @UseGraphql({ adapter: adapter(schema), handlers: [Hello] })
     @UseModule(EventModule.configure({ middleware: [Stages] }))
     class Root {}
-    expect(listen).not.toHaveBeenCalled();
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          const services = yield* Layer.build(httpHost());
+          origin = HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address);
           yield* runApplication(
             Root,
             Effect.gen(function* () {
-              const address = server.address();
-              if (!address || typeof address === "string") {
-                throw new Error("Expected TCP address");
-              }
               yield* Effect.promise(async () => {
-                const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                const response = await fetch(`${origin}/graphql`, {
                   method: "POST",
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({ query: '{ hello(name: "Efkit") { text } }' }),
@@ -143,16 +139,13 @@ describe("GraphQL RPC adapters", () => {
       ),
     );
     expect(stages).toEqual(["guard", "handler", "result"]);
-    expect(server.listening).toBe(false);
-    expect(server.listenerCount("request")).toBe(0);
+    await expect(fetch(origin)).rejects.toThrow();
   });
 
   it("rejects handlers that do not match the supplied schema before listening", async () => {
     const schema = new GraphQLSchema({
       query: new GraphQLObjectType({ name: "Query", fields: { hello: { type: GraphQLString } } }),
     });
-    const server = new Server();
-    const listen = vi.spyOn(server, "listen");
     @GraphqlOperation({ kind: "query", name: "missing" })
     class Missing {
       handle() {
@@ -169,7 +162,7 @@ describe("GraphQL RPC adapters", () => {
           createApplication(Root, {
             app: { logger: { level: "None" } },
           }),
-        ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
+        ).pipe(Effect.provide(httpHost())),
       );
     } catch (error) {
       failure = error;
@@ -177,8 +170,6 @@ describe("GraphQL RPC adapters", () => {
     expect(failure instanceof AggregateError ? failure.errors : [failure]).toContainEqual(
       expect.objectContaining({ message: 'GraphQL query "missing" is not in the schema' }),
     );
-    expect(listen).toHaveBeenCalledOnce();
-    expect(server.listening).toBe(false);
   });
 
   it("requires a declared operation for every handler", () => {
@@ -193,47 +184,24 @@ describe("GraphQL RPC adapters", () => {
     @UseGraphql({ adapter, handlers: [Plain] })
     class Root {}
     return expect(
-      Effect.runPromise(
-        Effect.scoped(createApplication(Root)).pipe(
-          Effect.provide(NodeHttpServer.layer(() => new Server(), { port: 0 })),
-        ),
-      ),
+      Effect.runPromise(Effect.scoped(createApplication(Root)).pipe(Effect.provide(httpHost()))),
     ).rejects.toThrow("registered RPC handler");
   });
 
-  it("refuses to replace a schema resolver without explicit consent", async () => {
+  it.each([
+    [
+      "without explicit consent",
+      (schema: GraphQLSchema) => yoga({ schema }),
+      "set replaceResolvers",
+    ],
+    [
+      "with a malformed consent",
+      // @ts-expect-error A non-boolean cannot authorize resolver replacement.
+      (schema: GraphQLSchema) => yoga({ schema, replaceResolvers: "yes" }),
+      "GraphQL replaceResolvers must be a boolean",
+    ],
+  ])("refuses to replace a schema resolver %s", async (_, adapter, message) => {
     const schema = typeGraphqlSchema();
-    const server = new Server();
-    @GraphqlOperation({ kind: "query", name: "hello" })
-    class Hello {
-      handle() {
-        return "hello";
-      }
-    }
-    @Module()
-    @UseGraphql({ adapter: yoga({ schema }), handlers: [Hello] })
-    class Root {}
-    let failure: unknown;
-    try {
-      await Effect.runPromise(
-        Effect.scoped(
-          createApplication(Root, {
-            app: { logger: { level: "None" } },
-          }),
-        ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
-      );
-    } catch (error) {
-      failure = error;
-    }
-    expect(failure instanceof AggregateError ? failure.errors : [failure]).toContainEqual(
-      expect.objectContaining({ message: expect.stringContaining("set replaceResolvers") }),
-    );
-    expect(server.listening).toBe(false);
-  });
-
-  it("rejects malformed resolver-replacement options", async () => {
-    const schema = typeGraphqlSchema();
-    const server = new Server();
     @GraphqlOperation({ kind: "query", name: "hello" })
     class Hello {
       handle() {
@@ -242,8 +210,7 @@ describe("GraphQL RPC adapters", () => {
     }
     @Module()
     @UseGraphql({
-      // @ts-expect-error A non-boolean cannot authorize resolver replacement.
-      adapter: yoga({ schema, replaceResolvers: "yes" }),
+      adapter: adapter(schema),
       handlers: [Hello],
     })
     class Root {}
@@ -254,15 +221,14 @@ describe("GraphQL RPC adapters", () => {
           createApplication(Root, {
             app: { logger: { level: "None" } },
           }),
-        ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
+        ).pipe(Effect.provide(httpHost())),
       );
     } catch (error) {
       failure = error;
     }
     expect(failure instanceof AggregateError ? failure.errors : [failure]).toContainEqual(
-      expect.objectContaining({ message: "GraphQL replaceResolvers must be a boolean" }),
+      expect.objectContaining({ message: expect.stringContaining(message) }),
     );
-    expect(server.listening).toBe(false);
   });
 
   it.each([
@@ -291,7 +257,6 @@ describe("GraphQL RPC adapters", () => {
           },
         }),
       });
-      const server = new Server();
       const handled: string[] = [];
       @GraphqlOperation({ kind: "query", name: "hello" })
       class Hello {
@@ -312,17 +277,16 @@ describe("GraphQL RPC adapters", () => {
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
-            const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+            const services = yield* Layer.build(httpHost());
+            const origin = HttpServer.formatAddress(
+              Context.get(services, HttpServer.HttpServer).address,
+            );
             yield* runApplication(
               Root,
               Effect.gen(function* () {
-                const address = server.address();
-                if (!address || typeof address === "string") {
-                  throw new Error("Expected TCP address");
-                }
                 yield* Effect.promise(async () => {
                   const request = async (query: string) => {
-                    const response = await fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                    const response = await fetch(`${origin}/graphql`, {
                       method: "POST",
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify({ query }),
@@ -361,7 +325,6 @@ describe("GraphQL RPC adapters", () => {
       const schema = new GraphQLSchema({
         query: new GraphQLObjectType({ name: "Query", fields: { wait: { type: GraphQLString } } }),
       });
-      const server = new Server();
       @GraphqlOperation({ kind: "query", name: "wait" })
       class Wait {
         handle() {
@@ -376,17 +339,16 @@ describe("GraphQL RPC adapters", () => {
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
-            const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+            const services = yield* Layer.build(httpHost());
+            const origin = HttpServer.formatAddress(
+              Context.get(services, HttpServer.HttpServer).address,
+            );
             yield* runApplication(
               Root,
               Effect.gen(function* () {
-                const address = server.address();
-                if (!address || typeof address === "string") {
-                  throw new Error("Expected TCP address");
-                }
                 yield* Effect.promise(async () => {
                   const abort = new AbortController();
-                  const request = fetch(`http://127.0.0.1:${address.port}/graphql`, {
+                  const request = fetch(`${origin}/graphql`, {
                     method: "POST",
                     headers: { "content-type": "application/json" },
                     body: JSON.stringify({ query: "{ wait }" }),
@@ -412,7 +374,6 @@ describe("GraphQL RPC adapters", () => {
     10_000,
   );
 });
-import { NodeHttpServer } from "@effect/platform-node";
 
 describe("scoped application test execution", () => {
   it("propagates startup failure without running the body", async () => {

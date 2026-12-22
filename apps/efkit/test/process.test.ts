@@ -1,6 +1,5 @@
 import type { CommandContext, CommandPayload } from "@efkit/cli";
 import type { ModuleContext } from "@efkit/core";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation, Command, Optional, Switch, UseCli } from "@efkit/cli";
 import { Module, serviceKey, UseLayer } from "@efkit/core";
@@ -16,6 +15,7 @@ import {
   readFile,
   realpath,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -23,6 +23,7 @@ import { createServer as createSocket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { platformServices, type PlatformServices } from "#test-platform";
 import { CapabilitySelector } from "../src/contracts/abstracts/capability-selector.abstract.js";
 import { ConnectionCatalog } from "../src/contracts/abstracts/connection-catalog.abstract.js";
 import { Installer } from "../src/contracts/abstracts/installer.abstract.js";
@@ -53,9 +54,9 @@ const fixture = join(process.cwd(), "apps/efkit/test/fixtures/process/child.mjs"
 const proto = 'syntax = "proto3";\n';
 const halfMiB = (1024 * 1024) / 2;
 
-const settle = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>) =>
-  Effect.runPromise(Effect.provide(effect, NodeServices.layer));
-const failure = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>): Promise<E> =>
+const settle = <A, E>(effect: Effect.Effect<A, E, PlatformServices>) =>
+  Effect.runPromise(Effect.provide(effect, platformServices()));
+const failure = <A, E>(effect: Effect.Effect<A, E, PlatformServices>): Promise<E> =>
   settle(Effect.flip(effect));
 const descriptors = () =>
   [0, 1, 2].map((fd) => {
@@ -79,19 +80,27 @@ interface Report {
   marker: string | undefined;
 }
 
+const protoLoaderScript = (directory: string) =>
+  join(directory, "node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types.js");
+
 async function workspace() {
   const directory = await mkdtemp(join(tmpdir(), "efkit-process-"));
-  await mkdir(join(directory, "node_modules/.bin"), { recursive: true });
+  await mkdir(dirname(protoLoaderScript(directory)), { recursive: true });
   return directory;
 }
 
-const binary = (directory: string) => join(directory, "node_modules/.bin/proto-loader-gen-types");
-
-async function use(mode: string, directory: string, target = binary(directory)) {
+async function use(mode: string, directory: string, executable?: string) {
   process.env.EFKIT_FIXTURE_MODE = mode;
   process.env.EFKIT_FIXTURE_REPORT = join(directory, "report.json");
-  await copyFile(fixture, target);
-  await chmod(target, 0o755);
+  if (executable) {
+    await copyFile(fixture, executable);
+    await chmod(executable, 0o755);
+  } else {
+    const script = protoLoaderScript(directory);
+    if (!existsSync(script)) {
+      await symlink(fixture, script);
+    }
+  }
 }
 
 const report = async (directory: string) =>
@@ -122,7 +131,7 @@ class Generate {
 class CliRoot {}
 
 interface CommandHandler {
-  handle(context: CommandContext): Effect.Effect<unknown, unknown, NodeServices.NodeServices>;
+  handle(context: CommandContext): Effect.Effect<unknown, unknown, PlatformServices>;
 }
 
 afterEach(() => {
@@ -234,7 +243,7 @@ describe("scoped child processes", () => {
     }
   }, 60_000);
 
-  it("keeps the missing-tool instruction and typed launch failures", async () => {
+  it("distinguishes a missing protobuf script from one that fails under the runtime", async () => {
     const directory = await workspace();
     const schema = join(directory, "schema.proto");
     const previous = process.cwd();
@@ -246,12 +255,11 @@ describe("scoped child processes", () => {
       expect(await failure(generate())).toMatchObject({
         message: "install @grpc/proto-loader in the project",
       });
-      await writeFile(binary(directory), "#!/definitely/not/a/node\n");
-      await chmod(binary(directory), 0o755);
+      await writeFile(protoLoaderScript(directory), 'throw new Error("generator exploded");\n');
       const broken = await failure(generate());
-      expect(PlatformError.isPlatformError(broken)).toBe(true);
+      expect(broken).toBeInstanceOf(ProtobufGenerationFailed);
       expect(broken).toMatchObject({
-        reason: { _tag: "NotFound", module: "ChildProcess", method: "spawn" },
+        reason: { _tag: "Exited", code: 1, stderr: expect.stringContaining("generator exploded") },
       });
     } finally {
       process.chdir(previous);
@@ -366,7 +374,7 @@ describe("scoped child processes", () => {
             capability: "plain",
             install: true,
             force: false,
-          }).pipe(Effect.provide(NodeServices.layer));
+          }).pipe(Effect.provide(platformServices()));
         }
       }
       await settle(createApplication(ModuleAddRoot, { app: { logger: { level: "None" } } }));
@@ -404,7 +412,7 @@ describe("scoped child processes", () => {
     const cli = (...args: string[]) =>
       createApplication(CliRoot, { app: { logger: { level: "None" } } }).pipe(
         Effect.provideService(CliInvocation, { name: "test", version: "1.0.0", args }),
-        Effect.provide(NodeServices.layer),
+        Effect.provide(platformServices()),
       );
     try {
       process.chdir(directory);

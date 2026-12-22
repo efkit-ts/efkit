@@ -67,33 +67,28 @@ pnpm --filter @efkit/docs build
 pnpm --filter @efkit/docs check:links
 pnpm --filter @efkit/docs check:llms
 pnpm --filter @efkit/docs check:references
-pnpm --filter @efkit/docs check:versions
-pnpm --filter @efkit/docs check:snapshot-manifest
 pnpm --filter @efkit/docs check:browser
 pnpm --filter @efkit/docs check:first-run
-pnpm --filter @efkit/docs check:nest-example
-pnpm --filter @efkit/docs check:core
-pnpm --filter @efkit/docs check:scaffolder
-pnpm --filter @efkit/docs check:artifacts
 pnpm --filter @efkit/docs check:example-hosts
-pnpm --filter @efkit/docs check:transports
 ```
 
 After `pnpm build`, `pnpm docs:site:check` runs the checks above together.
-The documentation workflow runs these checks on pull requests and pushes to
-`main`. Its integration job runs the Redis, MongoDB, and Kafka cases against
-dedicated service containers.
+CI checks documentation links and source files, assembles released docs when
+they change, and runs live-service tests against Redis, MongoDB, and Kafka.
 
 ## Verify the tutorials locally
 
 From the workspace root, run `pnpm build`, then
-`pnpm --filter @efkit/docs check:first-run`. The check creates a project with
-the packed scaffolder and installs its Efkit dependencies from local
-tarballs. It type-checks, builds, and runs the examples in the generated
-project.
+`pnpm --filter @efkit/docs check:first-run`. The check exercises local-source
+scaffolding, then creates a project from the packed scaffolder and installs its
+Efkit dependencies from local tarballs. It type-checks, builds, and runs the
+examples in the generated project.
 
 ## Site and release checks
 
+`check:browser` checks navigation, search, the assembled version selector,
+responsive layout, theme persistence, code examples, and accessibility on
+representative pages.
 The browser checks drive the executable that `CHROME_PATH` names. Without it,
 they run the first Chrome or Chromium that the `PATH` names, and, when the
 `PATH` names none, the Chrome that is installed on the machine. Set
@@ -107,45 +102,30 @@ bare names already shown in a signature. The site uses TypeScript 6.0.3
 for TypeDoc because TypeDoc 0.28.20 does not list the workspace's TypeScript
 7 beta as a supported peer.
 
-Archived entries in `src/versions.mjs` require a unique `slug`, a `sourceTag`,
-a `status` of `pending` or `stable`, and a `packages` map. Each package record
-names its `version`, its own `sourceTag`, and the verified tarball's SHA-512
-`integrity`. Before building, the site verifies those tags against
-their package manifests and compares the versions and entrypoints with the
-archived package index. Archived content, its package index, and the Starlight version
-metadata must already exist. These checks do not certify reference provenance
-or authorize a release.
-
 The source-embedded snapshot mechanism remains blocked until its release-set
-filtering and reference provenance are verified. The release workflow instead
-builds each tagged site separately after checking the complete package set and
-its reference declarations against the packed tarballs. GitHub Pages assembles
+filtering and reference provenance are verified. The release workflow builds
+each tagged site separately after checking the complete package set and its
+reference declarations against the packed tarballs. GitHub Pages assembles
 those release assets into the retained major-version and alpha paths.
 The header version menu lists the latest stable release, opens the matching
 page when available, and otherwise links to its index. Historical snapshot
 URLs remain accessible. The site root selects the latest stable version, or
 alpha before the first stable release.
 
-After packing the approved tag, run
-`pnpm --filter @efkit/docs check:packed <slug> <directory>` to compare each
-tarball's identity and SHA-512 integrity with the pending snapshot. The
-check also compares the packed entrypoints with each package's tagged
-manifest and checks that their files are present. The checkout must be clean
-and match the snapshot's source tag. Set
-`EFKIT_DOCS_PACKED_DIR` to that directory when running `check:first-run` to
-exercise the supplied packages in a fresh consumer. Add `--first-run-only` to
-check the core examples without requiring the optional cache, task, client, and
-messaging packages.
+The release build verifies packed tarballs against the tagged manifests and
+documented declarations. Set `EFKIT_DOCS_PACKED_DIR` when running
+`check:first-run` to exercise those tarballs in a fresh consumer. Add
+`--first-run-only` to check the core examples without requiring the optional
+cache, task, client, and messaging packages.
 
-After publishing every package in a pending snapshot, run
-`pnpm --filter @efkit/docs check:publication <slug>`. The command checks the
-public registry's version and integrity for every listed package.
-
-The NestJS comparison check installs its own pinned dependencies in a temporary
-project. It initializes `reflect-metadata` there for NestJS constructor
-injection and body validation. Efkit itself does not require it.
+The first-run check also builds the NestJS comparison example with its pinned
+dependencies in a temporary project. It initializes `reflect-metadata` there
+for NestJS constructor injection and body validation. Efkit itself does not
+require it.
 
 The Kafka example check creates and deletes the example's fixed topic names.
+It launches the built example on the active runtime, using the example's
+TypeScript configuration on Bun to resolve the built workspace packages.
 Run it only with a dedicated disposable broker:
 
 ```sh

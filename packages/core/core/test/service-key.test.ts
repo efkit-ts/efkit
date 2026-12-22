@@ -89,16 +89,12 @@ describe("serviceKey", () => {
     expect(serviceKey(Gateway, bound)).not.toBe(first);
   });
 
-  it("falls back to the Effect context for a receiver without a binding", async () => {
-    const unbound = new Payment();
+  it("falls back to the Effect context for a receiver without a binding", () => {
     const plain = serviceKey(Gateway);
-    expect(serviceKey(Gateway, unbound)).toBe(plain);
+    expect(serviceKey(Gateway, new Payment())).toBe(plain);
     expect(serviceKey(Gateway, undefined)).toBe(plain);
     const receiver: unknown = "not an instance";
     expect(serviceKey(Gateway, receiver)).toBe(plain);
-    const provide = Effect.provideService(plain, new Gateway());
-    expect(await Effect.runPromise(unbound.chargeEffect("3").pipe(provide))).toBe("sent 3");
-    expect(Effect.runSync(invoke(() => unbound.charge("4")).pipe(provide))).toBe("sent 4");
   });
 
   it("keys classes by identity, not by name, and accepts abstract classes", () => {

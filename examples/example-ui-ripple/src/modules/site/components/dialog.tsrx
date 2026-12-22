@@ -1,6 +1,6 @@
-import { useDialog } from "@efkit/ui-ripple/dialog";
-import { track } from "ripple";
-import { askInTurn } from "../hooks/ask-in-turn.hooks.js";
+import { useDialog } from "@efkit/ui-ripple/dialog"
+import { track } from "ripple"
+import { askInTurn } from "../hooks/ask-in-turn.hooks.js"
 
 /**
  * The three dialogs of `useDialog()`, each an Effect that ends with the answer. An event handler
@@ -8,26 +8,35 @@ import { askInTurn } from "../hooks/ask-in-turn.hooks.js";
  * `DialogHost` shows them.
  */
 export function DialogDemo() @{
-	const { alert, confirm, prompt } = useDialog();
-	const answer = track("");
+	const { alert, confirm, prompt } = useDialog()
+	const answer = track("")
 	const say = (text: string) => {
-		answer.value = text;
-	};
+		answer.value = text
+	}
 	<>
 		<section>
 			<h1>Dialogs</h1>
-			<p>`useDialog()` returns `alert`, `confirm` and `prompt`; the root layout's `DialogHost` shows them.</p>
+			<p>
+				`useDialog()` returns `alert`, `confirm` and `prompt`; the root layout's `DialogHost` shows
+				them.
+			</p>
 			<div class="asks">
 				<button
 					class="ask-alert"
-					onclick={() => void alert("Saved for later").promise().then(() => say("The alert was dismissed."))}
+					onclick={() =>
+						void alert("Saved for later")
+							.promise()
+							.then(() => say("The alert was dismissed."))
+					}
 				>
 					Alert
 				</button>
 				<button
 					class="ask-confirm"
 					onclick={() =>
-						void confirm("Delete this draft?").promise().then((ok) => say(ok ? "Confirmed." : "Cancelled."))
+						void confirm("Delete this draft?")
+							.promise()
+							.then((ok) => say(ok ? "Confirmed." : "Cancelled."))
 					}
 				>
 					Confirm
@@ -35,16 +44,18 @@ export function DialogDemo() @{
 				<button
 					class="ask-prompt"
 					onclick={() =>
-						void prompt("Name the draft?", { defaultText: "Untitled" }).promise().then((name) =>
-							say(name === null ? "Cancelled." : `Named "${name}".`),
-						)
+						void prompt("Name the draft?", { defaultText: "Untitled" })
+							.promise()
+							.then((name) => say(name === null ? "Cancelled." : `Named "${name}".`))
 					}
 				>
 					Prompt
 				</button>
 				<button
 					class="ask-sequence"
-					onclick={() => void askInTurn({ alert, confirm }).then((ok) => say(ok ? "Continued." : "Stopped."))}
+					onclick={() =>
+						void askInTurn({ alert, confirm }).then((ok) => say(ok ? "Continued." : "Stopped."))
+					}
 				>
 					In an Effect
 				</button>

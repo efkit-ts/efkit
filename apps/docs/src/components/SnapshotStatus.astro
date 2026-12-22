@@ -6,7 +6,7 @@ const id = Astro.locals.starlightRoute.entry.id;
 const snapshot = versions.find(
   (version) => id === version.slug || id.startsWith(`${version.slug}/`),
 );
-const status = snapshot?.slug === process.env.EFKIT_DOCS_PROMOTE ? "stable" : snapshot?.status;
+const status = snapshot?.status;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 

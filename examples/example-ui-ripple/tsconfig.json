@@ -22,5 +22,5 @@
     ]
   },
   "extends": "@efkit/config/ts-config.ripple.json",
-  "include": ["src/**/*.ts", "src/**/*.tsrx", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsrx", "test/**/*.ts", "test/**/*.tsrx"]
 }

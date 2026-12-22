@@ -429,49 +429,39 @@ describe("@efkit/rpc-grpc", () => {
     expect((rejected as { cause: unknown }).cause).toBe(failure);
   });
 
-  it("UseGrpc is UseRpc with the server options inline", async () => {
-    @Unary(Say)
-    @Payload(Request)
-    @Response(Reply)
-    class Greeter {
-      handle() {
-        return { greeting: "short" };
+  it.each(["inline", "generator"] as const)(
+    "UseGrpc is UseRpc with %s server options",
+    async (form) => {
+      const Address = createToken<string>("grpc-address");
+      @Unary(Say)
+      @Payload(Request)
+      @Response(Reply)
+      class Greeter {
+        handle() {
+          return { greeting: form };
+        }
       }
-    }
-    @Module()
-    @UseGrpc({ handlers: [Greeter] }, { address, credentials: ServerCredentials.createInsecure() })
-    class Root {}
-    expect(protoFilesFromGraph(Root)).toHaveLength(1);
-    await serveWithClient(Root, async (client) => {
-      const reply = await invoke(client, Buffer.alloc(0)).result;
-      expect(reply.toString()).toContain("short");
-    });
-  });
-
-  it("UseGrpc resolves its server options from a generator", async () => {
-    const Address = createToken<string>("grpc-address");
-    @Unary(Say)
-    @Payload(Request)
-    @Response(Reply)
-    class Greeter {
-      handle() {
-        return { greeting: "generated" };
-      }
-    }
-    @Module()
-    @UseGrpc({ handlers: [Greeter] }, function* () {
-      return {
-        address: yield* serviceKey(Address),
-        credentials: ServerCredentials.createInsecure(),
-      };
-    })
-    @UseLayer(Address, address)
-    class Root {}
-    await serveWithClient(Root, async (client) => {
-      const reply = await invoke(client, Buffer.alloc(0)).result;
-      expect(reply.toString()).toContain("generated");
-    });
-  });
+      @Module()
+      @UseGrpc(
+        { handlers: [Greeter] },
+        form === "inline"
+          ? { address, credentials: ServerCredentials.createInsecure() }
+          : function* () {
+              return {
+                address: yield* serviceKey(Address),
+                credentials: ServerCredentials.createInsecure(),
+              };
+            },
+      )
+      @UseLayer(Address, address)
+      class Root {}
+      expect(protoFilesFromGraph(Root)).toHaveLength(1);
+      await serveWithClient(Root, async (client) => {
+        const reply = await invoke(client, Buffer.alloc(0)).result;
+        expect(reply.toString()).toContain(form);
+      });
+    },
+  );
 
   it("interrupts a cancelled RPC and releases its method scope", async () => {
     const entered = Deferred.makeUnsafe<void>();

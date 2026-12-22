@@ -5,25 +5,27 @@ description: Subscribe components to messaging-ws CloudEvents with a layer servi
 
 import { TabItem, Tabs } from "@astrojs/starlight/components";
 
-`WsService.layer(options?)` from `@efkit/ui/ws` provides the page's WebSocket client for a
-`@efkit/messaging-ws` endpoint. The client speaks the endpoint's CloudEvents JSON frames, owns its
-connection, reconnects, keeps it alive and dispatches events to pattern subscribers. Components use
-`useWs()`, `useWsEvent(name, handler)` and `useWsEvents(pattern, handler)` from
-`@efkit/ui-react/ws` or `@efkit/ui-ripple/ws`; browser generators and Effects resolve the service
-with `yield* WsService`. Handlers may be synchronous, async, generators or Effects and run in the
-page environment.
+`createWsClient(options?)` from `@efkit/ui/ws` creates a service token for a
+`@efkit/messaging-ws` endpoint. Each client owns its connection, reconnection, heartbeat and
+pattern subscriptions. Pass the token to `useWs`, `useWsEvent` or `useWsEvents` from
+`@efkit/ui-react/ws` or `@efkit/ui-ripple/ws`; browser generators and Effects resolve the same
+client with `yield* token`.
 
 ## Usage
 
-Provide the layer in the browser entry. `ReactBrowser.layer` and `RippleBrowser.layer` merge
-the application's `services`:
+Define tokens in a shared module imported before `ReactBrowser.mount` or `RippleBrowser.mount`.
+The factory automatically registers each client's layer for browser startup:
 
 ```ts
-import { WsService } from "@efkit/ui/ws";
+import { createWsClient } from "@efkit/ui/ws";
 
-const services = WsService.layer({ url: "/ws" });
-// ReactBrowser.layer({ services }) or RippleBrowser.layer({ services })
+export const Products = createWsClient({ url: "/products/ws" });
+export const Chat = createWsClient({ url: "/chat/ws" });
 ```
+
+Each browser environment builds its own client instances and closes them on disposal.
+Components using the same token share its client. The token's `.layer` remains available for
+explicitly provided Effects and tests.
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -31,19 +33,20 @@ const services = WsService.layer({ url: "/ws" });
 ```ts
 import { track } from "ripple";
 import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-ripple/ws";
+import { Products } from "./socket-clients.js";
 
 export function ProductUpdates() @{
-	const { state } = useWs();
+	const { state } = useWs(Products);
 	const socketId = track<string | null>(null);
 	const eventId = track<string | null>(null);
 	const names = track<string[]>([]);
 
-	useWsEvent("connected", (event) => {
+	useWsEvent(Products, "connected", (event) => {
 		const data = event.data as { readonly socketId: string };
 		socketId.value = data.socketId;
 		eventId.value = event.id;
 	});
-	useWsEvents("product_update:{prodId}", (event) => {
+	useWsEvents(Products, "product_update:{prodId}", (event) => {
 		const data = event.data as { readonly name?: string };
 		names.value = [...names.value, data.name ?? ""];
 	});
@@ -67,19 +70,20 @@ export function ProductUpdates() @{
 ```tsx
 import { useState } from "react";
 import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-react/ws";
+import { Products } from "./socket-clients.js";
 
 export function ProductUpdates() {
-  const { state } = useWs();
+  const { state } = useWs(Products);
   const [socketId, setSocketId] = useState<string | null>(null);
   const [eventId, setEventId] = useState<string | null>(null);
   const [names, setNames] = useState<string[]>([]);
 
-  useWsEvent("connected", (event) => {
+  useWsEvent(Products, "connected", (event) => {
     const data = event.data as { readonly socketId: string };
     setSocketId(data.socketId);
     setEventId(event.id);
   });
-  useWsEvents("product_update:{prodId}", (event) => {
+  useWsEvents(Products, "product_update:{prodId}", (event) => {
     const data = event.data as { readonly name?: string };
     setNames((current) => [...current, data.name ?? ""]);
   });
@@ -104,8 +108,7 @@ export function ProductUpdates() {
 
 ## Service and layer
 
-`WsService.layer(options?)` builds one client and its `WsStore`. `WsService` is the public
-service, with the `WsClient` shape:
+A token's `.layer` provides a `WsClient` with the following interface:
 
 - `socketId`: the current socket's id, or `null` while disconnected. The id is new for each
   connection.
@@ -118,8 +121,7 @@ service, with the `WsClient` shape:
   (a colon) send subscription control frames to the server; `connected` and `disconnected` are
   local and never sent.
 
-`WsStore` is the state store behind the hooks. Components read it through `useWs()` or
-`useService(WsService)`; they do not write it. The layer opens nothing when it is built. The first
+The layer opens nothing when it is built. The first
 `useWs`, `useWsEvent`, `useWsEvents` or `connect()` starts the connection; once started it stays
 open until `close()` or the layer scope ends.
 
@@ -137,7 +139,7 @@ of `idle`, `connecting`, `connected`, `reconnecting`, `offline` or `closed`.
 The client emits only two local events:
 
 - `connected`: `data` is `{ socketId, reconnected }`. `reconnected` is `true` when the connection
-  follows a loss or retry, not the first connection of the cycle. Read `useWs().state.socketId` for
+  follows a loss or retry, not the first connection of the cycle. Read the socket ID from the state for
   the current id; events do not replay for components mounted after a connection opened.
 - `disconnected`: `data` is `{ socketId, code?, reason?, willRetry }`.
 
@@ -207,16 +209,16 @@ browser globals exist. Offline pauses retries and moves to `offline`; online rec
 
 ## Hooks and handlers
 
-`useWs()` follows `WsState` and returns `{ state, connect, close }` (Ripple exposes `state` as a
-tracked value). `useWsEvent(name, handler)` subscribes to one event name; `useWsEvents(pattern,
-handler)` subscribes to an event pattern. The subscription hooks register the listener before
+`useWs(token)` follows `WsState` and returns `{ state, connect, close }` (Ripple exposes `state` as a
+tracked value). `useWsEvent(token, name, handler)` subscribes to one event name;
+`useWsEvents(token, pattern, handler)` subscribes to an event pattern. The hooks register the listener before
 connecting, connect the client on mount, unsubscribe and abort pending handlers on unmount, and
 keep the latest handler without resubscribing. Hooks tolerate a missing service (SSR or a missing
 layer) and no-op.
 
 ```ts
-useWsEvents("product_update:{prodId}", function* (event) {
-  const products = yield* Products;
+useWsEvents(Products, "product_update:{prodId}", function* (event) {
+  const products = yield* ProductStore;
   products.apply(event.data);
 });
 ```

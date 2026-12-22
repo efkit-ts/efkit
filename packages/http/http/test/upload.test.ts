@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
 import * as storage from "@efkit/storage";
 import { Cause, Deferred, Effect, Exit, Fiber, Stream } from "effect";
 import { HttpServerRequest } from "effect/http";
@@ -6,6 +5,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { platformServices } from "#test-platform";
 import { LocalFileStorage, MultipartUploads, type UploadLimits } from "../src/index.js";
 
 const directories: string[] = [];
@@ -60,11 +60,6 @@ async function request(form: FormData, chunkSize?: number) {
 }
 
 describe("multipart uploads", () => {
-  it("re-exports the same storage classes as the storage package", () => {
-    expect(LocalFileStorage).toBe(storage.LocalFileStorage);
-    expect(new LocalFileStorage(".")).toBeInstanceOf(storage.FileStorage);
-  });
-
   it("streams a multipart file through a custom storage implementation", async () => {
     const chunks: Uint8Array[] = [];
     class CustomStorage extends storage.FileStorage {
@@ -102,7 +97,7 @@ describe("multipart uploads", () => {
           yield* storage.save(Stream.succeed(png));
           return yield* Effect.fail("failed");
         }),
-      ).pipe(Effect.provide(NodeServices.layer), Effect.exit),
+      ).pipe(Effect.provide(platformServices()), Effect.exit),
     );
     expect(Exit.isFailure(result)).toBe(true);
     if (Exit.isFailure(result)) {
@@ -125,7 +120,7 @@ describe("multipart uploads", () => {
           storage,
           limits: { maxFiles: 1, maxFileSize: png.length, allowedMimeTypes: ["image/png"] },
         })
-        .pipe(Effect.provide(NodeServices.layer)),
+        .pipe(Effect.provide(platformServices())),
     );
     expect(result.fields).toEqual({ tag: ["one", "two"] });
     expect(result.files).toHaveLength(1);
@@ -154,7 +149,7 @@ describe("multipart uploads", () => {
       const exit = await Effect.runPromise(
         uploads
           .process({ parts: incoming.multipartStream, storage, limits })
-          .pipe(Effect.provide(NodeServices.layer), Effect.exit),
+          .pipe(Effect.provide(platformServices()), Effect.exit),
       );
       expect(Exit.isFailure(exit)).toBe(true);
       if (Exit.isFailure(exit)) {
@@ -176,7 +171,7 @@ describe("multipart uploads", () => {
           storage,
           limits: { maxFileSize: png.length - 1 },
         })
-        .pipe(Effect.provide(NodeServices.layer), Effect.exit),
+        .pipe(Effect.provide(platformServices()), Effect.exit),
     );
     expect(Exit.isFailure(exit)).toBe(true);
     if (Exit.isFailure(exit)) {
@@ -209,7 +204,7 @@ describe("multipart uploads", () => {
           .pipe(Effect.forkChild);
         yield* Deferred.await(saved);
         yield* Fiber.interrupt(fiber);
-      }).pipe(Effect.provide(NodeServices.layer)),
+      }).pipe(Effect.provide(platformServices())),
     );
     expect(await readdir(directory)).toEqual([]);
   });

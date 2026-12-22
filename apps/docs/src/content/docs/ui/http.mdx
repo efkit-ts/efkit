@@ -5,8 +5,8 @@ description: Call an HTTP API with Effect HttpClient through a service layer, ty
 
 `@efkit/ui/http` exports `createHttpClient(config?)`, a browser HTTP client built on Effect's
 `HttpClient` and `FetchHttpClient`. `createHttpClient` returns an `HttpService` token: each call
-creates a distinct service with its own layer and internal state. Provide `HttpService.layer` in the
-browser layer and resolve the `HttpClient` shape with `yield* HttpService` (or `useService` in a
+creates a distinct service with its own layer and internal state. The factory automatically registers
+the layer for browser startup. Resolve the `HttpClient` shape with `yield* HttpService` (or `useService` in a
 component); for plain code and tests, `HttpService.create()` returns an unmanaged client with
 `close()`. Typed requests use descriptors from `createApi` in `@efkit/utils` and return only parsed
 data as an Effect with `.promise()`. Raw `get` and `request({})` calls return the raw
@@ -16,24 +16,22 @@ transport, and the layer finalizer drains work and releases resources.
 ```ts
 import { createApi } from "@efkit/utils";
 import { createHttpClient } from "@efkit/ui/http";
-import { Effect } from "effect";
 
 const api = createApi();
-const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
+export const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
+```
 
-// Plain code and tests: create an unmanaged client and close it when done.
+Declare clients in shared modules imported before `ReactBrowser.mount` or `RippleBrowser.mount`.
+Each browser environment builds its own client instances and closes them on disposal.
+`HttpService.layer` remains available for explicitly provided Effects and tests.
+
+For plain code and tests, create an unmanaged client and close it when done:
+
+```ts
 const http = HttpService.create();
 const orders = await http.request(api.get("/orders")).promise();
 const response = await http.get("/health").promise();
 await http.close();
-
-// In the browser page environment, provide HttpService.layer and yield* the service:
-const order = await Effect.runPromise(
-  Effect.gen(function* () {
-    const client = yield* HttpService;
-    return yield* client.request(api.get("/orders"));
-  }).pipe(Effect.provide(HttpService.layer)),
-);
 ```
 
 With an OpenAPI-generated `Paths` interface, `createApi<Paths>()` types paths, query parameters,

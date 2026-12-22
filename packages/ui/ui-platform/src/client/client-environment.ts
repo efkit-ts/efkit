@@ -1,3 +1,4 @@
+import { clientServices } from "@efkit/ui";
 import { Layer, ManagedRuntime } from "effect";
 import { PageEnvironment } from "../services/page-environment.js";
 
@@ -5,13 +6,13 @@ import { PageEnvironment } from "../services/page-environment.js";
 export type ClientEnvironment = PageEnvironment & { dispose(): Promise<void> };
 
 /**
- * The environment of the browser: one Layer, built once and kept built until `dispose`, so a
- * resource the Layer acquires lives as long as the page does; every component reads its services.
+ * Builds the declared client layers and explicit services once, keeping their resources until
+ * `dispose`. Explicit services override registered clients; later declarations belong to a new environment.
  */
 export async function createClientEnvironment(
-  layer: Layer.Layer<never, unknown, never>,
+  layer: Layer.Layer<never, unknown, never> = Layer.empty,
 ): Promise<ClientEnvironment> {
-  const runtime = ManagedRuntime.make(layer);
+  const runtime = ManagedRuntime.make(Layer.merge(clientServices.layer, layer));
   try {
     const context = await runtime.context();
     return Object.assign(PageEnvironment.client(context), { dispose: () => runtime.dispose() });

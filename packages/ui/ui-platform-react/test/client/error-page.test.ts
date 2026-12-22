@@ -1,10 +1,12 @@
+import type { Payload } from "@efkit/ui-platform/hydration";
 import { Module } from "@efkit/core";
 import { ErrorPage, Layout, Page, UseUi } from "@efkit/ui-platform";
-import { afterEach, describe, expect, it } from "vitest";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Shell } from "../fixtures/navigation.tsx";
 import { PageA } from "../fixtures/navigation.tsx";
 import { NotFound } from "../fixtures/views.tsx";
-import { open, payloadOf, settle, text, write } from "./support";
+import { open, payloadOf, text, write } from "./support";
 
 @Layout(Shell, { path: "/" })
 class ErrorLayoutHandler {}
@@ -18,7 +20,23 @@ class ErrorHostPage {}
 @ErrorPage(NotFound, 404)
 class AppModule {}
 
+async function openErrorPage(payload: Payload) {
+  let unmount!: () => void;
+  await act(async () => {
+    unmount = await open(AppModule, { payload });
+  });
+  return () =>
+    act(async () => {
+      unmount();
+    });
+}
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   document.body.innerHTML = "";
   document.head.innerHTML = "";
 });
@@ -32,15 +50,14 @@ describe("an error page in the browser", () => {
       error: { status: 404, page: 1 },
       context: { url: "http://localhost/missing", query: {} },
     });
-    const unmount = await open(AppModule, { payload });
+    const unmount = await openErrorPage(payload);
     try {
-      await settle();
       expect(text(".shell .error-page")).toContain("404: nothing here");
       expect(text(".shell .error-page")).toContain("/missing");
       // The shell wraps it: its own state is there.
       expect(document.querySelector(".shell .count")).not.toBeNull();
     } finally {
-      unmount();
+      await unmount();
     }
   });
 
@@ -51,13 +68,12 @@ describe("an error page in the browser", () => {
       error: { status: 500, page: 0 },
       context: { url: "http://localhost/missing", query: {} },
     });
-    const unmount = await open(AppModule, { payload });
+    const unmount = await openErrorPage(payload);
     try {
-      await settle();
       expect(text(".error-page")).toContain("500: nothing here");
       expect(document.querySelector(".shell")).toBeNull();
     } finally {
-      unmount();
+      await unmount();
     }
   });
 

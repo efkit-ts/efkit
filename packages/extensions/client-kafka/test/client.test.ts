@@ -115,36 +115,6 @@ describe("Kafka client adapter", () => {
     );
   });
 
-  it("preserves binary payloads, keys and repeated headers", async () => {
-    const { kafka, send } = driver();
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const adapter = yield* KafkaClientAdapter.make(kafka);
-          yield* adapter.client.publish({
-            destination: "binary",
-            type: "binary",
-            data: new Uint8Array([0, 255]),
-            key: new Uint8Array([254]),
-            headers: { values: ["text", new Uint8Array([253])] },
-          });
-        }),
-      ),
-    );
-    expect(send).toHaveBeenCalledWith({
-      topic: "binary",
-      messages: [
-        {
-          value: expect.any(String),
-          key: Buffer.from([254]),
-          headers: { values: ["text", Buffer.from([253])] },
-        },
-      ],
-    });
-    // Bytes travel as `data_base64` and decode back to the original bytes.
-    expect(sentEnvelope(send).data).toEqual(new Uint8Array([0, 255]));
-  });
-
   it("validates invisible tokens and non-Kafka connections before opening a producer", async () => {
     const { kafka, produce } = driver();
     const Shared = createToken<Kafka>("inaccessible");

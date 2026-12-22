@@ -314,7 +314,7 @@ describe("HTTP JWT bearer", () => {
     );
   });
 
-  it("rejects forged, unknown-key and disallowed-algorithm credentials", async () => {
+  it("rejects forged, unknown-key, disallowed-algorithm, wrong-issuer and wrong-audience credentials", async () => {
     const ring = await keys();
     const { Root, handled } = countedRoute(policy(ring.a));
     await withHttp(Root, (app) =>
@@ -332,6 +332,8 @@ describe("HTTP JWT bearer", () => {
           ["unknown kid", yield* signedBy(ring.other, "RS256", valid)],
           ["ES256 with a configured kid", yield* signedBy(ring.es, "ES256", valid)],
           ["HS256 with a configured kid", yield* hmacSigned(ring.hmac, valid)],
+          ["wrong issuer", yield* signedBy(ring.a, "RS256", claims(ISSUER_B, "api-a"))],
+          ["wrong audience", yield* signedBy(ring.a, "RS256", claims(ISSUER_A, "api-b"))],
         ];
         for (const [label, credential] of rejected) {
           const response = yield* sendHandled(app, "/me", bearer(credential));
@@ -358,23 +360,6 @@ describe("HTTP JWT bearer", () => {
         expect(yield* status(app, "/me", bearer(live))).toBe(401);
         expect(yield* status(app, "/me", bearer(noExpiry))).toBe(401);
         expect(handled()).toBe(2);
-      }),
-    );
-  });
-
-  it("rejects credentials for another issuer or audience", async () => {
-    const ring = await keys();
-    const { Root, handled } = countedRoute(policy(ring.a));
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        const rejected: readonly [string, string][] = [
-          ["wrong issuer", yield* signedBy(ring.a, "RS256", claims(ISSUER_B, "api-a"))],
-          ["wrong audience", yield* signedBy(ring.a, "RS256", claims(ISSUER_A, "api-b"))],
-        ];
-        for (const [label, credential] of rejected) {
-          expect(yield* status(app, "/me", bearer(credential)), label).toBe(401);
-        }
-        expect(handled()).toBe(0);
       }),
     );
   });

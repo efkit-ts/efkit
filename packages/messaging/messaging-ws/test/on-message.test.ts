@@ -1,11 +1,11 @@
 import { NodeSocketServer } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { Module, UseModule, createToken } from "@efkit/core";
-import { layer } from "@efkit/http-uws";
 import { OnMessage, UseMessaging } from "@efkit/messaging";
 import { Context, Deferred, Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 import { expect, it } from "vitest";
+import { httpHost } from "#test-platform";
 import type { WsEventContext } from "../src/index.js";
 import { JsonCodec, UseWS, WsAdapter, ws } from "../src/index.js";
 import { runUntilDone } from "./run-until-done.js";
@@ -86,7 +86,7 @@ it("keeps the messaging namespace shared while selecting WebSocket handlers by t
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const services = yield* Layer.build(layer({ port: 0 }));
+        const services = yield* Layer.build(httpHost());
         const server = Context.get(services, HttpServer.HttpServer);
         address = HttpServer.formatAddress(server.address).replace("http:", "ws:");
         yield* runUntilDone(

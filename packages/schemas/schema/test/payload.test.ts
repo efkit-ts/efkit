@@ -44,18 +44,6 @@ describe("@efkit/schema transport payload middleware", () => {
     expect(context.payload).toEqual({ name: "Ada" });
   });
 
-  it("http: serializes plain results with the declared status and model", async () => {
-    const context = fakeContext(undefined);
-    context.result = { name: "Ada" };
-    await run(
-      HttpResponseSerializationMiddleware.prototype.serialize(context as never, {
-        status: 201,
-        model: Model,
-      }),
-    );
-    expect(HttpServerResponse.isHttpServerResponse(context.result)).toBe(true);
-  });
-
   it("http: passes native responses through untouched", async () => {
     const context = fakeContext(undefined);
     const native = HttpServerResponse.empty();

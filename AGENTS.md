@@ -125,8 +125,9 @@ Commands and tooling: see [Development](./docs/development.md).
 - Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. Reuse tsdown,
   tsrs, Rolldown, Oxlint, Oxfmt, Vitest, Knip and dependency-cruiser.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
-  server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for service-key
-  analysis, decorator lowering and declaration emission.
+  server. Keep tsrs for type-aware linting of `.ts` and `.tsx`, service-key
+  analysis, decorator lowering and declaration emission. `@tsrx/oxc` uses its
+  bundled `oxlint-tsgolint` only to type-check `.tsrx` files.
 - Efkit-built libraries use standard decorators lowered by tsrs and never
   require or use `reflect-metadata` for their own execution, metadata or DI.
   Do not add a legacy-decorator or reflection-based Efkit execution path.
@@ -137,6 +138,8 @@ Commands and tooling: see [Development](./docs/development.md).
   exception does not make an Efkit-built library require `reflect-metadata`.
 - Keep the Effect dependency pin consistent across packages.
 - Keep package builds independent of workspace source aliases.
+- Run non-test tooling, including release and documentation workflows, on Bun
+  unless a required library cannot run there.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
 - Treat a warning from a build, type-check, lint, test or documentation check
@@ -199,7 +202,24 @@ A runtime performance change: read [Performance](./docs/performance.md) first.
 
 - Unit tests do not bind real sockets. A test that listens on or connects to a
   port is named `*.integration.test.ts`; `pnpm test` skips it and
-  `pnpm test:integration` runs it, as the CI `node` job does.
+  `pnpm test:integration` runs it, as the CI `integration` job does.
+- Every test runs on Bun, Node, and Node with uWebSockets.js. Use
+  `#test-platform` for the platform services and HTTP host so each target
+  exercises the same test case. uWebSockets.js's native adapter and example
+  tests run only on the uWebSockets.js target because Bun cannot load that
+  Node addon.
+- Do not pin tests to a runtime just because they fail there. First decide
+  whether the test is wrong or the application is wrong; a platform restriction
+  is justified only when the feature's core library is unavailable on that
+  runtime or the runtime requires a different library. Document that reason
+  beside the target in `vitest.config.ts`.
+- Tests must not depend on runtime-specific garbage-collection flags or APIs.
+  Use `collectGarbage()` from `#test-platform` when deterministic collection is
+  required.
+
+- In a test, build tooling a project declares for Node (`node`, `pnpm`,
+  `tsdown`, `vite`) runs on Node from the path; the application under test
+  runs on `process.execPath`.
 - Preserve behavioral coverage before reducing test size. Passing remaining
   tests does not prove coverage equivalence.
 - Review test files over 400 lines for overlap, but do not remove distinct

@@ -34,9 +34,11 @@ try {
       created.push(topic);
     }),
   );
-  child = spawn(process.execPath, [resolve("../../examples/example-kafka/dist/index.js")], {
+  child = spawn(process.execPath, ["dist/index.js"], {
+    cwd: resolve("../../examples/example-kafka"),
     env: {
       ...process.env,
+      BUN_OPTIONS: "--tsconfig-override tsconfig.json",
       KAFKA_BROKERS: broker,
       KAFKA_GROUP: `efkit-docs-${randomUUID()}`,
       KAFKA_DIRECT_INSTANCE: "",

@@ -1,5 +1,4 @@
 import type { MessagingAdapter } from "@efkit/messaging";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
 import { JsonMessageCodec } from "@efkit/client";
@@ -16,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { parse } from "yaml";
+import { platformServices } from "#test-platform";
 import { UseSchemaCli } from "../src/index.js";
 
 it("filters AsyncAPI output by owner and writes YAML without acquiring an adapter", async () => {
@@ -78,7 +78,7 @@ it("filters AsyncAPI output by owner and writes YAML without acquiring an adapte
     Effect.runPromise(
       createApplication(CliApp, { app: { logger: { level: "None" } } }).pipe(
         Effect.provideService(CliInvocation, { name: "test", version: "1.0.0", args }),
-        Effect.provide(NodeServices.layer),
+        Effect.provide(platformServices()),
       ),
     );
   try {

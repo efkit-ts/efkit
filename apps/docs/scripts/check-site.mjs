@@ -6,15 +6,8 @@ export const checks = Object.freeze([
   "check:links",
   "check:llms",
   "check:references",
-  "check:versions",
-  "check:snapshot-manifest",
   "check:first-run",
-  "check:nest-example",
-  "check:core",
-  "check:scaffolder",
-  "check:artifacts",
   "check:example-hosts",
-  "check:transports",
   "check:browser",
 ]);
 

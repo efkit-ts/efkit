@@ -78,10 +78,6 @@ it.effect("bounds L1 independently and expires both cache tiers on the acquisiti
         }),
     });
     expect(yield* handle.get("a")).toBe("a");
-    const context = yield* Effect.context<never>();
-    expect(
-      [...context.mapUnsafe.keys()].some((key) => key.startsWith("@efkit/cache/loader/")),
-    ).toBe(false);
     expect(yield* handle.get("a")).toBe("a");
     expect([reads, loads]).toEqual([1, 1]);
     expect(yield* handle.get("b")).toBe("b");

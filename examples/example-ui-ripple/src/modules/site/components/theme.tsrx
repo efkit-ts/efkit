@@ -7,4 +7,4 @@ export const theme = <style>
 	.accent {
 		color: purple;
 	}
-</style>;
+</style>

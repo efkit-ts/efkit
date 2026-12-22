@@ -1,6 +1,5 @@
 import type { CommandContext } from "@efkit/cli";
 import type { ModuleContext } from "@efkit/core";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { Module, serviceKey, UseLayer } from "@efkit/core";
 import { Terminal } from "effect";
@@ -11,6 +10,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { platformServices } from "#test-platform";
 import type {
   DatabaseChoice,
   DatabaseOrm,
@@ -40,7 +40,7 @@ import { fileWriter } from "./support/file-writer.js";
 import { pathResolver } from "./support/path-resolver.js";
 import { templateRenderer } from "./support/template-renderer.js";
 const scaffold = (effect: Effect.Effect<void, Error, ChildProcessSpawner.ChildProcessSpawner>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
+  Effect.runPromise(effect.pipe(Effect.provide(platformServices())));
 
 describe("scaffolding", () => {
   it.each(["user", "user.module", "UserModule", "user_list", "user-list"])(
@@ -163,6 +163,7 @@ describe("scaffolding", () => {
       });
       expect(manifest.dependencies).toMatchObject({
         "@effect/platform-browser": versions["@effect/platform-browser"],
+        "@effect/platform-node": versions["@effect/platform-node"],
         "@efkit/ui-platform-ripple": "latest",
         ripple: versions["ripple"],
       });
@@ -192,7 +193,9 @@ describe("scaffolding", () => {
       expect(files).not.toContain("tsdown.config.ts");
       expect(files).not.toContain("src/cli.ts");
       expect(files.some((file) => file.includes("logging"))).toBe(false);
-      expect(await readFile("site/src/main.ts", "utf8")).toContain("RippleUiPlatform.layer()");
+      const nodeMain = await readFile("site/src/main.ts", "utf8");
+      expect(nodeMain).toContain("NodeHttpServer.layer(createServer, { port })");
+      expect(nodeMain).toContain("RippleUiPlatform.layer()");
       expect(await readFile("site/vite.config.ts", "utf8")).toContain("tailwindcss()");
       expect(await readFile("site/src/assets/styles.css", "utf8")).toContain(
         '@import "tailwindcss"',
@@ -206,8 +209,24 @@ describe("scaffolding", () => {
       expect(tsconfig.tsrx).toEqual({ compiler: "ripple/compiler" });
       expect(tsconfig.include).toContain("src/**/*.tsrx");
       await create.run({ ...base, name: "bun-site", runtime: "bun", ui: "ripple" });
-      const bunManifest = JSON.parse(await readFile("bun-site/package.json", "utf8"));
+      const bunManifest = JSON.parse(await readFile("bun-site/package.json", "utf8")) as {
+        scripts: Record<string, string>;
+        dependencies: Record<string, string>;
+        devDependencies: Record<string, string>;
+      };
       expect(bunManifest.scripts).toMatchObject({ dev: "vite", start: "bun dist/server/main.js" });
+      expect(bunManifest.dependencies).toMatchObject({
+        "@effect/platform-bun": versions["@effect/platform-bun"],
+      });
+      expect(bunManifest.dependencies).not.toHaveProperty("@effect/platform-node");
+      expect(bunManifest.devDependencies).toMatchObject({
+        "bun-types": versions["bun-types"],
+        "@types/node": versions["@types/node"],
+      });
+      const bunMain = await readFile("bun-site/src/main.ts", "utf8");
+      expect(bunMain).toContain("BunHttpServer.layer({ port })");
+      expect(bunMain).toContain("BunRuntime.runMain");
+      expect(bunMain).not.toContain("node:http");
       await expect(create.run({ ...base, name: "cli", cli: true, ui: "ripple" })).rejects.toThrow(
         "--cli",
       );
@@ -288,6 +307,27 @@ describe("scaffolding", () => {
       const tsconfig = JSON.parse(await readFile("site/tsconfig.json", "utf8"));
       expect(tsconfig.extends).toBe("@efkit/config/ts-config.react.json");
       expect(tsconfig.include).toContain("src/**/*.tsx");
+      await create.run({
+        name: "bun-site",
+        cli: false,
+        runtime: "bun",
+        packageManager: "pnpm",
+        install: false,
+        force: false,
+        ui: "react",
+      });
+      const bunManifest = JSON.parse(await readFile("bun-site/package.json", "utf8")) as {
+        dependencies: Record<string, string>;
+      };
+      expect(bunManifest.dependencies).toHaveProperty(
+        "@effect/platform-bun",
+        versions["@effect/platform-bun"],
+      );
+      expect(bunManifest.dependencies).not.toHaveProperty("@effect/platform-node");
+      const bunMain = await readFile("bun-site/src/main.ts", "utf8");
+      expect(bunMain).toContain("BunHttpServer.layer({ port })");
+      expect(bunMain).toContain("BunRuntime.runMain");
+      expect(bunMain).not.toContain("node:http");
     } finally {
       process.chdir(previous);
       log.mockRestore();
@@ -910,7 +950,7 @@ function resolveFlags(prompter: Prompter, catalog: ConnectionCatalog, flags: Mod
         .pipe(
           Effect.provideService(serviceKey(Prompter), prompter),
           Effect.provideService(serviceKey(ConnectionCatalog), catalog),
-          Effect.provide(NodeServices.layer),
+          Effect.provide(platformServices()),
           Effect.tap((value) =>
             Effect.sync(() => {
               result = value;

@@ -26,6 +26,14 @@ Without `--install`, the command prints the install command instead of running
 it. Non-interactive invocations must supply choice flags; a terminal prompts
 for missing choices.
 
+Both CLI executables run under Node or Bun. Their package-manager shims keep a
+Node shebang, so to select Bun explicitly, invoke the built entrypoint with Bun:
+
+```sh
+bun apps/efkit/dist/index.js --help
+bun apps/efkit/dist/create.js demo --runtime bun --package-manager bun
+```
+
 ## Commands
 
 ### `create`
@@ -37,9 +45,10 @@ efkit create --name demo --runtime node --package-manager pnpm
 - `--name` is required; the project is written under the current directory.
 - `--cli` creates a CLI-style host with Consola logging.
 - `--runtime` selects `node` or `bun`; `--package-manager` selects `pnpm`,
-  `npm`, `yarn`, or `bun`. The generated `main.ts` and `cli.ts` run through
+  `npm`, `yarn`, or `bun`. Generated server entrypoints select
   `@effect/platform-node` or `@effect/platform-bun` to match, and the manifest
-  pins that package.
+  pins that package. UI projects use the same runtime for their built server;
+  their development and build scripts remain Vite commands.
 - `--efkit-source <directory>` links a local workspace.
 - `--install` runs the selected package manager; `--force` permits overwrites.
 

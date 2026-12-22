@@ -1,33 +1,34 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventContext } from "@efkit/events";
-import { NodeHttpServer } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { Client, HTTPTransport, RequestManager } from "@open-rpc/client-js";
-import { Cause, Deferred, Effect, Exit, Fiber, Layer, Schema } from "effect";
-import { Server } from "node:http";
+import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Schema } from "effect";
+import { HttpServer } from "effect/http";
 import { describe, expect, it } from "vitest";
+import { httpHost } from "#test-platform";
 import { JsonRpcMethod, UseJsonRpc } from "../src/index.js";
 import { schema } from "./support/schema.js";
 
-/** Serves `root` on a real port and runs `body` once startup completed. */
+/** Serves `root` on a real port, runs `body` with its origin once startup completed and returns the origin. */
 async function runServer(
   root: ModuleClass,
-  server: Server,
-  body: Effect.Effect<void>,
-): Promise<void> {
+  body: (origin: string) => Effect.Effect<void>,
+): Promise<string> {
+  let origin = "";
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
+        const services = yield* Layer.build(httpHost());
+        origin = HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address);
         const done = yield* Deferred.make<void>();
         @Module()
         @UseModule(root)
         class TestRoot {
           onApplicationExecute() {
-            return body.pipe(Effect.tap(() => Deferred.succeed(done, undefined)));
+            return body(origin).pipe(Effect.tap(() => Deferred.succeed(done, undefined)));
           }
         }
-        const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
         const fiber = yield* Effect.forkScoped(
           createApplication(TestRoot, { app: { logger: { level: "None" } } }).pipe(
             Effect.provideContext(services),
@@ -45,19 +46,11 @@ async function runServer(
       }),
     ),
   );
+  return origin;
 }
-
-const origin = (server: Server) => {
-  const address = server.address();
-  if (!address || typeof address === "string") {
-    throw new Error("Expected TCP address");
-  }
-  return `http://127.0.0.1:${address.port}`;
-};
 
 describe("live JSON-RPC", () => {
   it("serves the OpenRPC client: single calls, batches, notifications and errors", async () => {
-    const server = new Server();
     const updated: number[][] = [];
     const Pair = Schema.Tuple([Schema.Number, Schema.Number]);
     @JsonRpcMethod("subtract")
@@ -108,11 +101,9 @@ describe("live JSON-RPC", () => {
     @Module()
     @UseJsonRpc({ handlers: [Subtract, SubtractNamed, Sum, Update, Divide] }, { path: "/rpc" })
     class Root {}
-    await runServer(
-      Root,
-      server,
+    const origin = await runServer(Root, (origin) =>
       Effect.gen(function* () {
-        const url = `${origin(server)}/rpc`;
+        const url = `${origin}/rpc`;
         const client = new Client(new RequestManager([new HTTPTransport(url)]));
         yield* Effect.promise(async () => {
           expect(await client.request({ method: "subtract", params: [42, 23] })).toBe(19);
@@ -149,14 +140,12 @@ describe("live JSON-RPC", () => {
       }),
     );
     expect(updated).toEqual([[1, 2, 3]]);
-    expect(server.listening).toBe(false);
-    expect(server.listenerCount("request")).toBe(0);
+    await expect(fetch(origin)).rejects.toThrow();
   });
 
   it("aborts the running call when the client aborts its request", async () => {
-    const server = new Server();
     const started = Deferred.makeUnsafe<void>();
-    const interrupted = Deferred.makeUnsafe<void>();
+    const interrupted = Deferred.makeUnsafe<Fiber.Fiber<unknown, unknown>>();
     @JsonRpcMethod("wait")
     @schema.Payload(Schema.Struct({}))
     @schema.Response(Schema.Void)
@@ -164,19 +153,19 @@ describe("live JSON-RPC", () => {
       handle() {
         return Deferred.succeed(started, undefined).pipe(
           Effect.andThen(Effect.never),
-          Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined)),
+          Effect.onInterrupt(() =>
+            Effect.withFiber((fiber) => Deferred.succeed(interrupted, fiber)),
+          ),
         );
       }
     }
     @Module()
     @UseJsonRpc({ handlers: [Wait] }, { path: "/rpc" })
     class Root {}
-    await runServer(
-      Root,
-      server,
+    await runServer(Root, (origin) =>
       Effect.gen(function* () {
         const controller = new AbortController();
-        const pending = fetch(`${origin(server)}/rpc`, {
+        const pending = fetch(`${origin}/rpc`, {
           method: "POST",
           body: '{"jsonrpc":"2.0","method":"wait","id":1}',
           signal: controller.signal,
@@ -184,7 +173,9 @@ describe("live JSON-RPC", () => {
         yield* Deferred.await(started);
         controller.abort();
         const aborted = yield* Effect.promise(() => pending);
-        yield* Deferred.await(interrupted);
+        const call = yield* Deferred.await(interrupted);
+        // The interrupt hook runs before the dispatch leaves the bus.
+        yield* Fiber.await(call);
         expect(aborted).toBeUndefined();
       }),
     );

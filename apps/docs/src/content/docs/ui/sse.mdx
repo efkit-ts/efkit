@@ -5,18 +5,21 @@ description: Subscribe to server-sent events in React and Ripple with native Eve
 
 import { TabItem, Tabs } from "@astrojs/starlight/components";
 
-`SseService.layer(options)` from `@efkit/ui/sse` provides a native `EventSource` client
-for one endpoint, including a [route served by `@Sse`](/capabilities/http/). Add the layer to
-the browser entry:
+`createSseClient(options)` from `@efkit/ui/sse` creates a service token for a native `EventSource`
+client, including for a [route served by `@Sse`](/capabilities/http/). Define tokens in a shared
+module imported before `ReactBrowser.mount` or `RippleBrowser.mount`. The factory automatically
+registers each client's layer for browser startup:
 
 ```ts
-import { SseService } from "@efkit/ui/sse";
+import { createSseClient } from "@efkit/ui/sse";
 
-const services = SseService.layer({ url: "/events" });
-// ReactBrowser.layer({ services }) or RippleBrowser.layer({ services })
+export const Events = createSseClient({ url: "/events" });
 ```
 
-In a component, pass the exact `event` name to `useSseEvent`. Use `"message"` for unnamed events:
+Each browser environment builds its own client instances and closes them on disposal.
+To listen to multiple endpoints, create a token for each. The token's `.layer` remains available
+for explicitly provided Effects and tests.
+In a component, pass the token and the exact `event` name to `useSseEvent`. Use `"message"` for unnamed events:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -24,11 +27,12 @@ In a component, pass the exact `event` name to `useSseEvent`. Use `"message"` fo
 ```ts
 import { useSse, useSseEvent } from "@efkit/ui-ripple/sse";
 import { track } from "ripple";
+import { Events } from "./event-clients.js";
 
 export function Updates() @{
-  const { status, connect, close } = useSse();
+  const { status, connect, close } = useSse(Events);
   const latest = track("");
-  useSseEvent("greeting", (event) => {
+  useSseEvent(Events, "greeting", (event) => {
     latest.value = event.data;
   });
   <div>
@@ -45,11 +49,12 @@ export function Updates() @{
 ```tsx
 import { useSse, useSseEvent } from "@efkit/ui-react/sse";
 import { useState } from "react";
+import { Events } from "./event-clients.js";
 
 export function Updates() {
-  const { status, connect, close } = useSse();
+  const { status, connect, close } = useSse(Events);
   const [latest, setLatest] = useState("");
-  useSseEvent("greeting", (event) => setLatest(event.data));
+  useSseEvent(Events, "greeting", (event) => setLatest(event.data));
   return (
     <div>
       <p>
@@ -69,14 +74,15 @@ The callback receives a native `MessageEvent<string>`: `data` is the wire text, 
 is the browser's last event ID. Parse JSON in the callback if the endpoint sends it. Hook
 callbacks can be synchronous, async, generators, or Effects. A generator callback can
 `yield*` services provided in the browser layer, and unmount interrupts Effects still running.
-Browser generators and Effects can also resolve `yield* SseService` and call
+Browser generators and Effects can also resolve `yield* Events` and call
 `sse.on(name, listener)` to register a plain listener and get an unsubscribe function.
 
 ## Connection lifecycle
 
-`useSse()` reads `status` (`idle`, `connecting`, `connected`, `reconnecting`, or `closed`) and
+`useSse(token)` reads `status` (`idle`, `connecting`, `connected`, `reconnecting`, or `closed`) and
 provides `connect()` and `close()`. Reading status does not open a connection. The first
-subscription opens it, subscribers share it, and unmount removes the component's listener.
+subscription opens it, subscribers using the same token share it, and unmount removes the
+component's listener.
 The last unsubscribe closes a subscriber-owned connection. `connect()` without subscribers
 keeps the connection open until `close()` or page disposal.
 
@@ -87,7 +93,8 @@ subscriptions. After an explicit close or a terminal failure, call `connect()` t
 source for those subscriptions. A fresh source does not carry the old source's event ID.
 Page disposal permanently closes the source and removes all listeners.
 
-Each tab has its own connection and cursor. Closing one tab does not affect another.
+Each client has its own connection and cursor. Closing it does not affect a different client in
+the same page or another tab.
 Use HTTP/2 or HTTP/3 when many simultaneous streams would hit the browser's per-origin HTTP/1.x
 connection limit.
 

@@ -1,5 +1,4 @@
-export { WsService } from "./services/ws-service.js";
-export { WsStore } from "./services/ws-store.js";
+export { createWsClient } from "./services/ws-service.js";
 export type {
   WsClient,
   WsCloseInfo,
@@ -11,6 +10,7 @@ export type {
   WsListener,
   WsOptions,
   WsRetryContext,
+  WsService,
   WsState,
   WsStatus,
   WsWebSocketConstructor,

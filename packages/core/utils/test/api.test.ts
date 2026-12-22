@@ -194,7 +194,7 @@ describe("createApi", () => {
     });
   });
 
-  it("builds relative descriptors with encoded paths, repeated query values and merged headers", () => {
+  it("builds relative descriptors with encoded paths, repeated and appended query values and merged headers", () => {
     const api = createApi<Paths>();
     const path = api.get("/orders/{id}", { id: "a b/c?d#e" });
     expect(path).toEqual({ method: "GET", url: "/orders/a%20b%2Fc%3Fd%23e" });
@@ -222,14 +222,13 @@ describe("createApi", () => {
 
     const encoded = api.get("/orders", { tag: ["a b", "c&d"] });
     expect(encoded.url).toBe("/orders?tag=a+b&tag=c%26d");
+    expect(loose.get("/search?x=1", { y: "2" }).url).toBe("/search?x=1&y=2");
   });
 
   it("carries bodies as plain data for post, put and patch and omits absent bodies", () => {
     const api = createApi<Paths>();
     const body: NewOrder = { item: "tea", quantity: 3 };
     const created = api.post("/orders", undefined, body);
-    expect(created.method).toBe("POST");
-    expect(created.url).toBe("/orders");
     expect(created.body).toBe(body);
     expect(created).toEqual({ method: "POST", url: "/orders", body });
 
@@ -254,11 +253,6 @@ describe("createApi", () => {
       },
     });
     expect(request.headers).toEqual({ "x-number": "7", "x-boolean": "true" });
-  });
-
-  it("appends query values to a template that already has a query string", () => {
-    const loose = createApi();
-    expect(loose.get("/search?x=1", { y: "2" }).url).toBe("/search?x=1&y=2");
   });
 
   it("rejects missing or non-scalar path, query and header values", () => {

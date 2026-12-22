@@ -1,3 +1,6 @@
+import type { Context, Layer } from "effect";
+import type { Store } from "./store.js";
+
 /** A component handler; it may return a value, Promise, generator or Effect. */
 export type SseHandler = (event: MessageEvent<string>) => unknown;
 
@@ -18,4 +21,13 @@ export interface SseClient {
   close(): void;
   /** Subscribes to an exact event name and returns the unsubscribe function. */
   on(name: string, listener: (event: MessageEvent<string>) => void): () => void;
+}
+
+export type SseStore = { readonly _tag: "SseStore" };
+
+/** The SSE service token returned by `createSseClient`. */
+export interface SseService extends Context.Key<SseService, SseClient> {
+  readonly layer: Layer.Layer<SseService | SseStore>;
+  /** @internal Used by renderer hooks to follow this connection. */
+  readonly store: Context.Key<SseStore, Store<SseStatus>>;
 }

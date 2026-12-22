@@ -191,27 +191,18 @@ describe("UI HTTP client typed requests", () => {
     expect(calls).toBeTypeOf("function");
   });
 
-  it("executes descriptors, prepends baseUrl and parses JSON by default", async () => {
-    const { impl, seen } = fakeFetch(200, {
-      id: "a b/c",
-      item: "tea",
-      quantity: 1,
-    });
-    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl }).create();
-    const order = await http.request(api.get("/orders/{id}", { id: "a b/c" })).promise();
-    expect(order).toEqual({ id: "a b/c", item: "tea", quantity: 1 });
-    expect(seen[0]?.method).toBe("GET");
-    expect(seen[0]?.url).toBe("https://api.test/v1/orders/a%20b%2Fc");
-    await http.close();
-  });
-
-  it("sends path, query, headers and JSON bodies through the descriptor", async () => {
+  it("sends path, query, headers and JSON bodies through the descriptor and parses JSON", async () => {
     const { impl, seen } = fakeFetch(201, {
       id: "7",
       item: "tea",
       quantity: 3,
     });
     const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl }).create();
+    expect(await http.request(api.get("/orders/{id}", { id: "a b/c" })).promise()).toEqual({
+      id: "7",
+      item: "tea",
+      quantity: 3,
+    });
     await http
       .request(
         api.get(
@@ -225,11 +216,13 @@ describe("UI HTTP client typed requests", () => {
       .request(api.post("/orders", undefined, { item: "tea", quantity: 3 }))
       .promise();
     expect(created).toEqual({ id: "7", item: "tea", quantity: 3 });
-    expect(seen[0]?.url).toBe("https://api.test/v1/orders?status=open&limit=5&tag=x&tag=y");
-    expect(seen[0]?.headers.get("x-request-id")).toBe("r-1");
-    expect(seen[1]?.method).toBe("POST");
-    expect(seen[1]?.headers.get("content-type")).toContain("application/json");
-    expect(JSON.parse(seen[1]?.body ?? "")).toEqual({ item: "tea", quantity: 3 });
+    expect(seen[0]?.method).toBe("GET");
+    expect(seen[0]?.url).toBe("https://api.test/v1/orders/a%20b%2Fc");
+    expect(seen[1]?.url).toBe("https://api.test/v1/orders?status=open&limit=5&tag=x&tag=y");
+    expect(seen[1]?.headers.get("x-request-id")).toBe("r-1");
+    expect(seen[2]?.method).toBe("POST");
+    expect(seen[2]?.headers.get("content-type")).toContain("application/json");
+    expect(JSON.parse(seen[2]?.body ?? "")).toEqual({ item: "tea", quantity: 3 });
     await http.close();
   });
 
@@ -340,33 +333,21 @@ describe("UI HTTP client typed requests", () => {
     expect(JSON.parse(seen[0]?.body ?? "")).toEqual({ value: 1 });
     await http.close();
   });
-
-  it("supports raw get with request options", async () => {
-    const { impl, seen } = fakeFetch(404, { title: "missing" });
-    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl }).create();
-    const response = await http
-      .get("/orders", {
-        headers: { accept: "application/json" },
-        urlParams: { page: 2 },
-      })
-      .promise();
-    expect(response.status).toBe(404);
-    expect(seen[0]?.url).toBe("https://api.test/orders?page=2");
-    expect(seen[0]?.headers.get("accept")).toBe("application/json");
-    await http.close();
-  });
 });
 
 describe("UI HTTP client headers and transport", () => {
-  it("applies base URL and default headers, which a request overrides", async () => {
-    const { impl, seen } = fakeFetch(200, undefined);
+  it("applies base URL, default headers and raw get options, without status mapping", async () => {
+    const { impl, seen } = fakeFetch(404, { title: "missing" });
     const http = createHttpClient({
       baseUrl: "https://api.test/v1",
       headers: { "x-team": "a", accept: "text/plain" },
       fetch: impl,
     }).create();
-    await http.get("/orders", { headers: { accept: "application/json" } }).promise();
-    expect(seen[0]?.url).toBe("https://api.test/v1/orders");
+    const response = await http
+      .get("/orders", { headers: { accept: "application/json" }, urlParams: { page: 2 } })
+      .promise();
+    expect(response.status).toBe(404);
+    expect(seen[0]?.url).toBe("https://api.test/v1/orders?page=2");
     expect(seen[0]?.headers.get("x-team")).toBe("a");
     expect(seen[0]?.headers.get("accept")).toBe("application/json");
     await http.close();
@@ -582,31 +563,21 @@ describe("UI HTTP client headers and transport", () => {
     await two.close();
   });
 
-  it("resolves global fetch when a request runs", async () => {
+  it("resolves global fetch when a request runs, not when created", async () => {
     const original = globalThis.fetch;
     const seen: string[] = [];
-    globalThis.fetch = (async (input: URL | string) => {
-      seen.push(String(input));
-      return new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    }) as typeof fetch;
-    try {
-      const http = createHttpClient({ baseUrl: "https://api.test" }).create();
-      expect(await http.request(api.get("/orders")).promise()).toEqual({ ok: true });
-      expect(seen).toEqual(["https://api.test/orders"]);
-      await http.close();
-    } finally {
-      globalThis.fetch = original;
-    }
-  });
-
-  it("does not touch global fetch when created", async () => {
-    const original = globalThis.fetch;
     Object.defineProperty(globalThis, "fetch", { value: undefined, configurable: true });
     try {
-      const http = createHttpClient().create();
+      const http = createHttpClient({ baseUrl: "https://api.test" }).create();
+      globalThis.fetch = (async (input: URL | string) => {
+        seen.push(String(input));
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }) as typeof fetch;
+      expect(await http.request(api.get("/orders")).promise()).toEqual({ ok: true });
+      expect(seen).toEqual(["https://api.test/orders"]);
       await http.close();
     } finally {
       Object.defineProperty(globalThis, "fetch", { value: original, configurable: true });

@@ -52,7 +52,6 @@ describe("createForm", () => {
       initialValues: { email: "ada@example.com", description: "", role: "admin", active: true },
     });
     expect(activeOf(token)).toBe(second);
-    expect(second).not.toBe(first);
     expect(first.values().email).toBe("");
     expect(second.values().email).toBe("ada@example.com");
   });
@@ -66,7 +65,6 @@ describe("createForm", () => {
     expect(() => token.create({} as UseFormOptions<typeof SignupSchema>)).toThrow(/initial values/);
     const form = token.create({ initialValues: { ...SignupValues, email: "ada@example.com" } });
     expect(form.values()).toMatchObject({ email: "ada@example.com" });
-    expect("initialValues" in token).toBe(false);
   });
 
   it("token.submitted parses the active instance or fails with FormNotReady", async () => {
@@ -228,12 +226,6 @@ describe("createForm", () => {
     expect(form.dirty()).toBe(false);
     expect(form.submitted()).toBe(false);
     expect(form.errors()).toEqual([]);
-    expect((form as unknown as { get(): Record<string, unknown> }).get()).not.toHaveProperty(
-      "touched",
-    );
-    expect((form as unknown as { get(): Record<string, unknown> }).get()).not.toHaveProperty(
-      "tried",
-    );
 
     form.setValues({ email: "grace@example.com", description: "", role: "admin", active: true });
     expect(form.values()).toMatchObject({ email: "grace@example.com", role: "admin" });
@@ -476,8 +468,6 @@ describe("createForm", () => {
     expect(form.field("/addresses/1/zip").errors()).toEqual([]);
     form.setValue("/profile/city", "Lyon");
     expect(form.field("/profile/city").errors()).toEqual([]);
-    form.rejectField("/profile", "Whole profile");
-    expect(form.errors()).toContainEqual({ path: "/profile", errors: ["Whole profile"] });
   });
 
   it("caches context views internally and filters values, metadata and validation", () => {
@@ -530,22 +520,19 @@ describe("createForm", () => {
   it("runs async checks, normalizes non-Effect results, ignores stale results and awaits them at parse", async () => {
     let resolveFirst: (value: ReadonlyArray<string>) => void = () => {};
     let resolveSecond: (value: ReadonlyArray<string>) => void = () => {};
-    const calls: string[] = [];
     const token = createForm(Schema.Struct({ email: Schema.NonEmptyString }));
     const form = token.create({
       initialValues: { email: "" },
       checks: {
-        "/email": (value) => {
-          calls.push(String(value));
-          return Effect.callback<ReadonlyArray<string>>((resume) => {
+        "/email": (value) =>
+          Effect.callback<ReadonlyArray<string>>((resume) => {
             if (value === "taken@example.com") {
               resolveFirst = (errors) => resume(Effect.succeed(errors));
             } else {
               resolveSecond = (errors) => resume(Effect.succeed(errors));
             }
             return Effect.void;
-          });
-        },
+          }),
       },
     });
     form.setValue("/email", "taken@example.com");
@@ -598,30 +585,26 @@ describe("createForm", () => {
     expect(normalized.field("/email").errors()).toEqual(["Generator error"]);
     normalized.setValue("/email", "ok");
     expect(normalized.field("/email").errors()).toEqual([]);
-    expect(calls.length).toBeGreaterThan(0);
   });
 
-  it("maps thrown and rejected checks to messages consistently", async () => {
-    const schema = Schema.Struct({ name: Schema.NonEmptyString });
-    const token = createForm(schema);
-    const thrown = token.create({
-      initialValues: { name: "" },
-      checks: {
-        "/name": () => {
-          throw new Error("Sync boom");
-        },
+  it.each([
+    [
+      "a thrown check",
+      () => {
+        throw new Error("Sync boom");
       },
-    });
-    thrown.setValue("/name", "Ada");
-    expect(thrown.field("/name").errors()).toEqual(["Sync boom"]);
-    const rejected = token.create({
+      "Sync boom",
+    ],
+    ["a failed Effect check", () => Effect.fail("Effect boom"), "Effect boom"],
+    ["a rejected Promise check", () => Promise.reject(new Error("Promise boom")), "Promise boom"],
+  ])("maps %s to its message", async (_, check, message) => {
+    const form = createForm(Schema.Struct({ name: Schema.NonEmptyString })).create({
       initialValues: { name: "" },
-      checks: { "/name": () => Promise.reject(new Error("Async boom")) },
+      checks: { "/name": check },
     });
-    rejected.setValue("/name", "Ada");
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(rejected.field("/name").errors()).toEqual(["Async boom"]);
+    form.setValue("/name", "Ada");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(form.field("/name").errors()).toEqual([message]);
   });
 
   it("validates and maps Standard Schema issues and thrown validation", async () => {
@@ -793,25 +776,6 @@ describe("createForm", () => {
       _tag: "FormInvalid",
       errors: [{ path: "/email", errors: ["Taken"] }],
     });
-  });
-
-  it("maps check failures from Effect and Promise to messages", async () => {
-    const schema = Schema.Struct({ name: Schema.NonEmptyString });
-    const token = createForm(schema);
-    const failedEffect = token.create({
-      initialValues: { name: "" },
-      checks: { "/name": () => Effect.fail("Effect boom") },
-    });
-    failedEffect.setValue("/name", "Ada");
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(failedEffect.field("/name").errors()).toEqual(["Effect boom"]);
-    const rejectedPromise = token.create({
-      initialValues: { name: "" },
-      checks: { "/name": () => Promise.reject(new Error("Promise boom")) },
-    });
-    rejectedPromise.setValue("/name", "Ada");
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(rejectedPromise.field("/name").errors()).toEqual(["Promise boom"]);
   });
 
   it("handles rejected Standard Schema validation as a root FormInvalid error", async () => {

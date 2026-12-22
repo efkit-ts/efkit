@@ -1,5 +1,4 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
 import { Module, serviceKey, UseModule, createToken } from "@efkit/core";
@@ -9,19 +8,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
+import { platformServices } from "#test-platform";
 import { UseSchemaCli } from "../src/index.js";
 import { writeFiles } from "../src/lib/write-files.js";
 import { generators } from "../src/services/generators.js";
 
 // `writeFiles` is an Effect over the platform's FileSystem and Path.
 const write = (...args: Parameters<typeof writeFiles>) =>
-  Effect.runPromise(Effect.provide(writeFiles(...args), NodeServices.layer));
+  Effect.runPromise(Effect.provide(writeFiles(...args), platformServices()));
 
 function run(root: ModuleClass, args: readonly string[]) {
   return Effect.runPromise(
     createApplication(root, { app: { logger: { level: "None" } } }).pipe(
       Effect.provideService(CliInvocation, { name: "test-cli", version: "1.0.0", args }),
-      Effect.provide(NodeServices.layer),
+      Effect.provide(platformServices()),
     ),
   );
 }

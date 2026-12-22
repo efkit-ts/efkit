@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { API, formatDiagnostics } from "tsrs/sync";
+import { API, formatDiagnostics } from "tsrs/async";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -43,13 +43,17 @@ async function diagnostics(
       JSON.stringify({ extends: `@efkit/config/${profile}`, include: [file] }),
     );
     await writeFile(join(directory, file), source);
-    using api = new API({ cwd: directory });
+    await using api = new API({ cwd: directory });
     const config = join(directory, "tsconfig.json");
-    const project = api.createSnapshot({ openProjects: [config] }).getConfiguredProject(config);
+    const snapshot = await api.createSnapshot({ openProjects: [config] });
+    const project = snapshot.getConfiguredProject(config);
     if (!project) {
       throw new Error("Cannot open consumer configuration");
     }
-    return formatDiagnostics(project.program.getSemanticDiagnostics(join(directory, file)), api);
+    return formatDiagnostics(
+      await project.program.getSemanticDiagnostics(join(directory, file)),
+      api,
+    );
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -74,23 +78,17 @@ describe("published TypeScript profiles", () => {
     },
   );
 
-  it("provides both browser and Node types to Ripple applications", async () => {
-    expect(
-      await diagnostics(
-        "ts-config.ripple.json",
-        "export const title: string = document.title; export const pid: number = process.pid;",
-      ),
-    ).toBe("");
-  });
-
-  it("provides both browser and Node types to React applications", async () => {
-    expect(
-      await diagnostics(
-        "ts-config.react.json",
-        "export const title: string = document.title; export const pid: number = process.pid;",
-      ),
-    ).toBe("");
-  });
+  it.each(["ripple", "react"])(
+    "provides both browser and Node types to %s applications",
+    async (platform) => {
+      expect(
+        await diagnostics(
+          `ts-config.${platform}.json`,
+          "export const title: string = document.title; export const pid: number = process.pid;",
+        ),
+      ).toBe("");
+    },
+  );
 
   it("compiles a React component's JSX with the automatic runtime", async () => {
     expect(

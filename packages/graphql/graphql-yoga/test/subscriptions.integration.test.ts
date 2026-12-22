@@ -1,11 +1,9 @@
-import { NodeHttpServer } from "@effect/platform-node";
 import { Module } from "@efkit/core";
 import { Query, Subscription, UseGraphql } from "@efkit/graphql";
-import { layer as uws } from "@efkit/http-uws";
 import { Context, Deferred, Effect, Layer, Schema, Stream } from "effect";
 import { HttpServer } from "effect/http";
-import { createServer } from "node:http";
 import { describe, expect, it, vi } from "vitest";
+import { httpHost } from "#test-platform";
 import { yoga } from "../src/index.js";
 import { readSse } from "./read-sse.js";
 import { runApplication } from "./run-application.js";
@@ -18,10 +16,7 @@ class Ready {
   }
 }
 
-describe.each([
-  ["Node", () => NodeHttpServer.layer(createServer, { port: 0 })],
-  ["uWS", () => Layer.merge(uws({ port: 0 }), NodeHttpServer.layerHttpServices)],
-] as const)("%s GraphQL subscriptions", (_host, serverLayer) => {
+describe("GraphQL subscriptions", () => {
   it.each(["EOF", "disconnect", "shutdown"] as const)(
     "releases an acquired source exactly once on %s",
     async (end) => {
@@ -61,7 +56,7 @@ describe.each([
         await Effect.runPromise(
           Effect.scoped(
             Effect.gen(function* () {
-              const services = yield* Layer.build(serverLayer());
+              const services = yield* Layer.build(httpHost());
               const server = Context.get(services, HttpServer.HttpServer);
               const url = `${HttpServer.formatAddress(server.address)}/api/graphql`;
               yield* runApplication(

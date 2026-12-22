@@ -1,14 +1,13 @@
 import type { Environment } from "@efkit/ui-platform-ripple/environment";
-import type { SseHandler } from "@efkit/ui/sse";
+import type { SseHandler, SseService } from "@efkit/ui/sse";
 import { RippleUiEnvironment } from "@efkit/ui-platform-ripple/environment";
-import { SseService } from "@efkit/ui/sse";
 import { effect } from "ripple";
 import { runEventHandler } from "../services/run-event-handler.js";
 import { useService } from "../services/use-service.js";
 
 /** Subscribes to a server-sent event while the component is mounted. */
-export function useSseEvent(name: string, handler: SseHandler): void {
-  const service = useService(SseService);
+export function useSseEvent(token: SseService, name: string, handler: SseHandler): void {
+  const service = useService(token);
   const environment = RippleUiEnvironment.get() as Environment | undefined;
   effect(() => {
     if (!service) {

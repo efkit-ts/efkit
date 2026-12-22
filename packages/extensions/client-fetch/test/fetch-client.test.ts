@@ -84,21 +84,6 @@ describe("fetch client", () => {
     expect(seen).toEqual(["https://other.test/orders", "https://other.test/raw"]);
   });
 
-  it("applies timeout and abort to raw request calls", async () => {
-    const { impl, seen } = hanging();
-    await Effect.runPromise(
-      app({ fetch: impl, timeout: "20 millis" }, (client) =>
-        Effect.gen(function* () {
-          const exit = yield* Effect.exit(
-            client.request({ method: "GET", url: "https://api.test/slow" }),
-          );
-          expect(Exit.isFailure(exit)).toBe(true);
-        }),
-      ),
-    );
-    expect(seen[0]?.signal.aborted).toBe(true);
-  });
-
   it("aborts the fetch when a request is interrupted", async () => {
     const { impl, seen } = hanging();
     await Effect.runPromise(
@@ -115,12 +100,18 @@ describe("fetch client", () => {
     );
   });
 
-  it("fails and aborts a request that exceeds the timeout", async () => {
+  it.each([
+    ["get", (client: FetchClient) => client.get("https://api.test/slow")],
+    [
+      "raw",
+      (client: FetchClient) => client.request({ method: "GET", url: "https://api.test/slow" }),
+    ],
+  ] as const)("fails and aborts a %s request that exceeds the timeout", async (_kind, call) => {
     const { impl, seen } = hanging();
     await Effect.runPromise(
       app({ fetch: impl, timeout: "20 millis" }, (client) =>
         Effect.gen(function* () {
-          const exit = yield* Effect.exit(client.get("https://api.test/slow"));
+          const exit = yield* Effect.exit(call(client));
           expect(Exit.isFailure(exit)).toBe(true);
         }),
       ),

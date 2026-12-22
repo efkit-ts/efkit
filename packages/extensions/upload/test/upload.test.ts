@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { Middleware, OnStage } from "@efkit/events";
 import { FileStorage } from "@efkit/storage";
@@ -7,6 +6,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { platformServices } from "#test-platform";
 import type { UploadContext } from "../src/index.js";
 import type { UploadStorage } from "../src/index.js";
 import { UploadLifecycle, UseUpload } from "../src/index.js";
@@ -37,7 +37,7 @@ async function directory() {
 }
 
 /** What a host provides to a request: the local storage reaches Effect's `FileSystem` and `Path` through it. */
-const host = NodeServices.layer;
+const host = platformServices();
 
 type Entry = readonly [field: string, value: string | readonly File[]];
 

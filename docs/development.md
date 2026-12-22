@@ -9,7 +9,9 @@ says which checks to run for a change. Terms follow [GLOSSARY.md](../GLOSSARY.md
 
 Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. `package.json` is the source of truth for both:
 `engines.node` is `^24.11.0 || >=26.0.0` and `packageManager` is `pnpm@12.30.1`. `pnpm-lock.yaml`
-pins the same pnpm version. CI runs on Node.js 24.11.0.
+pins the same pnpm version. CI uses Bun 1.5.0 to build the workspace for every
+test target and to run compatible checks, script tests, and documentation assembly.
+It keeps Node.js 24.11.0 for dependency-cruiser and the Node test targets.
 
 ## Install
 
@@ -36,7 +38,7 @@ CI's checkout, pnpm and Node setup and frozen install, verifies the versions and
 Inspect the setup job and agent session logs: a failed setup step stops the remaining setup steps,
 but the agent can still start. Treat that as incomplete preparation, report the failed step and
 do not claim the environment is ready. Report the exact checks run, their results and any checks
-that could not run. The CI `node` job supplies Redis, MongoDB and Kafka and remains the
+that could not run. The CI `services` job supplies Redis, MongoDB and Kafka and remains the
 gate for service-dependent tests; those services are not provided by this setup.
 
 Start with the default agent for bounded fixes, regression tests, documentation and work within
@@ -58,29 +60,35 @@ human.
 
 Run these from the repository root. Each is a script in `package.json`.
 
-| Script                      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`                | Bundles the workspace packages with tsdown from `tsdown.config.ts`, then runs `build:types` in every package that declares it.                                                                                                                                                                                                                                                                                                                                                   |
-| `pnpm typecheck`            | Runs `scripts/typecheck.mjs`: `effect-tsgo tsc --noEmit`, then once more for `packages/ui/ui-ripple`, `packages/ui/ui-platform-ripple` and `examples/example-ui-ripple`, whose Ripple types declare a global `JSX` that conflicts with the workspace's, and for `packages/ui/ui-react`, `packages/ui/ui-platform-react` and `examples/example-ui-react`, which extend the React profile, then runs `astro check` for `apps/docs`, whose `.astro` files the compiler cannot read. |
-| `pnpm lint`                 | Builds `@efkit/oxlint-plugin`, then runs `effect-tsgo oxlint --type-aware --fix`.                                                                                                                                                                                                                                                                                                                                                                                                |
-| `pnpm lint:fix`             | Runs the `pnpm lint` steps with `--fix-suggestions` in place of `--fix`.                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `pnpm knip`                 | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `pnpm deps`                 | Runs dependency-cruiser over `packages`, `apps`, `examples` and `scripts`, skipping generated build output, and reports imports that break package layering.                                                                                                                                                                                                                                                                                                                     |
-| `pnpm test`                 | Runs Vitest once over the unit tests.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `pnpm test:integration`     | Runs only the `*.integration.test.ts` files under `packages/`.                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `pnpm test:bun`             | Runs the unit tests of the package test directories `vitest.bun.config.ts` lists, on Bun with Bun's platform services in place of Node's. Needs Bun installed; CI pins 1.4.5 in the `bun` job.                                                                                                                                                                                                                                                                                   |
-| `pnpm test:bun:integration` | Runs only the `*.integration.test.ts` files under `packages/`, on Bun with the same config as `pnpm test:bun`.                                                                                                                                                                                                                                                                                                                                                                   |
-| `pnpm format`               | Formats the workspace with Oxfmt.                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `pnpm format:check`         | Checks formatting with Oxfmt.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `pnpm check`                | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm test` and `pnpm format:check`, in that order.                                                                                                                                                                                                                                                                                                                                                  |
-| `pnpm docs:check`           | Runs `scripts/check-docs.mjs`: links, repository paths, opening lines and the index of the agent documents.                                                                                                                                                                                                                                                                                                                                                                      |
-| `pnpm docs:site:check`      | Builds the documentation site, then runs the `@efkit/docs` checks `apps/docs/scripts/check-site.mjs` lists.                                                                                                                                                                                                                                                                                                                                                                      |
-| `pnpm benchmark:verify`     | Builds the workspace and the benchmark, then runs the benchmark suite with `--verify`: every cell is exercised, no timings are taken and no report is written.                                                                                                                                                                                                                                                                                                                   |
-| `pnpm benchmark`            | Builds the workspace and the benchmark, runs the full benchmark suite and formats `apps/benchmark/REPORT.md`; the suite writes it after every cell passes.                                                                                                                                                                                                                                                                                                                       |
-| `pnpm example:cli`          | Builds the workspace and the CLI example, then starts it.                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `pnpm example:grpc`         | Builds the workspace and the gRPC example, then starts the server.                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `pnpm example:uws`          | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `pnpm example:ui-ripple`    | Builds the workspace and the UI example, then starts the server-rendered pages.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Script                   | What it does                                                                                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`             | Bundles the workspace packages with tsdown from `tsdown.config.ts`, then runs `build:types` in every package that declares it.                                                      |
+| `pnpm typecheck`         | Runs `scripts/typecheck.mjs`: `effect-tsgo tsc --noEmit` for the workspace and six UI projects, `oxc-tsrx-lint --type-check` for `.tsrx` files, then `astro check` for `apps/docs`. |
+| `pnpm lint`              | Builds `@efkit/oxlint-plugin`, runs Oxlint's type-aware rules on tsrs, then lints `.tsrx` files with `@tsrx/oxc`.                                                                   |
+| `pnpm lint:fix`          | Runs the lint steps with Oxlint suggestions and applies safe fixes to `.tsrx` files.                                                                                                |
+| `pnpm knip`              | Reports unused files, exports and dependencies from `knip.jsonc`.                                                                                                                   |
+| `pnpm deps`              | Runs dependency-cruiser over `packages`, `apps`, `examples` and `scripts`, skipping generated build output, and reports imports that break package layering.                        |
+| `pnpm test`              | Runs unit tests on Bun, Node and Node with uWebSockets.js.                                                                                                                          |
+| `pnpm test:integration`  | Runs `*.integration.test.ts` suites on Bun, Node and Node with uWebSockets.js.                                                                                                      |
+| `pnpm test:bun`          | Runs the Bun test target on Bun 1.5.0 or later.                                                                                                                                     |
+| `pnpm test:node`         | Runs the test suite on Node.                                                                                                                                                        |
+| `pnpm test:uws`          | Runs the test suite on Node with the uWebSockets.js HTTP host.                                                                                                                      |
+| `pnpm format`            | Formats the workspace with Oxfmt and `.tsrx` files with `@tsrx/oxc`.                                                                                                                |
+| `pnpm format:check`      | Checks workspace and `.tsrx` formatting.                                                                                                                                            |
+| `pnpm check`             | Runs `pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm knip`, `pnpm deps`, `pnpm test` and `pnpm format:check`, in that order.                                                     |
+| `pnpm docs:check`        | Runs `scripts/check-docs.mjs`: links, repository paths, opening lines and the index of the agent documents.                                                                         |
+| `pnpm docs:site:check`   | Builds the documentation site, then runs the `@efkit/docs` checks `apps/docs/scripts/check-site.mjs` lists.                                                                         |
+| `pnpm benchmark:verify`  | Builds the workspace and the benchmark, then runs the benchmark suite with `--verify`: every cell is exercised, no timings are taken and no report is written.                      |
+| `pnpm benchmark`         | Builds the workspace and the benchmark, runs the full benchmark suite and formats `apps/benchmark/REPORT.md`; the suite writes it after every cell passes.                          |
+| `pnpm example:cli`       | Builds the workspace and the CLI example, then starts it.                                                                                                                           |
+| `pnpm example:grpc`      | Builds the workspace and the gRPC example, then starts the server.                                                                                                                  |
+| `pnpm example:grpc:bun`  | Builds the workspace and gRPC example, then starts its built server on Bun.                                                                                                         |
+| `pnpm example:uws`       | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                                        |
+| `pnpm example:ui-ripple` | Builds the workspace and the UI example, then starts the server-rendered pages.                                                                                                     |
+
+When running dependency-cruiser under Bun, use `bun x depcruise` without `--bun` so its
+Node shebang runs it on Node. Running it with `--bun` scans only part of the workspace and
+reports a missing TypeScript transpiler.
 
 [releasing.md](./releasing.md) has the release procedure. [performance.md](./performance.md)
 describes the two benchmark commands.
@@ -95,7 +103,9 @@ Run them from the repository root.
   constructs its service Layer from the settings the module owns. The
   [app module](../examples/example-cli/src/app.ts) imports the greeting module, and the
   [entrypoint](../examples/example-cli/src/main.ts) composes and runs the scoped application.
-- **gRPC.** `pnpm example:grpc` starts the unary gRPC greeter on loopback port 50051. The
+- **gRPC.** `pnpm example:grpc` starts the unary gRPC greeter on loopback port 50051. Use
+  `pnpm example:grpc:bun` to run the same built server on Bun. The command applies the example's
+  tsconfig so workspace source aliases cannot split Efkit's module metadata. The
   [gRPC example README](../examples/example-grpc/README.md) has the `grpcurl` call, `GRPC_PORT` and
   schema generation.
 - **uWebSockets.js.** `pnpm example:uws` starts an HTTP application with service keys and
@@ -122,11 +132,13 @@ Run them from the repository root.
 
 - `pnpm typecheck` runs `scripts/typecheck.mjs`, which starts with the Effect-aware TypeScript
   7.1 compiler through `effect-tsgo tsc --noEmit` over the root project, then runs it for each
-  project excluded from the root one because it has a profile of its own, and ends with the
-  documentation application's own type-check. TypeScript and Effect errors fail the check. Effect
-  warnings stay visible and advisory: `tsconfig.json` sets `ignoreEffectWarningsInTscExitCode` to
-  `true`. Suggestion-level diagnostics are omitted from the CLI output, because
-  `includeSuggestionsInTsc` is `false`, and remain available in the editor.
+  project excluded from the root one because it has a profile of its own. It then checks `.tsrx`
+  files with `oxc-tsrx-lint --type-check` and ends with the documentation application's own
+  type-check.
+  TypeScript and Effect errors fail the check. Effect warnings stay visible and advisory:
+  `tsconfig.json` sets `ignoreEffectWarningsInTscExitCode` to `true`. Suggestion-level diagnostics
+  are omitted from the CLI output, because `includeSuggestionsInTsc` is `false`, and remain
+  available in the editor.
 - The last step, `pnpm --filter @efkit/docs typecheck`, runs `astro sync && astro check` over the
   documentation application's sources, the `.astro` components among them. `apps/docs/tsconfig.json` is that
   application's source project, on Astro's `strictest` profile. `apps/docs/tsconfig.typedoc.json`
@@ -134,14 +146,16 @@ Run them from the repository root.
   it takes as entry points, and the documentation build type-checks them with the same file.
   The listings under `apps/docs/examples` are excluded: they are excerpts shown on pages, not
   modules of the application.
-- `pnpm lint` keeps the Efkit architecture plugin and enables Oxlint's type-aware engine,
-  `oxlint-tsgolint`, through `--type-aware`. `oxlint.config.ts` extends
+- `pnpm lint` keeps the Efkit architecture plugin and enables Oxlint's type-aware rules through
+  `--type-aware`. `effect-tsgo --tsrs-lint` selects tsrs explicitly for this lane; the backend
+  runs in tsrs fast mode, and `TSRS_FAST=0` disables it. `oxlint.config.ts` extends
   `@efkit/config/oxlint/base`, which loads the `efkit` plugin from `@efkit/oxlint-plugin`, so the
-  command builds that package first.
+  command builds that package first. A separate `@tsrx/oxc` lane lints `.tsrx` files using
+  `oxlint.tsrx.json`; that native lane does not load the JavaScript Efkit plugin.
 - tsrs owns service-key analysis, standard decorator lowering and declaration emission.
   `tsrsTransform()` in `packages/core/compiler/src/compiler/tsrs-transform.ts` is the plugin that
   lowers decorators for the tsdown build and for Vitest. tsdown bundles on Rolldown.
-- `@effect/tsgo`, TypeScript, Oxlint and `oxlint-tsgolint` are pinned to a combination that
+- `@effect/tsgo`, TypeScript, Oxlint and tsrs are pinned to a combination that
   `@effect/tsgo` supports. The `effect-tsgo` wrappers run the packaged Effect binaries without
   rewriting `node_modules` or the shared pnpm store. The plugin configuration key is
   `@effect/language-service`.
@@ -151,14 +165,17 @@ Run them from the repository root.
 ### TSRX tooling
 
 The UI example and Ripple fixture projects select `ripple/compiler` and Ripple JSX types in their
-TypeScript configurations. The TSRX VS Code extension supplies its TypeScript plugin on the classic
-TypeScript backend. The workspace's native TypeScript 7 check does not check `.tsrx` files; Vite
-and Vitest compile them for builds and tests.
+TypeScript configurations. `pnpm typecheck` also runs `oxc-tsrx-lint --type-check` over the
+discovered `.tsrx` files, using the tsconfig that owns each file. This lane uses the
+`oxlint-tsgolint` version bundled by `@tsrx/oxc`; the workspace's `.ts` and `.tsx` type-aware lint
+lane remains on tsrs. `pnpm lint` runs `.tsrx` linting, and `pnpm format` formats `.tsrx` files
+through `@tsrx/oxc` alongside the ordinary Oxfmt run. `.tsrx` formatting uses
+`oxfmt.tsrx.json` to preserve tabs and omit semicolons. The TSRX VS Code extension supplies its
+TypeScript plugin on the classic TypeScript backend.
 
 The installed Ripple compiler can fail to generate editor mappings for a file containing `@try`
 with `No source map entry`. The TypeScript 7 content mapper uses the same transform, so it does not
-resolve that failure. Oxfmt does not format `.tsrx`; TSRX's formatter uses Prettier and
-`@tsrx/prettier-plugin`.
+resolve that failure.
 
 ### Effect diagnostic severity
 
@@ -174,18 +191,24 @@ default severity.
 
 ## Tests
 
-- `pnpm test` runs `vitest run` once. It covers `packages/**/*.test.ts`,
-  `apps/efkit/test/**/*.test.ts` and `examples/example-*/test/**/*.test.ts`, and skips
-  `*.integration.test.ts`.
-- `pnpm test:integration` sets `EFKIT_TEST_INTEGRATION=1` and runs only
-  `packages/**/*.integration.test.ts`: the tests that listen on or connect to a port.
+- Every test runs on Bun, Node and Node with uWebSockets.js. CI runs Bun once and splits each Node
+  target into three Vitest shards. `pnpm test` runs the unit suites on all three targets.
+- Application tests use `#test-platform` for the platform services and HTTP host. It selects Bun's
+  server and services, Node's `node:http` and services, or uWebSockets.js with Node services.
+  The uWebSockets.js adapter and example suites run only on that target because Bun cannot load
+  the native Node addon.
+- Tests that bind or connect to a real socket use `*.integration.test.ts`. `pnpm test:integration`
+  sets `EFKIT_TEST_INTEGRATION=1` and runs those suites on all three targets, including the Vite
+  build and dev server on UI examples and the built gRPC example.
+- Under `bun --bun`, `vitest.config.ts` removes the `node` Bun puts on the path, so child `node`,
+  `pnpm`, `tsdown` and `vite` processes run on Node while the application under test runs on
+  `process.execPath`. CLI tests that change the working directory run in forked processes.
+  Memory-retention tests use `collectGarbage()` from `#test-platform` rather than a runtime-specific
+  garbage-collection flag.
 - The live test of `@efkit/feature-launchdarkly` starts `ldcli dev-server`, the local server the
   LaunchDarkly CLI ships for testing flags. `EFKIT_TEST_LDCLI` names that binary; it is `ldcli`
-  on the path when unset, and the test is skipped when the CLI is absent. CI's `node` job
+  on the path when unset, and the test is skipped when the CLI is absent. CI's `integration` job
   installs it from its release.
-- `pnpm test:bun` runs the unit tests of `@efkit/feature` on Bun too: the package names no
-  platform adapter. The LaunchDarkly and Unleash adapters wrap Node SDKs, so their unit tests
-  run on Node alone.
 - `vitest.config.ts` loads `tsrsTransform()` as a plugin and maps each `@efkit/*` package to its
   source.
 - `@effect/vitest` provides scoped Effect tests. `it.effect` runs a test with the test clock and

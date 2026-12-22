@@ -1,4 +1,3 @@
-import { NodeServices } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
 import { FileStorage } from "@efkit/storage";
@@ -7,6 +6,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { platformServices } from "#test-platform";
 import { LocalUploadStorage, UseUpload, type UseUploadOptions } from "../src/index.js";
 import { send } from "./support/send.js";
 import { withHttp } from "./support/with-http.js";
@@ -72,7 +72,7 @@ describe("UseUpload options", () => {
           expect(response.status).toBe(201);
           expect(yield* Effect.promise(() => readdir(path, { recursive: true }))).toHaveLength(2);
         }),
-      NodeServices.layer,
+      platformServices(),
     );
   });
 

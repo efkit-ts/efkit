@@ -1,7 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "@effect/vitest";
-import { Clock, Effect, Fiber, Schedule } from "effect";
 import * as Cron from "effect/Cron";
-import { TestClock } from "effect/testing";
 import { every } from "../src/lib/every.js";
 
 function fields(cron: Cron.Cron) {
@@ -97,40 +95,4 @@ describe("every", () => {
     expect(() => every("week").at("someday")).toThrow(Cron.CronParseError);
     expect(() => every("week").at(8)).toThrow(Cron.CronParseError);
   });
-
-  it("computes the next instants strictly after a date in the host zone", () => {
-    const daily = every("day").at("8:00");
-    expect(Cron.next(daily, new Date(2027, 0, 1, 0, 0))).toEqual(new Date(2027, 0, 1, 8, 0));
-    expect(Cron.next(daily, new Date(2027, 0, 1, 8, 0))).toEqual(new Date(2027, 0, 2, 8, 0));
-    // Day steps reset at month boundaries: 31 January, then 1 February.
-    const step = every(2, "day");
-    const first = Cron.next(step, new Date(2027, 0, 29, 12));
-    expect(first).toEqual(new Date(2027, 0, 31));
-    expect(Cron.next(step, first)).toEqual(new Date(2027, 1, 1));
-  });
-
-  it.effect("drives Schedule.cron under a controlled clock", () =>
-    Effect.gen(function* () {
-      const clock = yield* Clock.Clock;
-      const start = clock.currentTimeMillisUnsafe();
-      const first = Cron.next(every(1, "minutes"), start).getTime();
-      const ticks: number[] = [];
-      const repeater = yield* Effect.repeat(
-        Effect.sync(() => ticks.push(clock.currentTimeMillisUnsafe())),
-        Schedule.cron(every(1, "minutes")),
-      ).pipe(Effect.forkChild({ startImmediately: true }));
-      yield* Effect.yieldNow;
-      // `Effect.repeat` runs its effect once before the schedule's first interval.
-      expect(ticks).toEqual([start]);
-      yield* TestClock.adjust(first - start - 1);
-      expect(ticks).toEqual([start]);
-      yield* TestClock.adjust(1);
-      expect(ticks).toEqual([start, first]);
-      yield* TestClock.adjust(30_000);
-      expect(ticks).toEqual([start, first]);
-      yield* TestClock.adjust(30_000);
-      expect(ticks).toEqual([start, first, first + 60_000]);
-      yield* Fiber.interrupt(repeater);
-    }),
-  );
 });

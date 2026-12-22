@@ -13,10 +13,11 @@ await test("checks versioned links and stylesheets under the configured base", a
     await mkdir(path.join(root, "dist/_astro"));
     await writeFile(
       path.join(root, "dist/index.html"),
-      '<a href="/efkit/v1/guide/#start">Guide</a><a href="/efkit/v1/llms.txt">LLMs</a><link rel="stylesheet" href="/efkit/v1/_astro/site.css">',
+      '<a href="/efkit/v1/guide/#start">Guide</a><a href="/efkit/v1/llms.txt">LLMs</a><link rel="stylesheet" href="/efkit/v1/_astro/site.css"><script src="/efkit/v1/_astro/app.js"></script>',
     );
     await writeFile(path.join(root, "dist/guide/index.html"), '<h1 id="start">Guide</h1>');
     await writeFile(path.join(root, "dist/_astro/site.css"), "body {}\n");
+    await writeFile(path.join(root, "dist/_astro/app.js"), "");
     await writeFile(path.join(root, "dist/llms.txt"), "# Efkit\n");
     const script = fileURLToPath(new URL("./check-links.mjs", import.meta.url));
     const options = {
@@ -39,6 +40,22 @@ await test("checks versioned links and stylesheets under the configured base", a
     const text = spawnSync(process.execPath, [script], options);
     assert.notEqual(text.status, 0);
     assert.match(text.stderr, /missing \/efkit\/v1\/missing\.txt/);
+    await writeFile(
+      path.join(root, "dist/index.html"),
+      '<script src="/efkit/v1/_astro/missing.js"></script><script>import("/pagefind/pagefind.js")</script>',
+    );
+    const missingAsset = spawnSync(process.execPath, [script], options);
+    assert.notEqual(missingAsset.status, 0);
+    assert.match(missingAsset.stderr, /missing asset/);
+    assert.match(missingAsset.stderr, /script loads from the domain root/);
+    await writeFile(path.join(root, "dist/_astro/missing.js"), "");
+    const unbasedScript = spawnSync(process.execPath, [script], options);
+    assert.notEqual(unbasedScript.status, 0);
+    assert.match(unbasedScript.stderr, /script loads from the domain root/);
+    await writeFile(path.join(root, "dist/index.html"), '<img src="/_astro/image.svg">');
+    const unbasedAsset = spawnSync(process.execPath, [script], options);
+    assert.notEqual(unbasedAsset.status, 0);
+    assert.match(unbasedAsset.stderr, /is outside \/efkit\/v1/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

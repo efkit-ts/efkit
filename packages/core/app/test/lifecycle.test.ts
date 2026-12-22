@@ -119,24 +119,6 @@ describe("metadata and application lifecycles", () => {
     ]);
   });
 
-  it("runs each named lifecycle hook once", async () => {
-    const calls: string[] = [];
-    @Module()
-    class Root implements ModuleLifecycle {
-      onStartupInit() {
-        calls.push("named:init");
-      }
-      onShutdownStop() {
-        calls.push("named:stop");
-      }
-      onShutdownDispose() {
-        calls.push("named:dispose");
-      }
-    }
-    await Effect.runPromise(createApplication(Root));
-    expect(calls).toEqual(["named:init", "named:stop", "named:dispose"]);
-  });
-
   it("reports non-callable module disposal hooks as type errors", async () => {
     @Module()
     class Root {

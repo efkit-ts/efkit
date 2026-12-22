@@ -13,7 +13,7 @@ const check =
 
 // The same rules the site's own selector uses, so both dropdowns look alike.
 const menuStyle = `<style>
-.docs-version { font-size: var(--sl-text-sm); }
+.docs-version { font-size: var(--sl-text-xs); }
 .legacy-version-menu { position: relative; }
 .docs-version-trigger {
   display: flex;
@@ -30,7 +30,7 @@ const menuStyle = `<style>
   list-style: none;
 }
 .docs-version-trigger::-webkit-details-marker { display: none; }
-.docs-version-major { font-weight: 500; white-space: nowrap; }
+.docs-version-major { font-weight: 400; white-space: nowrap; }
 .docs-version-channel,
 .docs-version-availability {
   margin-inline-start: auto;

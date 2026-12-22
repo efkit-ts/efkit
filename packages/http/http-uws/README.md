@@ -99,7 +99,8 @@ transitive dependency; install with `pnpm install --config.blockExoticSubdeps=fa
 - WebSocket upgrades through `HttpServerRequest.upgrade`, with text and binary
   messages represented as Effect `Socket` frames.
 - Disconnect interruption and request-scope cleanup. Closing the serving scope
-  closes native connections, interrupts active fibers and awaits their finalizers.
+  sends open WebSockets a close frame with code 1001 (Going Away), closes native
+  connections, interrupts active fibers and awaits their finalizers.
 
 When used with `@efkit/http` error handlers, the adapter reports native write
 and request-scope cleanup failures to the owning module. If the response head
