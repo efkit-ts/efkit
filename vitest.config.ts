@@ -1,9 +1,10 @@
 import { ripple } from "@ripple-ts/vite-plugin";
 import reactPlugin from "@vitejs/plugin-react";
+import { execFileSync } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
-import { efkitCompiler } from "./packages/core/compiler/src/compiler/efkit-compiler.js";
+import { injectionPlugin } from "./packages/core/compiler/src/compiler/injection-plugin.js";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
 import { reactInlineActions } from "./packages/ui/ui-platform-react/src/vite/react-inline-actions.js";
 import { react as reactRenderer } from "./packages/ui/ui-platform-react/src/vite/react.js";
@@ -24,33 +25,20 @@ const platform = process.env.EFKIT_TEST_PLATFORM === "1";
 const uws = process.env.EFKIT_TEST_HOST === "uws";
 const platformTests = "**/*.platform.test.{ts,tsx}";
 
-// Test paths in a directory end with `/` and cover its unit or integration tests, as the mode
-// selects. `bun --bun x vitest` runs every test except `nodeOnly`; `vitest` runs `nodeOnly`.
-const paths = (list: string[]) =>
-  list.flatMap((path) => {
-    if (path.endsWith("/")) {
-      return [`${path}**/*.${integration ? "integration.test.ts" : "test.{ts,tsx}"}`];
-    }
-    return path.endsWith(".integration.test.ts") === integration ? [path] : [];
-  });
-
-const nodeOnly = paths([
-  // tsrs's synchronous API reads Node's pipe handles. The scaffolder also builds generated
-  // projects through it, and its CLI changes the working directory, which threads cannot.
-  "packages/core/compiler/",
-  "packages/core/config/",
-  "apps/efkit/test/",
-  // uWS.js is a Node-only native addon; Bun's own server is built on uWS.
-  "examples/example-uws/",
-  "packages/http/http-uws/",
-  // Kita escapes with `Bun.escapeHTML` on Bun, which also escapes `>`.
-  "packages/extensions/renderer-jsx/",
-  // They spawn `process.execPath` as Node: retention reruns runtime under `--expose-gc`, and the
-  // Vite tests start Vite.
-  "packages/resilience/cache/test/retention.test.ts",
-  "packages/resilience/cache/test/runtime.test.ts",
-  "packages/ui/ui-vite/",
-]);
+const nodePlatformTests = [
+  // The compiler and its profiles exercise the Node toolchain.
+  "packages/core/compiler/**/*.test.ts",
+  "packages/core/config/**/*.test.ts",
+  // These CLI tests exercise builds or process-wide cwd changes.
+  "apps/efkit/test/{compile,process,scaffolding,type-generation}.test.ts",
+  // The end-to-end Vite tests exercise the compiler and Vite's Node worker.
+  "packages/ui/ui-vite/**/*.integration.test.ts",
+];
+const uwsPlatformTests = [
+  "examples/example-uws/test/**/*.test.ts",
+  "packages/http/http-uws/test/**/*.test.ts",
+];
+const cacheRuntimeTest = "packages/resilience/cache/test/runtime.test.ts";
 
 const hostPlatformTests = globSync(`packages/${platformTests}`, {
   exclude: (path) => path === "node_modules",
@@ -548,8 +536,29 @@ const alias = [
   },
 ];
 
-// The UI server projects run the Efkit compiler, whose tsrs checker needs Node.
-const nodeProjects = new Set(["unit-node", "ui-ripple-server", "ui-react-server"]);
+// Analyze the source in the Node toolchain without making it the UI test runtime.
+const uiCompiler = (tsconfig: string) => [
+  injectionPlugin(
+    { tsconfig },
+    () =>
+      new Map(
+        JSON.parse(
+          execFileSync(
+            process.env.EFKIT_TEST_NODE ?? "node",
+            [
+              "--input-type=module",
+              "-e",
+              'import { unrun } from "unrun"; await unrun({ path: process.argv[1] });',
+              "packages/core/compiler/test/support/ui-test-injections.ts",
+              tsconfig,
+            ],
+            { encoding: "utf8" },
+          ),
+        ),
+      ),
+  ),
+  tsrsTransform(),
+];
 
 export default defineConfig({
   test: {
@@ -560,30 +569,28 @@ export default defineConfig({
         plugins: [tsrsTransform()],
         resolve: { alias: [...bunPlatform, ...alias] },
         test: {
-          name: platform ? "platform" : bun ? "unit" : "unit-node",
-          // Tests that bind real sockets are `*.integration.test.ts`; `pnpm test:integration`
-          // runs only those, `pnpm test` runs everything else.
+          name: platform ? "platform" : integration ? "integration" : "unit",
+          // Native uWS socket suites run with the uWS platform, not the general integration job.
           include: platform
             ? uws
-              ? hostPlatformTests
-              : [`packages/${platformTests}`]
-            : !bun
-              ? nodeOnly
-              : integration
-                ? ["packages/**/*.integration.test.ts"]
-                : [
-                    "packages/**/*.test.{ts,tsx}",
-                    "apps/efkit/test/**/*.test.ts",
-                    "examples/example-*/test/**/*.test.ts",
-                  ],
+              ? [...hostPlatformTests, ...uwsPlatformTests]
+              : [`packages/${platformTests}`, ...(bun ? [] : nodePlatformTests)]
+            : integration
+              ? ["packages/**/*.integration.test.ts"]
+              : [
+                  "packages/**/*.test.{ts,tsx}",
+                  "apps/efkit/test/**/*.test.ts",
+                  "examples/example-*/test/**/*.test.ts",
+                ],
           exclude: platform
             ? configDefaults.exclude
             : integration
-              ? [...configDefaults.exclude, platformTests, ...(bun ? nodeOnly : [])]
+              ? [...configDefaults.exclude, ...uwsPlatformTests, ...nodePlatformTests]
               : [
                   ...configDefaults.exclude,
                   platformTests,
-                  ...(bun ? nodeOnly : []),
+                  ...nodePlatformTests,
+                  ...uwsPlatformTests,
                   "**/*.integration.test.ts",
                   // The UI proofs compile `.tsrx` and `.tsx` with their renderer's plugins, in the projects below.
                   "packages/ui/ui-platform-ripple/test/{server,client}/**",
@@ -596,6 +603,16 @@ export default defineConfig({
         },
       },
       {
+        plugins: [tsrsTransform()],
+        resolve: { alias },
+        test: {
+          name: "platform-gc",
+          include: [cacheRuntimeTest],
+          testNamePattern: /releases (transient caller|caller arguments)/,
+          execArgv: ["--expose-gc"],
+        },
+      },
+      {
         plugins: [
           // The plugins of `@efkit/vite` that find what the application holds, as the build does.
           efkitRoutes(uiOptions),
@@ -604,7 +621,7 @@ export default defineConfig({
           lazyPropsPlugin(),
           ...ripple({ ...rippleOptions, ssr: true }),
           // The example's handlers read class services, as the application's build wires them.
-          ...efkitCompiler({ tsconfig: "examples/example-ui-ripple/tsconfig.json" }),
+          ...uiCompiler("examples/example-ui-ripple/tsconfig.json"),
         ],
         resolve: {
           alias: [
@@ -641,7 +658,7 @@ export default defineConfig({
           reactInlineActions(),
           reactPlugin(),
           // The example's handlers read class services, as the application's build wires them.
-          ...efkitCompiler({ tsconfig: "examples/example-ui-react/tsconfig.json" }),
+          ...uiCompiler("examples/example-ui-react/tsconfig.json"),
         ],
         resolve: {
           alias: [
@@ -704,8 +721,12 @@ export default defineConfig({
           setupFiles: ["packages/ui/ui-platform-ripple/test/jsdom.test-setup.ts"],
         },
       },
-    ].filter((project) =>
-      platform ? project.test.name === "platform" : nodeProjects.has(project.test.name) !== bun,
+    ].filter(({ test: { name } }) =>
+      platform
+        ? name === "platform" || (!bun && !uws && name === "platform-gc")
+        : integration
+          ? name === "integration"
+          : name === "unit" || (bun && name.startsWith("ui-")),
     ),
   },
 });

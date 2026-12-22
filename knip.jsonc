@@ -35,6 +35,10 @@
         "*.js",
       ],
     },
+    "packages/core/compiler": {
+      // Vitest starts this fixture with Node before executing UI server tests on Bun.
+      "entry": ["test/support/ui-test-injections.ts"],
+    },
     "packages/ui/ui-vite": {
       // The generated browser entry imports `@effect/platform-browser`, which no source file does.
       "ignoreDependencies": ["@effect/platform-browser"],

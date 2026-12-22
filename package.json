@@ -22,9 +22,9 @@
     "lint:fix": "pnpm --filter @efkit/oxlint-plugin build && effect-tsgo --tsrs-lint oxlint --type-aware --fix-suggestions && node scripts/tsrx.mjs lint:fix",
     "platform:check": "node scripts/check-platform-tests.mjs",
     "prepare": "husky",
-    "test": "pnpm test:bun && pnpm test:node",
-    "test:bun": "bun --bun x vitest run",
-    "test:integration": "EFKIT_TEST_INTEGRATION=1 pnpm test",
+    "test": "pnpm test:bun",
+    "test:bun": "EFKIT_TEST_NODE=\"$(node -p 'process.execPath')\" bun --bun x vitest run",
+    "test:integration": "EFKIT_TEST_INTEGRATION=1 pnpm test:bun",
     "test:node": "vitest run",
     "test:platform": "export EFKIT_TEST_PLATFORM=1 && pnpm test:bun && pnpm test:node && EFKIT_TEST_HOST=uws pnpm test:node",
     "typecheck": "node scripts/typecheck.mjs"

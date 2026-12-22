@@ -85,7 +85,7 @@ jobs:
   platform:
     name: platform (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -110,38 +110,25 @@ jobs:
         with:
           node-version: 24.11.0
           cache: pnpm
-      - if: matrix.runtime == 'bun'
+      - if: matrix.host != 'uws'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
-      # Vitest's config imports workspace packages, but the platform tests need no declarations.
       - if: matrix.runtime == 'bun'
         run: bun --bun x tsdown --config-loader unrun
-      - if: matrix.runtime == 'node'
+      - if: matrix.host == 'uws'
         run: pnpm exec tsdown --config-loader unrun
+      # Compiler and scaffolder checks exercise the built declarations and both generated hosts.
+      - if: matrix.name == 'node'
+        run: pnpm build
       - name: Run platform tests
         run: ${{ matrix.runtime }} scripts/run-annotated.mjs ${{ matrix.run }}
 
-  # The unit suites, once each: on Bun, and the Node-only ones on Node in two shards (Vitest
-  # distributes files by path hash).
+  # Runtime-neutral unit suites run once.
   unit:
-    name: unit (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: bun
-            runtime: bun
-            run: pnpm test:bun
-          - name: node 1/2
-            runtime: node
-            run: pnpm test:node --shard=1/2
-          - name: node 2/2
-            runtime: node
-            run: pnpm test:node --shard=2/2
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -149,16 +136,15 @@ jobs:
         with:
           node-version: 24.11.0
           cache: pnpm
-      # The Node scaffolder tests also exercise a generated Bun application.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Run unit tests
-        run: ${{ matrix.runtime }} scripts/run-annotated.mjs ${{ matrix.run }}
+        run: bun scripts/run-annotated.mjs pnpm test:bun
 
-  # Socket-binding and integration suites, once each: on Bun, and the Node-only ones on Node.
+  # Runtime-neutral integration suites run once; native host and tooling suites run in platform.
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 40

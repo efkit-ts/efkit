@@ -7,7 +7,10 @@ import type { CompilerOptions, ServiceEntry } from "../types/compiler.js";
 import { injectionEdits } from "./injection-edits.js";
 import { analyze } from "./tsrs-analyzer.js";
 
-export function injectionPlugin(options: CompilerOptions = {}): Plugin & { enforce: "pre" } {
+export function injectionPlugin(
+  options: CompilerOptions = {},
+  load?: () => Map<string, readonly ServiceEntry[]>,
+): Plugin & { enforce: "pre" } {
   let api: API | undefined;
   let injections: Map<string, readonly ServiceEntry[]> | undefined;
   const injection: Plugin & { enforce: "pre" } = {
@@ -16,8 +19,12 @@ export function injectionPlugin(options: CompilerOptions = {}): Plugin & { enfor
     transform: {
       filter: { id: { include: /\.[cm]?tsx?$/, exclude: [/node_modules/, /\.d\.[cm]?ts$/] } },
       handler(code, id) {
-        api ??= new API({ cwd: process.cwd() });
-        injections ??= analyze(api, resolve(options.tsconfig ?? "tsconfig.json"));
+        injections ??= load
+          ? load()
+          : analyze(
+              (api ??= new API({ cwd: process.cwd() })),
+              resolve(options.tsconfig ?? "tsconfig.json"),
+            );
         const entries = injections.get(realpathSync(id));
         if (!entries?.length) {
           return null;
