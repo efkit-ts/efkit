@@ -83,6 +83,7 @@ Run these from the repository root. Each is a script in `package.json`.
 | `pnpm benchmark`         | Builds the workspace and the benchmark, runs the full benchmark suite and formats `apps/benchmark/REPORT.md`; the suite writes it after every cell passes.                          |
 | `pnpm example:cli`       | Builds the workspace and the CLI example, then starts it.                                                                                                                           |
 | `pnpm example:grpc`      | Builds the workspace and the gRPC example, then starts the server.                                                                                                                  |
+| `pnpm example:grpc:bun`  | Builds the workspace and gRPC example, then starts its built server on Bun.                                                                                                         |
 | `pnpm example:uws`       | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                                        |
 | `pnpm example:ui-ripple` | Builds the workspace and the UI example, then starts the server-rendered pages.                                                                                                     |
 
@@ -99,7 +100,9 @@ Run them from the repository root.
   constructs its service Layer from the settings the module owns. The
   [app module](../examples/example-cli/src/app.ts) imports the greeting module, and the
   [entrypoint](../examples/example-cli/src/main.ts) composes and runs the scoped application.
-- **gRPC.** `pnpm example:grpc` starts the unary gRPC greeter on loopback port 50051. The
+- **gRPC.** `pnpm example:grpc` starts the unary gRPC greeter on loopback port 50051. Use
+  `pnpm example:grpc:bun` to run the same built server on Bun. The command applies the example's
+  tsconfig so workspace source aliases cannot split Efkit's module metadata. The
   [gRPC example README](../examples/example-grpc/README.md) has the `grpcurl` call, `GRPC_PORT` and
   schema generation.
 - **uWebSockets.js.** `pnpm example:uws` starts an HTTP application with service keys and

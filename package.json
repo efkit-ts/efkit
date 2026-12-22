@@ -12,6 +12,7 @@
     "docs:site:check": "pnpm --filter @efkit/docs check",
     "example:cli": "pnpm build && pnpm --filter @efkit/example-cli build && pnpm --filter @efkit/example-cli start",
     "example:grpc": "pnpm build && pnpm --filter @efkit/example-grpc build && pnpm --filter @efkit/example-grpc start",
+    "example:grpc:bun": "pnpm build && pnpm --filter @efkit/example-grpc build && pnpm --filter @efkit/example-grpc start:bun",
     "example:ui-react": "pnpm build && pnpm --filter @efkit/example-ui-react dev",
     "example:ui-ripple": "pnpm build && pnpm --filter @efkit/example-ui-ripple dev",
     "example:uws": "pnpm build && pnpm --filter @efkit/example-uws build && pnpm --filter @efkit/example-uws start",
@@ -24,7 +25,7 @@
     "prepare": "husky",
     "test": "pnpm test:bun",
     "test:bun": "EFKIT_TEST_NODE=\"$(node -p 'process.execPath')\" bun --bun x vitest run",
-    "test:integration": "EFKIT_TEST_INTEGRATION=1 pnpm test:bun",
+    "test:integration": "pnpm --filter @efkit/example-grpc build && EFKIT_TEST_INTEGRATION=1 pnpm test:bun",
     "test:node": "vitest run",
     "test:platform": "export EFKIT_TEST_PLATFORM=1 && pnpm test:bun && pnpm test:node && EFKIT_TEST_HOST=uws pnpm test:node",
     "typecheck": "node scripts/typecheck.mjs"

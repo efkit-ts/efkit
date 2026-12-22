@@ -16,6 +16,15 @@ From the repository root, build and start the server:
 pnpm example:grpc
 ```
 
+To run the same built server on Bun:
+
+```sh
+pnpm example:grpc:bun
+```
+
+The Bun command uses the example's tsconfig while resolving workspace packages, keeping shared
+Efkit module metadata on the built package entrypoints.
+
 Once the example has been built, generate the client contract and call the method with
 [grpcurl](https://github.com/fullstorydev/grpcurl):
 

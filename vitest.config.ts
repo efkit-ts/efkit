@@ -576,7 +576,10 @@ export default defineConfig({
               ? [...hostPlatformTests, ...uwsPlatformTests]
               : [`packages/${platformTests}`, ...(bun ? [] : nodePlatformTests)]
             : integration
-              ? ["packages/**/*.integration.test.ts"]
+              ? [
+                  "packages/**/*.integration.test.ts",
+                  "examples/example-*/test/**/*.integration.test.ts",
+                ]
               : [
                   "packages/**/*.test.{ts,tsx}",
                   "apps/efkit/test/**/*.test.ts",

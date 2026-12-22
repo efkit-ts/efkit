@@ -741,6 +741,9 @@ importers:
       '@efkit/config':
         specifier: workspace:*
         version: link:../../packages/core/config
+      '@grpc/proto-loader':
+        specifier: 0.8.1
+        version: 0.8.1
 
   examples/example-kafka:
     dependencies:
