@@ -4,9 +4,9 @@
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui)
 
 The dialogs, stores, forms, standalone event bus factory, optional browser OIDC auth service,
-optional HTTP service and optional WebSocket service, features of the browser that every component
+and optional HTTP, WebSocket and server-sent event services, features of the browser that every component
 runtime shares, in one package. Each feature has its own entrypoint: `./dialog`, `./form`,
-`./store`, `./event-bus`, and the optional `./auth`, `./http` and `./ws`; the root barrel re-exports
+`./store`, `./event-bus`, and the optional `./auth`, `./http`, `./ws` and `./sse`; the root barrel re-exports
 the non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
 `Layer`, keeps its queue and view context in one `SubscriptionRef`, and renders nothing: the
 runtime's package, `@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog`, draws it with `DialogHost` or a
@@ -237,6 +237,17 @@ and the pattern's captured `params`. The runtime packages' `@efkit/ui-react/ws` 
 handlers in the page environment; see the [WebSocket docs](https://efkit-ts.github.io/efkit/ui/ws/)
 and the [messaging-ws](../../messaging/messaging-ws/README.md) package for publishing and
 subscription matching.
+
+## Server-sent events
+
+Provide `SseService.layer({ url: "/events" })` from `@efkit/ui/sse` in the browser layer to listen to
+an `@Sse` endpoint with native `EventSource`. Resolve `yield* SseService` in the browser
+environment and call `sse.on("message", handler)` for default events or pass an exact event name.
+The callback receives a `MessageEvent<string>` with `data` and `lastEventId`. `on` returns the
+unsubscribe function. Listeners share the page's connection. The client exposes `status`,
+`connect()` and `close()`; page layer disposal releases the source. Components use `useSse`
+and `useSseEvent` from `@efkit/ui-react/sse` or `@efkit/ui-ripple/sse`. See the
+[SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).
 
 ## Forms
 

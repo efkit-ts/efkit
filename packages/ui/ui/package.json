@@ -38,6 +38,10 @@
     "./ws": {
       "types": "./dist/ws.d.ts",
       "import": "./dist/ws.js"
+    },
+    "./sse": {
+      "types": "./dist/sse.d.ts",
+      "import": "./dist/sse.js"
     }
   },
   "scripts": {

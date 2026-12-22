@@ -380,6 +380,10 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/ws.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/ui-react\/sse$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/sse.ts", import.meta.url)),
+  },
+  {
     find: /^@efkit\/ui-ripple$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/index.ts", import.meta.url)),
   },
@@ -406,6 +410,10 @@ const alias = [
   {
     find: /^@efkit\/ui-ripple\/ws$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/ws.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-ripple\/sse$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/sse.ts", import.meta.url)),
   },
   {
     find: /^@efkit\/ui-platform-react$/,
@@ -478,6 +486,10 @@ const alias = [
   {
     find: /^@efkit\/ui\/ws$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui/src/ws.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui\/sse$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/sse.ts", import.meta.url)),
   },
 ];
 

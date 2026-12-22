@@ -3,8 +3,8 @@ import type { WsHandler } from "@efkit/ui/ws";
 import { RippleUiEnvironment } from "@efkit/ui-platform-ripple/environment";
 import { WsService } from "@efkit/ui/ws";
 import { effect, track, untrack } from "ripple";
+import { runEventHandler } from "../services/run-event-handler.js";
 import { useService } from "../services/use-service.js";
-import { runWsHandler } from "./run-ws-handler.js";
 
 /** Runs `handler` for events matching `pattern` while the component is mounted. */
 export function useWsSubscription(pattern: string, handler: WsHandler): void {
@@ -19,7 +19,7 @@ export function useWsSubscription(pattern: string, handler: WsHandler): void {
     const controller = new AbortController();
     const off = service.on(pattern, (event) => {
       const current = untrack(() => latest.value);
-      runWsHandler(environment, () => current(event), controller.signal);
+      runEventHandler(environment, () => current(event), controller.signal);
     });
     service.connect();
     return () => {

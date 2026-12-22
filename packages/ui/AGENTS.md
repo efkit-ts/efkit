@@ -7,12 +7,12 @@ Applies to `packages/ui`: `@efkit/ui`, the runtime variants `@efkit/ui-react` an
 ## Layer features
 
 Layer features are the browser/page services provided through the page Layer: dialog, auth,
-HTTP and WebSocket. Forms are per-instance, token-owned state, not layer services.
+HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned state, not layer services.
 
 ### Services are the public API
 
 - Each layer feature exposes a fixed `Context.Service` token: `DialogService`, `AuthService`,
-  `HttpService`, `WsService`. The token is what users provide and resolve.
+  `HttpService`, `WsService`, `SseService`. The token is what users provide and resolve.
 - Users work through the service:
   - in a component: `useService(Token)` from `@efkit/ui-react/services` or
     `@efkit/ui-ripple/services`;
@@ -28,7 +28,7 @@ HTTP and WebSocket. Forms are per-instance, token-owned state, not layer service
 ### Naming
 
 - Layer token: `<CapabilityName>Service` (`DialogService`, `AuthService`, `HttpService`,
-  `WsService`).
+  `WsService`, `SseService`).
 - Provided shape/capability: the natural name (`Dialog`, `Auth`, `HttpClient`, `WsClient`).
 - Internal state context: `<CapabilityName>Store` (`DialogStore`, `AuthStore`, `HttpStore`,
   `WsStore`).
@@ -52,7 +52,7 @@ HTTP and WebSocket. Forms are per-instance, token-owned state, not layer service
   may resolve the store behind the scenes to subscribe, but users work through the service or
   hook and do not call `useStore` on feature internals.
 - Store token visibility is selective: export/expose the store token only when runtime hooks
-  need to subscribe (`WsStore`, `DialogStore`, `AuthStore`). Keep state internal when no hook
+  need to subscribe (`WsStore`, `SseStore`, `DialogStore`, `AuthStore`). Keep state internal when no hook
   needs it (`HttpStore`) with `Layer.provide`; use `Layer.provideMerge` when the store must
   stay in the Layer context for hooks.
 - `createStore` and `useStore` remain building blocks for users' own stores.
@@ -85,7 +85,7 @@ export class WsService extends Context.Service<WsService, WsClient>()("efkit/ui/
   with `useService` and return reactive state/actions. They must not expose a store as the
   user API.
 - Fixed single-instance features use bare hooks: `useDialog()`, `useAuth()`, `useWs()`,
-  `useWsEvent(name, handler)`, `useWsEvents(pattern, handler)`.
+  `useWsEvent(name, handler)`, `useWsEvents(pattern, handler)`, `useSse()`, `useSseEvent(name, handler)`.
 - Multi-instance features take the token where a hook is provided (`useHttp(token)`), or
   users resolve `useService(token)` directly.
 - Hooks must tolerate `useService` returning `undefined` (SSR or a missing Layer) and no-op.

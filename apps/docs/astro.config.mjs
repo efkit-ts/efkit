@@ -241,6 +241,7 @@ export default defineConfig({
               "ui/http*",
               "ui/recipes*",
               "ui/slots*",
+              "ui/sse*",
               "ui/troubleshooting*",
               "ui/vite*",
               "ui/ws*",
@@ -381,6 +382,7 @@ export default defineConfig({
                 { label: "Auth", link: "/ui/auth/" },
                 { label: "HTTP client", link: "/ui/http/" },
                 { label: "WebSocket", link: "/ui/ws/" },
+                { label: "Server-sent events", link: "/ui/sse/" },
               ],
             },
             {

@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-react/alpha)](https://www.npmjs.com/package/@efkit/ui-react)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-react)
 
-`@efkit/ui-react` is the React variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth` and `./ws`. It reads a store in a component with
+`@efkit/ui-react` is the React variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./ws` and `./sse`. It reads a store in a component with
 `useStore`, resolves a page service with `useService`, follows a `SubscriptionRef` with
 `useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, follows a browser OIDC
 auth service with `useAuth` from `@efkit/ui-react/auth`, and follows and subscribes to a WebSocket
@@ -155,6 +155,15 @@ resubscribes patterns, uses `{ efkit: "ws", action: "ping" | "pong" }` control f
 and emits local `connected` (`{ socketId, reconnected }`) and `disconnected` (`{ socketId, code?,
 reason?, willRetry }`) events. `WsService.layer` finalizer disposes the client; `close()` is
 reversible and `connect()` reopens it.
+
+## Server-sent events
+
+Provide `SseService.layer({ url: "/events" })` in `ReactBrowser.layer({ services })`. In a component,
+call `useSseEvent(name, handler)` from `@efkit/ui-react/sse` with an exact name or `"message"`.
+The callback receives a native `MessageEvent<string>`; the hook unsubscribes on unmount.
+Generator callbacks can `yield*` services from the browser layer.
+`useSse()` returns the current `status` and the `connect()` and `close()` actions.
+See the [SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).
 
 ## Form
 

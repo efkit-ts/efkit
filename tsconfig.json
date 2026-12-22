@@ -112,6 +112,7 @@
       "@efkit/ui/auth": ["./packages/ui/ui/src/auth.ts"],
       "@efkit/ui/http": ["./packages/ui/ui/src/http.ts"],
       "@efkit/ui/ws": ["./packages/ui/ui/src/ws.ts"],
+      "@efkit/ui/sse": ["./packages/ui/ui/src/sse.ts"],
       "@efkit/ui-platform": ["./packages/ui/ui-platform/src/index.ts"],
       "@efkit/ui-platform/router": ["./packages/ui/ui-platform/src/router/index.ts"],
       "@efkit/ui-platform/hydration": ["./packages/ui/ui-platform/src/client/index.ts"],
@@ -138,6 +139,7 @@
       "@efkit/ui-react/services": ["./packages/ui/ui-react/src/services.ts"],
       "@efkit/ui-react/auth": ["./packages/ui/ui-react/src/auth.ts"],
       "@efkit/ui-react/ws": ["./packages/ui/ui-react/src/ws.ts"],
+      "@efkit/ui-react/sse": ["./packages/ui/ui-react/src/sse.ts"],
       "@efkit/ui-ripple": ["./packages/ui/ui-ripple/src/index.ts"],
       "@efkit/ui-ripple/dialog": ["./packages/ui/ui-ripple/src/dialog.ts"],
       "@efkit/ui-ripple/form": ["./packages/ui/ui-ripple/src/form.ts"],
@@ -145,6 +147,7 @@
       "@efkit/ui-ripple/services": ["./packages/ui/ui-ripple/src/services.ts"],
       "@efkit/ui-ripple/auth": ["./packages/ui/ui-ripple/src/auth.ts"],
       "@efkit/ui-ripple/ws": ["./packages/ui/ui-ripple/src/ws.ts"],
+      "@efkit/ui-ripple/sse": ["./packages/ui/ui-ripple/src/sse.ts"],
       "@efkit/vite": ["./packages/ui/ui-vite/src/index.ts"],
       "@efkit/vite/syntax": ["./packages/ui/ui-vite/src/syntax/index.ts"]
     }
