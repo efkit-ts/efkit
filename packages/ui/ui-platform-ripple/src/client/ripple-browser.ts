@@ -1,6 +1,5 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { rootId } from "@efkit/ui-platform";
-import { dialogLayer } from "@efkit/ui/dialog";
 import { Effect, Layer } from "effect";
 import { hydrate } from "ripple";
 import { mountUi } from "./mount-ui.js";
@@ -29,11 +28,7 @@ export const RippleBrowser = {
       }
       return {
         target,
-        layer: Layer.merge(dialogLayer, options.services ?? Layer.empty) as Layer.Layer<
-          never,
-          unknown,
-          never
-        >,
+        layer: options.services ?? Layer.empty,
       };
     });
   },

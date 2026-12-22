@@ -157,6 +157,13 @@ document is what holds the head the server wrote. The host waits for the
 browser to finish parsing the document, so an entry loaded before the page
 still finds it.
 
+`layer({ services })` provides the browser services components resolve with
+`useService` or `yield*`, such as `DialogService.layer()`, `AuthService.layer(...)`,
+`WsService.layer(...)` and an `HttpService` layer. The browser host merges only
+the given `services`; the generated entry passes none unless the devtools layer
+is enabled, so provide a custom `client` entry when the application uses these
+services.
+
 </div>
 
 ## Server actions

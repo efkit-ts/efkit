@@ -3,10 +3,11 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-ripple/alpha)](https://www.npmjs.com/package/@efkit/ui-ripple)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-ripple)
 
-`@efkit/ui-ripple` is the Ripple variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./phone-number` and `./password-strength`. It reads a store in a component
+`@efkit/ui-ripple` is the Ripple variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth` and `./ws`. It reads a store in a component
 with `useStore`, resolves a page service with `useService`, follows a `SubscriptionRef` with
-`useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, and follows a browser OIDC
-auth context with `useAuth` from `@efkit/ui-ripple/auth`.
+`useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, follows a browser OIDC
+auth service with `useAuth` from `@efkit/ui-ripple/auth`, and follows and subscribes to a WebSocket
+service with `useWs`, `useWsEvent` and `useWsEvents` from `@efkit/ui-ripple/ws`.
 
 Ripple compiles a component for the server and for the browser, so the package is published as its
 sources: the application's Vite compiles the package's `.tsrx` as it does the application's own.
@@ -54,26 +55,24 @@ export function ConfirmDialog({ message, submitLabel, cancelLabel, onSubmit, onC
 ```
 
 `useRenderDialog(view, options)` sets the same view from a component and restores the previous
-context on unmount. The browser Layer includes the page's `dialogLayer` automatically.
+context on unmount. Provide `DialogService.layer()` in the browser Layer's `services`, for example `RippleBrowser.layer({ services: DialogService.layer() })`.
 
 Until a host is mounted, the browser's own dialogs answer. Dialogs asked together wait in turn,
 and a call that is interrupted closes its dialog.
 
 ## Auth
 
-`@efkit/ui-ripple/auth` exports `useAuth(auth)`, which reads an `AuthContext` created by
-`createAuth` from `@efkit/ui/auth` into a tracked value, starts it in a Ripple effect, and returns
-the state and actions without a provider. Templates read `state.value`; multiple components can
-share one context because `start()` is idempotent.
+`@efkit/ui-ripple/auth` exports `useAuth()`, which reads the page's `AuthStore` into a tracked
+value and starts the `AuthService` in a Ripple effect, returning the state and actions. Templates
+read `state.value`; multiple components can share one service because `start()` is idempotent.
+Provide `AuthService.layer(options)` in the browser layer (for example
+`RippleBrowser.layer({ services: AuthService.layer(...) })`).
 
 ```ts
 import { useAuth } from "@efkit/ui-ripple/auth";
-import { createAuth } from "@efkit/ui/auth";
-
-const auth = createAuth();
 
 export function Account() @{
-	const { state, signIn, signOut, accessToken } = useAuth(auth);
+	const { state, signIn, signOut, accessToken } = useAuth();
 	<>
 		@if (state.value.status === "loading") {
 			<p>Checking session...</p>
@@ -95,9 +94,50 @@ export function Account() @{
 
 The hook returns `{ state, refetch, signIn, signOut, renew, handleCallback, accessToken }`;
 `refetch` delegates to `auth.start()`. The tracked state never contains tokens; read them through
-`accessToken()`. The entrypoint re-exports the core auth APIs and types, including `createAuth`, `authHeaders`, `storageStore` and `AuthError`. `@efkit/ui/auth` is
-an optional peer entrypoint of `@efkit/ui` backed by `oidc-client-ts`; `authHeaders(auth)` from that
-entrypoint adapts the context to the header provider accepted by `@efkit/ui/http`.
+`accessToken()`. The entrypoint re-exports the core auth APIs and types, including `AuthService`,
+`AuthStore`, `authHeaders`, `storageStore` and `AuthError`. `@efkit/ui/auth` is an optional peer
+entrypoint of `@efkit/ui` backed by `oidc-client-ts`; `authHeaders(auth)` from that entrypoint
+adapts the resolved `Auth` service to the header provider accepted by `@efkit/ui/http`.
+
+## WebSocket
+
+`@efkit/ui-ripple/ws` exports `useWs()`, `useWsEvent(name, handler)` and
+`useWsEvents(pattern, handler)`, which resolve the page's `WsService` and `WsStore`. Provide
+`WsService.layer(options)` in the browser layer (for example
+`RippleBrowser.layer({ services: WsService.layer({ url: "/ws" }) })`); the layer opens nothing until
+a hook mounts or `connect()` is called. The subscription hooks register the listener before
+connecting, connect on mount, unsubscribe on unmount and run each handler in the page environment;
+the handler may be synchronous, async, a generator yielding page services or an Effect.
+
+```ts
+import { track } from "ripple";
+import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-ripple/ws";
+
+export function ProductUpdates() @{
+  const { state } = useWs();
+  const socketId = track<string | null>(null);
+  const eventId = track<string | null>(null);
+  const name = track("");
+
+  useWsEvent("connected", (event) => {
+    const data = event.data as { readonly socketId: string };
+    socketId.value = data.socketId;
+    eventId.value = event.id;
+  });
+  useWsEvents("product_update:{prodId}", (event) => {
+    name.value = (event.data as { name?: string }).name ?? "";
+  });
+
+  <p>{state.value.status} {socketId.value ?? "offline"} {eventId.value ?? ""} {name.value}</p>
+}
+```
+
+`useWs()` returns `{ state, connect, close }`; `state` is a tracked `WsState` (`status`, `socketId`,
+`retryAttempt`, `nextRetryAt`, `lastClose`, `error`). The client reconnects with a fresh socket and
+resubscribes patterns, uses `{ efkit: "ws", action: "ping" | "pong" }` control frames for heartbeat,
+and emits local `connected` (`{ socketId, reconnected }`) and `disconnected` (`{ socketId, code?,
+reason?, willRetry }`) events. `WsService.layer` finalizer disposes the client; `close()` is
+reversible and `connect()` reopens it.
 
 ## Form
 
@@ -262,80 +302,6 @@ const form = useForm(SignupForm, {
 While a check is pending the field is `Validating`; `validate()` returns `false` until it settles,
 and `parse()` starts missing checks and awaits pending ones before validating. Only the latest
 generation commits; thrown or rejected checks map to a message consistently.
-
-## Phone number
-
-`@efkit/ui-ripple/phone-number` exports `usePhoneNumber(defaultValue?, options?)`, which keeps the
-phone number in tracked local state and follows the lazily imported `libphonenumber-js` module
-(an optional peer of `@efkit/ui`). Until the dynamic import resolves the input shows the raw text
-and `valid()` is `false`; then it formats as you type with `AsYouType` and validates.
-
-```ts
-import { usePhoneNumber } from "@efkit/ui-ripple/phone-number";
-
-export function PhoneField() @{
-	const control = usePhoneNumber("901234567", {
-		format: "E164",
-		defaultCountry: "VN",
-	});
-	<>
-		<select {...control.country().getProps()}>
-			<option value="">Country</option>
-			@for (const country of control.country().options(); key country) {
-				<option value={country}>{country}</option>
-			}
-		</select>
-		<input {...control.number().getProps()} />
-		<p>{control.format()}</p>
-		<p>{control.format("INTERNATIONAL")}</p>
-		<p>{control.valid() ? "Valid" : "Invalid"}</p>
-	</>
-}
-```
-
-`value()` returns `{ country, number }` with E.164 digits without the leading `+`; `format()`
-defaults to the `format` option (`"E164"`) and accepts `"E164"`/`"E.164"`, `"INTERNATIONAL"`,
-`"NATIONAL"` and `"RFC3966"`. `number()` and `country()` expose `value()`, `setValue()` and
-`getProps()`. The entrypoint also re-exports `createPhoneNumberState`,
-`createPhoneNumberControl` and `loadPhoneNumberLibrary` from `@efkit/ui/phone-number`.
-
-## Password strength
-
-`@efkit/ui-ripple/password-strength` exports `createPasswordStrength(options?)`, which compiles a
-policy once and returns `usePasswordStrength(defaultValue?)`. The hook owns tracked password state and returns
-`password()`, `setPassword()`, `input()`, `policy()`, `strength()`, `feedback()` and
-`suggestions()`. Policy validation is synchronous; zxcvbn strength estimation
-is disabled by default and loads dynamically only when enabled with `strength: { enabled: true }`.
-
-```ts
-import { createPasswordStrength } from "@efkit/ui-ripple/password-strength";
-
-const usePasswordStrength = createPasswordStrength({
-  minLength: 12,
-  upper: { enabled: true, exclude: "OI" },
-  digit: { enabled: true },
-  strength: { enabled: true },
-});
-
-export function PasswordField() @{
-  const control = usePasswordStrength();
-  <>
-    <input {...control.input().getProps()} />
-    <progress max={4} value={control.strength().asNumber() ?? 0} />
-    <p>{control.strength().label}</p>
-  </>
-}
-```
-
-`usePasswordStrength("initial")` starts the tracked state with a value. `control.password()`
-reads it and `control.setPassword(password)` updates it. `input().getProps(overrides?)` returns
-`type: "password"`, `value`, `onChange`, `onInput`, `autoComplete: "new-password"`,
-`spellCheck: false`, `autoCapitalize: "none"` and `autoCorrect: "off"`; consumer overrides win.
-
-Character rules are opt-in: omitted or `enabled: false` disables a category, and `min` defaults
-to `1` when enabled. `strength()` reports `disabled`, `loading`, `ready` or `error` with score
-`0`–`4`, label, `max: 4` and `asNumber()` (`undefined` unless ready). The entrypoint re-exports
-the core policy, controller, evaluator, loader and types from `@efkit/ui/password-strength`.
 
 `useStore(store)` gives a component a store's value in a tracked value, which the store's next write
 updates, so the template that reads it renders again. The subscription lives as long as the

@@ -3,6 +3,7 @@ export type {
   HttpClient,
   HttpClientConfig,
   HttpRequestEffect,
+  HttpService,
   ParserError,
   RawRequestOptions,
   ResponseParser,

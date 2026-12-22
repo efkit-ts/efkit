@@ -1,16 +1,33 @@
 import type {
   AuthCallbackResult,
-  AuthContext,
   AuthEffect,
   AuthState,
   SignInOptions,
   SignOutOptions,
 } from "@efkit/ui/auth";
 import type { Tracked } from "ripple";
+import { AuthError, AuthService, AuthStore } from "@efkit/ui/auth";
+import { createStore } from "@efkit/ui/store";
+import { Effect } from "effect";
 import { effect } from "ripple";
+import { useService } from "../services/use-service.js";
 import { useStore } from "../services/use-store.js";
 
-/** What `useAuth` returns: the tracked state and the context's actions. */
+const idleStore = createStore<AuthState>({
+  status: "loading",
+  user: null,
+  error: null,
+  returnTo: undefined,
+});
+
+function unavailable<A>(): AuthEffect<A> {
+  const effect = Effect.fail(
+    new AuthError({ code: "unavailable", message: "Auth is not available" }),
+  );
+  return Object.assign(effect, { promise: () => Effect.runPromise(effect) }) as AuthEffect<A>;
+}
+
+/** What `useAuth` returns: the tracked state and the auth service's actions. */
 export interface UseAuthResult {
   readonly state: Tracked<AuthState>;
   refetch(this: void): AuthEffect<void>;
@@ -24,22 +41,24 @@ export interface UseAuthResult {
   ): AuthEffect<string | null>;
 }
 
-/** Follows one auth context in a tracked value and starts it in a browser effect on mount. */
-export function useAuth(auth: AuthContext): UseAuthResult {
-  const state = useStore(auth);
+/** Follows the page's auth store in a tracked value and starts the auth service on mount. */
+export function useAuth(): UseAuthResult {
+  const service = useService(AuthService);
+  const store = useService(AuthStore);
+  const state = useStore(store ?? idleStore);
   effect(() => {
-    void auth
-      .start()
+    void service
+      ?.start()
       .promise()
       .catch(() => undefined);
   });
   return {
     state,
-    refetch: () => auth.start(),
-    signIn: (options) => auth.signIn(options),
-    signOut: (options) => auth.signOut(options),
-    renew: () => auth.renew(),
-    handleCallback: (url) => auth.handleCallback(url),
-    accessToken: (options) => auth.accessToken(options),
+    refetch: () => (service ? service.start() : unavailable()),
+    signIn: (options) => (service ? service.signIn(options) : unavailable()),
+    signOut: (options) => (service ? service.signOut(options) : unavailable()),
+    renew: () => (service ? service.renew() : unavailable()),
+    handleCallback: (url) => (service ? service.handleCallback(url) : unavailable()),
+    accessToken: (options) => (service ? service.accessToken(options) : unavailable()),
   };
 }

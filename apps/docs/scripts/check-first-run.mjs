@@ -315,13 +315,13 @@ try {
     const websocketBlocks = [...websocket.matchAll(/```ts\n([\s\S]*?)\n```/g)].map(
       (match) => match[1],
     );
-    assert.equal(websocketBlocks.length, 2);
-    assert.match(websocketBlocks[1], /port: 3000/);
-    await writeFile(join(consumer, "src/app.ts"), websocketBlocks[0]);
-    await writeFile(
-      join(consumer, "src/main.ts"),
-      websocketBlocks[1].replace("port: 3000", "port: 0"),
-    );
+    const serverBlock = websocketBlocks.find((block) => block.includes("UseWS("));
+    const mainBlock = websocketBlocks.find((block) => block.includes("NodeRuntime.runMain"));
+    assert.ok(serverBlock);
+    assert.ok(mainBlock);
+    assert.match(mainBlock, /port: 3000/);
+    await writeFile(join(consumer, "src/app.ts"), serverBlock);
+    await writeFile(join(consumer, "src/main.ts"), mainBlock.replace("port: 3000", "port: 0"));
     run("pnpm", ["typecheck"], consumer);
     run("pnpm", ["build"], consumer);
     await verifyHttpServer(async (port) => {

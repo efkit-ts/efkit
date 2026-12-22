@@ -1,7 +1,7 @@
 import type { Environment } from "@efkit/ui-platform-ripple/hydration";
 import type { Dialog } from "@efkit/ui-ripple/dialog";
 import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
-import { DialogService, DialogView, dialogLayer, dialogOf } from "@efkit/ui-ripple/dialog";
+import { DialogService, DialogStore, DialogView } from "@efkit/ui-ripple/dialog";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Ask } from "./fixtures/ask.tsrx";
@@ -24,10 +24,10 @@ afterEach(async () => {
 
 /** Puts the browser on a page with one dialog service. */
 async function page() {
-  const created = await createClientEnvironment(dialogLayer);
+  const created = await createClientEnvironment(DialogService.layer());
   environment = created;
-  const service = created.resolve(DialogService)!;
-  dialogs = dialogOf(service);
+  const service = created.resolve(DialogStore)!;
+  dialogs = created.resolve(DialogService)!;
   return service;
 }
 

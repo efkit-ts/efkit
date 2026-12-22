@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [
     efkit({
       renderer: react(),
+      client: "src/client.ts",
       styles: ["src/assets/styles.css", "src/assets/components.css"],
     }),
     tailwindcss(),

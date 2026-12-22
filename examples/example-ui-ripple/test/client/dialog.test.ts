@@ -1,6 +1,6 @@
 import type { Environment } from "@efkit/ui-platform-ripple/hydration";
 import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
-import { dialogLayer } from "@efkit/ui-ripple/dialog";
+import { DialogService } from "@efkit/ui-ripple/dialog";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
 import { DialogPage } from "./fixtures/dialog.tsrx";
@@ -20,7 +20,7 @@ afterEach(async () => {
 
 /** Puts the browser on the dialog page, as the root layout renders it. */
 async function open(): Promise<HTMLElement> {
-  const created = await createClientEnvironment(dialogLayer);
+  const created = await createClientEnvironment(DialogService.layer());
   environment = created;
   const target = document.body.appendChild(document.createElement("div"));
   unmount = mount(DialogPage, { target, props: { environment: created } });

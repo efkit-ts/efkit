@@ -1,12 +1,13 @@
-export { createAuth } from "./services/auth.js";
+export { AuthService } from "./services/auth-service.js";
+export { AuthStore } from "./services/auth-store.js";
 export { authHeaders } from "./services/auth-headers.js";
 export { storageStore } from "./services/storage-store.js";
 export { AuthError } from "./errors/auth-error.js";
 export type { AuthErrorCode } from "./errors/auth-error.js";
 export type { StorageLike, StorageStoreOptions } from "./services/storage-store.js";
 export type {
+  Auth,
   AuthCallbackResult,
-  AuthContext,
   AuthEffect,
   AuthMetadata,
   AuthMetadataInput,

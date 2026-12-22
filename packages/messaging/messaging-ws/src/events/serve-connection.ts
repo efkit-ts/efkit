@@ -5,6 +5,7 @@ import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import { eventPrefixFromConfig } from "@efkit/events";
 import { Cause, Effect, Scope } from "effect";
 import * as Socket from "effect/socket/Socket";
+import type { WsHub } from "../types/ws-hub.js";
 import type { WsCodec, WsFrame } from "../types/ws.js";
 import type { FrameProcessing } from "./prepare-frame-dispatch.js";
 import { prepareFrameDispatch } from "./prepare-frame-dispatch.js";
@@ -38,7 +39,7 @@ function closeOnFailure(writer: Socket.Writer, cause: Cause.Cause<unknown>) {
  * Serves one WebSocket connection, wherever its `Socket` came from: reads frames, dispatches each
  * one and writes the replies. `acquire` yields the socket inside the connection's scope.
  */
-export function serveConnection(handlers: readonly HandlerClass[], codec: WsCodec) {
+export function serveConnection(handlers: readonly HandlerClass[], codec: WsCodec, hub: WsHub) {
   return (
     bus: EventBus,
     module: ModuleClass,
@@ -55,10 +56,23 @@ export function serveConnection(handlers: readonly HandlerClass[], codec: WsCode
       // The application's CloudEvents prefix is read once per connection: a
       // frame is matched against it and a reply is typed with it.
       const prefix = yield* step("ws.prepare", () => eventPrefixFromConfig);
-      const dispatchFrame = prepareFrameDispatch(bus, module, handlers, codec, prefix);
+      const subscriptions = new Set<string>();
+      const dispatchFrame = prepareFrameDispatch(
+        bus,
+        module,
+        handlers,
+        codec,
+        prefix,
+        subscriptions,
+      );
       const socket = yield* step("ws.upgrade", () => acquire);
       const reader = yield* step("ws.reader", () => socket.reader);
       const writer = yield* step("ws.writer", () => socket.writer);
+      const unregister = hub.register({
+        subscriptions,
+        write: (frame) => writer.write(frame),
+      });
+      yield* Effect.addFinalizer(() => Effect.sync(unregister));
       const frame = Effect.fnUntraced(function* (rawMessage: WsFrame) {
         const processing: FrameProcessing = { step: "ws.dispatch" };
         // Frames are top-level operations (flat topology): the enclosing

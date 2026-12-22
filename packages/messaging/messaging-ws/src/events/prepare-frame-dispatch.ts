@@ -2,7 +2,36 @@ import type { ModuleClass } from "@efkit/core/contracts";
 import type { CloudEvent, EventBus, HandlerClass } from "@efkit/events";
 import type { HttpServerRequest } from "effect/http";
 import type * as Socket from "effect/socket/Socket";
-import { CloudEventCodec, parseEventType } from "@efkit/events";
+import { CloudEventCodec, parseEventPattern, parseEventType } from "@efkit/events";
+
+type WsControlFrame =
+  | {
+      readonly efkit: "ws";
+      readonly action: "subscribe" | "unsubscribe";
+      readonly pattern: string;
+    }
+  | { readonly efkit: "ws"; readonly action: "ping" | "pong" };
+
+function isControlFrame(value: unknown): value is WsControlFrame {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  if (record.efkit !== "ws") {
+    return false;
+  }
+  const action = record.action;
+  if (action === "ping" || action === "pong") {
+    return true;
+  }
+  if (action !== "subscribe" && action !== "unsubscribe") {
+    throw new TypeError("WebSocket control frame must name subscribe, unsubscribe, ping or pong");
+  }
+  if (typeof record.pattern !== "string" || record.pattern.length === 0) {
+    throw new TypeError("WebSocket subscription must name a pattern");
+  }
+  return true;
+}
 import { prepareMessageRouting } from "@efkit/messaging";
 import { Effect } from "effect";
 import type { WsCodec, WsEventContext, WsFrame } from "../types/ws.js";
@@ -37,6 +66,8 @@ export function prepareFrameDispatch(
   codec: WsCodec,
   /** The application's CloudEvents prefix; an inbound `type` must carry it. */
   prefix: string,
+  /** The connection's subscription patterns, updated by its control frames. */
+  subscriptions: Set<string>,
 ): (
   rawMessage: WsFrame,
   frame: FrameSource,
@@ -53,8 +84,29 @@ export function prepareFrameDispatch(
         // boundaries before matching; a malformed envelope reaches the error
         // handler as the original thrown value, like any other decode failure.
         // @effect-diagnostics-next-line unknownInEffectCatch:off
+        const decoded = yield* Effect.try({
+          try: () => decode(rawMessage),
+          catch: (error) => error,
+        });
+        if (isControlFrame(decoded)) {
+          processing.step = "ws.dispatch";
+          if (decoded.action === "subscribe" || decoded.action === "unsubscribe") {
+            parseEventPattern(decoded.pattern);
+            if (decoded.action === "subscribe") {
+              subscriptions.add(decoded.pattern);
+            } else {
+              subscriptions.delete(decoded.pattern);
+            }
+            return undefined;
+          }
+          if (decoded.action === "ping") {
+            return encode({ efkit: "ws", action: "pong" });
+          }
+          return undefined;
+        }
+        // @effect-diagnostics-next-line unknownInEffectCatch:off
         const envelope = yield* Effect.try({
-          try: () => CloudEventCodec.decodeValue(decode(rawMessage)),
+          try: () => CloudEventCodec.decodeValue(decoded),
           catch: (error) => error,
         });
         // An event for another application is not ours; any other is routed by its event.

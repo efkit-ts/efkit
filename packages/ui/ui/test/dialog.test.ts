@@ -1,18 +1,18 @@
 import { Context, Effect, Fiber, Layer, Stream, SubscriptionRef } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DialogOptions, DialogProps, DialogServiceShape } from "../src/index.js";
-import { DialogService, dialogLayer, dialogOf, shownDialog } from "../src/index.js";
+import type { DialogOptions, DialogProps, DialogStoreShape } from "../src/index.js";
+import { DialogService, DialogStore, dialogOf, shownDialog } from "../src/index.js";
 
 /** Lets a call reach the view, which runs once the Effect is running. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** Builds one page's dialog service from its Layer. */
-async function service(): Promise<DialogServiceShape> {
+async function service(): Promise<DialogStoreShape> {
   return Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const context = yield* Layer.build(dialogLayer);
-        return Context.get(context, DialogService);
+        const context = yield* Layer.build(DialogService.layer());
+        return Context.get(context as unknown as Context.Context<DialogStore>, DialogStore);
       }),
     ),
   );
@@ -26,7 +26,7 @@ function browser() {
 }
 
 /** Puts the page in the browser and gives its dialog service a view; `drawn` lists each dialog it shows. */
-function rendered(svc: DialogServiceShape, options?: DialogOptions) {
+function rendered(svc: DialogStoreShape, options?: DialogOptions) {
   browser();
   const drawn: (DialogProps | undefined)[] = [];
   let last: DialogProps | undefined;

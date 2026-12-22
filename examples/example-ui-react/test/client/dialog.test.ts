@@ -1,6 +1,6 @@
 import type { Environment } from "@efkit/ui-platform-react/hydration";
 import { LevelEnvironment, createClientEnvironment } from "@efkit/ui-platform-react/hydration";
-import { DialogHost, dialogLayer } from "@efkit/ui-react/dialog";
+import { DialogHost, DialogService } from "@efkit/ui-react/dialog";
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ afterEach(async () => {
 
 /** Puts the browser on the dialog page, as the root layout renders it. */
 async function open(): Promise<void> {
-  const created = await createClientEnvironment(dialogLayer);
+  const created = await createClientEnvironment(DialogService.layer());
   environment = created;
   root = createRoot(document.body.appendChild(document.createElement("div")));
   root.render(

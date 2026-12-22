@@ -1,5 +1,5 @@
 import { createApi, type ApiFailure } from "@efkit/utils";
-import { Effect, Exit, Fiber, Schema } from "effect";
+import { Context, Effect, Exit, Fiber, Layer, Schema, Scope } from "effect";
 import {
   HttpClient,
   HttpClientError,
@@ -7,7 +7,7 @@ import {
   type HttpClient as EffectHttpClient,
 } from "effect/http";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { AuthError, authHeaders, createAuth } from "../src/auth.js";
+import { AuthError, authHeaders } from "../src/auth.js";
 import { createHttpClient, type ResponseParser } from "../src/http.js";
 
 type Order = { id: string; item: string; quantity: number };
@@ -142,7 +142,7 @@ function hanging() {
 
 describe("UI HTTP client typed requests", () => {
   it("is typed by ApiRequest: success, declared errors, parser errors and raw responses", () => {
-    const client = createHttpClient();
+    const client = createHttpClient().create();
     const parser: ResponseParser<Order, ParseFailed> = (response) =>
       response.json.pipe(
         Effect.map((value) => value as Order),
@@ -197,7 +197,7 @@ describe("UI HTTP client typed requests", () => {
       item: "tea",
       quantity: 1,
     });
-    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl });
+    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl }).create();
     const order = await http.request(api.get("/orders/{id}", { id: "a b/c" })).promise();
     expect(order).toEqual({ id: "a b/c", item: "tea", quantity: 1 });
     expect(seen[0]?.method).toBe("GET");
@@ -211,7 +211,7 @@ describe("UI HTTP client typed requests", () => {
       item: "tea",
       quantity: 3,
     });
-    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl });
+    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl }).create();
     await http
       .request(
         api.get(
@@ -241,7 +241,7 @@ describe("UI HTTP client typed requests", () => {
     ] as const) {
       const { impl } = fakeFetch(status, undefined, headers);
       let parsed = false;
-      const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl });
+      const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl }).create();
       const result = await http
         .request(api.delete("/orders/{id}", { id: "1" }), {
           parser: (response) =>
@@ -257,14 +257,14 @@ describe("UI HTTP client typed requests", () => {
     }
 
     const { impl } = fakeFetch(200);
-    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl });
+    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl }).create();
     expect(await http.request(api.get("/orders")).promise()).toBeUndefined();
     await http.close();
   });
 
   it("maps non-2xx responses to ApiError with status, parsed body and the live response", async () => {
     const { impl } = fakeFetch(404, { title: "no such order" });
-    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl });
+    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl }).create();
     const failure = await Effect.flip(
       http.request(api.get("/orders/{id}", { id: "missing" })),
     ).pipe(Effect.runPromise);
@@ -279,7 +279,7 @@ describe("UI HTTP client typed requests", () => {
 
   it("uses a supplied parser, config parser and schema and propagates parser failures", async () => {
     const { impl } = fakeFetch(200, { id: "1", item: "tea", quantity: "bad" });
-    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl });
+    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl }).create();
     const parser: ResponseParser<Order, ParseFailed> = () =>
       Effect.fail(new ParseFailed({ message: "parse failed" }));
     const exit = await Effect.exit(
@@ -298,7 +298,7 @@ describe("UI HTTP client typed requests", () => {
     expect(schemaExit._tag).toBe("Failure");
 
     const goodFetch = fakeFetch(200, { id: "1", item: "tea", quantity: 2 });
-    const good = createHttpClient({ baseUrl: "https://api.test", fetch: goodFetch.impl });
+    const good = createHttpClient({ baseUrl: "https://api.test", fetch: goodFetch.impl }).create();
     expect(await good.request(api.get("/orders/{id}", { id: "1" }), { schema }).promise()).toEqual({
       id: "1",
       item: "tea",
@@ -313,7 +313,7 @@ describe("UI HTTP client typed requests", () => {
       baseUrl: "https://api.test",
       fetch: impl,
       parser: configParser,
-    });
+    }).create();
     expect(await configured.request(api.get("/orders")).promise()).toEqual({ parsed: 200 });
     expect(configParser).toHaveBeenCalledTimes(1);
     await http.close();
@@ -322,7 +322,7 @@ describe("UI HTTP client typed requests", () => {
 
   it("keeps middleware on the call and returns raw responses unparsed without status mapping", async () => {
     const { impl, seen } = fakeFetch(500, "not json");
-    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl });
+    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl }).create();
     const response = await http
       .request({
         method: "POST",
@@ -343,7 +343,7 @@ describe("UI HTTP client typed requests", () => {
 
   it("supports raw get with request options", async () => {
     const { impl, seen } = fakeFetch(404, { title: "missing" });
-    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl });
+    const http = createHttpClient({ baseUrl: "https://api.test", fetch: impl }).create();
     const response = await http
       .get("/orders", {
         headers: { accept: "application/json" },
@@ -364,7 +364,7 @@ describe("UI HTTP client headers and transport", () => {
       baseUrl: "https://api.test/v1",
       headers: { "x-team": "a", accept: "text/plain" },
       fetch: impl,
-    });
+    }).create();
     await http.get("/orders", { headers: { accept: "application/json" } }).promise();
     expect(seen[0]?.url).toBe("https://api.test/v1/orders");
     expect(seen[0]?.headers.get("x-team")).toBe("a");
@@ -374,7 +374,7 @@ describe("UI HTTP client headers and transport", () => {
 
   it("leaves absolute URLs unchanged when a base URL is configured", async () => {
     const { impl, seen } = fakeFetch(200, undefined);
-    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl });
+    const http = createHttpClient({ baseUrl: "https://api.test/v1", fetch: impl }).create();
     await http.get("https://other.test/orders").promise();
     await http.request({ method: "GET", url: "https://other.test/raw" }).promise();
     expect(seen.map((entry) => entry.url)).toEqual([
@@ -396,7 +396,7 @@ describe("UI HTTP client headers and transport", () => {
       baseUrl: "https://api.test",
       headers: provider,
       fetch: impl,
-    });
+    }).create();
     await http
       .request(
         api.get("/orders/{id}", { id: "1" }, { headers: { authorization: "stale", "x-req": "1" } }),
@@ -418,7 +418,7 @@ describe("UI HTTP client headers and transport", () => {
       baseUrl: "https://api.test",
       headers: () => Effect.fail(failure),
       fetch: impl,
-    });
+    }).create();
     const caught = await Effect.flip(http.get("/orders")).pipe(Effect.runPromise);
     expect(caught).toBe(failure);
     expect(seen).toHaveLength(0);
@@ -427,18 +427,7 @@ describe("UI HTTP client headers and transport", () => {
 
   it("uses authHeaders as a generic provider", async () => {
     const { impl, seen } = fakeFetch(200, { ok: true });
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
     const provider = authHeaders({
-      ...auth,
       accessToken: () =>
         Object.assign(Effect.succeed("token-1"), {
           promise: () => Promise.resolve("token-1"),
@@ -448,39 +437,25 @@ describe("UI HTTP client headers and transport", () => {
       baseUrl: "https://api.test",
       headers: provider,
       fetch: impl,
-    });
+    }).create();
     await http.get("/orders").promise();
     expect(seen[0]?.headers.get("authorization")).toBe("Bearer token-1");
     await http.close();
-    await auth.dispose();
   });
 
   it("authHeaders sends nothing for a missing token and propagates auth errors", async () => {
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
     const missing = authHeaders({
-      ...auth,
       accessToken: () =>
         Object.assign(Effect.succeed(null), { promise: () => Promise.resolve(null) }),
     });
     expect(await Effect.runPromise(missing())).toEqual({});
     const failure = new AuthError({ code: "renew", message: "no token" });
     const failing = authHeaders({
-      ...auth,
       accessToken: () =>
         Object.assign(Effect.fail(failure), { promise: () => Promise.reject(failure) }),
     });
     const caught = await Effect.flip(failing()).pipe(Effect.runPromise);
     expect(caught).toBe(failure);
-    await auth.dispose();
   });
 
   it("applies fetch overrides and requestInit defaults", async () => {
@@ -489,7 +464,7 @@ describe("UI HTTP client headers and transport", () => {
       baseUrl: "https://api.test",
       fetch: impl,
       requestInit: { credentials: "include", cache: "no-store", redirect: "manual" },
-    });
+    }).create();
     await http.get("/orders").promise();
     expect(seen[0]?.init?.credentials).toBe("include");
     expect(seen[0]?.init?.cache).toBe("no-store");
@@ -514,7 +489,7 @@ describe("UI HTTP client headers and transport", () => {
     const http = createHttpClient({
       baseUrl: "https://api.test",
       httpClient: fakeClient as EffectHttpClient.HttpClient,
-    });
+    }).create();
     expect(await http.request(api.get("/orders")).promise()).toEqual({ ok: true });
     expect(requests).toEqual(["GET https://api.test/orders"]);
     await http.close();
@@ -522,7 +497,7 @@ describe("UI HTTP client headers and transport", () => {
 
   it("fails and aborts a request that exceeds the timeout", async () => {
     const { impl, seen } = hanging();
-    const http = createHttpClient({ fetch: impl, timeout: "20 millis" });
+    const http = createHttpClient({ fetch: impl, timeout: "20 millis" }).create();
     const exit = await Effect.exit(http.get("https://api.test/slow")).pipe(Effect.runPromise);
     expect(Exit.isFailure(exit)).toBe(true);
     expect(seen[0]?.signal.aborted).toBe(true);
@@ -531,7 +506,7 @@ describe("UI HTTP client headers and transport", () => {
 
   it("aborts the fetch when a request is interrupted", async () => {
     const { impl, seen } = hanging();
-    const http = createHttpClient({ fetch: impl });
+    const http = createHttpClient({ fetch: impl }).create();
     const aborted = await Effect.runPromise(
       Effect.gen(function* () {
         const fiber = yield* Effect.forkChild(http.get("https://api.test/slow"));
@@ -563,7 +538,7 @@ describe("UI HTTP client headers and transport", () => {
         headers: { "content-type": "application/json" },
       });
     }) as typeof fetch;
-    const http = createHttpClient({ fetch: impl });
+    const http = createHttpClient({ fetch: impl }).create();
     const pending = http.get("https://api.test/slow").promise();
     const createdBeforeClose = http.get("https://api.test/early-late");
     await enteredPromise;
@@ -592,12 +567,12 @@ describe("UI HTTP client headers and transport", () => {
       baseUrl: "https://one.test",
       headers: { "x-client": "one" },
       fetch: first.impl,
-    });
+    }).create();
     const two = createHttpClient({
       baseUrl: "https://two.test",
       headers: { "x-client": "two" },
       fetch: second.impl,
-    });
+    }).create();
     expect(await one.request(api.get("/orders")).promise()).toEqual({ client: 1 });
     expect(await two.request(api.get("/orders")).promise()).toEqual({ client: 2 });
     expect(first.seen[0]?.headers.get("x-client")).toBe("one");
@@ -618,7 +593,7 @@ describe("UI HTTP client headers and transport", () => {
       });
     }) as typeof fetch;
     try {
-      const http = createHttpClient({ baseUrl: "https://api.test" });
+      const http = createHttpClient({ baseUrl: "https://api.test" }).create();
       expect(await http.request(api.get("/orders")).promise()).toEqual({ ok: true });
       expect(seen).toEqual(["https://api.test/orders"]);
       await http.close();
@@ -631,10 +606,37 @@ describe("UI HTTP client headers and transport", () => {
     const original = globalThis.fetch;
     Object.defineProperty(globalThis, "fetch", { value: undefined, configurable: true });
     try {
-      const http = createHttpClient();
+      const http = createHttpClient().create();
       await http.close();
     } finally {
       Object.defineProperty(globalThis, "fetch", { value: original, configurable: true });
     }
+  });
+});
+
+describe("HttpService layer", () => {
+  it("creates a distinct token per client, resolves through yield*, and closes with the layer", async () => {
+    const first = fakeFetch(200, { client: 1 });
+    const HttpService = createHttpClient({ baseUrl: "https://one.test", fetch: first.impl });
+    const other = createHttpClient({ baseUrl: "https://two.test", fetch: first.impl });
+    expect(HttpService).not.toBe(other);
+
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const http = yield* HttpService;
+        return yield* http.request(api.get("/orders"));
+      }).pipe(Effect.provide(HttpService.layer)),
+    );
+    expect(result).toEqual({ client: 1 });
+    expect(first.seen[0]?.url).toBe("https://one.test/orders");
+
+    const scope = Effect.runSync(Scope.make());
+    const context = Effect.runSync(Scope.provide(Layer.build(HttpService.layer), scope));
+    const http = Context.get(context, HttpService);
+    expect(await http.request(api.get("/orders")).promise()).toEqual({ client: 1 });
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    await expect(http.get("https://one.test/late").promise()).rejects.toThrow(
+      "EventBus is shut down",
+    );
   });
 });

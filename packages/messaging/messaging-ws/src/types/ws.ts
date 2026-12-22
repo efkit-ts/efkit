@@ -5,7 +5,7 @@ import type {
   EventErrorContext,
   EventHandler,
 } from "@efkit/events";
-import type { Layer } from "effect";
+import type { Effect, Layer } from "effect";
 import type { HttpRouter, HttpServerRequest } from "effect/http";
 import type { Socket } from "effect/socket/Socket";
 import type { SocketServer } from "effect/socket/SocketServer";
@@ -36,6 +36,24 @@ export interface WsEventHandler<M = unknown, R = unknown> extends EventHandler<
   WsEventContext<M>,
   R
 > {}
+
+/** What publishing one event takes beyond its name and data. */
+export interface WsPublishOptions {
+  readonly source?: string | undefined;
+  readonly subject?: string | undefined;
+  readonly correlationid?: string | undefined;
+  readonly causationid?: string | undefined;
+  readonly datacontenttype?: string | undefined;
+}
+
+/** Publishes one event to the WebSocket clients whose subscriptions match its name. */
+export interface WsPublisher {
+  /**
+   * Publishes one CloudEvent to every open connection with a matching subscription. A pattern
+   * parameter is added to the event data of each connection that matched it.
+   */
+  publish<T>(eventName: string, data: T, options?: WsPublishOptions): Effect.Effect<void, unknown>;
+}
 
 export interface UseWSOptions extends ErrorHandlerOptions {
   readonly server: { readonly url: HttpRouter.PathInput };

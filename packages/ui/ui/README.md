@@ -3,32 +3,31 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui/alpha)](https://www.npmjs.com/package/@efkit/ui)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui)
 
-The dialogs, stores, forms, phone number control, password policy and optional strength
-estimator, standalone event bus factory, optional browser OIDC auth context and optional HTTP
-client, features of the browser that every component runtime shares, in one package. Each feature
-has its own entrypoint: `./dialog`, `./form`, `./store`, `./event-bus`, and the optional
-`./phone-number`, `./password-strength`, `./auth` and `./http`; the root barrel re-exports the
-non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
+The dialogs, stores, forms, standalone event bus factory, optional browser OIDC auth service,
+optional HTTP service and optional WebSocket service, features of the browser that every component
+runtime shares, in one package. Each feature has its own entrypoint: `./dialog`, `./form`,
+`./store`, `./event-bus`, and the optional `./auth`, `./http` and `./ws`; the root barrel re-exports
+the non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
 `Layer`, keeps its queue and view context in one `SubscriptionRef`, and renders nothing: the
 runtime's package, `@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog`, draws it with `DialogHost` or a
 component of the application's own.
 
 ## Dialog
 
-The page's dialog service is `DialogService`, provided once per page by `dialogLayer`. The browser
-layers (`ReactBrowser.layer` and `RippleBrowser.layer`) include it; an application can also provide
-it in its own Layer when it needs dialogs on the server or in a test. `dialogOf(service)` binds
-`alert`, `confirm` and `prompt` to a service for plain code and tests; in a component, use
-`useDialog()` from `@efkit/ui-react/dialog` or `@efkit/ui-ripple/dialog`, which resolves the page's service and
-falls back to the browser's own dialogs when there is none:
+The page's dialog service is `DialogService`, provided once per page by `DialogService.layer()`.
+Provide it in the browser Layer's `services` (`ReactBrowser.layer({ services: DialogService.layer() })`)
+or in a test Layer; the browser host does not include it automatically. `DialogService` is the `Dialog` facade; `DialogStore`
+is its state context (`state`, `ask`, `render`), kept in the Layer for the host and hooks.
+`dialogOf(store)` binds `alert`, `confirm` and `prompt` to a store for plain code and tests; in a
+component, use `useDialog()` from `@efkit/ui-react/dialog` or `@efkit/ui-ripple/dialog`, which
+resolves the page's service and falls back to the browser's own dialogs when there is none:
 
 ```ts
-import { DialogService, dialogOf } from "@efkit/ui/dialog";
+import { DialogService } from "@efkit/ui/dialog";
 import { Effect } from "effect";
 
 const remove = Effect.gen(function* () {
-  const service = yield* DialogService;
-  const { alert, confirm, prompt } = dialogOf(service);
+  const { alert, confirm, prompt } = yield* DialogService;
   if (!(yield* confirm("Delete this user?", { title: "Users" }))) {
     return;
   }
@@ -48,48 +47,16 @@ if (await confirm("Delete this user?").promise()) {
 }
 ```
 
-The service's `state` is a `SubscriptionRef<DialogState>` with the view context and the waiting
-dialogs, oldest first. `service.render(view, options)` sets the view and what every dialog says,
+The store's `state` is a `SubscriptionRef<DialogState>` with the view context and the waiting
+dialogs, oldest first. `store.render(view, options)` sets the view and what every dialog says,
 and returns what restores the previous context when the view is still the same one.
-`shownDialog(service, state)` derives the first waiting dialog's `DialogProps`, with the
+`shownDialog(store, state)` derives the first waiting dialog's `DialogProps`, with the
 `onSubmit` and `onCancel` that end the call that asked. A host subscribes to `state` with
 `useSubscriptionRef` and draws the dialog in a portal over the page.
 
 Dialogs asked together wait in turn, and a call that is interrupted closes its dialog. The
 [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-ripple) asks dialogs
 on `/dialog`.
-
-## Phone number
-
-`@efkit/ui/phone-number` is the renderer-neutral phone number control behind `usePhoneNumber`
-in the runtime packages. `createPhoneNumberState(defaultValue?, options?)` makes the local state
-from a string or `{ country?, number? }`, and `createPhoneNumberControl(source, options?)` binds
-`value()`, `format(format?)`, `valid()`, `number()` and `country()` to a source with `get()`,
-`update(change)` and `library()`. `libphonenumber-js` is an optional peer dependency and is
-loaded with a shared dynamic `import()` through `loadPhoneNumberLibrary()`; until it resolves the
-control returns raw text and `valid()` is `false`. `number()` formats as you type with
-`AsYouType` and `country().options()` lists the supported countries once loaded.
-
-`value()` returns `{ country, number }` with the E.164 digits without the leading `+`; `format()`
-accepts `"E164"`/`"E.164"`, `"INTERNATIONAL"`, `"NATIONAL"` and `"RFC3966"`.
-
-## Password strength
-
-`@efkit/ui/password-strength` holds the framework-independent policy and optional strength
-estimator behind `createPasswordStrength` in the runtime packages.
-`createPasswordPolicy(options?)` validates configuration once and returns a synchronous
-`validate(password)` with rule names, booleans and messages. `createPasswordController(policy,
-source)` builds `password()`, `setPassword()`, `input()` (native `getProps()` with `value`,
-`onChange` and `onInput`), `policy()`, `strength()`, `feedback()` and `suggestions()` over a
-source with `password()`, `setPassword()` and `strength()`, and
-`createPasswordStrengthEvaluator(options)` runs lazy evaluation while ignoring stale async
-results and unchanged passwords.
-
-`strength` is disabled by default. When enabled with `strength: { enabled: true }` (or `true`),
-`loadPasswordStrengthEstimator()` dynamically imports `@zxcvbn-ts/core`,
-`@zxcvbn-ts/language-common` and `@zxcvbn-ts/language-en`, shares one initialization promise and
-caches the initialized estimator; when disabled, zxcvbn and its dictionaries are never loaded.
-The three zxcvbn packages are optional peer dependencies.
 
 ## Store
 
@@ -138,19 +105,24 @@ runner, operation scope and module-effect-context inputs. `CreateEventBusOptions
 
 ## Auth
 
-The optional `@efkit/ui/auth` entrypoint wraps `oidc-client-ts` in a renderer-neutral context.
-It is a read-only `Store<AuthState>` created by `createAuth(options?)`; actions return Effects with
-`.promise()` for event handlers. `oidc-client-ts` is an optional peer dependency, so applications
-that never import `@efkit/ui/auth` do not load it and the root entrypoint keeps its exports.
+The optional `@efkit/ui/auth` entrypoint wraps `oidc-client-ts` in a renderer-neutral service.
+`AuthService.layer(options?)` provides `AuthService` (the `Auth` shape: actions that return Effects
+with `.promise()` for event handlers) and `AuthStore` (`AuthState`). `oidc-client-ts` is an optional
+peer dependency, so applications that never import `@efkit/ui/auth` do not load it and the root
+entrypoint keeps its exports.
 
 ```ts
-import { createAuth } from "@efkit/ui/auth";
+import { AuthService } from "@efkit/ui/auth";
+import { Effect } from "effect";
 
-// Zero config: authority and client ID default to location.origin.
-const auth = createAuth();
-await auth.discover().promise();
-await auth.signIn({ returnTo: "/account?tab=1" }).promise();
-const token = await auth.accessToken().promise(); // renews when expired or within 30s
+const authLayer = AuthService.layer();
+const program = Effect.gen(function* () {
+  const auth = yield* AuthService;
+  yield* auth.discover();
+  yield* auth.signIn({ returnTo: "/account?tab=1" });
+  const token = yield* auth.accessToken(); // renews when expired or within 30s
+  return token;
+});
 ```
 
 Omit `metadata` to discover `${authority}/.well-known/openid-configuration` lazily, or supply
@@ -160,43 +132,50 @@ current clean page, the default scope is `openid profile email`, silent renew is
 and public clients are enforced: a client secret, `disablePkce: true`, or a response type other
 than `code` fails with an `AuthError` (`code: "config"`).
 
-`AuthState` holds only `{ status, user, error, returnTo? }`; tokens stay with `UserManager` and are
+`AuthStore` holds only `{ status, user, error, returnTo? }`; tokens stay with `UserManager` and are
 never written to the store. Read them through `accessToken()` on demand, or pass
 `{ renewIfExpired: false }` for a raw read. `start()` is idempotent and loads the persisted user or
 handles an OIDC callback URL; `handleCallback(url?)` processes a callback directly, cleans only
 the OIDC response parameters from the address bar, and validates `returnTo` as a local path.
 `signIn`, `signOut`, `renew`, `discover` and `accessToken` return `AuthEffect`s that fail with
 `AuthError` and record the same error in state. On the server the state stays `loading` and
-actions fail with `code: "unavailable"`.
+actions fail with `code: "unavailable"`. The layer scope disposes the OIDC manager; there is no
+public `dispose()` on the service.
 
 `stateStore` defaults to `localStorage` with the `efkit.auth.` prefix and `userStore` to
 `sessionStorage` with the same prefix, both through `storageStore` from `@efkit/ui/store`. Components use
-`useAuth(auth)` from `@efkit/ui-react/auth` or `@efkit/ui-ripple/auth`; `authHeaders(auth)` adapts
-the context to the generic header provider accepted by `@efkit/ui/http`.
+`useAuth()` from `@efkit/ui-react/auth` or `@efkit/ui-ripple/auth`; `authHeaders(auth)` adapts the
+resolved `Auth` service to the generic header provider accepted by `@efkit/ui/http`.
 
 ## HTTP
 
-The optional `@efkit/ui/http` entrypoint exports `createHttpClient`, a browser HTTP client over
-Effect's `HttpClient` and `FetchHttpClient` with a hidden EventBus lifecycle. Typed requests take a
-descriptor from `createApi` in `@efkit/utils` and return parsed data as an Effect with `.promise()`;
-raw `request({})` and `get` return the raw `HttpClientResponse` without parsing or status mapping.
-The client owns the default transport (or takes a configured `httpClient`), base URL, default
-headers or header provider, timeout and default JSON parser.
+The optional `@efkit/ui/http` entrypoint exports `createHttpClient`, which returns an `HttpService`
+token (one per call) for a browser HTTP client over Effect's `HttpClient` and `FetchHttpClient` with
+a hidden EventBus lifecycle. `HttpService.layer` provides the client and closes it with the layer
+scope; `HttpService.create()` returns an unmanaged client for plain code and tests. Typed requests
+take a descriptor from `createApi` in `@efkit/utils` and return parsed data as an Effect with
+`.promise()`; raw `request({})` and `get` return the raw `HttpClientResponse` without parsing or
+status mapping. The client owns the default transport (or takes a configured `httpClient`), base
+URL, default headers or header provider, timeout and default JSON parser.
 
 ```ts
-import { authHeaders } from "@efkit/ui/auth";
+import { AuthService, authHeaders } from "@efkit/ui/auth";
 import { createHttpClient } from "@efkit/ui/http";
 import { createApi } from "@efkit/utils";
 
 const api = createApi();
-const http = createHttpClient({
+const HttpService = createHttpClient({
   baseUrl: "https://api.example.com",
-  headers: authHeaders(auth),
+  headers: () => AuthService.use((auth) => authHeaders(auth)()),
 });
 
+// Plain code and tests: create an unmanaged client and close it when done.
+const http = HttpService.create();
 const order = await http.request(api.get("/orders/{id}", { id: "1" })).promise();
 const response = await http.get("/health").promise();
 await http.close();
+
+// Browser page code: provide HttpService.layer and resolve the client with yield* HttpService.
 ```
 
 A typed request accepts `{ schema }` (an Effect `Schema` or a parser function) or `{ parser }`; a
@@ -205,8 +184,59 @@ bodies yield `undefined`; non-2xx responses fail with an `ApiError` (`_tag: "Api
 parsed `body`, live `response`). A header provider's headers win over request headers, which win
 over client defaults; provider and parser failures propagate in the typed error union.
 `authHeaders(auth)` from `@efkit/ui/auth` is the optional OIDC adapter; `@efkit/ui/http` has no
-auth dependency. `close()` drains/closes the internal bus and releases the transport, and
-`createHttpClient` reads no browser globals at module evaluation, so SSR loading is safe.
+auth dependency. `close()` drains/closes the internal bus and releases the transport, and the layer
+finalizer calls it. `createHttpClient` reads no browser globals at module evaluation, so SSR
+loading is safe.
+
+## WebSocket
+
+The optional `@efkit/ui/ws` entrypoint exports `WsService` and `WsStore`. `WsService.layer(options?)`
+provides the browser WebSocket client for `@efkit/messaging-ws` endpoints and its state store; the
+`WsClient` shape has `socketId`, `status`, `connect()`, `close()` and `on(pattern, listener)`. It
+speaks the endpoint's CloudEvents JSON frames over Effect `Socket`, reads no browser globals and
+opens nothing until the first hook or `connect()` call, so importing it on the server is safe.
+
+```ts
+import { WsService } from "@efkit/ui/ws";
+import { Effect } from "effect";
+
+const wsLayer = WsService.layer({ url: "/ws", prefix: "com.acme" });
+const program = Effect.gen(function* () {
+  const ws = yield* WsService;
+  ws.on("product_update:{prodId}", (event) => {
+    console.log(event.name, event.params?.prodId, event.data);
+  });
+  ws.connect();
+});
+```
+
+`url` defaults to `/ws` and resolves relative to the page; a function URL is re-evaluated for each
+attempt. `prefix` defaults to `com.efkit` and must match the application's CloudEvents prefix
+(`com.<app.name>`). `protocols`, `reconnect` (default `true`), `reconnectDelay` (default `500`),
+`reconnectMaxDelay` (default `30000`), `maxRetries`, `retryOnClose`, `heartbeat` (default
+`{ interval: 30000, timeout: 10000 }`), `openTimeout` and `webSocket` configure the connection.
+Each connection gets a new `socketId`.
+
+`WsState` is `{ status, socketId, retryAttempt, nextRetryAt, lastClose, error }`; `status` is
+`idle`, `connecting`, `connected`, `reconnecting`, `offline` or `closed`. The client emits only two
+local events: `connected` (`data: { socketId, reconnected }`) and `disconnected` (`data: { socketId,
+code?, reason?, willRetry }`). Reconnect is always a fresh WebSocket with a new `socketId` and
+resubscribed patterns; events published during the gap are not replayed. The default retryable
+close codes are `1000`, `1001`, `1006`, `1011`, `1012`, `1013` and `1014`, plus connection failures
+before open; backoff starts at `reconnectDelay`, doubles, is capped at `reconnectMaxDelay` and adds
+jitter. `close()` stops auto-retry but can be reopened with `connect()`; `dispose()` is terminal
+layer cleanup. Heartbeat uses application control frames `{ efkit: "ws", action: "ping" | "pong" }`
+and the `@efkit/messaging-ws` server answers pings with pongs. The client also observes
+`online`/`offline`, `visibilitychange`, `pagehide` and `pageshow`.
+
+Pattern subscriptions send `{ efkit: "ws", action: "subscribe", pattern }` control frames (and
+`unsubscribe` when the last listener leaves); patterns without a colon, such as `connected`, are
+local. Every delivered `WsEvent` carries the CloudEvent attributes plus `name` (`<namespace>:<event>`)
+and the pattern's captured `params`. The runtime packages' `@efkit/ui-react/ws` and
+`@efkit/ui-ripple/ws` hooks (`useWs`, `useWsEvent`, `useWsEvents`) subscribe components and run
+handlers in the page environment; see the [WebSocket docs](https://efkit-ts.github.io/efkit/ui/ws/)
+and the [messaging-ws](../../messaging/messaging-ws/README.md) package for publishing and
+subscription matching.
 
 ## Forms
 

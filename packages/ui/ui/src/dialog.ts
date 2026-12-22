@@ -1,5 +1,5 @@
 export { DialogService } from "./services/dialog-service.js";
-export { dialogLayer } from "./services/dialog-layer.js";
+export { DialogStore } from "./services/dialog-store.js";
 export { dialogOf } from "./services/dialog-of.js";
 export { shownDialog } from "./services/shown-dialog.js";
 export type {
@@ -8,8 +8,8 @@ export type {
   DialogEffect,
   DialogOptions,
   DialogProps,
-  DialogServiceShape,
   DialogState,
+  DialogStoreShape,
   PromptOptions,
   Waiting,
 } from "./types/dialog.js";

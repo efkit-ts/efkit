@@ -46,7 +46,7 @@ export interface DialogEffect<A> extends Effect.Effect<A> {
   promise(): Promise<A>;
 }
 
-/** The dialogs a component asks, named as `window` gives them. */
+/** The page's dialog service and the dialogs a component asks, named as `window` gives them. */
 export interface Dialog {
   /** Ends when the dialog is dismissed. */
   alert(this: void, message: string, options?: DialogOptions): DialogEffect<void>;
@@ -77,8 +77,8 @@ export interface DialogState {
   readonly waiting: readonly Waiting[];
 }
 
-/** The page's dialog service: its state, the calls that ask, and the view context it shows. */
-export interface DialogServiceShape {
+/** The page's dialog store: its state, the calls that ask, and the view context it shows. */
+export interface DialogStoreShape {
   readonly state: SubscriptionRef.SubscriptionRef<DialogState>;
   ask<A>(props: AskedDialog): DialogEffect<A>;
   render(view: unknown, options?: DialogOptions): () => void;

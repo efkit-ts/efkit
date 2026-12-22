@@ -1,6 +1,5 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { rootId } from "@efkit/ui-platform";
-import { dialogLayer } from "@efkit/ui/dialog";
 import { Effect, Layer } from "effect";
 import { Browser } from "./browser.js";
 import { mountUi } from "./mount-ui.js";
@@ -47,11 +46,7 @@ export const ReactBrowser = {
         Effect.promise(() => rootElement(options.target)),
         (target) => ({
           target,
-          layer: Layer.merge(dialogLayer, options.services ?? Layer.empty) as Layer.Layer<
-            never,
-            unknown,
-            never
-          >,
+          layer: options.services ?? Layer.empty,
         }),
       ),
     );

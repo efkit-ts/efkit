@@ -356,40 +356,56 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/index.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/ui-react\/dialog$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/dialog.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-react\/form$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/form.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-react\/store$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/store.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-react\/services$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/services.ts", import.meta.url)),
+  },
+  {
     find: /^@efkit\/ui-react\/auth$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/auth.ts", import.meta.url)),
   },
   {
-    find: /^@efkit\/ui-react\/phone-number$/,
-    replacement: fileURLToPath(
-      new URL("./packages/ui/ui-react/src/phone-number.ts", import.meta.url),
-    ),
-  },
-  {
-    find: /^@efkit\/ui-react\/password-strength$/,
-    replacement: fileURLToPath(
-      new URL("./packages/ui/ui-react/src/password-strength.ts", import.meta.url),
-    ),
+    find: /^@efkit\/ui-react\/ws$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/ws.ts", import.meta.url)),
   },
   {
     find: /^@efkit\/ui-ripple$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/index.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/ui-ripple\/dialog$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/dialog.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-ripple\/form$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/form.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-ripple\/store$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/store.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-ripple\/services$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/services.ts", import.meta.url)),
+  },
+  {
     find: /^@efkit\/ui-ripple\/auth$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/auth.ts", import.meta.url)),
   },
   {
-    find: /^@efkit\/ui-ripple\/phone-number$/,
-    replacement: fileURLToPath(
-      new URL("./packages/ui/ui-ripple/src/phone-number.ts", import.meta.url),
-    ),
-  },
-  {
-    find: /^@efkit\/ui-ripple\/password-strength$/,
-    replacement: fileURLToPath(
-      new URL("./packages/ui/ui-ripple/src/password-strength.ts", import.meta.url),
-    ),
+    find: /^@efkit\/ui-ripple\/ws$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/ws.ts", import.meta.url)),
   },
   {
     find: /^@efkit\/ui-platform-react$/,
@@ -436,6 +452,22 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui/src/index.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/ui\/dialog$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/dialog.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui\/form$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/form.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui\/store$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/store.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui\/event-bus$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/event-bus.ts", import.meta.url)),
+  },
+  {
     find: /^@efkit\/ui\/auth$/,
     replacement: fileURLToPath(new URL("./packages/ui/ui/src/auth.ts", import.meta.url)),
   },
@@ -444,14 +476,8 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui/src/http.ts", import.meta.url)),
   },
   {
-    find: /^@efkit\/ui\/phone-number$/,
-    replacement: fileURLToPath(new URL("./packages/ui/ui/src/phone-number.ts", import.meta.url)),
-  },
-  {
-    find: /^@efkit\/ui\/password-strength$/,
-    replacement: fileURLToPath(
-      new URL("./packages/ui/ui/src/password-strength.ts", import.meta.url),
-    ),
+    find: /^@efkit\/ui\/ws$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/ws.ts", import.meta.url)),
   },
 ];
 

@@ -3,7 +3,7 @@ import type {
   Dialog,
   DialogEffect,
   DialogOptions,
-  DialogServiceShape,
+  DialogStoreShape,
   PromptOptions,
 } from "../types/dialog.js";
 import { described } from "./described.js";
@@ -14,17 +14,15 @@ import { withPromise } from "./with-promise.js";
  * Binds `alert`, `confirm` and `prompt` to the page's dialog service. Without a service the
  * browser's own dialogs answer; where there is no browser the call fails.
  */
-export function dialogOf(service?: DialogServiceShape): Dialog {
+export function dialogOf(store?: DialogStoreShape): Dialog {
   const ask = <A>(
     kind: "alert" | "confirm" | "prompt",
     message: string,
     options?: DialogOptions | PromptOptions,
   ): DialogEffect<A> => {
-    const defaults = service
-      ? SubscriptionRef.getUnsafe(service.state).context?.options
-      : undefined;
+    const defaults = store ? SubscriptionRef.getUnsafe(store.state).context?.options : undefined;
     const props = described(kind, message, options ?? {}, defaults);
-    return service ? service.ask<A>(props) : (withPromise(nativeDialog(props)) as DialogEffect<A>);
+    return store ? store.ask<A>(props) : (withPromise(nativeDialog(props)) as DialogEffect<A>);
   };
   return {
     alert: (message, options) => ask("alert", message, options),

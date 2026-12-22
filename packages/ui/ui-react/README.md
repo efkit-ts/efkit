@@ -3,10 +3,11 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-react/alpha)](https://www.npmjs.com/package/@efkit/ui-react)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-react)
 
-`@efkit/ui-react` is the React variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./phone-number` and `./password-strength`. It reads a store in a component with
+`@efkit/ui-react` is the React variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth` and `./ws`. It reads a store in a component with
 `useStore`, resolves a page service with `useService`, follows a `SubscriptionRef` with
-`useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, and follows a browser OIDC
-auth context with `useAuth` from `@efkit/ui-react/auth`.
+`useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, follows a browser OIDC
+auth service with `useAuth` from `@efkit/ui-react/auth`, and follows and subscribes to a WebSocket
+service with `useWs`, `useWsEvent` and `useWsEvents` from `@efkit/ui-react/ws`.
 
 ## Dialog
 
@@ -66,26 +67,24 @@ function ConfirmDialog({ message, submitLabel, cancelLabel, onSubmit, onCancel }
 ```
 
 `useRenderDialog(view, options)` sets the same view from a component and restores the previous
-context on unmount. The browser Layer includes the page's `dialogLayer` automatically.
+context on unmount. Provide `DialogService.layer()` in the browser Layer's `services`, for example `ReactBrowser.layer({ services: DialogService.layer() })`.
 
 Until a host is mounted, the browser's own dialogs answer. Dialogs asked together wait in turn,
 and a call that is interrupted closes its dialog.
 
 ## Auth
 
-`@efkit/ui-react/auth` exports `useAuth(auth)`, which follows an `AuthContext` created by
-`createAuth` from `@efkit/ui/auth` with `useStore`, starts it in a mount effect, and returns the
-state and actions without a provider. Multiple components can call it for the same context because
-`start()` is idempotent.
+`@efkit/ui-react/auth` exports `useAuth()`, which follows the page's `AuthStore` and starts the
+`AuthService` in a mount effect, returning the state and actions. There is no provider or
+module-level singleton: provide `AuthService.layer(options)` in the browser layer (for example
+`ReactBrowser.layer({ services: AuthService.layer(...) })`). Multiple components can call it for
+the same service because `start()` is idempotent.
 
 ```tsx
 import { useAuth } from "@efkit/ui-react/auth";
-import { createAuth } from "@efkit/ui/auth";
-
-const auth = createAuth();
 
 export function Account() {
-  const { state, signIn, signOut, accessToken } = useAuth(auth);
+  const { state, signIn, signOut, accessToken } = useAuth();
 
   if (state.status === "loading") return <p>Checking session...</p>;
   if (state.status !== "authenticated") {
@@ -108,9 +107,54 @@ export function Account() {
 
 The hook returns `{ state, refetch, signIn, signOut, renew, handleCallback, accessToken }`;
 `refetch` delegates to `auth.start()`. `state` is reactive and never contains tokens. The entrypoint
-re-exports the core auth APIs and types, including `createAuth`, `authHeaders`, `storageStore` and `AuthError`. `@efkit/ui/auth` is an optional peer entrypoint of
-`@efkit/ui` backed by `oidc-client-ts`; `authHeaders(auth)` from that entrypoint adapts the context
-to the header provider accepted by `@efkit/ui/http`.
+re-exports the core auth APIs and types, including `AuthService`, `AuthStore`, `authHeaders`,
+`storageStore` and `AuthError`. `@efkit/ui/auth` is an optional peer entrypoint of `@efkit/ui`
+backed by `oidc-client-ts`; `authHeaders(auth)` from that entrypoint adapts the resolved `Auth`
+service to the header provider accepted by `@efkit/ui/http`.
+
+## WebSocket
+
+`@efkit/ui-react/ws` exports `useWs()`, `useWsEvent(name, handler)` and
+`useWsEvents(pattern, handler)`, which resolve the page's `WsService` and `WsStore`. Provide
+`WsService.layer(options)` in the browser layer (for example
+`ReactBrowser.layer({ services: WsService.layer({ url: "/ws" }) })`); the layer opens nothing until
+a hook mounts or `connect()` is called. The subscription hooks register the listener before
+connecting, connect on mount, unsubscribe on unmount and run each handler in the page environment;
+the handler may be synchronous, async, a generator yielding page services or an Effect.
+
+```tsx
+import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-react/ws";
+import { useState } from "react";
+
+export function ProductUpdates() {
+  const { state } = useWs();
+  const [socketId, setSocketId] = useState<string | null>(null);
+  const [eventId, setEventId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+
+  useWsEvent("connected", (event) => {
+    const data = event.data as { readonly socketId: string };
+    setSocketId(data.socketId);
+    setEventId(event.id);
+  });
+  useWsEvents("product_update:{prodId}", (event) => {
+    setName((event.data as { name?: string }).name ?? "");
+  });
+
+  return (
+    <p>
+      {state.status} {socketId ?? "offline"} {eventId ?? ""} {name}
+    </p>
+  );
+}
+```
+
+`useWs()` returns `{ state, connect, close }`; `state` follows `WsState` (`status`, `socketId`,
+`retryAttempt`, `nextRetryAt`, `lastClose`, `error`). The client reconnects with a fresh socket and
+resubscribes patterns, uses `{ efkit: "ws", action: "ping" | "pong" }` control frames for heartbeat,
+and emits local `connected` (`{ socketId, reconnected }`) and `disconnected` (`{ socketId, code?,
+reason?, willRetry }`) events. `WsService.layer` finalizer disposes the client; `close()` is
+reversible and `connect()` reopens it.
 
 ## Form
 
@@ -291,89 +335,6 @@ const form = useForm(SignupForm, {
 While a check is pending the field is `Validating`; `validate()` returns `false` until it settles,
 and `parse()` starts missing checks and awaits pending ones before validating. Only the latest
 generation commits; thrown or rejected checks map to a message consistently.
-
-## Phone number
-
-`@efkit/ui-react/phone-number` exports `usePhoneNumber(defaultValue?, options?)`, which keeps the
-phone number in local component state and follows the lazily imported `libphonenumber-js`
-module (an optional peer of `@efkit/ui`). Until the dynamic import resolves the input shows the
-raw text and `valid()` is `false`; then it formats as you type with `AsYouType` and validates.
-
-```tsx
-import { usePhoneNumber } from "@efkit/ui-react/phone-number";
-
-export function PhoneField() {
-  const control = usePhoneNumber("901234567", {
-    format: "E164",
-    defaultCountry: "VN",
-  });
-  return (
-    <>
-      <select {...control.country().getProps()}>
-        <option value="">Country</option>
-        {control
-          .country()
-          .options()
-          .map((country) => (
-            <option key={country} value={country}>
-              {country}
-            </option>
-          ))}
-      </select>
-      <input {...control.number().getProps()} />
-      <p>{control.format()}</p>
-      <p>{control.format("INTERNATIONAL")}</p>
-      <p>{control.valid() ? "Valid" : "Invalid"}</p>
-    </>
-  );
-}
-```
-
-`value()` returns `{ country, number }` with E.164 digits without the leading `+`; `format()`
-defaults to the `format` option (`"E164"`) and accepts `"E164"`/`"E.164"`, `"INTERNATIONAL"`,
-`"NATIONAL"` and `"RFC3966"`. `number()` and `country()` expose `value()`, `setValue()` and
-`getProps()`. The entrypoint also re-exports `createPhoneNumberState`,
-`createPhoneNumberControl` and `loadPhoneNumberLibrary` from `@efkit/ui/phone-number`.
-
-## Password strength
-
-`@efkit/ui-react/password-strength` exports `createPasswordStrength(options?)`, which compiles a
-policy once and returns `usePasswordStrength(defaultValue?)`. The hook owns the password state and returns
-`password()`, `setPassword()`, `input()`, `policy()`, `strength()`, `feedback()` and
-`suggestions()`. Policy validation is synchronous; zxcvbn strength estimation is disabled by
-default and loads dynamically only when enabled with `strength: { enabled: true }`.
-
-```tsx
-import { createPasswordStrength } from "@efkit/ui-react/password-strength";
-
-const usePasswordStrength = createPasswordStrength({
-  minLength: 12,
-  upper: { enabled: true, exclude: "OI" },
-  digit: { enabled: true },
-  strength: { enabled: true },
-});
-
-export function PasswordField() {
-  const control = usePasswordStrength();
-  return (
-    <>
-      <input {...control.input().getProps()} />
-      <progress max={4} value={control.strength().asNumber() ?? 0} />
-      <p>{control.strength().label}</p>
-    </>
-  );
-}
-```
-
-`usePasswordStrength("initial")` starts the internal state with a value. `control.password()`
-reads it and `control.setPassword(password)` updates it. `input().getProps(overrides?)` returns
-`type: "password"`, `value`, `onChange`, `onInput`, `autoComplete: "new-password"`,
-`spellCheck: false`, `autoCapitalize: "none"` and `autoCorrect: "off"`; consumer overrides win.
-
-Character rules are opt-in: omitted or `enabled: false` disables a category, and `min` defaults
-to `1` when enabled. `strength()` reports `disabled`, `loading`, `ready` or `error` with score
-`0`–`4`, label, `max: 4` and `asNumber()` (`undefined` unless ready). The entrypoint re-exports
-the core policy, controller, evaluator, loader and types from `@efkit/ui/password-strength`.
 
 ## Store and services
 
