@@ -6,7 +6,7 @@ import { yoga } from "@efkit/graphql-yoga";
 import { UseSchemaCli } from "@efkit/schema-cli";
 import { Effect, Schema } from "effect";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +18,7 @@ import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/def
 import { graphqlTypes } from "../src/infrastructure/schemas/services/graphql-types.service.js";
 import { generateApiPaths } from "../src/infrastructure/schemas/services/openapi-paths.service.js";
 import { fileWriter } from "./support/file-writer.js";
+import { linkProtoLoader } from "./support/link-proto-loader.js";
 import { platformPath } from "./support/platform-path.js";
 import { schemaSource } from "./support/schema-source.js";
 const generate = (generator: DefaultTypeGenerator, input: TypeGenerationInput) =>
@@ -266,15 +267,11 @@ describe("client type generation", () => {
     expect(enums).toContain('export type ReservedStatus = "new" | "paid";');
   });
 
-  it("generates the protobuf fixture file set using the project-local executable", async () => {
+  it("generates the protobuf fixture file set using the project-local script", async () => {
     const root = process.cwd();
     const directory = await mkdtemp(join(tmpdir(), "efkit-proto-test-"));
     try {
-      const script = "node_modules/@grpc/proto-loader/build/bin/proto-loader-gen-types.js";
-      await mkdir(join(directory, "node_modules/@grpc/proto-loader/build/bin"), {
-        recursive: true,
-      });
-      await symlink(join(root, "apps/efkit", script), join(directory, script));
+      await linkProtoLoader(directory);
       process.chdir(directory);
       const generator = new DefaultTypeGenerator(schemaSource(), fileWriter(), platformPath());
       await generate(generator, {

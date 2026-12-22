@@ -124,6 +124,8 @@ for NestJS constructor injection and body validation. Efkit itself does not
 require it.
 
 The Kafka example check creates and deletes the example's fixed topic names.
+It launches the built example on the active runtime, using the example's
+TypeScript configuration on Bun to resolve the built workspace packages.
 Run it only with a dedicated disposable broker:
 
 ```sh

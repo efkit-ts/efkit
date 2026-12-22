@@ -9,9 +9,9 @@ says which checks to run for a change. Terms follow [GLOSSARY.md](../GLOSSARY.md
 
 Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. `package.json` is the source of truth for both:
 `engines.node` is `^24.11.0 || >=26.0.0` and `packageManager` is `pnpm@12.30.1`. `pnpm-lock.yaml`
-pins the same pnpm version. CI uses Bun 1.5.0 for compatible checks, script tests, and
-documentation assembly. It keeps Node.js 24.11.0 for the workspace build,
-dependency-cruiser, and the Node test targets.
+pins the same pnpm version. CI uses Bun 1.5.0 to build the workspace for every
+test target and to run compatible checks, script tests, and documentation assembly.
+It keeps Node.js 24.11.0 for dependency-cruiser and the Node test targets.
 
 ## Install
 

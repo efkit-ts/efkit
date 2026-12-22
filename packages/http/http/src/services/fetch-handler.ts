@@ -33,16 +33,18 @@ export class FetchHandler {
         (value) => Effect.sync(() => value.abort()),
       );
       const web = yield* Request.toWeb(request, { signal: controller.signal });
-      // The copy streams the source's body, so reading it marks the source's body as read.
-      const incoming =
-        request.source instanceof globalThis.Request
-          ? new globalThis.Request(web.url, {
-              method: web.method,
-              headers: web.headers,
-              body: web.body,
-              signal: AbortSignal.any([web.signal, controller.signal]),
-            })
-          : web;
+      let incoming = web;
+      if (request.source instanceof globalThis.Request) {
+        // Stream the original body so reading it also marks the source's body as read.
+        const init: RequestInit & { duplex: "half" } = {
+          method: web.method,
+          headers: web.headers,
+          body: web.body,
+          signal: AbortSignal.any([web.signal, controller.signal]),
+          duplex: "half",
+        };
+        incoming = new globalThis.Request(web.url, init);
+      }
       const response = yield* Effect.tryPromise({
         try: () => fetch(incoming),
         catch: (cause) =>

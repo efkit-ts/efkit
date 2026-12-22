@@ -1,7 +1,7 @@
 import { Effect, FileSystem } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { platformServices } from "#test-platform";
@@ -11,6 +11,7 @@ import { TemplateModuleScaffolder } from "../src/infrastructure/scaffolding/serv
 import { DefaultTypeGenerator } from "../src/infrastructure/schemas/services/default-type-generator.service.js";
 import { CreateService } from "../src/modules/create/application/services/create.service.js";
 import { fileWriter } from "./support/file-writer.js";
+import { linkProtoLoader } from "./support/link-proto-loader.js";
 import { pathResolver } from "./support/path-resolver.js";
 import { platformPath } from "./support/platform-path.js";
 import { schemaSource } from "./support/schema-source.js";
@@ -276,11 +277,7 @@ describe("generated capability matrix", () => {
             );
           }
           if (spec.capability === "client" && adapter === "grpc") {
-            await mkdir("node_modules/.bin", { recursive: true });
-            await symlink(
-              join(app, "node_modules/.bin/proto-loader-gen-types"),
-              "node_modules/.bin/proto-loader-gen-types",
-            );
+            await linkProtoLoader(process.cwd());
             await run(
               new DefaultTypeGenerator(schemaSource(), files, platformPath()).generate({
                 type: "protobuf",
