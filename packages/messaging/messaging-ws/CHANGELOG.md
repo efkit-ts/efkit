@@ -1,5 +1,15 @@
 # @efkit/messaging-ws
 
+## 5.0.0
+
+- fix(ui): flush router updates before teardown (#155)
+- feat(ui)!: support multiple browser clients (#154)
+
+## 4.0.0
+
+- feat!: promote next to stable (#153)
+- docs: show the social preview in the README (#138)
+
 ## 1.0.0-alpha.0
 
 ### Patch Changes
