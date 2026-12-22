@@ -8,11 +8,19 @@ import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
  */
 export function clientEntry(options: ResolvedEfkitOptions, development = false): string {
   const styles = options.styles.map((style) => `import ${JSON.stringify(style)};`);
+  const devImports = (development ? (options.renderer.mount.devImports ?? []) : []).map(
+    (source) => `import ${JSON.stringify(source)};`,
+  );
+  if (options.client !== undefined) {
+    return [
+      ...devImports,
+      ...(development ? [] : styles),
+      `import ${JSON.stringify(options.client)};`,
+    ].join("\n");
+  }
   const devtools = development ? options.devtools : undefined;
   return [
-    ...(development ? (options.renderer.mount.devImports ?? []) : []).map(
-      (source) => `import ${JSON.stringify(source)};`,
-    ),
+    ...devImports,
     ...styles,
     `import { BrowserRuntime } from "@effect/platform-browser";`,
     ...(devtools ? [`import { DevTools } from "effect/devtools";`] : []),

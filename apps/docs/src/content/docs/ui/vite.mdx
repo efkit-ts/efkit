@@ -256,7 +256,8 @@ export default defineConfig({
 
 A preprocessor is a Vite plugin or Vite's own CSS option: Sass, PostCSS and
 Tailwind work as they do in any Vite application, because the stylesheet goes
-through Vite's pipeline in development and in the build. Tailwind directives
+through Vite's pipeline in development and in the build, including with a custom
+`client` entry. Tailwind directives
 such as `@apply` can also go in the global stylesheet:
 
 ```css

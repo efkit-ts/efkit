@@ -9,10 +9,6 @@ import { manifestAssets } from "../lib/manifest-assets.js";
 import { outDirs } from "../lib/out-dirs.js";
 import { virtualIds } from "../lib/virtual-ids.js";
 
-/** The URL the browser entry is served from in development. */
-const devClientUrl = (options: ResolvedEfkitOptions) =>
-  options.client ?? `/@id/${virtualIds.client}`;
-
 /** The generated modules: the browser entry, and the assets a layout's `<head>` links. */
 export function efkitModules(options: ResolvedEfkitOptions): Plugin {
   let config: ResolvedConfig;
@@ -33,7 +29,7 @@ export function efkitModules(options: ResolvedEfkitOptions): Plugin {
       }
       if (config.command === "serve") {
         return assetsModule({
-          scripts: ["/@vite/client", devClientUrl(options)],
+          scripts: ["/@vite/client", `/@id/${virtualIds.client}`],
           styles: options.styles,
         });
       }

@@ -190,11 +190,13 @@ describe("@efkit/vite on the UI example", () => {
       return response.status === 200 ? response : undefined;
     });
     expect(page.body).toContain('<script type="module" src="/@vite/client">');
+    expect(page.body).toContain('<script type="module" src="/@id/virtual:efkit/client">');
     expect(page.body).toContain('<link rel="stylesheet" href="/src/assets/styles.css">');
 
     const client = await text(base, "/@id/virtual:efkit/client");
     expect(client.type).toContain("javascript");
-    expect(client.body).toContain("BrowserRuntime.runMain(RippleBrowser.mount(AppModule)");
+    expect(client.body).toContain('import "/src/client.ts"');
+    expect((await text(base, "/src/client.ts")).body).toContain("RippleBrowser.mount(AppModule)");
     const handler = await text(base, "/src/modules/counter/actions/bump.handler.actions.ts");
     expect(handler.status).toBe(200);
     // The browser's copy of an action handler keeps the class and drops what `handle()` read.
