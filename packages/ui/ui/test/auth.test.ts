@@ -2,10 +2,10 @@ import { Context, Effect, Exit, Layer, Scope } from "effect";
 // @vitest-environment jsdom
 import { ErrorResponse, User, UserManager } from "oidc-client-ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Auth, AuthOptions, AuthState } from "../src/auth.js";
-import { AuthService, AuthStore } from "../src/auth.js";
+import type { Auth, AuthOptions, AuthState } from "../src/oidc-client.js";
 import { AuthError } from "../src/errors/auth-error.js";
 import { storageStore, type StorageLike } from "../src/index.js";
+import { AuthService, AuthStore } from "../src/oidc-client.js";
 
 const origin = () => window.location.origin;
 

@@ -1,7 +1,7 @@
 import type { Environment } from "@efkit/ui-platform-ripple/environment";
-import type { Auth, AuthEffect, AuthServiceToken, AuthState } from "@efkit/ui-ripple/auth";
+import type { Auth, AuthEffect, AuthServiceToken, AuthState } from "@efkit/ui-ripple/oidc-client";
 import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
-import { AuthService, AuthStore, createAuthService } from "@efkit/ui-ripple/auth";
+import { AuthService, AuthStore, createOidcClient } from "@efkit/ui-ripple/oidc-client";
 import { createStore, type WritableStore } from "@efkit/ui/store";
 import { Effect, Layer } from "effect";
 import { mount } from "ripple";
@@ -99,7 +99,7 @@ describe("Ripple useAuth", () => {
   });
 
   it("follows the configured token's state and delegates actions to its service", async () => {
-    const token = createAuthService();
+    const token = createOidcClient();
     const { auth, store, calls } = fakeAuth();
     const target = render(await page(auth, store, token), token);
     await settle();

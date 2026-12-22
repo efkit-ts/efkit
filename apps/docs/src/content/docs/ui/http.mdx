@@ -90,14 +90,14 @@ Non-2xx responses fail with an `ApiError` (`_tag: "ApiError"`) carrying `status`
 
 ## Header providers and auth
 
-A header provider is any function returning an Effect of headers. `@efkit/ui/auth` exports
+A header provider is any function returning an Effect of headers. `@efkit/ui/oidc-client` exports
 `authHeaders(auth)`, which reads the current access token (renewing it when needed) and sends it as
 a bearer token, or returns no header when no user is signed in. `authHeaders` takes the resolved
 `Auth` service shape. Resolve your configured auth token in the browser environment and pass the
 resulting headers to the request. The HTTP client itself has no auth or OIDC dependency.
 
 ```ts
-import { authHeaders } from "@efkit/ui/auth";
+import { authHeaders } from "@efkit/ui/oidc-client";
 import { createHttpClient } from "@efkit/ui/http";
 import { Effect } from "effect";
 import { AccountAuth } from "./auth.js";

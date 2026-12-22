@@ -1,6 +1,6 @@
 import type { Environment } from "@efkit/ui-platform-ripple/hydration"
 import { RippleUiEnvironment } from "@efkit/ui-platform-ripple/hydration"
-import { useAuth, type AuthServiceToken } from "@efkit/ui-ripple/auth"
+import { useAuth, type AuthServiceToken } from "@efkit/ui-ripple/oidc-client"
 
 export function AuthProbe({ token }: { readonly token?: AuthServiceToken | undefined }) @{
 	const { state, refetch, signIn, signOut, renew, handleCallback, accessToken } = useAuth(token)

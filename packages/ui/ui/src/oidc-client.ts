@@ -1,3 +1,4 @@
+export { createOidcClient } from "./services/create-oidc-client.js";
 export { createAuthService } from "./services/create-auth-service.js";
 export { AuthService } from "./services/auth-service.js";
 export { AuthStore } from "./services/auth-store.js";

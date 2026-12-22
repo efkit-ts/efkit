@@ -1,6 +1,6 @@
 import type { DIContainer, OperationScope } from "@efkit/core/contracts";
-import { createAuthService } from "@efkit/ui/auth";
 import { createHttpClient } from "@efkit/ui/http";
+import { createOidcClient } from "@efkit/ui/oidc-client";
 import { createSseClient, type SseClient } from "@efkit/ui/sse";
 import { createWsClient } from "@efkit/ui/ws";
 import { Context, Effect, Layer } from "effect";
@@ -77,8 +77,8 @@ describe("Environment.resolve", () => {
   });
 
   it("automatically provides separate auth services and disposes them with the environment", async () => {
-    const Account = createAuthService({ clientId: "account" });
-    const Admin = createAuthService({ clientId: "admin" });
+    const Account = createOidcClient({ clientId: "account" });
+    const Admin = createOidcClient({ clientId: "admin" });
     const environment = await createClientEnvironment();
     try {
       const [account, admin] = await environment.run(function* () {

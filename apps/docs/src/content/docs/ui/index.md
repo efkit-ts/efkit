@@ -30,7 +30,7 @@ snippet shows `./home.tsrx`.
    arrays, async checks and Effect parsing.
 8. Ask the user with a [dialog](/ui/dialog/): `alert`, `confirm` and `prompt`
    that every runtime shares.
-9. Sign in with [browser OIDC auth](/ui/auth/): discovery or supplied
+9. Sign in with [browser OIDC auth](/ui/oidc-client/): discovery or supplied
    metadata, a reactive auth store and token-free state.
 10. Call an API with the [HTTP client](/ui/http/): typed requests, raw
     responses, parsers and generic header providers.

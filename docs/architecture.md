@@ -244,7 +244,7 @@ re-exports, and a compiled server function dispatches them manually (see [Manual
 
 `@efkit/ui` provides browser Layer services for dialog, auth, HTTP, WebSocket and SSE.
 Dialog exposes a fixed `Context.Service` token with a static `DialogService.layer()`.
-`createAuthService`, `createHttpClient`, `createWsClient` and `createSseClient` register layer
+`createOidcClient`, `createHttpClient`, `createWsClient` and `createSseClient` register layer
 definitions and return distinct tokens with `.layer`.
 Browser environment creation snapshots those definitions and builds separate instances per environment.
 Explicit browser services override registered clients, and each environment disposes its own acquisitions.
@@ -252,7 +252,7 @@ A feature's state lives in a store provided
 in the layer. The auth, WebSocket and SSE hooks resolve each store through its service token;
 HTTP keeps its store private with `Layer.provide`. Users resolve services with
 `useService(token)` or `yield* token`. `dialogOf(store)` binds the dialog facade for plain code. The runtime
-packages mirror the core entrypoints (`./dialog`, `./form`, `./store`, `./services`, `./auth` and
+packages mirror the core entrypoints (`./dialog`, `./form`, `./store`, `./services`, `./oidc-client` and
 `./ws` and `./sse`), while their root barrels re-export
 the non-optional features. `ReactBrowser.layer` and `RippleBrowser.layer` merge the application's `services`; the
 application provides `DialogService.layer()` there for dialogs, and `DialogHost` renders the first
@@ -264,8 +264,8 @@ while each instance takes its own `initialValues`, field validation is composed 
 or failing with `FormInvalid`; `useForm`, `useFormContext` and `useField` in the runtime packages
 subscribe components without a provider, while `useEffectCallback` runs local Effect work in the
 page environment. The general `@efkit/ui` store modules also export `storageStore` and `StateStore`
-for Web Storage adapters. The optional `@efkit/ui/auth` entrypoint wraps `oidc-client-ts` in
-`createAuthService(options?)`: it discovers metadata or validates supplied
+for Web Storage adapters. The optional `@efkit/ui/oidc-client` entrypoint wraps `oidc-client-ts` in
+`createOidcClient(options?)`: it discovers metadata or validates supplied
 configuration, keeps only a token-free projected user in state, renews `accessToken()` on demand,
 validates callback URLs and `returnTo`, and is bridged by `useAuth(token)` in both runtime packages; the
 root UI entrypoints do not load auth. The optional `@efkit/ui/http` entrypoint exposes

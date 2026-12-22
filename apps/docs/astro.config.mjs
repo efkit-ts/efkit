@@ -142,6 +142,7 @@ export default defineConfig({
   redirects: {
     "/capabilities/databases/": `${base ?? "/"}extensions/databases/`,
     "/capabilities/websockets/": `${base ?? "/"}capabilities/messaging/#websocket`,
+    "/ui/auth/": `${base ?? "/"}ui/oidc-client/`,
   },
   markdown: {
     processor: unified({
@@ -221,7 +222,7 @@ export default defineConfig({
               "guides/**",
               "reference/**",
               "get-started/nestjs*",
-              "ui/auth*",
+              "ui/oidc-client*",
               "ui/dialog*",
               "ui/forms*",
               "ui/how-it-works*",
@@ -366,7 +367,7 @@ export default defineConfig({
               items: [
                 { label: "Forms", link: "/ui/forms/" },
                 { label: "Dialog", link: "/ui/dialog/" },
-                { label: "Auth", link: "/ui/auth/" },
+                { label: "OIDC client", link: "/ui/oidc-client/" },
                 { label: "HTTP client", link: "/ui/http/" },
                 { label: "WebSocket", link: "/ui/ws/" },
                 { label: "Server-sent events", link: "/ui/sse/" },

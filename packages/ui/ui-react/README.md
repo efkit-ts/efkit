@@ -3,10 +3,10 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-react/alpha)](https://www.npmjs.com/package/@efkit/ui-react)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-react)
 
-`@efkit/ui-react` is the React variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./ws` and `./sse`. It reads a store in a component with
+`@efkit/ui-react` is the React variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./oidc-client`, `./ws` and `./sse`. It reads a store in a component with
 `useStore`, resolves a page service with `useService`, follows a `SubscriptionRef` with
 `useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, follows a browser OIDC
-auth service with `useAuth` from `@efkit/ui-react/auth`, and follows and subscribes to a WebSocket
+auth service with `useAuth` from `@efkit/ui-react/oidc-client`, and follows and subscribes to a WebSocket
 service with `useWs`, `useWsEvent` and `useWsEvents` from `@efkit/ui-react/ws`.
 
 ## Dialog
@@ -74,14 +74,14 @@ and a call that is interrupted closes its dialog.
 
 ## Auth
 
-Declare a token with `createAuthService(options?)` in a shared module imported before browser
+Declare a token with `createOidcClient(options?)` in a shared module imported before browser
 mount. `useAuth(token)` follows that service's state and starts it in a mount effect. Multiple
 components can use the same token because `start()` is idempotent.
 
 ```tsx
-import { createAuthService, useAuth } from "@efkit/ui-react/auth";
+import { createOidcClient, useAuth } from "@efkit/ui-react/oidc-client";
 
-const AccountAuth = createAuthService({
+const AccountAuth = createOidcClient({
   authority: "https://idp.example.com",
   clientId: "orders-web",
 });
@@ -110,8 +110,8 @@ export function Account() {
 
 The hook returns `{ state, refetch, signIn, signOut, renew, handleCallback, accessToken }`;
 `refetch` delegates to `auth.start()`. `state` is reactive and never contains tokens. The entrypoint
-re-exports the core auth APIs and types, including `createAuthService`, `authHeaders`,
-`storageStore` and `AuthError`. `@efkit/ui/auth` is an optional peer entrypoint of `@efkit/ui`
+re-exports the core auth APIs and types, including `createOidcClient`, `authHeaders`,
+`storageStore` and `AuthError`. `@efkit/ui/oidc-client` is an optional peer entrypoint of `@efkit/ui`
 backed by `oidc-client-ts`; `authHeaders(auth)` from that entrypoint adapts the resolved `Auth`
 service to the header provider accepted by `@efkit/ui/http`.
 

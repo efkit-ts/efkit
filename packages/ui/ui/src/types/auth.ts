@@ -4,7 +4,7 @@ import type { StateStore, Store } from "./store.js";
 
 export type AuthServiceStore = { readonly _tag: "AuthServiceStore" };
 
-/** The OIDC service token returned by `createAuthService`. */
+/** The OIDC service token returned by `createOidcClient`. */
 export interface AuthServiceToken extends Context.Key<AuthServiceToken, Auth> {
   readonly layer: Layer.Layer<AuthServiceToken | AuthServiceStore>;
   /** @internal Used by renderer hooks to follow this service's state. */
@@ -55,7 +55,7 @@ export interface AuthMetadata {
 /** Metadata input: camelCase fields with optional extra provider keys; validated when auth starts. */
 export type AuthMetadataInput = Partial<AuthMetadata> & { readonly [key: string]: unknown };
 
-/** Browser defaults and OIDC settings accepted by `createAuthService`. */
+/** Browser defaults and OIDC settings accepted by `createOidcClient`. */
 export interface AuthOptions {
   authority?: string | undefined;
   clientId?: string | undefined;

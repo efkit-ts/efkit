@@ -6,8 +6,9 @@ export {
   AuthStore,
   authHeaders,
   createAuthService,
+  createOidcClient,
   storageStore,
-} from "@efkit/ui/auth";
+} from "@efkit/ui/oidc-client";
 export type {
   Auth,
   AuthCallbackResult,
@@ -24,4 +25,4 @@ export type {
   StateStore,
   StorageLike,
   StorageStoreOptions,
-} from "@efkit/ui/auth";
+} from "@efkit/ui/oidc-client";

@@ -399,8 +399,10 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/services.ts", import.meta.url)),
   },
   {
-    find: /^@efkit\/ui-react\/auth$/,
-    replacement: fileURLToPath(new URL("./packages/ui/ui-react/src/auth.ts", import.meta.url)),
+    find: /^@efkit\/ui-react\/(?:auth|oidc-client)$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-react/src/oidc-client.ts", import.meta.url),
+    ),
   },
   {
     find: /^@efkit\/ui-react\/ws$/,
@@ -431,8 +433,10 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/services.ts", import.meta.url)),
   },
   {
-    find: /^@efkit\/ui-ripple\/auth$/,
-    replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/auth.ts", import.meta.url)),
+    find: /^@efkit\/ui-ripple\/(?:auth|oidc-client)$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-ripple/src/oidc-client.ts", import.meta.url),
+    ),
   },
   {
     find: /^@efkit\/ui-ripple\/ws$/,
@@ -503,8 +507,8 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui/src/event-bus.ts", import.meta.url)),
   },
   {
-    find: /^@efkit\/ui\/auth$/,
-    replacement: fileURLToPath(new URL("./packages/ui/ui/src/auth.ts", import.meta.url)),
+    find: /^@efkit\/ui\/(?:auth|oidc-client)$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui/src/oidc-client.ts", import.meta.url)),
   },
   {
     find: /^@efkit\/ui\/http$/,

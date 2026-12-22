@@ -6,10 +6,10 @@ import type {
   AuthState,
   SignInOptions,
   SignOutOptions,
-} from "@efkit/ui/auth";
+} from "@efkit/ui/oidc-client";
 import type { Store } from "@efkit/ui/store";
 import type { Tracked } from "ripple";
-import { AuthError, AuthService, AuthStore } from "@efkit/ui/auth";
+import { AuthError, AuthService, AuthStore } from "@efkit/ui/oidc-client";
 import { createStore } from "@efkit/ui/store";
 import { Effect } from "effect";
 import { effect } from "ripple";

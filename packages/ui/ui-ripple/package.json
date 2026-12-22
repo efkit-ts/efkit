@@ -28,9 +28,13 @@
       "types": "./dist/services.d.ts",
       "import": "./src/services.ts"
     },
+    "./oidc-client": {
+      "types": "./dist/oidc-client.d.ts",
+      "import": "./src/oidc-client.ts"
+    },
     "./auth": {
-      "types": "./dist/auth.d.ts",
-      "import": "./src/auth.ts"
+      "types": "./dist/oidc-client.d.ts",
+      "import": "./src/oidc-client.ts"
     },
     "./ws": {
       "types": "./dist/ws.d.ts",
