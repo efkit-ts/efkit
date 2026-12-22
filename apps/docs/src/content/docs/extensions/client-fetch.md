@@ -3,10 +3,11 @@ title: HTTP client
 description: Call HTTP APIs with Effect clients and OpenAPI types.
 ---
 
-`@efkit/client-fetch` supplies Effect HTTP clients. `fetchClient` exposes
-Effect's `HttpClient`; `fetchApi<Paths>` adds request and response types from a
-`Paths` interface. Run the [HTTP client example](/guides/http-client/)
-without an external server.
+`@efkit/client-fetch` supplies an unopinionated outbound HTTP client over
+Effect's `HttpClient`. `fetchClient` exposes the raw transport and `request`
+helpers; typed requests use `createApi<Paths>` from `@efkit/utils` and
+`client.request(apiRequest, { parser? })`. Run the
+[HTTP client example](/guides/http-client/) without an external server.
 
 ## Generate types from OpenAPI
 
@@ -22,52 +23,53 @@ for `GET /orders/{id}`, register the client and inject it into a service:
 
 ```ts
 import { UseClient } from "@efkit/client";
-import { fetchApi, type FetchApi } from "@efkit/client-fetch";
+import { fetchClient, type FetchClient } from "@efkit/client-fetch";
 import { createToken, Module, serviceKey, UseLayer } from "@efkit/core";
+import { createApi } from "@efkit/utils";
 import type { Paths } from "./generated/paths.js";
 
-const OrdersApi = createToken<FetchApi<Paths>>("orders-api");
+const api = createApi<Paths>();
+const OrdersApi = createToken<FetchClient>("orders-api");
 
 class Orders {
   *read(id: string) {
-    const api = yield* serviceKey(OrdersApi);
-    return yield* api.get("/orders/{id}", { id });
+    const client = yield* serviceKey(OrdersApi);
+    return yield* client.request(api.get("/orders/{id}", { id }));
   }
 }
 
 @Module()
 @UseClient({
   token: OrdersApi,
-  client: fetchApi<Paths>({ baseUrl: "https://api.example.com", timeout: "5 seconds" }),
+  client: fetchClient({ baseUrl: "https://api.example.com", timeout: "5 seconds" }),
 })
 @UseLayer(Orders)
 class OrdersClientModule {}
 ```
 
-The second argument combines path and query parameters in one object.
-`post`, `put`, and `patch` take the JSON body after that argument; pass
-`undefined` for the parameter slot when the operation has none. Typed calls
-yield the declared success body, or `undefined` for a `204`. A non-2xx
-response fails with `ApiError`; for declared error responses, `status` narrows
-the type of `body`. Transport errors remain `HttpClientError`.
+The builder's second argument combines path and query parameters in one
+object. `post`, `put`, and `patch` take the JSON body after that argument;
+pass `undefined` for the parameter slot when the operation has none. Typed
+requests yield the declared success body, or `undefined` for a `204`, `205`
+or `content-length: 0` response. Without a parser the client parses JSON; pass
+`{ parser: HttpClientResponse.schemaBodyJson(OrderSchema) }` to validate at
+runtime, and its schema error joins the typed error union. A non-2xx response
+fails with `ApiError`; for declared error responses, `status` narrows the type
+of `body`. Transport errors remain `HttpClientError`.
 
-The generated types check the call at compile time. Add a schema check to
-validate an external server's response at runtime. For a custom build script, call
-[`generateApiPaths`](/api/client-fetch/functions/generateapipaths/) with a
-parsed OpenAPI document.
+## Use the raw client
 
-## Use the native HTTP client
-
-Register `fetchClient` when you need Effect's `HttpClient` API directly. For
-example, use a bearer credential from application settings:
+Register `fetchClient` when you need Effect's `HttpClient` API or the raw
+`request` helper directly. For example, use a bearer credential from
+application settings:
 
 ```ts
-import type { HttpClient } from "effect/http";
 import { UseClient } from "@efkit/client";
-import { fetchClient, StaticAuthMiddleware } from "@efkit/client-fetch";
+import { fetchClient, StaticAuthMiddleware, type FetchClient } from "@efkit/client-fetch";
 import { createToken, Module } from "@efkit/core";
+import { Effect } from "effect";
 
-const Api = createToken<HttpClient.HttpClient>("billing-api");
+const Api = createToken<FetchClient>("billing-api");
 
 function billingModule(accessToken: string) {
   @Module()
@@ -81,12 +83,27 @@ function billingModule(accessToken: string) {
   class BillingModule {}
   return BillingModule;
 }
+
+const client = await Effect.runPromise(/* inject Api */);
+const response = await Effect.runPromise(
+  client.request({
+    method: "POST",
+    url: "/invoices",
+    query: { draft: true },
+    body: { amount: 10 },
+  }),
+);
+const raw = await Effect.runPromise(response.json);
 ```
 
-The same middleware works with `fetchApi`. Use `TokenEndpointAuthMiddleware`
-for a configured OAuth token endpoint, or `OidcAuthMiddleware` to discover
-the endpoint from an issuer. Closing the client scope aborts pending requests
-that are waiting for a response. To bound reading a response body, apply a
-timeout to that read separately.
+Raw `request({ method, url, headers?, query?, body? })` returns the
+`HttpClientResponse` without parsing or status mapping. `get`, `post`, `put`,
+`patch` and `del` remain Effect's raw `HttpClient` helpers. `baseUrl` applies
+only to relative URLs; absolute URLs are left unchanged. Use
+`TokenEndpointAuthMiddleware` for a configured OAuth token endpoint, or
+`OidcAuthMiddleware` to discover the endpoint from an issuer. Closing the
+client scope aborts pending requests that are waiting for a response. To bound
+reading a response body, apply a timeout to that read separately.
 
-See the [`@efkit/client-fetch` reference](/api/client-fetch/).
+See the [`@efkit/client-fetch` reference](/api/client-fetch/) and the
+[`createApi` reference](/api/utils/functions/createapi/).

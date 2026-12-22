@@ -4,11 +4,11 @@ import { execFileSync } from "node:child_process";
 
 const areas = {
   docs: [
-    /^(docs|apps|packages|examples)\//,
-    /^(README|AGENTS)\.md$/,
+    /^apps\/docs\//,
     /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/,
-    /^scripts\/(check-docs|assemble-docs|docs-assembly)\.mjs$/,
-    /^\.github\/workflows\/ci\.yml$/,
+    /^scripts\/(assemble-docs|docs-assembly|docs-version-menu|github-releases|next-slug)\.mjs$/,
+    /^\.github\/docs-archive\.json$/,
+    /^\.github\/workflows\/(ci|docs)\.yml$/,
   ],
 };
 
@@ -16,10 +16,14 @@ const base = process.argv[2];
 let changed = null;
 if (base && !/^0+$/.test(base)) {
   try {
-    changed = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    })
+    changed = execFileSync(
+      "git", // NOSONAR: developer toolchain, PATH is trusted
+      ["diff", "--name-only", `${base}...HEAD`],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    )
       .split("\n")
       .filter(Boolean);
   } catch {

@@ -34,7 +34,9 @@ for (const [command, args] of [
   ],
   [process.execPath, ["scripts/check-artifacts.mjs", "--write"]],
   [process.execPath, ["scripts/reference-index.mjs"]],
-  ["tsc", ["--noEmit", "-p", "tsconfig.json"]],
+  ["tsc", ["--noEmit", "-p", "tsconfig.typedoc.json"]],
+  ["astro", ["sync"]],
+  ["astro", ["check"]],
   ["astro", ["build", "--force"]],
 ]) {
   const result = spawnSync(command, args, { encoding: "utf8", maxBuffer: 20 * 1024 * 1024 });

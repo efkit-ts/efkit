@@ -1,0 +1,6 @@
+import { Module } from "@efkit/core";
+import { UseUi } from "@efkit/ui-platform";
+
+@Module()
+@UseUi("/", { routes: "./{pages,layouts}/*.ts" })
+export class SiteModule {}

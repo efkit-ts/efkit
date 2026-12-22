@@ -146,9 +146,9 @@ export class BullMqTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
     return this.#shutdown();
   }
 
-  #shutdown = (): Promise<void> => (this.#closing ??= this.#close());
+  readonly #shutdown = (): Promise<void> => (this.#closing ??= this.#close());
 
-  start = (
+  readonly start = (
     context: TaskStartContext,
   ): Effect.Effect<Effect.Effect<void, unknown>, unknown, Scope.Scope> =>
     Effect.gen({ self: this }, function* () {
@@ -205,12 +205,14 @@ export class BullMqTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
     // A lost connection is retried by BullMQ; the failure is still reported, never dropped.
     worker.on("error", (error) => this.#report(error));
     this.#worker = worker;
-    for (const declared of context.plan.schedules) {
-      assertPortableCron(declared.cron, declared.id);
-      const key = taskBackendKeys.schedule(this.namespace, declared.id);
-      const first = firstOccurrence(declared.cron.cron, Date.now(), declared.startFrom);
-      await this.#upsert(key, declared.cron.text, declared.cron.timezone, first);
-    }
+    await Promise.all(
+      context.plan.schedules.map(async (declared) => {
+        assertPortableCron(declared.cron, declared.id);
+        const key = taskBackendKeys.schedule(this.namespace, declared.id);
+        const first = firstOccurrence(declared.cron.cron, Date.now(), declared.startFrom);
+        await this.#upsert(key, declared.cron.text, declared.cron.timezone, first);
+      }),
+    );
     return worker;
   }
 

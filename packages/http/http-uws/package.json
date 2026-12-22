@@ -19,7 +19,7 @@
     "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.70.0"
   },
   "devDependencies": {
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "peerDependencies": {
     "effect": "^4.2.0"

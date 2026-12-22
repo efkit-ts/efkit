@@ -1,0 +1,11 @@
+import type { ErrorPageProps } from "@efkit/ui-platform-react";
+
+export function ServerError({ status }: ErrorPageProps) {
+  return (
+    <section>
+      <h1>{`${status}: something went wrong`}</h1>
+      <a href="/">Back to the home page</a>
+    </section>
+  );
+}
+

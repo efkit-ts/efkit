@@ -2,21 +2,21 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 async function files(directory, prefix = "") {
-  const result = new Map();
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const name = prefix ? `${prefix}/${entry.name}` : entry.name;
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      for (const [nested, content] of await files(path, name)) {
-        result.set(nested, content);
+  const entries = await readdir(directory, { withFileTypes: true });
+  const parts = await Promise.all(
+    entries.map(async (entry) => {
+      const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        return [...(await files(path, name))];
       }
-    } else if (entry.isFile()) {
-      result.set(name, await readFile(path));
-    } else {
+      if (entry.isFile()) {
+        return [[name, await readFile(path)]];
+      }
       throw new Error(`Unexpected non-file in site output: ${name}`);
-    }
-  }
-  return result;
+    }),
+  );
+  return new Map(parts.flat());
 }
 
 export async function verifyPromotionOutput(baseline, promoted, slug) {

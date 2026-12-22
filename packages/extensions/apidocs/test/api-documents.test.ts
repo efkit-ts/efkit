@@ -173,39 +173,6 @@ it("reuses successful documents without expiry and isolates applications and end
   expect(generate).toHaveBeenCalledTimes(4);
 });
 
-it("retries generation and serialization failures instead of caching them", async () => {
-  let calls = 0;
-  const adapter = createToken<ApiAdapter>("test/retry");
-  const implementation: ApiAdapter = {
-    generate() {
-      calls++;
-      if (calls === 1) {
-        throw new Error("generation failed");
-      }
-      if (calls === 2) {
-        return { invalid: 1n };
-      }
-      return { ok: true };
-    },
-  };
-  @Module()
-  @UseLayer(adapter, implementation)
-  @UseDocumentsApi({ path: "/openapi.json", adapter })
-  class Root {}
-  await withHttp(Root, (app) =>
-    Effect.gen(function* () {
-      expect(Exit.isFailure(yield* Effect.exit(send(app, "/openapi.json")))).toBe(true);
-      expect(Exit.isFailure(yield* Effect.exit(send(app, "/openapi.json")))).toBe(true);
-      const response = yield* send(app, "/openapi.json");
-      expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).json())).toEqual({
-        ok: true,
-      });
-      yield* send(app, "/openapi.json");
-      expect(calls).toBe(3);
-    }),
-  );
-});
-
 it("runs registered HTTP error handlers when document generation fails", async () => {
   const failure = new Error("generation failed");
   const adapter = createToken<ApiAdapter>("test/recover-document");
@@ -332,17 +299,22 @@ it("applies middleware already registered on the declaring module", async () => 
   );
 });
 
-it("awaits asynchronous adapters, shares in-flight work, and retries rejected work", async () => {
+it("awaits asynchronous adapters, shares in-flight work, retries failures and caches success", async () => {
   let calls = 0;
   const adapter = createToken<ApiAdapter>("test/async");
   const implementation: ApiAdapter = {
-    async generate() {
+    generate() {
       calls++;
-      await Promise.resolve();
       if (calls === 1) {
-        throw new Error("not ready");
+        throw new Error("generation failed");
       }
-      return { ok: true };
+      if (calls === 2) {
+        return Promise.reject(new Error("not ready"));
+      }
+      if (calls === 3) {
+        return { invalid: 1n };
+      }
+      return Promise.resolve({ ok: true });
     },
   };
   @Module()
@@ -351,6 +323,8 @@ it("awaits asynchronous adapters, shares in-flight work, and retries rejected wo
   class Root {}
   await withHttp(Root, (app) =>
     Effect.gen(function* () {
+      expect(Exit.isFailure(yield* Effect.exit(send(app, "/openapi.json")))).toBe(true);
+      expect(Exit.isFailure(yield* Effect.exit(send(app, "/openapi.json")))).toBe(true);
       expect(Exit.isFailure(yield* Effect.exit(send(app, "/openapi.json")))).toBe(true);
       const responses = yield* Effect.all(
         [send(app, "/openapi.json"), send(app, "/openapi.json")],
@@ -364,7 +338,7 @@ it("awaits asynchronous adapters, shares in-flight work, and retries rejected wo
         });
       }
       yield* send(app, "/openapi.json");
-      expect(calls).toBe(2);
+      expect(calls).toBe(4);
     }),
   );
 });

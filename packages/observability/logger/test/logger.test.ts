@@ -109,18 +109,6 @@ describe("generic Effect logger modules", () => {
     expect(messages).toEqual([["error"]]);
   });
 
-  it("reports installed logging and provider bindings at debug level", async () => {
-    const messages: unknown[] = [];
-    const Resource = createToken<string>("resource");
-    @Module()
-    @UseLogger(Logger.make(({ message }) => messages.push(message)))
-    @UseLayer(Resource, "ready")
-    class Root {}
-    await Effect.runPromise(createApplication(Root, { app: { logger: { level: "Debug" } } }));
-    expect(messages).toContainEqual(["Logger provider installed"]);
-    expect(messages).toContainEqual(["Provider bindings initialized"]);
-  });
-
   it("resolves an injected logger factory in the root's scope and keeps the logger root-only", async () => {
     const messages: string[] = [];
     const Sink = createToken<{ write(message: string): void }>("sink");

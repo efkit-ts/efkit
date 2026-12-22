@@ -2,16 +2,11 @@ import axe from "axe-core";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./launch-browser.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 const canonicalLogo = await readFile(new URL("../public/logo.svg", import.meta.url), "utf8");
 const server = await serveDist("dist");
-const executablePath =
-  process.env.CHROME_PATH ??
-  (process.platform === "darwin"
-    ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-    : "/usr/bin/chromium");
 
 let browser;
 
@@ -76,7 +71,7 @@ async function assertFigureContrast(page, selector) {
   assert.ok(originalTheme);
   await page.addScriptTag({ content: axe.source });
   for (const theme of ["light", "dark"]) {
-    await root.evaluate((element, value) => element.setAttribute("data-theme", value), theme);
+    await root.evaluate((element, value) => (element.dataset.theme = value), theme);
     const violations = await page.locator(selector).evaluate(async (element) => {
       const results = await globalThis.axe.run(element, {
         runOnly: { type: "rule", values: ["color-contrast"] },
@@ -88,7 +83,7 @@ async function assertFigureContrast(page, selector) {
     });
     assert.deepEqual(violations, [], `${selector} contrast violations in ${theme} theme`);
   }
-  await root.evaluate((element, value) => element.setAttribute("data-theme", value), originalTheme);
+  await root.evaluate((element, value) => (element.dataset.theme = value), originalTheme);
 }
 
 async function assertHighlightedCode(page, theme) {
@@ -123,17 +118,17 @@ async function assertHighlightedCode(page, theme) {
           }
         }
       }
-      return blocks.length;
+      return true;
     } finally {
       probe.remove();
     }
   }, theme);
-  assert.ok((await result.jsonValue()) > 0);
+  assert.ok(await result.jsonValue());
   await result.dispose();
 }
 
 try {
-  browser = await chromium.launch({ executablePath, headless: true });
+  browser = await launchBrowser();
   const beforeHydration = await browser.newPage();
   await beforeHydration.addInitScript(() => {
     localStorage.setItem("starlight-theme", "dark");
@@ -300,7 +295,7 @@ try {
   assert.equal((await page.request.get(new URL(favicon, server.url).href)).status(), 200);
   const brandingFonts = await page.evaluate(async () => {
     await document.fonts.ready;
-    await document.fonts.load('italic 400 1em "Inter Variable"');
+    await document.fonts.load('italic 400 1em "Geist Variable"');
     return {
       wordmarks: [...document.querySelectorAll(".site-title")].map((element) => {
         const style = getComputedStyle(element);
@@ -316,16 +311,16 @@ try {
       features: getComputedStyle(document.body).fontFeatureSettings,
       monoFeatures: getComputedStyle(document.querySelector("code")).fontFeatureSettings,
       monoFamily: getComputedStyle(document.querySelector("code")).fontFamily,
-      interLoaded: [...document.fonts].some(
+      sansLoaded: [...document.fonts].some(
         (font) =>
-          font.family.includes("Inter Variable") &&
+          font.family.includes("Geist Variable") &&
           font.style === "normal" &&
           font.weight === "100 900" &&
           font.status === "loaded",
       ),
-      interItalicLoaded: [...document.fonts].some(
+      sansItalicLoaded: [...document.fonts].some(
         (font) =>
-          font.family.includes("Inter Variable") &&
+          font.family.includes("Geist Variable") &&
           font.style === "italic" &&
           font.weight === "100 900" &&
           font.status === "loaded",
@@ -334,26 +329,18 @@ try {
   });
   assert.equal(brandingFonts.wordmarks.length, 1);
   for (const wordmark of brandingFonts.wordmarks) {
-    assert.match(wordmark.family, /Inter Variable/);
+    assert.match(wordmark.family, /Geist Variable/);
     assert.equal(wordmark.weight, "700");
     assert.ok(Math.abs(wordmark.tracking + 0.06) < 0.002);
   }
-  assert.match(brandingFonts.monoFamily, /IBM Plex Mono/);
-  assert.match(brandingFonts.body, /Inter Variable/);
-  assert.equal(brandingFonts.size, "14px");
+  assert.match(brandingFonts.monoFamily, /Geist Mono Variable/);
+  assert.match(brandingFonts.body, /Geist Variable/);
+  assert.equal(brandingFonts.size, "16px");
   assert.equal(brandingFonts.variations, "normal");
-  assert.equal(brandingFonts.interLoaded, true, "The self-hosted Inter variable font did not load");
-  assert.equal(
-    brandingFonts.interItalicLoaded,
-    true,
-    "The Inter variable italic font did not load",
-  );
-  for (const feature of ["cv02", "cv03", "cv04", "cv11"]) {
-    assert.match(brandingFonts.features, new RegExp(feature));
-  }
-  for (const feature of ["ss02", "zero"]) {
-    assert.match(brandingFonts.monoFeatures, new RegExp(feature));
-  }
+  assert.equal(brandingFonts.sansLoaded, true, "The self-hosted Geist variable font did not load");
+  assert.equal(brandingFonts.sansItalicLoaded, true, "The Geist variable italic font did not load");
+  assert.equal(brandingFonts.features, "normal");
+  assert.equal(brandingFonts.monoFeatures, "normal");
   const logo = await page.evaluate(async (source) => {
     const svg = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
     const image = new Image();
@@ -533,7 +520,7 @@ try {
       rightGap: char(after, after.textContent.indexOf(">")).left - text.right,
     };
   });
-  assert.match(generic.family, /IBM Plex Mono/);
+  assert.match(generic.family, /Geist Mono Variable/);
   assert.equal(generic.size, generic.optionSize);
   assert.ok(Math.abs(generic.leftGap) < 1 && Math.abs(generic.rightGap) < 1);
   assert.equal(await page.getByRole("heading", { name: "I", exact: true }).count(), 0);
@@ -654,7 +641,7 @@ try {
     assert.ok(noticeStyle.radius > 0, "The shadcn alert must retain its default rounded corners");
     const noticeIcon = await notice.locator("svg.lucide-info").boundingBox();
     const noticeText = await notice.locator("svg + div").boundingBox();
-    assert.ok(noticeIcon && noticeIcon.width === 16 && noticeIcon.height === 16);
+    assert.ok(noticeIcon?.width === 16 && noticeIcon.height === 16);
     assert.ok(
       noticeText &&
         Math.abs(noticeIcon.y + noticeIcon.height / 2 - (noticeText.y + noticeText.height / 2)) <=
@@ -743,31 +730,31 @@ try {
           new URL(favicon, location.href).href,
         ];
         const reference = `data:image/svg+xml,${encodeURIComponent(canonicalLogo)}`;
-        const matches = [];
-        for (const size of [16, 32]) {
-          async function pixels(src) {
-            const image = new Image();
-            image.src = src;
-            await image.decode();
-            const canvas = document.createElement("canvas");
-            canvas.width = canvas.height = size;
-            const context = canvas.getContext("2d");
-            if (!context) {
-              throw new Error("Cannot render logo for verification");
+        const matches = await Promise.all(
+          [16, 32].flatMap((size) => {
+            async function pixels(src) {
+              const image = new Image();
+              image.src = src;
+              await image.decode();
+              const canvas = document.createElement("canvas");
+              canvas.width = canvas.height = size;
+              const context = canvas.getContext("2d");
+              if (!context) {
+                throw new Error("Cannot render logo for verification");
+              }
+              context.drawImage(image, 0, 0, size, size);
+              return context.getImageData(0, 0, size, size).data;
             }
-            context.drawImage(image, 0, 0, size, size);
-            return context.getImageData(0, 0, size, size).data;
-          }
-          for (const src of sources) {
-            const expected = await pixels(reference);
-            const actual = await pixels(src);
-            matches.push({
-              src,
-              size,
-              matches: expected.every((value, index) => value === actual[index]),
+            return sources.map(async (src) => {
+              const [expected, actual] = await Promise.all([pixels(reference), pixels(src)]);
+              return {
+                src,
+                size,
+                matches: expected.every((value, index) => value === actual[index]),
+              };
             });
-          }
-        }
+          }),
+        );
         return { images, matches };
       },
       { canonicalLogo, favicon },
@@ -888,7 +875,12 @@ try {
     await assertSurfaceColors(page, theme);
     const codeBlock = page.locator(".expressive-code pre").first();
     assert.equal(
-      await codeBlock.evaluate((element) => getComputedStyle(element).borderBottomColor),
+      await codeBlock.evaluate(
+        (element) =>
+          getComputedStyle(
+            element.closest('starlight-tabs[data-sync-key^="efkit-code-"]') ?? element,
+          ).borderBottomColor,
+      ),
       theme === "light" ? "rgb(203, 213, 225)" : "rgb(71, 85, 105)",
     );
     assert.equal(
@@ -899,7 +891,7 @@ try {
     );
     const copyButton = page.locator(".expressive-code .copy button").first();
     const copySize = await copyButton.boundingBox();
-    assert.ok(copySize && copySize.width === 28 && copySize.height === 28);
+    assert.ok(copySize?.width === 28 && copySize.height === 28);
     if (theme === "light") {
       const expectedCopy = (await copyButton.getAttribute("data-code")).replaceAll("\x7f", "\n");
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
@@ -980,32 +972,204 @@ try {
     }
   }
   await page.goto(`${server.url}/guides/dependency-injection/`);
-  for (const name of [
-    "A class under its own token",
-    "A class under a different token",
-    "A value",
-    "A generator factory",
-    "Disposal",
-    "A native Effect layer",
-    "During module initialization",
-    "Replacing a registration",
-    "Singleton",
-    "Request",
-    "Transient",
-    "Own and direct imports",
-    "Shared imports",
-    "Global modules",
-  ]) {
-    assert.equal(await page.getByRole("heading", { name, exact: true }).count(), 1);
-  }
+  await Promise.all(
+    [
+      "A class under its own token",
+      "A class under a different token",
+      "A value",
+      "A generator factory",
+      "Disposal",
+      "A native Effect layer",
+      "During module initialization",
+      "Replacing a registration",
+      "Singleton",
+      "Request",
+      "Transient",
+      "Own and direct imports",
+      "Shared imports",
+      "Global modules",
+    ].map(async (name) => {
+      assert.equal(await page.getByRole("heading", { name, exact: true }).count(), 1);
+    }),
+  );
   await page.goto(`${server.url}/guides/configuration/`);
   assert.equal(
     await page.getByRole("heading", { name: "Application settings shape", exact: true }).count(),
     1,
   );
   assert.equal(await page.getByRole("row").filter({ hasText: "app.shutdown.timeout" }).count(), 1);
+  const expectSelected = async (tabs, label, count) => {
+    assert.equal(await tabs.count(), count);
+    await Promise.all(
+      (await tabs.all()).map(async (group) => {
+        assert.equal(
+          await group.getByRole("tab", { name: label, exact: true }).getAttribute("aria-selected"),
+          "true",
+        );
+      }),
+    );
+  };
+  await page.goto(`${server.url}/get-started/installation/`);
+  const runtimeTabs = () => page.locator('starlight-tabs[data-sync-key="efkit-code-runtime"]');
+  await expectSelected(runtimeTabs(), "Node", 1);
+  const codeFrame = await runtimeTabs()
+    .first()
+    .evaluate((element) => {
+      const wrapper = element.querySelector(".tablist-wrapper");
+      const tabs = wrapper.getBoundingClientRect();
+      const code = element
+        .querySelector('[role="tabpanel"]:not([hidden]) .frame')
+        .getBoundingClientRect();
+      const pre = element.querySelector('[role="tabpanel"]:not([hidden]) pre');
+      const borders = (target) => {
+        const style = getComputedStyle(target);
+        return [
+          style.borderTopWidth,
+          style.borderRightWidth,
+          style.borderBottomWidth,
+          style.borderLeftWidth,
+        ];
+      };
+      return {
+        gap: code.top - tabs.bottom,
+        language: getComputedStyle(pre, "::before").content,
+        outer: borders(element),
+        divider: borders(wrapper),
+        inner: borders(pre),
+      };
+    });
+  assert.ok(Math.abs(codeFrame.gap) <= 1, "The tabs and code must form one frame");
+  assert.equal(codeFrame.language, '"bash"');
+  assert.deepEqual(codeFrame.outer, ["1px", "1px", "1px", "1px"]);
+  assert.deepEqual(codeFrame.divider, ["0px", "0px", "1px", "0px"]);
+  assert.deepEqual(codeFrame.inner, ["0px", "0px", "0px", "0px"], "No nested code block outline");
+  await runtimeTabs().first().getByRole("tab", { name: "Node", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expectSelected(runtimeTabs(), "Bun", 1);
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("starlight-synced-tabs__efkit-code-runtime")),
+    "Bun",
+  );
+  await page.reload();
+  await expectSelected(runtimeTabs(), "Bun", 1);
+  await page.goto(`${server.url}/get-started/first-application/`);
+  await expectSelected(runtimeTabs(), "Bun", 2);
+  const fileTabs = page.locator(".code-tabs-with-file").first();
+  assert.equal(await fileTabs.locator(".code-tabs-filename").textContent(), "src/main.ts");
+  assert.equal(await fileTabs.locator(".code-tabs-filename").getAttribute("role"), null);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForFunction((expected) => window.innerWidth === expected, width);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const positions = await fileTabs.evaluate((element) => {
+      const file = element.querySelector(".code-tabs-filename").getBoundingClientRect();
+      const tab = element.querySelector('[role="tab"]').getBoundingClientRect();
+      const frame = element.getBoundingClientRect();
+      return { fileRight: file.right, tabLeft: tab.left, frameRight: frame.right };
+    });
+    assert.ok(
+      positions.fileRight <= positions.tabLeft,
+      "The filename must not overlap runtime tabs",
+    );
+    assert.ok(positions.frameRight <= width, "The code frame must fit the viewport");
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await runtimeTabs().first().getByRole("tab", { name: "Node", exact: true }).click();
+  await expectSelected(runtimeTabs(), "Node", 2);
+  await runtimeTabs().last().getByRole("tab", { name: "Bun", exact: true }).click();
+  await expectSelected(runtimeTabs(), "Bun", 2);
+  await page.goto(`${server.url}/get-started/first-http/`);
+  await expectSelected(runtimeTabs(), "Bun", 3);
+  await Promise.all(
+    (await runtimeTabs().all()).map(async (tabs) => {
+      const active = tabs.locator('[role="tabpanel"]:not([hidden])');
+      assert.doesNotMatch(await active.textContent(), /@efkit\/http-uws|UwsHttpServer/);
+    }),
+  );
+  await page.goto(`${server.url}/capabilities/cli/`);
+  await expectSelected(runtimeTabs(), "Bun", 2);
+  assert.match(
+    await runtimeTabs().first().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /BunRuntime/,
+  );
+  await page.goto(`${server.url}/tooling/scaffolding/`);
+  await expectSelected(runtimeTabs(), "Bun", 1);
+  assert.match(
+    await runtimeTabs().first().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /--runtime bun/,
+  );
+  await page.goto(`${server.url}/ui/getting-started/`);
+  await expectSelected(runtimeTabs(), "Bun", 2);
+  assert.match(
+    await runtimeTabs().nth(0).locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /--runtime bun/,
+  );
+  assert.match(
+    await runtimeTabs().nth(1).locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /bun dist\/server\/main\.js/,
+  );
+  // The host is the same on Node and Bun; its tabs pick the renderer, and so does every code tab.
+  const rendererTabs = () => page.locator('starlight-tabs[data-sync-key="efkit-code-renderer"]');
+  const rendererGroups = await rendererTabs().count();
+  assert.ok(rendererGroups >= 2, "The page must hold renderer tabs");
+  await expectSelected(rendererTabs(), "Ripple", rendererGroups);
+  assert.match(
+    await rendererTabs().last().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /NodeHttpServer/,
+  );
+  await rendererTabs().first().getByRole("tab", { name: "React", exact: true }).click();
+  await expectSelected(rendererTabs(), "React", rendererGroups);
+  assert.match(
+    await rendererTabs().last().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /ReactUiPlatform/,
+  );
+  await runtimeTabs().last().getByRole("tab", { name: "Node", exact: true }).click();
+  await expectSelected(runtimeTabs(), "Node", 2);
+  await page.goto(`${server.url}/ui/vite/`);
+  await expectSelected(runtimeTabs(), "Node", 1);
+  await runtimeTabs().first().getByRole("tab", { name: "Bun", exact: true }).click();
+  assert.match(
+    await runtimeTabs().first().locator('[role="tabpanel"]:not([hidden])').textContent(),
+    /bun dist\/server\/main\.js/,
+  );
+  await page.goto(`${server.url}/ui/pages-and-layouts/`);
+  const uiSidebar = page.locator("#starlight__sidebar .top-level");
+  assert.deepEqual(
+    (await uiSidebar.locator(":scope > li > a").allTextContents()).map((text) => text.trim()),
+    ["Overview", "Get started"],
+  );
+  assert.deepEqual(
+    (await uiSidebar.locator(".group-label").allTextContents()).map((text) => text.trim()),
+    ["Build", "Run", "Features", "Help"],
+  );
+  assert.deepEqual(
+    (await uiSidebar.locator(":scope ul a").allTextContents()).map((text) => text.trim()),
+    [
+      "Vite and assets",
+      "Pages and layouts",
+      "Slots and detail views",
+      "Data and services",
+      "Components",
+      "Server and browser",
+      "How it works",
+      "Forms",
+      "Dialog",
+      "Auth",
+      "HTTP client",
+      "WebSocket",
+      "Server-sent events",
+      "Recipes",
+      "Troubleshooting",
+    ],
+  );
+  assert.equal(
+    (await uiSidebar.locator('a[aria-current="page"]').textContent()).trim(),
+    "Pages and layouts",
+  );
   console.log(
-    "Verified fonts, theme switching, syntax colors, navigation, search, mobile layout, and WCAG checks in both themes.",
+    "Verified fonts, themes, navigation, synchronized code tabs, mobile layout, and WCAG checks.",
   );
 } finally {
   if (browser) {

@@ -13,10 +13,11 @@ await test("checks versioned links and stylesheets under the configured base", a
     await mkdir(path.join(root, "dist/_astro"));
     await writeFile(
       path.join(root, "dist/index.html"),
-      '<a href="/efkit/v1/guide/#start">Guide</a><link rel="stylesheet" href="/efkit/v1/_astro/site.css">',
+      '<a href="/efkit/v1/guide/#start">Guide</a><a href="/efkit/v1/llms.txt">LLMs</a><link rel="stylesheet" href="/efkit/v1/_astro/site.css">',
     );
     await writeFile(path.join(root, "dist/guide/index.html"), '<h1 id="start">Guide</h1>');
     await writeFile(path.join(root, "dist/_astro/site.css"), "body {}\n");
+    await writeFile(path.join(root, "dist/llms.txt"), "# Efkit\n");
     const script = fileURLToPath(new URL("./check-links.mjs", import.meta.url));
     const options = {
       cwd: root,
@@ -31,6 +32,13 @@ await test("checks versioned links and stylesheets under the configured base", a
     const invalid = spawnSync(process.execPath, [script], options);
     assert.notEqual(invalid.status, 0);
     assert.match(invalid.stderr, /missing stylesheet/);
+    await writeFile(
+      path.join(root, "dist/guide/index.html"),
+      '<a href="/efkit/v1/missing.txt">Gone</a><h1 id="start">Guide</h1>',
+    );
+    const text = spawnSync(process.execPath, [script], options);
+    assert.notEqual(text.status, 0);
+    assert.match(text.stderr, /missing \/efkit\/v1\/missing\.txt/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

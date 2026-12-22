@@ -35,7 +35,7 @@ for (let attempt = 0; attempt < 270; attempt++) {
   }
   const body = await response.json();
   if (!Array.isArray(body.workflow_runs)) {
-    throw new Error("Invalid GitHub Actions response");
+    throw new TypeError("Invalid GitHub Actions response");
   }
   const runs = body.workflow_runs
     .filter((run) => run.head_sha === sha && run.head_branch === branch && run.event === "push")

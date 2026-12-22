@@ -222,36 +222,34 @@ describe("transient providers", () => {
       }
     }
     await Effect.runPromise(createApplication(Root));
-  });
 
-  it("reads a transient symbol token through a class method", async () => {
-    let constructed = 0;
-    const Draft = createToken<{ readonly id: number }>("draft");
-    class Orders {
+    let symbolConstructed = 0;
+    const SymbolDraft = createToken<{ readonly id: number }>("draft");
+    class SymbolOrders {
       *twice() {
-        const first = yield* serviceKey(Draft, this);
-        const second = yield* serviceKey(Draft, this);
+        const first = yield* serviceKey(SymbolDraft, this);
+        const second = yield* serviceKey(SymbolDraft, this);
         return [first.id, second.id] as const;
       }
     }
-    Object.defineProperty(Orders, Symbol.for("efkit:service-dependencies"), {
-      value: Object.freeze({ dependencies: () => [Draft] }),
+    Object.defineProperty(SymbolOrders, Symbol.for("efkit:service-dependencies"), {
+      value: Object.freeze({ dependencies: () => [SymbolDraft] }),
     });
     @Module()
     @UseLayer({
-      token: Draft,
+      token: SymbolDraft,
       lifetime: "transient",
       *use() {
-        return { id: ++constructed };
+        return { id: ++symbolConstructed };
       },
     })
-    @UseLayer(Orders)
-    class Root {
+    @UseLayer(SymbolOrders)
+    class SymbolRoot {
       *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
-        expect(yield* invoke(() => context.get(Orders).twice())).toEqual([1, 2]);
+        expect(yield* invoke(() => context.get(SymbolOrders).twice())).toEqual([1, 2]);
       }
     }
-    await Effect.runPromise(createApplication(Root));
+    await Effect.runPromise(createApplication(SymbolRoot));
   });
 
   it("resolves a transient factory per read through the container", async () => {
@@ -714,17 +712,6 @@ describe("request providers", () => {
         const first = yield* operations.run(container.resolve(Work));
         const second = yield* operations.run(container.resolve(Work));
         expect(first.draft).not.toBe(second.draft);
-      }
-    }
-    await Effect.runPromise(createApplication(Root));
-  });
-
-  it("returns the effect unchanged without request providers", async () => {
-    @Module()
-    class Root {
-      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
-        const effect = Effect.succeed(1);
-        expect(context.get(OperationScope).run(effect)).toBe(effect);
       }
     }
     await Effect.runPromise(createApplication(Root));

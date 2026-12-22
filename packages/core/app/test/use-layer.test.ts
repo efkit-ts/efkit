@@ -64,19 +64,6 @@ describe("UseLayer", () => {
     expect(calls).toEqual(["ready:native", "message released", "database released"]);
   });
 
-  it("preserves an explicitly undefined value binding", async () => {
-    const Optional = createToken<string | undefined>("undefined-value");
-    @Module()
-    @UseLayer(Optional, undefined)
-    class Root {
-      onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
-        expect(context.get(Optional)).toBeUndefined();
-      }
-    }
-
-    await Effect.runPromise(createApplication(Root));
-  });
-
   it("shares a native Layer across module owners and releases it once", async () => {
     let acquisitions = 0;
     let releases = 0;

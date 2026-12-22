@@ -1,0 +1,23 @@
+import type { LayoutProps } from "@efkit/ui-platform-react";
+
+/**
+ * The shell every page renders inside. React hoists the title and the meta tags into the head;
+ * Efkit adds the browser's script and stylesheets after them.
+ */
+export function AppShell({ children }: LayoutProps) {
+  return (
+    <>
+      <meta charSet="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>{{name}}</title>
+      <header>
+        <a href="/">{{name}}</a>
+        <nav>
+          <a href="/">Home</a>
+          <a href="/counter">Counter</a>
+        </nav>
+      </header>
+      <main>{children}</main>
+    </>
+  );
+}

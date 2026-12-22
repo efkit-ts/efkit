@@ -29,7 +29,7 @@ primary in dark mode for readable text, links and icons.
 | Text secondary   | `#64748B` |
 | Border / divider | `#E2E8F0` |
 
-Inter Variable is the reading font. IBM Plex Mono is the code font. Both fonts
+Geist Variable is the reading font. Geist Mono Variable is the code font. Both fonts
 are self-hosted through Fontsource; visitors do not contact an external font
 service.
 
@@ -47,6 +47,16 @@ generated primitives live in [src/components/ui](./src/components/ui).
 Use Tailwind utilities in Astro, Markdown, and MDX content. Starlight's existing
 typography, focus styles, and reduced-motion behavior remain in place.
 
+## llms.txt
+
+The build writes `llms.txt`, `llms-small.txt`, `llms-full.txt` and one file per
+section under `_llms-txt/`, with `starlight-llms-txt`. The plugin needs the
+site's address, so a build that sets no `EFKIT_DOCS_SITE` uses a local one. The
+abridged file leaves out the capability, extension and guide pages; the full
+file, written by `src/pages/llms-full.txt.js`, leaves out only the generated API
+reference and archived versions, which would make it millions of characters.
+`check:llms` verifies the links and sizes.
+
 ## Build and verify
 
 Build the package declarations before building the site:
@@ -55,6 +65,7 @@ Build the package declarations before building the site:
 pnpm build
 pnpm --filter @efkit/docs build
 pnpm --filter @efkit/docs check:links
+pnpm --filter @efkit/docs check:llms
 pnpm --filter @efkit/docs check:references
 pnpm --filter @efkit/docs check:versions
 pnpm --filter @efkit/docs check:snapshot-manifest
@@ -83,9 +94,10 @@ project.
 
 ## Site and release checks
 
-The browser checks use Google Chrome on macOS and Chromium on Linux. Set
-`CHROME_PATH` to select another executable. Set `DOCS_SCREENSHOTS_DIR` to an
-existing directory to save browser screenshots.
+The browser checks drive the executable that `CHROME_PATH` names. Without it,
+they run the first Chrome or Chromium that the `PATH` names, and, when the
+`PATH` names none, the Chrome that is installed on the machine. Set
+`DOCS_SCREENSHOTS_DIR` to an existing directory to save browser screenshots.
 
 The development package index and API references are generated from workspace
 manifests and built declaration entrypoints. Signatures show argument types,

@@ -10,16 +10,35 @@ const plan = JSON.parse(
   readFileSync(path.join(process.env.RELEASE_OUTPUT, "publish-plan.json"), "utf8"),
 );
 const staleMs = Number(process.env.MOCK_STALE_MS);
+const verificationStaleMs = Number(process.env.MOCK_VERIFICATION_STALE_MS ?? 0);
 let elapsed = 0;
 let staleRegistry;
 let publishedAt = 0;
 timers.setTimeout = async (ms) => {
   elapsed += ms;
 };
+const metadataFor = (name, staleWindow) =>
+  staleRegistry && elapsed - publishedAt < staleWindow ? staleRegistry[name] : registry[name];
 globalThis.fetch = async (input) => {
-  const name = decodeURIComponent(new URL(input).pathname.slice(1));
-  const metadata =
-    staleRegistry && elapsed - publishedAt < staleMs ? staleRegistry[name] : registry[name];
+  const pathname = new URL(input).pathname;
+  const tagsMatch = /^\/-\/package\/(.+)\/dist-tags$/.exec(pathname);
+  if (tagsMatch) {
+    const metadata = metadataFor(decodeURIComponent(tagsMatch[1]), verificationStaleMs);
+    return metadata
+      ? new Response(JSON.stringify(metadata["dist-tags"]), { status: 200 })
+      : new Response(null, { status: 404 });
+  }
+  const segments = pathname.slice(1).split("/");
+  const name = decodeURIComponent(segments[0]);
+  if (segments.length === 2) {
+    const version = decodeURIComponent(segments[1]);
+    const metadata = metadataFor(name, verificationStaleMs);
+    const manifest = metadata?.versions?.[version];
+    return manifest
+      ? new Response(JSON.stringify({ name, version, ...manifest }), { status: 200 })
+      : new Response(null, { status: 404 });
+  }
+  const metadata = metadataFor(name, staleMs);
   return metadata
     ? new Response(JSON.stringify(metadata), { status: 200 })
     : new Response(null, { status: 404 });

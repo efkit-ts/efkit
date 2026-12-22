@@ -1,4 +1,3 @@
-import { generateApiPaths } from "@efkit/client-fetch";
 import { Effect } from "effect";
 import { CommandLine } from "effect/process";
 import type { DatabaseOrm, ScaffoldInput } from "../../../contracts/dtos/scaffold.dto.js";
@@ -16,6 +15,7 @@ import { declareModuleSettings } from "../../../lib/module-settings.lib.js";
 import { patchModule } from "../../../lib/patch-module.lib.js";
 import { fromPromise } from "../../../lib/promise.lib.js";
 import { sourceLinks } from "../../../lib/source-links.lib.js";
+import { generateApiPaths } from "../../schemas/services/openapi-paths.service.js";
 
 type ScaffoldPackages = { dependencies: string[]; devDependencies: string[] };
 type ScaffoldFile = { path: string; content: string };
@@ -72,7 +72,7 @@ const entityLists: Record<
 
 /** The environment variable of a connection: its name upper-cased, `-` as `_`. */
 function envName(connection: string): string {
-  return `${connection.toUpperCase().replace(/-/g, "_")}_DATABASE_URL`;
+  return `${connection.toUpperCase().replaceAll("-", "_")}_DATABASE_URL`;
 }
 
 /** The identifier a connection's entity list is exported as; the same value the templates render. */
@@ -218,15 +218,16 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     const links =
       input.efkitSource &&
       (await sourceLinks(this.files, this.paths, this.paths.resolve(input.efkitSource)));
-    const version = (pkg: string) =>
-      pkg.startsWith("@efkit/")
-        ? links
-          ? links(pkg.slice(7))
-          : "latest"
-        : (versions[pkg] ??
-          (() => {
-            throw new Error(`No version configured for ${pkg}`);
-          })());
+    const version = (pkg: string): string => {
+      if (pkg.startsWith("@efkit/")) {
+        return links ? links(pkg.slice(7)) : "latest";
+      }
+      const pinned = versions[pkg];
+      if (pinned === undefined) {
+        throw new Error(`No version configured for ${pkg}`);
+      }
+      return pinned;
+    };
     for (const pkg of packages.dependencies) {
       dependencies[pkg] ??= version(pkg);
     }
@@ -238,33 +239,42 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     if (database && (await this.files.exists(database.entity.path)) && !input.force) {
       throw new Error(`File already exists: ${database.entity.path}`);
     }
-    for (const file of extraFiles) {
-      const target = this.paths.resolve(directory, file.path);
-      const path = this.paths.relative(directory, target);
-      if (
-        !path ||
-        path === ".." ||
-        path.startsWith(`..${this.paths.sep}`) ||
-        this.paths.isAbsolute(path)
-      ) {
-        throw new Error(`Invalid template path ${file.path}`);
-      }
-      if ((await this.files.exists(target)) && !input.force) {
-        throw new Error(
+    const conflicts = await Promise.all(
+      extraFiles.map(async (file): Promise<Error | undefined> => {
+        const target = this.paths.resolve(directory, file.path);
+        const path = this.paths.relative(directory, target);
+        if (
+          !path ||
+          path === ".." ||
+          path.startsWith(`..${this.paths.sep}`) ||
+          this.paths.isAbsolute(path)
+        ) {
+          return new Error(`Invalid template path ${file.path}`);
+        }
+        if (input.force || !(await this.files.exists(target))) {
+          return undefined;
+        }
+        return new Error(
           feature
             ? `feature "${input.spec.capability}" cannot be added: ${target} already exists; merge it manually or choose another adapter`
             : `File already exists: ${target}`,
         );
-      }
+      }),
+    );
+    const conflict = conflicts.find((error) => error !== undefined);
+    if (conflict) {
+      throw conflict;
     }
     if (feature) {
       await this.files.patch(modulePath, updatedModule);
     } else {
       await this.files.create(modulePath, updatedModule, input.force);
     }
-    for (const file of extraFiles) {
-      await this.files.create(this.paths.resolve(directory, file.path), file.content, input.force);
-    }
+    await Promise.all(
+      extraFiles.map((file) =>
+        this.files.create(this.paths.resolve(directory, file.path), file.content, input.force),
+      ),
+    );
     if (database) {
       await this.writeDatabase(database, input.force);
     }
@@ -277,13 +287,15 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
       config && typeof config === "object" && "packageManager" in config
         ? config.packageManager
         : undefined;
+    const declared =
+      typeof manifest["packageManager"] === "string"
+        ? manifest["packageManager"].split("@")[0]!
+        : "pnpm";
     const manager =
       typeof configuredManager === "string" &&
       ["pnpm", "npm", "yarn", "bun"].includes(configuredManager)
         ? configuredManager
-        : typeof manifest["packageManager"] === "string"
-          ? manifest["packageManager"].split("@")[0]!
-          : "pnpm";
+        : declared;
     console.log(`run: ${CommandLine.display([manager, "install"])}`);
     return input.install ? manager : undefined;
   }
@@ -406,11 +418,10 @@ export class TemplateModuleScaffolder extends ModuleScaffolder {
     if (plan.entities) {
       await this.writeList(plan.entities, force);
     }
-    for (const file of [plan.connection?.module, plan.connection?.env]) {
-      if (file) {
-        await this.writeList(file, force);
-      }
-    }
+    const lists = [plan.connection?.module, plan.connection?.env].filter(
+      (file): file is ScaffoldFile => file !== undefined,
+    );
+    await Promise.all(lists.map((file) => this.writeList(file, force)));
   }
 
   /** Creates a file, or patches it with the appended content when the project already has it. */

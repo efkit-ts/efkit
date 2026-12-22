@@ -17,6 +17,8 @@ export type DeclarationPolicy = {
 
 export type DependencyPolicy = {
   readonly from: string;
+  /** Files `from` selects that the policy leaves alone. */
+  readonly ignore?: string[];
   readonly allow?: string[];
   readonly allowTypeOnly?: string[];
   readonly deny?: string[];
@@ -49,6 +51,8 @@ export type ArchitectureOptions = {
         readonly declaredDependencies?: boolean;
         /** Exact development dependencies embedded into the built output. */
         readonly bundledDependencies?: string[];
+        /** Specifier prefixes of modules the build generates, such as `virtual:efkit/`; they are not checked. */
+        readonly generatedModules?: string[];
         readonly noSelfImport?: boolean;
       };
 };

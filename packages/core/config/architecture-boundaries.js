@@ -25,6 +25,8 @@ export function appBoundaries(overrides = {}) {
     ],
     imports: {
       ...conventions.imports(),
+      // The modules `@efkit/vite` generates for an application.
+      generatedModules: ["virtual:efkit/"],
       rules: [...conventions.imports().rules, { from: "contracts/**", typeOnly: true }],
     },
     ...overrides,

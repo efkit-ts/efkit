@@ -4,10 +4,11 @@
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/client-fetch)
 
 An outbound HTTP client for [`@efkit/client`](../client/README.md): Effect's `HttpClient` over
-`fetch`, with abort control.
+`fetch`, with abort control, a raw `request` helper and generic typed requests over `ApiRequest`
+descriptors from [`@efkit/utils`](../../core/utils/README.md).
 
 ```ts
-const Api = createToken<HttpClient.HttpClient>("api");
+const Api = createToken<FetchClient>("api");
 
 @UseClient({
   token: Api,
@@ -16,117 +17,123 @@ const Api = createToken<HttpClient.HttpClient>("api");
 class OrdersFeature {}
 ```
 
-`fetchClient({ baseUrl?, headers?, timeout?, fetch? })` returns a client definition. The facade is
-Effect's own `HttpClient` (`effect/http`), so requests, responses, `retryTransient`, `filterStatusOk`
-and the rest work as documented there. `baseUrl` is prepended to request URLs, `headers` are sent
-with every request and a request's own headers override them, and `fetch` replaces the global one.
+`fetchClient({ baseUrl?, headers?, timeout?, fetch? })` returns a client definition whose facade
+extends Effect's `HttpClient` (`effect/http`), so requests, responses, `retryTransient`,
+`filterStatusOk` and the rest work as documented there. `baseUrl` is prepended to relative request
+URLs and absolute URLs are left unchanged. `headers` are sent with every request and a request's own
+headers override them; `fetch` replaces the global one.
 
-## Typed by a `Paths` interface
+## Raw requests
 
-`fetchApi<Paths>(options)` is the strictly typed form of the same client. `Paths` is a plain interface
-that describes every endpoint, and the client reads everything from it:
+`client.request({ method, url, headers?, query?, body? })` builds an `HttpClientRequest`, executes it
+through the client (so `UseClient` middleware and the configured base URL, headers and timeout apply)
+and returns the raw `HttpClientResponse` without parsing JSON or mapping status codes. `query`
+accepts Effect `UrlParams` input, `headers` accepts Effect `Headers` input, and `body` is JSON-encoded
+unless it is already an `HttpBody`. The raw `get`, `post`, `put`, `patch` and `del` helpers remain
+available from Effect's `HttpClient`.
 
 ```ts
-interface Paths {
-  "/orders": {
-    get: {
-      request: { query?: { status?: "open" | "shipped"; tag?: string[] } };
-      responses: { "200": Order[] };
-    };
-    post: { request: { body: NewOrder }; responses: { "201": Order; "422": Problem } };
-  };
-  "/orders/{id}": {
-    get: { request: { path: { id: string } }; responses: { "200": Order; "404": Problem } };
-    patch: { request: { path: { id: string }; body?: OrderPatch }; responses: { "200": Order } };
-    delete: { request: { path: { id: string } }; responses: { "204": undefined } };
-  };
-}
+const response = await Effect.runPromise(
+  client.request({
+    method: "POST",
+    url: "/orders",
+    query: { draft: true },
+    headers: { "x-request-id": "r-1" },
+    body: { item: "tea", quantity: 2 },
+  }),
+);
+const status = response.status;
+const body = await Effect.runPromise(response.json);
 ```
 
-Each method holds `request` (`path`, `query`, `headers`, `body`, each present only when the operation has
-it, and optional when the call may leave it out) and `responses` (a status mapped to its JSON body).
-The calls then complete as you type:
+## Typed requests
+
+`createApi<Paths>()` from `@efkit/utils` turns an OpenAPI-generated `Paths` interface into a pure
+request builder. Each builder call returns a relative `ApiRequest<Success, Failure>`; `client.request`
+executes it, parses the response and returns the parsed data.
 
 ```ts
-const Orders = createToken<FetchApi<Paths>>("orders-api");
+import { createApi } from "@efkit/utils";
+import type { Paths } from "./generated/paths.js";
 
-@UseClient({ token: Orders, client: fetchApi<Paths>({ baseUrl: "https://api.example.com" }) })
+const api = createApi<Paths>();
+const Orders = createToken<FetchClient>("orders-api");
+
+@UseClient({ token: Orders, client: fetchClient({ baseUrl: "https://api.example.com" }) })
 class OrdersFeature {}
 
-orders.                                    // get, post, put, patch, delete
-orders.get(                                // "/orders" | "/orders/{id}": only paths that declare get
-orders.get("/orders/{id}", { id: "42" })   // params: path and query together, typed
-await orders.post("/orders", undefined, { item: "tea", quantity: 2 })   // params, then body
-orders.get("/orders", { status: "open", tag: ["a", "b"] }, { headers: { "x-request-id": id } })
+const orders = yield * serviceKey(Orders);
+const order = yield * orders.request(api.get("/orders/{id}", { id: "42" }));
+const list =
+  yield *
+  orders.request(
+    api.get("/orders", { status: "open", tag: ["a", "b"] }, { headers: { "x-request-id": id } }),
+  );
 ```
 
-The arguments are `(path, params, body?, options?)` for `post`, `put` and `patch`, and
-`(path, params, options?)` for `get` and `delete`. `params` is the path and query parameters in one
-object (`{ id }`, `{ status }`, `{ id, expand }`); `options` is `{ headers }`. Each is required exactly
-when the operation requires it (a required path parameter, a required body), so a call with nothing
-required needs only the path. The result is the body of the declared 2xx responses (`undefined` for a
-`204`). A declared non-2xx response fails with an `ApiError` carrying its `status` and its typed
-`body`, so `Effect.catchTag("ApiError", ...)` narrows on `status` (`404` gives `Problem`); transport
-failures stay `HttpClientError`. An undeclared path or method, a missing or mistyped parameter or a
-wrong body does not compile. `get`, `post`, `put`, `patch` and `delete` are the supported methods.
+The builder arguments are `(path, params, body?, options?)` for `post`, `put` and `patch`, and
+`(path, params, options?)` for `get` and `delete`. `params` combines path and query parameters
+(`{ id }`, `{ status }`, `{ id, expand }`); `options` carries per-call headers. Path placeholders are
+URL-encoded, unused parameters become query values in OpenAPI's default `form` style (arrays repeat
+the name), and bodies are carried as plain data and sent as JSON. `createApi` performs no fetch,
+parsing or validation and imports no Effect or Node module.
 
-The path template is expanded with each value URL-encoded, and the params the template does not use
-become the query: OpenAPI's default `form` style, where an array repeats the name. Bodies are
-`application/json`. The types are trusted, as with any generated client: nothing validates the
-response at runtime, so add a `result` middleware with an Effect `Schema` where the server is not
-trusted. `fetchApi` takes the same options as `fetchClient`, runs the same lifecycle and auth
-middleware, and `api.http` is the underlying `HttpClient` for a request `Paths` does not describe.
+`client.request(apiRequest, { parser? })` executes the descriptor through `client.execute`, so
+`UseClient` middleware runs for typed and raw requests alike. Without a parser it parses JSON. A
+parser receives the response and returns an Effect; `HttpClientResponse.schemaBodyJson(schema)` is a
+ready-made schema parser, and its `SchemaError` joins the typed error union. `204`, `205` and
+`content-length: 0` responses return `undefined` without calling the parser. Typed requests return
+parsed data only.
 
-`Paths` is optional. `fetchApi()` and `FetchApi` with no type argument give the same client untyped:
-any path, params as a loose object, any JSON body, and an `unknown` result (errors are still
-`ApiError`). Add the interface later and the same calls become checked.
-
-### `ApiError`
-
-Every non-2xx response fails the call with an `ApiError`, a schema-backed tagged error
-(`Schema.TaggedError`) with one shape whether or not `Paths` is given:
-
-- `new ApiError({ status, body, response })` is the constructor. `status` is a `number`, `body` is the
-  parsed JSON body or `undefined` when there is none, and `response` is the live `HttpClientResponse`
-  the client returned, the same object, identified by `HttpClientResponse.TypeId`; it is not a JSON
-  response DTO. Construction validates these three and throws on anything else.
-- `_tag` is `"ApiError"`, `instanceof ApiError` holds, and an instance is yieldable in `Effect.gen`
-  (`yield* error`).
-- With `Paths`, the failure type narrows `status` and `body` to each declared response, so
-  `Effect.catchTag("ApiError", ...)` branches on `status` and reads the matching body type. Without
-  `Paths`, `status` is `number` and `body` is `unknown`.
+A non-2xx response fails with an `ApiError` carrying `status`, the parsed body (or `undefined` when
+there is none) and the live `HttpClientResponse`. `ApiFailure` from `@efkit/utils` narrows `status`
+and `body` to each declared response, so `Effect.catchTag("ApiError", ...)` branches on `status`
+(`404` gives `Problem`); transport failures stay `HttpClientError`. The shared `ApiErrorShape` and
+`ApiFailure` types live in `@efkit/utils`; the runtime `ApiError` class stays here.
 
 ```ts
-Effect.gen(function* () {
-  const missing = yield* api.get("/orders/{id}", { id: "42" }).pipe(
+const parser = HttpClientResponse.schemaBodyJson(OrderSchema);
+
+const order = yield * orders.request(api.get("/orders/{id}", { id: "42" }), { parser });
+const missing =
+  yield *
+  orders.request(api.get("/orders/{id}", { id: "42" })).pipe(
     Effect.catchTag("ApiError", (error) =>
       // `error.body` is `Problem` once `status` is 404.
       error.status === 404 ? Effect.succeed(error.body.title) : Effect.fail(error),
     ),
   );
-});
 ```
+
+### `ApiError`
+
+`ApiError` is a schema-backed tagged error (`Schema.TaggedError`):
+
+- `new ApiError({ status, body, response })` is the constructor. `status` is a `number`, `body` is the
+  parsed body or `undefined` when there is none, and `response` is the live `HttpClientResponse`
+  the client returned, the same object, identified by `HttpClientResponse.TypeId`; it is not a JSON
+  response DTO. Construction validates these three and throws on anything else.
+- `_tag` is `"ApiError"`, `instanceof ApiError` holds, and an instance is yieldable in `Effect.gen`
+  (`yield* error`).
+- With a typed `ApiRequest`, the failure type narrows `status` and `body` to each declared response.
+  With a raw request, non-2xx responses are returned as `HttpClientResponse`, not `ApiError`.
 
 ### Generate `Paths` from an OpenAPI document
 
-`generateApiPaths(document)` writes `Paths` and one type per `components.schemas` entry from an
-OpenAPI 3.0 or 3.1 document, already parsed from JSON:
+Generate `Paths` with the Efkit CLI; the OpenAPI generator lives with the `type:generate` command,
+not in this package or in `@efkit/utils`:
 
-```ts
-import { generateApiPaths } from "@efkit/client-fetch";
-import { readFileSync, writeFileSync } from "node:fs";
-
-const document = JSON.parse(readFileSync("swagger.json", "utf8"));
-writeFileSync("src/generated/paths.ts", generateApiPaths(document));
+```sh
+pnpm exec efkit type:generate --type openapi --schema ./openapi.json
 ```
 
-It resolves `$ref` for schemas, parameters, request bodies and responses, merges path-level and
-operation-level parameters (the operation wins), and turns `required` into optional keys, `enum` and
-`const` into literals, `oneOf` and `anyOf` into unions, `allOf` into intersections, `nullable` and
-type arrays into `| null`, and `additionalProperties` into an index signature. It describes only
-`application/json` bodies and the five methods; `cookie` parameters, other media types and
-`head`, `options` and `trace` are skipped. The output is a plain TypeScript file with no runtime, so
-format it with your formatter. A YAML document needs converting to JSON first.
+The command writes `src/generated/paths.ts` by default. It resolves `$ref` for schemas, parameters,
+request bodies and responses, merges path-level and operation-level parameters (the operation wins),
+and turns `required` into optional keys, `enum` and `const` into literals, `oneOf` and `anyOf` into
+unions, `allOf` into intersections, `nullable` and type arrays into `| null`, and
+`additionalProperties` into an index signature. It describes only `application/json` bodies and the
+five methods; `cookie` parameters, other media types and `head`, `options` and `trace` are skipped.
+The output is plain TypeScript with no runtime.
 
 ## Lifecycle: middleware
 

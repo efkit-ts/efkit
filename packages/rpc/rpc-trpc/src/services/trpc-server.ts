@@ -12,6 +12,14 @@ export type TrpcServerOptions = {
   readonly basePath?: string;
 };
 
+function withoutTrailingSlashes(path: string): string {
+  let end = path.length;
+  while (end > 0 && path.codePointAt(end - 1) === 47) {
+    end--;
+  }
+  return path.slice(0, end);
+}
+
 /** Checks resolved options; the base path keeps the form the generated document describes. */
 function trpcBasePath(options: TrpcServerOptions): string | undefined {
   if ("connection" in options || "port" in options) {
@@ -55,7 +63,7 @@ export function trpcServer(
 ): RpcAdapterDefinition<TrpcAdapter> {
   const known = knownOptions(options);
   const basePath = known ? trpcBasePath(known) : undefined;
-  const prefix = basePath?.replace(/\/+$/, "") ?? "";
+  const prefix = withoutTrailingSlashes(basePath ?? "");
   return {
     token,
     protocol: "trpc",

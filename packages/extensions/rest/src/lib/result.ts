@@ -10,8 +10,6 @@ export interface MultipleResult<A> {
   readonly total?: number;
 }
 
-export type EmptyResult = undefined;
-
 export const Result = {
   single<A>(data: A): SingleResult<A> {
     return { data };
@@ -19,7 +17,7 @@ export const Result = {
   multiple<A>(data: readonly A[], total?: number): MultipleResult<A> {
     return total === undefined ? { data } : { data, total };
   },
-  empty(): EmptyResult {
+  empty(): undefined {
     return undefined;
   },
 };

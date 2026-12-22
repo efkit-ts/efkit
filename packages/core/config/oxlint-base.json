@@ -1,9 +1,17 @@
 {
   "plugins": ["import"],
-  "categories": { "correctness": "error" },
+  "categories": {
+    "correctness": "error"
+  },
   "rules": {
     "curly": ["error", "all"],
     "require-yield": "off",
-    "efkit/one-export-per-file": ["error", { "allowBarrelFiles": true }]
+    "efkit/one-export-per-file": [
+      "error",
+      {
+        "allowBarrelFiles": true
+      }
+    ],
+    "typescript/no-meaningless-void-operator": "off"
   }
 }

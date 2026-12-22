@@ -20,18 +20,20 @@ let done;
 await admin.connect();
 try {
   const existing = new Set(await admin.listTopics());
-  for (const topic of ["efkit-orders", "efkit-audit"]) {
-    if (existing.has(topic)) {
-      throw new Error(`The dedicated broker already has topic ${topic}`);
-    }
-    const added = await admin.createTopics({
-      topics: [{ topic, numPartitions: 1, replicationFactor: 1 }],
-    });
-    if (!added) {
-      throw new Error(`Could not create topic ${topic}`);
-    }
-    created.push(topic);
-  }
+  await Promise.all(
+    ["efkit-orders", "efkit-audit"].map(async (topic) => {
+      if (existing.has(topic)) {
+        throw new Error(`The dedicated broker already has topic ${topic}`);
+      }
+      const added = await admin.createTopics({
+        topics: [{ topic, numPartitions: 1, replicationFactor: 1 }],
+      });
+      if (!added) {
+        throw new Error(`Could not create topic ${topic}`);
+      }
+      created.push(topic);
+    }),
+  );
   child = spawn(process.execPath, [resolve("../../examples/example-kafka/dist/index.js")], {
     env: {
       ...process.env,
@@ -52,17 +54,19 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.match(logs, /Consumed[\s\S]*Ada/, "Kafka example did not consume its published order");
-  for (const topic of created) {
-    const offsets = await admin.fetchTopicOffsets(topic);
-    assert.ok(
-      offsets.some(({ high }) => BigInt(high) > 0n),
-      `${topic} has no published record`,
-    );
-  }
+  await Promise.all(
+    created.map(async (topic) => {
+      const offsets = await admin.fetchTopicOffsets(topic);
+      assert.ok(
+        offsets.some(({ high }) => BigInt(high) > 0n),
+        `${topic} has no published record`,
+      );
+    }),
+  );
   console.log("Verified the Kafka example publishes both records and consumes its order.");
 } finally {
   try {
-    if (child && child.exitCode === null && child.signalCode === null) {
+    if (child?.exitCode === null && child.signalCode === null) {
       child.kill("SIGINT");
       const timer = setTimeout(() => child.kill("SIGKILL"), 15000);
       try {

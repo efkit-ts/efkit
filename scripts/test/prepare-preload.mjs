@@ -14,4 +14,16 @@ childProcess.execFileSync = (command, args, options) => {
   }
   return "";
 };
+const npmDistTags = JSON.parse(process.env.MOCK_NPM_DIST_TAGS ?? "{}");
+globalThis.fetch = async (input) => {
+  const url = new URL(input);
+  const match = /^\/-\/package\/(.+)\/dist-tags$/.exec(url.pathname);
+  if (url.hostname !== "registry.npmjs.org" || !match) {
+    throw new Error(`Unexpected fetch: ${url}`);
+  }
+  const tags = npmDistTags[decodeURIComponent(match[1])];
+  return tags
+    ? new Response(JSON.stringify(tags), { status: 200 })
+    : new Response('"Unauthorized"', { status: 401 });
+};
 syncBuiltinESMExports();

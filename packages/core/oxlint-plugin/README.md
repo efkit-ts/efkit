@@ -30,6 +30,19 @@ Install the package and Oxlint, then add this to `.oxlintrc.json`:
 Run `pnpm exec oxlint`. To use another configuration filename, pass
 `--config path/to/config.json` explicitly.
 
+## relative-module-imports
+
+Warns when a file in `<root>/<modules>/<name>/` imports another file of the same
+module through an alias (`@modules/users/services/users.service`) instead of a
+relative path (`../services/users.service`). The alias stays for other modules
+and shared code. Options: `root` (default `src`) and `modules` (default
+`modules`). It resolves `paths` of the nearest `tsconfig.json`, and checks
+`import`, `export ... from` and `import()` with a literal specifier.
+
+```json
+"efkit/relative-module-imports": ["warn", { "root": "src", "modules": "modules" }]
+```
+
 ## one-export-per-file
 
 Allows **at most one exported value name** per file. Zero exports are valid.
@@ -97,6 +110,8 @@ When `imports.declaredDependencies` is enabled, `imports.bundledDependencies`
 may list exact names from the package's `devDependencies` that its build embeds
 into the distributed output. Verify the bundle separately; unlisted development
 dependencies and names absent from the manifest remain disallowed.
+`imports.generatedModules` lists specifier prefixes of modules a build tool
+generates, such as `virtual:efkit/`; those imports are not resolved or checked.
 
 ### JSON rules
 
@@ -151,7 +166,7 @@ Captured values are treated literally; unknown target captures are errors.
 | `locations`                    | Allowed source paths; explicit `allowBarrels` admits pure named re-export files                                                       |
 | `naming`                       | `files` selector and basename `match`; optional `ignore`, `when` declaration kind and `allowBarrels`                                  |
 | `declarations`                 | Allowed `type`, `const`, `enum`, `abstract`, `class` or `function` declarations; optional type-only imports and non-executable syntax |
-| `dependencies`                 | Local resolved imports, with `from`, `allow`, `allowTypeOnly` and `deny` path patterns                                                |
+| `dependencies`                 | Local resolved imports, with `from`, optional `ignore`, `allow`, `allowTypeOnly` and `deny` path patterns                             |
 | `imports.rules`                | External package/builtin specifiers, using the same direction fields and optional `typeOnly`                                          |
 | `imports.dynamic`              | Whether computed module specifiers are allowed                                                                                        |
 | `imports.unresolved`           | Whether unresolved `#` and absolute specifiers are allowed                                                                            |

@@ -10,6 +10,7 @@ import base from "./vitest.config.js";
 const areas = [
   "packages/core/app/test",
   "packages/core/core/test",
+  "packages/core/event-bus/test",
   "packages/core/events/test",
   "packages/core/utils/test",
   "packages/cli/cli/test",
@@ -37,30 +38,36 @@ const areas = [
   "packages/tasks/tasks/test",
 ];
 
+const platformNode = fileURLToPath(new URL("./scripts/bun/platform-node.ts", import.meta.url));
+const integration = process.env.EFKIT_TEST_INTEGRATION === "1";
+
 // Runs under Bun with Bun's platform services in place of Node's, so the adapter-neutral
 // packages are proven against the Bun platform and not only against Bun's Node compatibility.
-const config = mergeConfig(
-  base,
-  defineConfig({
-    resolve: {
-      alias: [
-        {
-          // Only the main entry, so the replacement can reach the real adapter's subpaths.
-          find: /^@effect\/platform-node$/,
-          replacement: fileURLToPath(new URL("./scripts/bun/platform-node.ts", import.meta.url)),
+// Only the unit project runs: the Ripple projects need the Ripple compiler plugin on Node.
+const projects = (base.test?.projects ?? [])
+  .filter((project) => (project as { test?: { name?: string } }).test?.name === "unit")
+  .map((project) => {
+    const merged = mergeConfig(
+      project as Record<string, unknown>,
+      defineConfig({
+        resolve: {
+          alias: [
+            {
+              // Only the main entry, so the replacement can reach the real adapter's subpaths.
+              find: /^@effect\/platform-node$/,
+              replacement: platformNode,
+            },
+          ],
         },
-      ],
-    },
-  }),
-);
+      }),
+    ) as { test: Record<string, unknown> };
+    // mergeConfig concatenates arrays, so the area list replaces `include` afterwards.
+    return integration
+      ? merged
+      : {
+          ...merged,
+          test: { ...merged.test, include: areas.map((area) => `${area}/**/*.test.{ts,tsx}`) },
+        };
+  });
 
-export default defineConfig({
-  ...config,
-  test: {
-    ...config.test,
-    include:
-      process.env.EFKIT_TEST_INTEGRATION === "1"
-        ? config.test?.include
-        : areas.map((area) => `${area}/**/*.test.{ts,tsx}`),
-  },
-});
+export default defineConfig({ test: { projects } });

@@ -3,6 +3,6 @@
   const own = settings.hasModuleSetting("@app/{{kebabCase name}}")
     ? settings.getModuleSetting("@app/{{kebabCase name}}")
     : undefined;
-  const api = fetchApi<Paths>({ baseUrl: String(own?.["{{settings}}"]?.baseUrl ?? "http://127.0.0.1:3000") });
-  return yield* lazy(api.acquire);
+  const client = fetchClient({ baseUrl: String(own?.["{{settings}}"]?.baseUrl ?? "http://127.0.0.1:3000") });
+  return yield* lazy(client.acquire);
 } } })

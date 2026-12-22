@@ -3,8 +3,7 @@ import type { HandlerClass } from "@efkit/events";
 import { documentation } from "@efkit/core";
 import { EventModule, eventName } from "@efkit/events";
 import type { CommandBinding } from "../types/binding.js";
-import type { CommandFields } from "../types/command.js";
-import type { UseCliOptions } from "../types/command.js";
+import type { CommandFields, UseCliOptions } from "../types/command.js";
 import { commandFlags } from "./flags.js";
 
 function commandBinding(

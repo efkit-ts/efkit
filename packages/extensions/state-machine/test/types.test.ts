@@ -3,7 +3,7 @@ import type { MachineToken, UseStateMachineOptions } from "@efkit/state-machine"
 import { serviceKey } from "@efkit/core";
 import { defineStateMachine, UseStateMachine, verifyChange } from "@efkit/state-machine";
 import { Effect } from "effect";
-import { it } from "vitest";
+import { expect, it } from "vitest";
 import { orderFlow } from "./support/order-flow.js";
 import { Order } from "./support/order.js";
 
@@ -29,6 +29,7 @@ it("derives commands, inputs and tokens from the definition", () => {
     .pipe(Effect.map((change) => change.after?.status));
   const definition = exact(defineStateMachine);
 
+  expect(reachable).toBeDefined();
   void notTyped;
   return [
     submitted,

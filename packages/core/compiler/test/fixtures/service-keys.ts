@@ -1,6 +1,5 @@
 import * as Core from "@efkit/core";
-import { createToken, serviceKey } from "@efkit/core";
-import { serviceKey as resolve } from "@efkit/core";
+import { createToken, serviceKey, serviceKey as resolve } from "@efkit/core";
 import { Effect } from "effect";
 import { lookup } from "./service-reexport.js";
 import * as Tokens from "./service-tokens.js";
@@ -86,7 +85,7 @@ export class AliasedToken {
 /** A class declared in a method cannot be referenced from the class's compiled fact. */
 export class LocalToken {
   *read() {
-    class LocalService {}
+    class LocalService {} // NOSONAR: empty class is a token
     return yield* serviceKey(LocalService);
   }
 }

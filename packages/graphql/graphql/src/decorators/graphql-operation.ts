@@ -6,7 +6,7 @@ export function GraphqlOperation(options: GraphqlOperationOptions) {
   if (
     !options ||
     (options.kind !== "query" && options.kind !== "mutation" && options.kind !== "subscription") ||
-    !/^[A-Za-z_][A-Za-z0-9_]*$/.test(options.name) ||
+    !/^[A-Za-z_]\w*$/.test(options.name) ||
     options.name.startsWith("__")
   ) {
     throw new TypeError("Invalid GraphQL operation declaration");

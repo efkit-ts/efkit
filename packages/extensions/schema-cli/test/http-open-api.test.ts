@@ -1,5 +1,4 @@
 import { NodeServices } from "@effect/platform-node";
-import { generateApiPaths } from "@efkit/client-fetch";
 import { Module, createToken, serviceKey } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { inspectModuleGraph } from "@efkit/core/runtime";
@@ -90,7 +89,6 @@ it("emits declared routes, parameters, bodies and responses with their server pr
       },
     },
   });
-  expect(generateApiPaths(file.document)).toContain("export interface Paths");
   const problems = await lintFromString({ source: JSON.stringify(file.document), config });
   expect(problems.filter((problem) => problem.severity === "error")).toEqual([]);
 });

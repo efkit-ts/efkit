@@ -39,7 +39,7 @@ switch (mode) {
     symlinkSync(join(output, "index.ts"), join(output, "link.ts"));
     break;
   case "gen-invalid":
-    process.stderr.write(`invalid: ${readFileSync(proto, "utf8")}`);
+    process.stderr.write(`invalid: ${readFileSync(proto, "utf8").toString()}`);
     process.exitCode = 1;
     break;
   case "gen-stdout":

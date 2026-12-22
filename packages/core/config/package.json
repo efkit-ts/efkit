@@ -17,6 +17,8 @@
     "./ts-config.json": "./ts-config.json",
     "./ts-config.module.json": "./ts-config.module.json",
     "./ts-config.app.json": "./ts-config.app.json",
+    "./ts-config.ripple.json": "./ts-config.ripple.json",
+    "./ts-config.react.json": "./ts-config.react.json",
     "./ts-config.tooling.json": "./ts-config.tooling.json",
     "./oxlint": {
       "types": "./oxlint.d.ts",
@@ -41,13 +43,21 @@
     "./oxlint/tooling": {
       "types": "./oxlint.d.ts",
       "default": "./oxlint.tooling.js"
+    },
+    "./oxlint/ripple": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.ripple.js"
+    },
+    "./oxlint/react": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.react.js"
     }
   },
   "dependencies": {
     "@efkit/oxlint-plugin": "workspace:*"
   },
   "devDependencies": {
-    "oxlint": "1.93.0"
+    "oxlint": "1.98.0"
   },
   "peerDependencies": {
     "oxlint": "^1.93.0"

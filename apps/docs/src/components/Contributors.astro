@@ -3,29 +3,27 @@ import contributors from "../data/contributors.json";
 ---
 
 <ul class="not-prose m-0 flex list-none flex-wrap gap-3 p-0">
-  {
-    contributors.map(({ login, name, avatar, url }) => (
-      <li class="m-0 p-0">
-        <a
-          class="flex items-center gap-3 border border-[var(--sl-color-gray-5)] bg-[var(--sl-color-bg-nav)] p-3 no-underline hover:bg-[var(--sl-color-gray-6)]"
-          href={url}
-          rel="noopener"
-        >
-          <img
-            alt=""
-            class="size-12"
-            height="48"
-            loading="lazy"
-            referrerpolicy="no-referrer"
-            src={`${avatar}&s=96`}
-            width="48"
-          />
-          <span class="flex flex-col">
-            <span class="font-bold text-[var(--sl-color-text)]">{name}</span>
-            <small class="text-[var(--sl-color-gray-2)]">{login}</small>
-          </span>
-        </a>
-      </li>
-    ))
-  }
+  {contributors.map(({ login, name, avatar, url }) => (
+    <li class="m-0 p-0">
+      <a
+        class="flex items-center gap-3 border border-(--sl-color-gray-5) bg-(--sl-color-bg-nav) p-3 no-underline hover:bg-(--sl-color-gray-6)"
+        href={url}
+        rel="noopener"
+      >
+        <img
+          alt=""
+          class="size-12"
+          height="48"
+          loading="lazy"
+          referrerpolicy="no-referrer"
+          src={`${avatar}&s=96`}
+          width="48"
+        />
+        <span class="flex flex-col">
+          <span class="font-bold text-foreground">{name}</span>
+          <small class="text-(--sl-color-gray-2)">{login}</small>
+        </span>
+      </a>
+    </li>
+  ))}
 </ul>

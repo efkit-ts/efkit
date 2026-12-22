@@ -24,11 +24,12 @@ export function UseConfig<Env>(options: UseConfigOptions<Env>): (target: ModuleC
   }
   const selected = options.adapter ?? DotenvConfigAdapter;
   const adapter: Token<ConfigAdapter> = isDefinition(selected) ? selected.token : selected;
-  const registered = isDefinition(selected)
-    ? [UseLayer(selected.provider)]
-    : typeof selected === "function"
-      ? [UseLayer(selected as new () => ConfigAdapter)]
-      : [];
+  let registered: ((target: ModuleClass) => void)[] = [];
+  if (isDefinition(selected)) {
+    registered = [UseLayer(selected.provider)];
+  } else if (typeof selected === "function") {
+    registered = [UseLayer(selected as new () => ConfigAdapter)];
+  }
   return applyDecorators(
     ...registered,
     UseModule(

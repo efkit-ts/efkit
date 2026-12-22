@@ -59,7 +59,7 @@ describe("record export responses", () => {
     }
   });
 
-  it("rejects a schema whose encoding needs a service", () => {
+  it("rejects a schema whose encoding needs a service", async () => {
     class Codec extends Context.Service<Codec, { readonly prefix: string }>()("test/Codec") {}
     const needsService = Person.pipe(
       Schema.encode({
@@ -70,6 +70,7 @@ describe("record export responses", () => {
       }),
     );
     // @ts-expect-error A response body has no service context, so its schema must encode without one.
-    exports.csv(rows, needsService);
+    const response = exports.csv(rows, needsService);
+    await expect(body(response)).rejects.toThrow();
   });
 });

@@ -1,0 +1,14 @@
+{
+  "extends": "@efkit/config/ts-config.ripple.json",
+  "tsrx": {
+    "compiler": "ripple/compiler"
+  },
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"]
+}

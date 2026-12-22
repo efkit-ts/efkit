@@ -37,102 +37,119 @@ const landing = docsAssembly.landing(snapshots, base);
 await mkdir(output);
 const temporary = await mkdtemp(path.join(tmpdir(), "efkit-docs-assembly-"));
 try {
-  for (const snapshot of snapshots) {
-    const url = new URL(snapshot.asset.browser_download_url);
-    if (
-      url.origin !== "https://github.com" ||
-      !url.pathname.startsWith(`/${repository}/releases/download/`)
-    ) {
-      throw new Error(`Invalid documentation asset URL for ${snapshot.version}`);
-    }
-    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
-    if (!response.ok || !response.body) {
-      throw new Error(
-        `Could not download documentation for ${snapshot.version}: HTTP ${response.status}`,
-      );
-    }
-    const archive = path.join(temporary, `${snapshot.slug}.tar.gz`);
-    const digest = createHash("sha256");
-    await pipeline(
-      Readable.fromWeb(response.body),
-      new Transform({
-        transform(chunk, _encoding, callback) {
-          digest.update(chunk);
-          callback(null, chunk);
-        },
-      }),
-      createWriteStream(archive),
-    );
-    if (`sha256:${digest.digest("hex")}` !== snapshot.asset.digest) {
-      throw new Error(`Documentation asset integrity failed for ${snapshot.version}`);
-    }
-    const names = execFileSync("tar", ["-tzf", archive], {
-      encoding: "utf8",
-      maxBuffer: 128 * 1024 * 1024,
-    })
-      .split("\n")
-      .filter(Boolean);
-    if (
-      names.some(
-        (name) => name.startsWith("/") || name.includes("\\") || name.split("/").includes(".."),
-      )
-    ) {
-      throw new Error(`Unsafe documentation archive for ${snapshot.version}`);
-    }
-    const details = execFileSync("tar", ["-tvzf", archive], {
-      encoding: "utf8",
-      maxBuffer: 128 * 1024 * 1024,
-    });
-    if (details.split("\n").some((line) => line && !["-", "d"].includes(line[0]))) {
-      throw new Error(`Unsupported documentation archive entry for ${snapshot.version}`);
-    }
-    const target = path.join(output, snapshot.slug);
-    await mkdir(target);
-    execFileSync("tar", ["-xzf", archive, "-C", target], { stdio: "inherit" });
-  }
-  for (const snapshot of snapshots) {
-    snapshot.pages = await pages(path.join(output, snapshot.slug));
-  }
-  if (snapshots.length > 1) {
-    for (const snapshot of snapshots) {
-      for (const [route, file] of snapshot.pages) {
-        const html = await readFile(file, "utf8");
-        const updated = addLegacyVersionMenu(html, base, snapshot, route, snapshots);
-        if (updated !== html) {
-          await writeFile(file, updated);
-        }
+  await Promise.all(
+    snapshots.map(async (snapshot) => {
+      const url = new URL(snapshot.asset.browser_download_url);
+      if (
+        url.origin !== "https://github.com" ||
+        !url.pathname.startsWith(`/${repository}/releases/download/`)
+      ) {
+        throw new Error(`Invalid documentation asset URL for ${snapshot.version}`);
       }
-    }
+      const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+      if (!response.ok || !response.body) {
+        throw new Error(
+          `Could not download documentation for ${snapshot.version}: HTTP ${response.status}`,
+        );
+      }
+      const archive = path.join(temporary, `${snapshot.slug}.tar.gz`);
+      const digest = createHash("sha256");
+      await pipeline(
+        Readable.fromWeb(response.body),
+        new Transform({
+          transform(chunk, _encoding, callback) {
+            digest.update(chunk);
+            callback(null, chunk);
+          },
+        }),
+        createWriteStream(archive),
+      );
+      if (`sha256:${digest.digest("hex")}` !== snapshot.asset.digest) {
+        throw new Error(`Documentation asset integrity failed for ${snapshot.version}`);
+      }
+      const names = execFileSync(
+        "tar", // NOSONAR: developer toolchain, PATH is trusted
+        ["-tzf", archive],
+        {
+          encoding: "utf8",
+          maxBuffer: 128 * 1024 * 1024,
+        },
+      )
+        .split("\n")
+        .filter(Boolean);
+      if (
+        names.some(
+          (name) => name.startsWith("/") || name.includes("\\") || name.split("/").includes(".."),
+        )
+      ) {
+        throw new Error(`Unsafe documentation archive for ${snapshot.version}`);
+      }
+      const details = execFileSync(
+        "tar", // NOSONAR: developer toolchain, PATH is trusted
+        ["-tvzf", archive],
+        {
+          encoding: "utf8",
+          maxBuffer: 128 * 1024 * 1024,
+        },
+      );
+      if (details.split("\n").some((line) => line && !["-", "d"].includes(line[0]))) {
+        throw new Error(`Unsupported documentation archive entry for ${snapshot.version}`);
+      }
+      const target = path.join(output, snapshot.slug);
+      await mkdir(target);
+      execFileSync("tar", ["-xzf", archive, "-C", target], { stdio: "inherit" }); // NOSONAR: developer toolchain, PATH is trusted
+    }),
+  );
+  await Promise.all(
+    snapshots.map(async (snapshot) => {
+      snapshot.pages = await pages(path.join(output, snapshot.slug));
+    }),
+  );
+  if (snapshots.length > 1) {
+    await Promise.all(
+      snapshots.flatMap((snapshot) =>
+        [...snapshot.pages].map(async ([route, file]) => {
+          const html = await readFile(file, "utf8");
+          const updated = addLegacyVersionMenu(html, base, snapshot, route, snapshots);
+          if (updated !== html) {
+            await writeFile(file, updated);
+          }
+        }),
+      ),
+    );
   }
   await writeFile(
     path.join(output, "versions.json"),
     `${JSON.stringify(docsAssembly.manifest(snapshots))}\n`,
   );
   await writeFile(path.join(output, "index.html"), landing);
-  console.log(
-    `Assembled ${snapshots.map((snapshot) => `${snapshot.slug}=${snapshot.version}`).join(", ")}`,
-  );
+  const assembled = snapshots.map((snapshot) => `${snapshot.slug}=${snapshot.version}`).join(", ");
+  console.log(`Assembled ${assembled}`);
 } finally {
   await rm(temporary, { recursive: true, force: true });
 }
 
 function route(root, file) {
   const relative = path.relative(root, file).split(path.sep).join("/");
-  return relative === "index.html"
-    ? ""
-    : relative.endsWith("/index.html")
-      ? relative.slice(0, -"index.html".length)
-      : relative;
+  if (relative === "index.html") {
+    return "";
+  }
+  return relative.endsWith("/index.html") ? relative.slice(0, -"index.html".length) : relative;
 }
 
-async function pages(root, directory = root, found = new Map()) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await pages(root, file, found);
-    } else if (entry.isFile() && entry.name.endsWith(".html")) {
-      found.set(route(root, file), file);
-    }
-  }
-  return found;
+async function pages(root, directory = root) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const parts = await Promise.all(
+    entries.map(async (entry) => {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        return [...(await pages(root, file))];
+      }
+      if (entry.isFile() && entry.name.endsWith(".html")) {
+        return [[route(root, file), file]];
+      }
+      return [];
+    }),
+  );
+  return new Map(parts.flat());
 }

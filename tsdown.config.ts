@@ -1,7 +1,8 @@
 import { defineConfig } from "tsdown";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
 
-const builds: { entry: Record<string, string>; outDir: string }[] = [
+// A build names its own tsconfig when its JSX is not the workspace's: React's components compile to React's runtime.
+const builds: { entry: Record<string, string>; outDir: string; tsconfig?: string }[] = [
   ...(
     [
       [
@@ -117,6 +118,10 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/observability/health/dist",
   },
   {
+    entry: { index: "packages/core/event-bus/src/index.ts" },
+    outDir: "packages/core/event-bus/dist",
+  },
+  {
     entry: {
       index: "packages/core/events/src/index.ts",
       chain: "packages/core/events/src/chain.ts",
@@ -173,8 +178,8 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
     outDir: "packages/extensions/rest/dist",
   },
   {
-    entry: { index: "packages/websockets/messaging-ws/src/index.ts" },
-    outDir: "packages/websockets/messaging-ws/dist",
+    entry: { index: "packages/messaging/messaging-ws/src/index.ts" },
+    outDir: "packages/messaging/messaging-ws/dist",
   },
   {
     entry: { index: "packages/messaging/messaging/src/index.ts" },
@@ -207,6 +212,71 @@ const builds: { entry: Record<string, string>; outDir: string }[] = [
   {
     entry: { index: "packages/core/oxlint-plugin/src/index.ts" },
     outDir: "packages/core/oxlint-plugin/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui/src/index.ts",
+      dialog: "packages/ui/ui/src/dialog.ts",
+      form: "packages/ui/ui/src/form.ts",
+      store: "packages/ui/ui/src/store.ts",
+      "event-bus": "packages/ui/ui/src/event-bus.ts",
+      auth: "packages/ui/ui/src/auth.ts",
+      http: "packages/ui/ui/src/http.ts",
+      ws: "packages/ui/ui/src/ws.ts",
+      sse: "packages/ui/ui/src/sse.ts",
+    },
+    outDir: "packages/ui/ui/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-platform/src/index.ts",
+      client: "packages/ui/ui-platform/src/client/index.ts",
+      router: "packages/ui/ui-platform/src/router/index.ts",
+    },
+    outDir: "packages/ui/ui-platform/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-platform-ripple/src/index.ts",
+      environment: "packages/ui/ui-platform-ripple/src/environment.ts",
+      client: "packages/ui/ui-platform-ripple/src/client/index.ts",
+      router: "packages/ui/ui-platform-ripple/src/router/index.ts",
+      vite: "packages/ui/ui-platform-ripple/src/vite/index.ts",
+    },
+    outDir: "packages/ui/ui-platform-ripple/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-platform-react/src/index.ts",
+      environment: "packages/ui/ui-platform-react/src/environment.ts",
+      client: "packages/ui/ui-platform-react/src/client/index.ts",
+      router: "packages/ui/ui-platform-react/src/router/index.ts",
+      vite: "packages/ui/ui-platform-react/src/vite/index.ts",
+    },
+    outDir: "packages/ui/ui-platform-react/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-react/src/index.ts",
+      dialog: "packages/ui/ui-react/src/dialog.ts",
+      form: "packages/ui/ui-react/src/form.ts",
+      store: "packages/ui/ui-react/src/store.ts",
+      services: "packages/ui/ui-react/src/services.ts",
+      auth: "packages/ui/ui-react/src/auth.ts",
+      ws: "packages/ui/ui-react/src/ws.ts",
+      sse: "packages/ui/ui-react/src/sse.ts",
+    },
+    outDir: "packages/ui/ui-react/dist",
+    tsconfig: "packages/ui/ui-react/tsconfig.build.json",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-vite/src/index.ts",
+      syntax: "packages/ui/ui-vite/src/syntax/index.ts",
+      worker: "packages/ui/ui-vite/src/services/dev-worker.ts",
+      "routes-cli": "packages/ui/ui-vite/src/services/routes-cli.ts",
+    },
+    outDir: "packages/ui/ui-vite/dist",
   },
 ];
 

@@ -9,7 +9,15 @@ function truncate(name: string): string {
   let end = 0;
   for (const character of name) {
     const point = character.codePointAt(0)!;
-    bytes += point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+    if (point < 0x80) {
+      bytes += 1;
+    } else if (point < 0x800) {
+      bytes += 2;
+    } else if (point < 0x10000) {
+      bytes += 3;
+    } else {
+      bytes += 4;
+    }
     if (bytes > limit) {
       break;
     }
@@ -35,7 +43,15 @@ function printable(name: string): string {
   return text;
 }
 
+function trimTrailing(name: string): string {
+  let end = name.length;
+  while (end > 0 && /[\s.]/.test(name.charAt(end - 1))) {
+    end--;
+  }
+  return name.slice(0, end);
+}
+
 export function fileName(name: string): string {
-  const cleaned = printable(basename(name).normalize("NFC")).replace(/[\s.]+$/, "");
+  const cleaned = trimTrailing(printable(basename(name).normalize("NFC")));
   return truncate(cleaned) || "file";
 }

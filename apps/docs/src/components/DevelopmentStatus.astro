@@ -14,8 +14,10 @@ const release = process.env.EFKIT_DOCS_RELEASE;
     className="development-status"
     linkHref={`${import.meta.env.BASE_URL}reference/packages/`}
     linkLabel={release ? "View package versions" : "View workspace versions"}
-    message={release
-      ? `Release ${release}${release.includes("-alpha.") ? " (alpha)" : ""}. `
-      : "Development documentation. "}
+    message={
+      release
+        ? `Release ${release}${release.includes("-alpha.") ? " (alpha)" : ""}. `
+        : "Development documentation. "
+    }
   />
 )}

@@ -5,9 +5,9 @@ import type {
   ModuleContext,
   ModuleLifecycle,
   ModuleUse,
+  ModuleClass,
   Token,
 } from "@efkit/core/contracts";
-import type { ModuleClass } from "@efkit/core/contracts";
 import { Module } from "@efkit/core";
 import {
   ApplicationReadiness,

@@ -155,18 +155,13 @@ describe("Feature", () => {
         throw new Error("flag service down");
       },
     ],
+    ["undefined", (): unknown => undefined],
+    ["null", (): unknown => null],
+    ["an object", (): unknown => ({ branch: "pilot" })],
+    ["a name no branch declares", (): unknown => "unknown"],
   ])("selects the default on %s", async (_name, answer) => {
     expect(await branchesWith(new StandIn(answer), ["ignored"])).toEqual(["control"]);
     expect(CheckoutV1.built).toBe(1);
-  });
-
-  it.each([
-    ["undefined", undefined],
-    ["null", null],
-    ["an object", { branch: "pilot" }],
-    ["a name no branch declares", "unknown"],
-  ])("selects the default on %s", async (_name, answer) => {
-    expect(await branchesWith(new StandIn(answer), ["ignored"])).toEqual(["control"]);
   });
 
   it("names a branch by a string, a number or a boolean", async () => {

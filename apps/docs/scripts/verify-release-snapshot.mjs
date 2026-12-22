@@ -7,16 +7,20 @@ import { validateCheckout } from "./validate-checkout.mjs";
 import { verifyPackedPackages } from "./verify-packed-packages.mjs";
 
 async function declarationFiles(directory, prefix = "") {
-  const files = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const name = path.posix.join(prefix, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...(await declarationFiles(path.join(directory, entry.name), name)));
-    } else if (entry.isFile() && /\.d\.(?:ts|mts|cts)$/.test(entry.name)) {
-      files.push(name);
-    }
-  }
-  return files;
+  const entries = await readdir(directory, { withFileTypes: true });
+  const parts = await Promise.all(
+    entries.map(async (entry) => {
+      const name = path.posix.join(prefix, entry.name);
+      if (entry.isDirectory()) {
+        return declarationFiles(path.join(directory, entry.name), name);
+      }
+      if (entry.isFile() && /\.d\.(?:ts|mts|cts)$/.test(entry.name)) {
+        return [name];
+      }
+      return [];
+    }),
+  );
+  return parts.flat();
 }
 
 export async function verifyReleaseSnapshot(root, version, directory, references) {
@@ -53,44 +57,50 @@ export async function verifyReleaseSnapshot(root, version, directory, references
   );
   await verifyPackedPackages(packages, directory, root);
 
-  for (const reference of references) {
-    const entry = entries.find((candidate) => candidate.name === reference.name);
-    const tarball = path.join(directory, entry.tarball.path);
-    const archive = execFileSync("tar", ["-tf", tarball], { encoding: "utf8" }).split("\n");
-    const declarations = archive
-      .filter((name) => /^package\/[^\\]*\.d\.(?:ts|mts|cts)$/.test(name))
-      .map((name) => name.slice("package/".length));
-    if (declarations.some((name) => name.split("/").includes(".."))) {
-      throw new Error(`Invalid declaration path in ${reference.name}`);
-    }
-    const packageRoot =
-      reference.name === "@efkit/create"
-        ? path.join(root, "apps/efkit")
-        : path.join(root, "packages", directories[reference.name.slice(7)]);
-    for (const name of declarations) {
-      const packed = execFileSync("tar", ["-xOf", tarball, `package/${name}`]);
-      const built = await readFile(path.join(packageRoot, name));
-      if (!packed.equals(built)) {
-        throw new Error(
-          `Reference declaration differs from the packed artifact: ${reference.name}/${name}`,
-        );
+  await Promise.all(
+    references.map(async (reference) => {
+      const entry = entries.find((candidate) => candidate.name === reference.name);
+      const tarball = path.join(directory, entry.tarball.path);
+      const archive = execFileSync("tar", ["-tf", tarball], { encoding: "utf8" }).split("\n"); // NOSONAR: developer toolchain, PATH is trusted
+      const declarations = archive
+        .filter((name) => /^package\/[^\\]*\.d\.(?:ts|mts|cts)$/.test(name))
+        .map((name) => name.slice("package/".length));
+      if (declarations.some((name) => name.split("/").includes(".."))) {
+        throw new Error(`Invalid declaration path in ${reference.name}`);
       }
-    }
-    const declared = reference.entrypoints
-      .filter((item) => item.kind === "declaration")
-      .map((item) => path.relative(packageRoot, path.resolve(root, "apps/docs", item.declaration)));
-    if (declared.some((name) => !declarations.includes(name.split(path.sep).join("/")))) {
-      throw new Error(
-        `A reference declaration is absent from the packed artifact: ${reference.name}`,
+      const packageRoot =
+        reference.name === "@efkit/create"
+          ? path.join(root, "apps/efkit")
+          : path.join(root, "packages", directories[reference.name.slice(7)]);
+      await Promise.all(
+        declarations.map(async (name) => {
+          const packed = execFileSync("tar", ["-xOf", tarball, `package/${name}`]); // NOSONAR: developer toolchain, PATH is trusted
+          const built = await readFile(path.join(packageRoot, name));
+          if (!packed.equals(built)) {
+            throw new Error(
+              `Reference declaration differs from the packed artifact: ${reference.name}/${name}`,
+            );
+          }
+        }),
       );
-    }
-    if (reference.name !== "@efkit/create" && reference.name !== "@efkit/config") {
-      const local = await declarationFiles(path.join(packageRoot, "dist"));
-      if (local.some((name) => !declarations.includes(`dist/${name}`))) {
+      const declared = reference.entrypoints
+        .filter((item) => item.kind === "declaration")
+        .map((item) =>
+          path.relative(packageRoot, path.resolve(root, "apps/docs", item.declaration)),
+        );
+      if (declared.some((name) => !declarations.includes(name.split(path.sep).join("/")))) {
         throw new Error(
-          `A built declaration is absent from the packed artifact: ${reference.name}`,
+          `A reference declaration is absent from the packed artifact: ${reference.name}`,
         );
       }
-    }
-  }
+      if (reference.name !== "@efkit/create" && reference.name !== "@efkit/config") {
+        const local = await declarationFiles(path.join(packageRoot, "dist"));
+        if (local.some((name) => !declarations.includes(`dist/${name}`))) {
+          throw new Error(
+            `A built declaration is absent from the packed artifact: ${reference.name}`,
+          );
+        }
+      }
+    }),
+  );
 }

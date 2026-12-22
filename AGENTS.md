@@ -38,12 +38,13 @@ READMEs document installation, public APIs and runtime behavior.
   `Duration`, `Scope`, ...) over hand-written equivalents. Effect is an allowed
   dependency of every package; wrap or configure what it provides rather than
   reimplementing it.
-- Before designing a feature or package, or adding a dependency, check the
-  [Effect API adoption tracker](./docs/effect-adoption.md#effect-api-table) for
-  modules that cover the need. Never use `rejected` or `unhelpful` modules.
-  Re-evaluate `unhelpful` rows whenever a new package is created. Skip the
-  table's "Unlikely to be used" section unless the user asks. Maintain the
-  table with the `effect-api-table` skill.
+- Before designing a feature or package, or adding a dependency, scan the
+  [Effect API adoption tracker](./docs/effect-adoption.md#effect-api-table),
+  including its "Unlikely to be used" section, for modules that cover the need
+  and for unused modules worth adopting, and suggest them to the user. Never
+  use `rejected` or `unhelpful` modules. Re-evaluate `unhelpful` rows whenever
+  a new package is created. Maintain the table with the `effect-api-table`
+  skill.
 - Compose or return Effects inside hooks, providers and middleware; keep
   `Effect.runPromise` and `Effect.runSync` at host/API boundaries.
 - Core depends on utils. Capability modules depend on core and other capabilities,
@@ -121,7 +122,7 @@ bloat; do not copy their structure or add concepts to match it.
 
 Commands and tooling: see [Development](./docs/development.md).
 
-- Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0. Reuse tsdown,
+- Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. Reuse tsdown,
   tsrs, Rolldown, Oxlint, Oxfmt, Vitest, Knip and dependency-cruiser.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
   server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for service-key
@@ -138,6 +139,12 @@ Commands and tooling: see [Development](./docs/development.md).
 - Keep package builds independent of workspace source aliases.
 - Start with affected tests and type-checking; run `pnpm check` for changes
   spanning runtime, compiler or policy boundaries.
+- Treat a warning from a build, type-check, lint, test or documentation check
+  like an error: resolve it, and report it only when it cannot be resolved,
+  with the reason. Read the full output, not only the lines that say `error`.
+  Unstable and experimental Effect APIs are accepted; their warnings are turned off through the
+  plugin's `diagnosticSeverity`. Fix any other warning, such as a code smell, at its cause; never
+  silence it with a diagnostics directive.
 - Use Conventional Commits. The commit-msg hook validates messages with
   commitlint; the pre-commit hook fixes and formats staged files. Releases
   follow [releasing](./docs/releasing.md).
@@ -146,6 +153,8 @@ Commands and tooling: see [Development](./docs/development.md).
   details.
   Never rewrite a commit already published to a remote.
 - Never use the GitHub CLI (`gh`).
+- Run at most 4 subagents at the same time; more exceed the model's rate
+  limit.
 - `pnpm lint` builds the workspace plugin before loading profiles.
 - The `pnpm knip` configuration skips build output and the dependencies the
   scaffolder's templates generate.
@@ -214,6 +223,7 @@ which carries the where-to-look table.
 - [Utilities](./packages/core/utils/AGENTS.md)
 - [Shared configuration](./packages/core/config/AGENTS.md)
 - [Oxlint plugin](./packages/core/oxlint-plugin/AGENTS.md)
+- [UI features](./packages/ui/AGENTS.md)
 
 ## Learning more about Effect
 

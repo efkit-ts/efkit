@@ -52,7 +52,7 @@ function adapterFor(settings: UseUploadOptions) {
 
 @Module({ deps: [EventModule] })
 export class UploadModule implements ModuleLifecycle<UploadModuleOptions> {
-  #dispatchers: Token<UploadDispatcher>[] = [];
+  readonly #dispatchers: Token<UploadDispatcher>[] = [];
 
   static configure(
     options: LazyOptions<UploadModuleOptions>,

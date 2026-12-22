@@ -43,9 +43,11 @@ async function network(
         Array.from({ length: sampling.lanes }, () => lanes[0]!.call),
       );
     }
-    while (lanes.length < sampling.lanes) {
-      lanes.push(await connect(cell, port));
-    }
+    await Promise.all(
+      Array.from({ length: sampling.lanes - lanes.length }, async () => {
+        lanes.push(await connect(cell, port));
+      }),
+    );
     return await measureNetwork(
       child,
       next,
@@ -73,6 +75,9 @@ async function measureNetwork(
   return { ...sample, cpuPerOpMicros: cpu.cpuMicros / sample.operations } satisfies Sample;
 }
 
+const rate = (sample: Sample | undefined) =>
+  sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified";
+
 async function runCell(cell: Cell, verify: boolean): Promise<Sample | undefined> {
   const child = fork(
     fileURLToPath(new URL("./worker.js", import.meta.url)),
@@ -91,12 +96,12 @@ async function runCell(cell: Cell, verify: boolean): Promise<Sample | undefined>
   };
   try {
     const ready = await next();
-    const sample =
-      "port" in ready
-        ? await network(child, next, cell, ready.port, verify)
-        : "sample" in ready
-          ? ready.sample
-          : undefined;
+    let sample: Sample | undefined;
+    if ("port" in ready) {
+      sample = await network(child, next, cell, ready.port, verify);
+    } else if ("sample" in ready) {
+      sample = ready.sample;
+    }
     const [code, signal] = await exit;
     assert.equal(code, 0, `Benchmark worker failed (${code ?? signal})`);
     if (!verify) {
@@ -132,7 +137,7 @@ for (let round = 0; round < (verify ? 1 : sampling.rounds); round++) {
         results.push({ cell, sample });
       }
       process.stdout.write(
-        `${round + 1} ${cell.transport} / ${cell.profile} / ${stack}: ${sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified"}\n`,
+        `${round + 1} ${cell.transport} / ${cell.profile} / ${stack}: ${rate(sample)}\n`,
       );
     }
   }
@@ -144,7 +149,7 @@ for (let round = 0; round < (verify ? 1 : sampling.rounds); round++) {
       results.push({ cell, sample });
     }
     process.stdout.write(
-      `${round + 1} ${cell.transport} / ${cell.profile} / ${cell.stack} / events=${cell.events?.count}/${cell.events?.mix}: ${sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified"}\n`,
+      `${round + 1} ${cell.transport} / ${cell.profile} / ${cell.stack} / events=${cell.events?.count}/${cell.events?.mix}: ${rate(sample)}\n`,
     );
   }
   // DI-only batches: labeled cells, no transport.
@@ -155,7 +160,7 @@ for (let round = 0; round < (verify ? 1 : sampling.rounds); round++) {
       results.push({ cell, sample });
     }
     process.stdout.write(
-      `${round + 1} ${cell.stack} / di=${cell.di?.singletons}/${cell.di?.scoped}: ${sample ? `${Math.round(sample.opsPerSecond)} ops/s` : "verified"}\n`,
+      `${round + 1} ${cell.stack} / di=${cell.di?.singletons}/${cell.di?.scoped}: ${rate(sample)}\n`,
     );
   }
 }

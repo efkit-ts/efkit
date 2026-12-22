@@ -8,6 +8,9 @@ AGENTS.md adds ownership and implementation constraints.
 - `packages/core` holds the building blocks (`utils`, `core`, `app`, `events`) and the tooling (`compiler`, `config`, `oxlint-plugin`).
 - Each capability has a folder under `packages/`, named after its documentation page under Capabilities. It holds that capability's packages.
 - `packages/extensions` holds the extension packages.
+- `packages/ui` holds the UI packages, the documentation's UI section. `ui` is the
+  client module and `ui-platform` the server module; `ui-{x}` extends `ui` for a
+  component runtime, and `ui-platform-{x}` extends `ui-platform` for it.
 - Put a new package in its capability's or extension's folder. A capability folder without its documentation page, or a page without its folder, fails the documentation build.
 
 ## Layout and exports

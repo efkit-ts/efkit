@@ -17,7 +17,7 @@ export function normalizeLayer<T>(
       ? { token: input, use: bound }
       : {
           token: input,
-          use: function* () {
+          use: function* () /* NOSONAR: binds a function as a value */ {
             return bound;
           },
         };

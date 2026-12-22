@@ -9,8 +9,9 @@ facade a token and a client definition or adapter. Client middleware uses
 
 ## Supported clients
 
-- [HTTP client](/extensions/client-fetch/): `fetchClient` or `fetchApi` from
-  `@efkit/client-fetch`.
+- [HTTP client](/extensions/client-fetch/): `fetchClient` from
+  `@efkit/client-fetch`, with typed requests built by `createApi` from
+  `@efkit/utils`.
 - [gRPC client](/extensions/client-grpc/): `grpcClient` from `@efkit/client-grpc`.
 - [Kafka client](/extensions/client-kafka/): `kafkaClient` from
   `@efkit/client-kafka`.

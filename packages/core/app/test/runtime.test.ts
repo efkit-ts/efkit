@@ -775,54 +775,6 @@ describe("application composition", () => {
     await Effect.runPromise(createApplication(Root));
   });
 
-  it("isolates container bindings between applications", async () => {
-    const Value = createToken<string>("isolated-value");
-    const contexts: ApplicationContext[] = [];
-    const releases: (() => void)[] = [];
-    const entered: (() => void)[] = [];
-    const started = Array.from(
-      { length: 2 },
-      () =>
-        new Promise<void>((resolve) => {
-          entered.push(resolve);
-        }),
-    );
-    @Module()
-    class Root {
-      onApplicationExecute(_config: unknown, context: ApplicationContext) {
-        contexts.push(context);
-        entered[contexts.length - 1]!();
-        return Effect.promise(
-          () =>
-            new Promise<void>((resolve) => {
-              releases.push(resolve);
-            }),
-        );
-      }
-    }
-    const program = createApplication(Root);
-    const first = Effect.runPromise(program);
-    await started[0];
-    const second = Effect.runPromise(program);
-    await started[1];
-    const firstContainer = contexts[0]!.get(DIContainer);
-    const secondContainer = contexts[1]!.get(DIContainer);
-    expect(firstContainer).not.toBe(secondContainer);
-    await Effect.runPromise(firstContainer.register({ token: Value, use: "first" }));
-    await expect(Effect.runPromise(secondContainer.resolve(Value))).rejects.toThrow(
-      "Missing provider",
-    );
-    releases[0]!();
-    await first;
-    await expect(
-      Effect.runPromise(firstContainer.register({ token: Value, use: "late" })),
-    ).rejects.toThrow("closed");
-    await Effect.runPromise(secondContainer.register({ token: Value, use: "second" }));
-    expect(contexts[1]!.get(Value)).toBe("second");
-    releases[1]!();
-    await second;
-  });
-
   it("injects a module-scoped container into another module", async () => {
     const Value = createToken<string>("module-value");
     @Module()
@@ -1345,6 +1297,7 @@ describe("application composition", () => {
 
   it("isolates separate applications and preserves undefined value bindings", async () => {
     const Empty: InjectionToken<undefined> = Symbol("Empty");
+    const Value = createToken<string>("isolated-value");
     class Service {}
     const contexts: ApplicationContext[] = [];
     const releases: (() => void)[] = [];
@@ -1378,11 +1331,23 @@ describe("application composition", () => {
     await started[0];
     const second = Effect.runPromise(program);
     await started[1];
+    const firstContainer = contexts[0]!.get(DIContainer);
+    const secondContainer = contexts[1]!.get(DIContainer);
+    expect(firstContainer).not.toBe(secondContainer);
     expect(contexts[0]!.get(Service)).not.toBe(contexts[1]!.get(Service));
     expect(contexts[0]!.get(Empty)).toBeUndefined();
     expect(() => contexts[0]!.get(Symbol("Unknown"))).toThrow("Missing provider");
+    await Effect.runPromise(firstContainer.register({ token: Value, use: "first" }));
+    await expect(Effect.runPromise(secondContainer.resolve(Value))).rejects.toThrow(
+      "Missing provider",
+    );
     releases[0]!();
     await first;
+    await expect(
+      Effect.runPromise(firstContainer.register({ token: Value, use: "late" })),
+    ).rejects.toThrow("closed");
+    await Effect.runPromise(secondContainer.register({ token: Value, use: "second" }));
+    expect(contexts[1]!.get(Value)).toBe("second");
     expect(contexts[1]!.get(Service)).toBeInstanceOf(Service);
     releases[1]!();
     await second;

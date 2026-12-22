@@ -1,0 +1,35 @@
+import Logo from "@assets/logo.svg";
+import type { LayoutProps } from "@efkit/ui-platform";
+
+/** The shell every page renders inside: its `<head>` holds the document's own tags; Efkit adds the browser's files. */
+export function AppShell({ children }: LayoutProps) @{
+	<>
+		<head>
+			<meta charset="utf-8" />
+			<meta name="viewport" content="width=device-width, initial-scale=1" />
+			<title>{{name}}</title>
+		</head>
+		<header>
+			<a href="/"><Logo /> {{name}}</a>
+			<nav>
+				<a href="/">Home</a>
+				<a href="/counter">Counter</a>
+			</nav>
+		</header>
+		<main>{children}</main>
+		<style>
+			header {
+				display: flex;
+				justify-content: space-between;
+				padding: 1rem;
+				border-bottom: 1px solid #d8dce2;
+			}
+			nav a {
+				margin-left: 1rem;
+			}
+			main {
+				padding: 1rem;
+			}
+		</style>
+	</>
+}

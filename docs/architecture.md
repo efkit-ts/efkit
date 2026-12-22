@@ -17,38 +17,38 @@ Efkit turns decorators, modules and ordinary TypeScript services into scoped Eff
 
 ## Package layers
 
-`packages/` has three kinds of folder: `core`, one folder per capability, and `extensions`. A capability folder is named after its page under Capabilities in the documentation, and the documentation build fails when the two lists differ. Applications under `apps/` and `examples/` are outside them. The bands name the role of each package.
+`packages/` has four kinds of folder: `core`, one folder per capability, `extensions` and `ui`. A capability folder is named after its page under Capabilities in the documentation, and the documentation build fails when the two lists differ; `extensions` and `ui` are the documentation's Extensions and UI sections. Applications under `apps/` and `examples/` are outside them. The bands name the role of each package.
 
-| Band         | Folder                            | Packages                                                                                                                                                                                                                                                                                                                                                                                                         | Role                                                 |
-| ------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Foundations  | `core`                            | `@efkit/utils`, `@efkit/core`                                                                                                                                                                                                                                                                                                                                                                                    | tokens, decorators, modules, DI, metadata, lifecycle |
-| Host         | `core`                            | `@efkit/app`                                                                                                                                                                                                                                                                                                                                                                                                     | application creation, startup, shutdown              |
-| Tooling      | `core`                            | `@efkit/compiler`, `@efkit/oxlint-plugin`, `@efkit/config`                                                                                                                                                                                                                                                                                                                                                       | build, lint and shared profiles                      |
-| Capabilities | `core` and the capability folders | `@efkit/events` and the packages of each capability below                                                                                                                                                                                                                                                                                                                                                        | dispatch and transport integration                   |
-| Extensions   | `extensions`                      | `@efkit/rest`, `@efkit/upload`, `@efkit/change-tracker`, `@efkit/state-machine`, `@efkit/feature`, `@efkit/feature-launchdarkly`, `@efkit/feature-unleash`, `@efkit/mikro-orm`, `@efkit/typeorm`, `@efkit/drizzle`, `@efkit/apidocs`, `@efkit/renderer`, `@efkit/renderer-jsx`, `@efkit/client`, `@efkit/client-fetch`, `@efkit/client-grpc`, `@efkit/client-kafka`, `@efkit/client-mailer`, `@efkit/schema-cli` | standalone modules and integrations                  |
-| Applications | `apps/`, `examples/`              | `@efkit/create` (apps/efkit), `@efkit/docs` (apps/docs), `@efkit/benchmark` (apps/benchmark), `@efkit/example-cli` (examples/example-cli), `@efkit/example-grpc` (examples/example-grpc), `@efkit/example-kafka` (examples/example-kafka), `@efkit/example-protocols` (examples/example-protocols), `@efkit/example-uws` (examples/example-uws)                                                                  | composition roots that nothing imports               |
+| Band         | Folder                            | Packages                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Role                                                                                              |
+| ------------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Foundations  | `core`                            | `@efkit/utils`, `@efkit/core`, `@efkit/event-bus`                                                                                                                                                                                                                                                                                                                                                                                                               | tokens, decorators, modules, DI, metadata, lifecycle, standalone event engine                     |
+| Host         | `core`                            | `@efkit/app`                                                                                                                                                                                                                                                                                                                                                                                                                                                    | application creation, startup, shutdown                                                           |
+| Tooling      | `core`                            | `@efkit/compiler`, `@efkit/oxlint-plugin`, `@efkit/config`                                                                                                                                                                                                                                                                                                                                                                                                      | build, lint and shared profiles                                                                   |
+| Capabilities | `core` and the capability folders | `@efkit/events` and the packages of each capability below                                                                                                                                                                                                                                                                                                                                                                                                       | dispatch and transport integration                                                                |
+| Extensions   | `extensions`                      | `@efkit/rest`, `@efkit/upload`, `@efkit/change-tracker`, `@efkit/state-machine`, `@efkit/feature`, `@efkit/feature-launchdarkly`, `@efkit/feature-unleash`, `@efkit/mikro-orm`, `@efkit/typeorm`, `@efkit/drizzle`, `@efkit/apidocs`, `@efkit/renderer`, `@efkit/renderer-jsx`, `@efkit/client`, `@efkit/client-fetch`, `@efkit/client-grpc`, `@efkit/client-kafka`, `@efkit/client-mailer`, `@efkit/schema-cli`                                                | standalone modules and integrations                                                               |
+| UI           | `ui`                              | `@efkit/ui`, `@efkit/ui-platform`, `@efkit/ui-platform-react`, `@efkit/ui-platform-ripple`, `@efkit/ui-react`, `@efkit/ui-ripple`, `@efkit/vite`                                                                                                                                                                                                                                                                                                                | the headless browser features, pages, layouts and slots as handlers, and their component runtimes |
+| Applications | `apps/`, `examples/`              | `@efkit/create` (apps/efkit), `@efkit/docs` (apps/docs), `@efkit/benchmark` (apps/benchmark), `@efkit/example-cli` (examples/example-cli), `@efkit/example-grpc` (examples/example-grpc), `@efkit/example-kafka` (examples/example-kafka), `@efkit/example-protocols` (examples/example-protocols), `@efkit/example-uws` (examples/example-uws), `@efkit/example-ui-ripple` (examples/example-ui-ripple), `@efkit/example-ui-react` (examples/example-ui-react) | composition roots that nothing imports                                                            |
 
-| Capability folder | Packages                                                                        |
-| ----------------- | ------------------------------------------------------------------------------- |
-| `http`            | `@efkit/http`, `@efkit/http-uws`                                                |
-| `websockets`      | `@efkit/messaging-ws`                                                           |
-| `rpc`             | `@efkit/rpc`, `@efkit/rpc-grpc`, `@efkit/rpc-trpc`, `@efkit/rpc-jsonrpc`        |
-| `graphql`         | `@efkit/graphql`, `@efkit/graphql-yoga`, `@efkit/graphql-apollo`                |
-| `messaging`       | `@efkit/messaging`, `@efkit/messaging-kafka`, `@efkit/messaging-socketio`       |
-| `schemas`         | `@efkit/schema`                                                                 |
-| `file-storage`    | `@efkit/storage`                                                                |
-| `resilience`      | `@efkit/retry`, `@efkit/rate-limit`, `@efkit/cache`, `@efkit/cache-redis`       |
-| `tasks`           | `@efkit/tasks`, `@efkit/tasks-bullmq`, `@efkit/tasks-agenda`                    |
-| `observability`   | `@efkit/logger`, `@efkit/logger-pino`, `@efkit/logger-consola`, `@efkit/health` |
-| `cli`             | `@efkit/cli`                                                                    |
+| Capability folder | Packages                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `http`            | `@efkit/http`, `@efkit/http-uws`                                                                 |
+| `rpc`             | `@efkit/rpc`, `@efkit/rpc-grpc`, `@efkit/rpc-trpc`, `@efkit/rpc-jsonrpc`                         |
+| `graphql`         | `@efkit/graphql`, `@efkit/graphql-yoga`, `@efkit/graphql-apollo`                                 |
+| `messaging`       | `@efkit/messaging`, `@efkit/messaging-ws`, `@efkit/messaging-kafka`, `@efkit/messaging-socketio` |
+| `schemas`         | `@efkit/schema`                                                                                  |
+| `file-storage`    | `@efkit/storage`                                                                                 |
+| `resilience`      | `@efkit/retry`, `@efkit/rate-limit`, `@efkit/cache`, `@efkit/cache-redis`                        |
+| `tasks`           | `@efkit/tasks`, `@efkit/tasks-bullmq`, `@efkit/tasks-agenda`                                     |
+| `observability`   | `@efkit/logger`, `@efkit/logger-pino`, `@efkit/logger-consola`, `@efkit/health`                  |
+| `cli`             | `@efkit/cli`                                                                                     |
 
-The event engine, `@efkit/events`, is a capability by role that every other capability builds on, so it lives beside the foundations.
+`@efkit/event-bus` is the standalone, browser-safe event engine. `@efkit/events` is the capability by role that every other capability builds on: it adds `EventModule`, route planning, `Dispatcher` and the CloudEvents codec, consumes `@efkit/event-bus` for its bus, and re-exports the engine and shared event types for compatibility. Both live beside the foundations.
 
 `@efkit/create` is publishable; every other application is private. The dependency rules between the bands are stated once in [AGENTS.md](../AGENTS.md#architecture-and-ownership), and `.dependency-cruiser.mjs` checks them over resolved imports when `pnpm deps` runs. [packages.md](./packages.md) has one entry per package and application, and the [Where to look](./README.md#where-to-look) table of the documentation index lists the files to open for a task.
 
 ## Declarations and metadata
 
-Core's metadata keys are symbols made with `createToken`. `coreMetadata` (packages/core/core/src/metadata/metadata-keys.ts) holds `module`, `imports`, `serviceDependencies` and `methodDependencies`. A capability declares its own keys, as `eventMetadata` does in packages/core/events/src/metadata/metadata-keys.ts, and reads them in its init hook. `documentation` (packages/core/core/src/metadata/documentation.ts) holds the declarations more than one package reads: `operation`, `payload` and `responses`. `@efkit/schema` writes them once, and a transport reads its handlers' payload and response through them instead of writing them again under a key of its own. A fact the event name already carries, such as a task name or a procedure's type, is read back from the event and not declared twice.
+Core's metadata keys are symbols made with `createToken`. `coreMetadata` (packages/core/core/src/metadata/metadata-keys.ts) holds `module`, `imports`, `serviceDependencies` and `methodDependencies`. A capability declares its own keys, as `eventMetadata` does in packages/core/event-bus/src/metadata/metadata-keys.ts, and reads them in its init hook. `documentation` (packages/core/core/src/metadata/documentation.ts) holds the declarations more than one package reads: `operation`, `payload` and `responses`. `@efkit/schema` writes them once, and a transport reads its handlers' payload and response through them instead of writing them again under a key of its own. A fact the event name already carries, such as a task name or a procedure's type, is read back from the event and not declared twice.
 
 - `@Module` writes one definition with `SetMetadata`. It accepts `deps`, `visibility: "global"`, `namespace` with `name`, `rootOnly` and `unique`. `createModuleGraph` rejects a second non-shared use of a `unique` module under one importer, naming the module and the importer; uses under different importers and shared uses are not siblings.
 - `@UseModule` and `@UseLayer` each add one declaration to the class's `imports` with `metadata.add`. A declaration is an import or a provider (`Declaration`, packages/core/core/src/types/declaration.ts). `@UseModule` requires the imported class to carry `@Module()` and accepts only `{ shared }` as visibility.
@@ -207,6 +207,8 @@ The rule for module authors is in [AGENTS.md](../AGENTS.md#architecture-and-owne
 
 ## Events and middleware
 
+`@efkit/event-bus` owns the standalone engine: `EventBus` (packages/core/event-bus/src/services/event-bus.ts), matching and ordering, lifecycle execution, middleware hooks, error routes, execution budgets, drain/close, and the shared decorators and event types. `createBus(lifecycle, options)` (packages/core/event-bus/src/events/create-bus.ts) builds a standalone bus from decorated handler, middleware and error-handler classes without `EventModule`, an application or a module graph; each bus owns the instances it creates. `createLifecycleRunner()` (packages/core/event-bus/src/services/create-lifecycle-runner.ts) supplies its runner. `@efkit/ui` exports `createEventBus(lifecycle, options)`, which delegates to `createBus`.
+
 `EventModule` (packages/core/events/src/event.module.ts) is the one module every capability registers handlers through. In `onStartupInit` it reads the `events` settings and calls `configureEvents` (packages/core/events/src/events/configure-events.ts), which builds the bus plan:
 
 - **Handlers and lifecycles.** `registeredHandlers` maps each handler to the module that registered it. `eventLifecycles` (packages/core/events/src/events/lifecycles.ts) resolves each handler's lifecycle: the one its registration names, else the fallback declared by a registration without `handlers`.
@@ -216,22 +218,69 @@ The rule for module authors is in [AGENTS.md](../AGENTS.md#architecture-and-owne
 
 `EventModule` stages every class the plan needs with `module.useLayer`: its own app-wide middleware directly, everything else through the registration that declared it. It then stages the `EventBus` provider. In `onStartupStart` it logs the handler count. In `onShutdownStop` it stops the bus and in `onShutdownDrain` it drains it.
 
-`buildEventBus` (packages/core/events/src/events/build-event-bus.ts) binds each handler's `handle` and each stage hook to its service instance once. A hook wrapper is shared for the same instance, method and parameters; an attachment does not create a middleware instance per dispatch. `prepare-event-bus.ts` (packages/core/events/src/events/prepare-event-bus.ts) exposes the same constructor as one parameterized seam for tests.
+`buildEventBus` (packages/core/event-bus/src/events/build-event-bus.ts) binds each handler's `handle` and each stage hook to its service instance once. A hook wrapper is shared for the same instance, method and parameters; an attachment does not create a middleware instance per dispatch. `prepare-event-bus.ts` (packages/core/event-bus/src/events/prepare-event-bus.ts) exposes the same constructor as one parameterized seam for the builder.
 
 `UseDispatcher` registers local handlers and schema validation with `EventModule`.
 `DispatcherModule` collects those handler identities and the application metadata
-snapshot; `Dispatcher` uses the resulting plan to dispatch through `EventBus`.
-Validation runs in the selected lifecycle's `validate` stage.
+snapshot, and indexes the handlers by the exact event name they declare;
+`Dispatcher` uses the resulting plan to dispatch manually through `EventBus`, given
+a handler class or a declared event name. Validation runs in the selected
+lifecycle's `validate` stage. `UseDispatcher` takes a handler class marked `@Action(Message)`, which declares the
+event named by the message class's tag and records the class as the schema, or a
+`{ handler, schema }` pair. UI actions are `@Action` handlers, which `@efkit/ui-platform`
+re-exports, and a compiled server function dispatches them manually (see [Manual dispatch](../apps/docs/src/content/docs/fundamentals/events.md#manual-dispatch)).
 
 **Selection.** `@On(name)` records one declaration: a unique symbol key, a matcher and an order. A handler without a declaration is keyed by its class. Group selection checks priority tiers from highest to lowest. Within a tier, symbol identity and exact names are indexed lookups, and patterns use a compiled trie per namespace. [Event routing](./lifecycles.md#event) describes precedence and ambiguous matches.
 
-**Dispatch.** `#runRoute` checks that the bus is open, builds the dispatch's CloudEvent, registers the dispatch as pending, creates the context, projects it for the owner, applies the deadline and, for a top-level dispatch, runs it as one operation. `context.event` is a `DispatchEvent` (packages/core/events/src/events/dispatch-event.ts) with a new `id`, the clock's `time`, the routed identity as `subject` and a derived `type`; `correlationid` comes from the dispatch options, the received event or the parent context, and is the event's own `id` for the first event of a chain, so one chain shares one `correlationid`; `causationid` is the parent's `id` unless the options name one, `source` from the module's name (`events` when none; a received event keeps its own) and `context.module` from the options only. The dispatch `source` option is the transport and becomes the namespace of `type`. A received event keeps its own identity. A dispatch nested in a lifecycle inherits the parent context through its prototype and gets its own `event` and `parent`; a pattern match adds frozen `params`. `dispatch` returns a Promise, `dispatchEffect` runs in the caller's context, and `prepareContextDispatch` and `prepareMessageDispatch` return a prepared dispatch for transports.
+**Dispatch.** `#runRoute` checks that the bus is open, builds the dispatch's CloudEvent, registers the dispatch as pending, creates the context, projects it for the owner, applies the deadline and, for a top-level dispatch, runs it as one operation. `context.event` is a `DispatchEvent` (packages/core/event-bus/src/events/dispatch-event.ts) with a new `id`, the clock's `time`, the routed identity as `subject` and a derived `type`; `correlationid` comes from the dispatch options, the received event or the parent context, and is the event's own `id` for the first event of a chain, so one chain shares one `correlationid`; `causationid` is the parent's `id` unless the options name one, `source` from the module's name (`events` when none; a received event keeps its own) and `context.module` from the options only. The dispatch `source` option is the transport and becomes the namespace of `type`. A received event keeps its own identity. A dispatch nested in a lifecycle inherits the parent context through its prototype and gets its own `event` and `parent`; a pattern match adds frozen `params`. `dispatch` returns a Promise, `dispatchEffect` runs in the caller's context, and `prepareContextDispatch` and `prepareMessageDispatch` return a prepared dispatch for transports.
 
 **Boundary envelope.** Messaging and WebSocket events cross the boundary as [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md) 1.0 envelopes. `CloudEventCodec` (packages/core/events/src/events/cloud-event-codec.ts) encodes and decodes them in the structured or the binary encoding, and each boundary decodes once, then dispatches with the internal names: the wire `type` `<prefix>.<namespace>.<event>` becomes the handler's `<namespace>:<event>`, `source`, `correlationid` and `causationid` populate the context's `event` (which keeps the received `id`, `type` and `time`), and `data` becomes `input`. The prefix is `com.` plus `app.name` (`com.efkit` when unset). The bus and its compiled dispatch path never see the envelope.
 
 **Stop and drain.** After `stop`, a dispatch fails with `EventBus is shut down`. `drain` waits for pending dispatches and rejects with an `AggregateError` when one failed. A completion Promise is created only when a drain has to wait.
 
 [lifecycles.md](./lifecycles.md) documents stages, middleware order, error handlers, execution budgets and each transport.
+
+## UI dialogs and page services
+
+`@efkit/ui` provides each browser feature as a Layer service: dialog, auth, HTTP and WebSocket.
+Fixed single-instance features expose a `Context.Service` token with a static `layer(options?)`
+(`DialogService.layer()`, `AuthService.layer(options)`, `WsService.layer(options)`);
+`createHttpClient(config)` returns a distinct `HttpService` token with `.layer` and `.create()`.
+A feature's state lives in an internal `<Capability>Store` service (`DialogStore`, `AuthStore`,
+`HttpStore`, `WsStore`) provided in the layer; stores needed by runtime hooks are exported, while
+`HttpStore` stays hidden with `Layer.provide`. Users work through the service (`useService(Token)`,
+`yield* Token`, or the bare hooks `useDialog()`, `useAuth()`, `useWs()`, `useWsEvent()`,
+`useWsEvents()`), and `dialogOf(store)` binds the dialog facade for plain code. The runtime
+packages mirror the core entrypoints (`./dialog`, `./form`, `./store`, `./services`, `./auth` and
+`./ws`), while their root barrels re-export
+the non-optional features. `ReactBrowser.layer` and `RippleBrowser.layer` merge the application's `services`; the
+application provides `DialogService.layer()` there for dialogs, and `DialogHost` renders the first
+waiting dialog in a portal. The same synchronous resolution backs `useService` for any page service.
+`@efkit/ui` also
+owns the headless form: `createForm(schema, options?)` returns a token that keeps one active `Form`
+while each instance takes its own `initialValues`, field validation is composed with Effect
+`Validation`, and `parse()` runs the schema through Standard Schema v1, yielding the decoded output
+or failing with `FormInvalid`; `useForm`, `useFormContext` and `useField` in the runtime packages
+subscribe components without a provider, while `useEffectCallback` runs local Effect work in the
+page environment. The general `@efkit/ui` store modules also export `storageStore` and `StateStore`
+for Web Storage adapters. The optional `@efkit/ui/auth` entrypoint wraps `oidc-client-ts` in
+`AuthService.layer(options)` over an `AuthStore`: it discovers metadata or validates supplied
+configuration, keeps only a token-free projected user in state, renews `accessToken()` on demand,
+validates callback URLs and `returnTo`, and is bridged by `useAuth()` in both runtime packages; the
+root UI entrypoints do not load auth. The optional `@efkit/ui/http` entrypoint exposes
+`createHttpClient`, whose `HttpService` layer runs typed and raw requests through Effect
+`HttpClient`/`FetchHttpClient` and a per-client hidden EventBus lifecycle (`auth`, `envelope`,
+`handle`, `response`, `result`) with generic header providers, parser and status ownership, and
+client-owned transport cleanup. The optional `@efkit/ui/ws` entrypoint exposes `WsService`, whose
+`WsClient` shape owns one Effect `Socket` WebSocket connection to a `@efkit/messaging-ws` endpoint:
+it speaks CloudEvents JSON frames, reconnects with a fresh socket and resubscribed patterns,
+maintains `WsState` in `WsStore`, emits local `connected` and `disconnected` events, uses
+`{ efkit: "ws", action: "ping" | "pong" }` heartbeat control frames and dispatches incoming events
+through event patterns. The runtime packages' `useWs`, `useWsEvent` and `useWsEvents` hooks connect
+lazily and subscribe on mount and run sync, async, generator or Effect handlers in the page
+environment; `@efkit/messaging-ws` keeps each connection's subscription patterns in a shared hub,
+answers control ping frames with pong and `WsAdapter.publish` fans a CloudEvent out to matching
+connections, adding matched pattern parameters to the event payload.
 
 ## Capability pattern
 

@@ -17,6 +17,7 @@ const baseNames = [
   "config",
   "core",
   "create",
+  "event-bus",
   "events",
   "http",
   "http-uws",
@@ -85,7 +86,7 @@ async function verifyHttpServer(use) {
   try {
     let address;
     for (let attempt = 0; attempt < 100; attempt++) {
-      address = logs.match(/127\.0\.0\.1:(\d+)/);
+      address = /127\.0\.0\.1:(\d+)/.exec(logs);
       if (address) {
         break;
       }
@@ -128,26 +129,34 @@ async function verifyGreetingServer() {
     const success = await request({ name: "Ada" });
     assert.equal(success.status, 200);
     assert.deepEqual(await success.json(), { message: "Hello, Ada!" });
-    for (const body of [{}, { name: "" }, { name: 42 }]) {
-      assert.equal((await request(body)).status, 400, JSON.stringify(body));
-    }
+    await Promise.all(
+      [{}, { name: "" }, { name: 42 }].map(async (body) => {
+        assert.equal((await request(body)).status, 400, JSON.stringify(body));
+      }),
+    );
   });
 }
 
 try {
   await mkdir(packages);
-  const tarballs = new Map();
-  for (const name of names) {
-    const packagePath = name === "create" ? "apps/efkit" : join("packages", directories[name]);
-    const manifest = JSON.parse(await readFile(join(root, packagePath, "package.json"), "utf8"));
-    const tarball = `efkit-${name}-${manifest.version}.tgz`;
-    tarballs.set(name, tarball);
-  }
+  const tarballs = new Map(
+    await Promise.all(
+      names.map(async (name) => {
+        const packagePath = name === "create" ? "apps/efkit" : join("packages", directories[name]);
+        const manifest = JSON.parse(
+          await readFile(join(root, packagePath, "package.json"), "utf8"),
+        );
+        return [name, `efkit-${name}-${manifest.version}.tgz`];
+      }),
+    ),
+  );
   if (process.env.EFKIT_DOCS_PACKED_DIR) {
-    for (const name of names) {
-      const tarball = tarballs.get(name);
-      await copyFile(join(process.env.EFKIT_DOCS_PACKED_DIR, tarball), join(packages, tarball));
-    }
+    await Promise.all(
+      names.map((name) => {
+        const tarball = tarballs.get(name);
+        return copyFile(join(process.env.EFKIT_DOCS_PACKED_DIR, tarball), join(packages, tarball));
+      }),
+    );
   } else {
     run("pnpm", ["--filter", "@efkit/create", "build"], root);
     run(
@@ -203,13 +212,13 @@ try {
   const moduleDir = join(consumer, "src/modules/hello");
   assert.match(await readFile(join(consumer, "src/app.ts"), "utf8"), /@UseModule\(HelloModule\)/);
   await mkdir(join(moduleDir, "application/services"), { recursive: true });
-  for (const [source, target] of [
-    ["greeting-service.mts", "application/services/greeting.service.ts"],
-    ["hello-handler.mts", "presentation/handlers/hello.handlers.ts"],
-    ["hello-module.mts", "hello.module.ts"],
-  ]) {
-    await copyFile(join(examples, source), join(moduleDir, target));
-  }
+  await Promise.all(
+    [
+      ["greeting-service.mts", "application/services/greeting.service.ts"],
+      ["hello-handler.mts", "presentation/handlers/hello.handlers.ts"],
+      ["hello-module.mts", "hello.module.ts"],
+    ].map(([source, target]) => copyFile(join(examples, source), join(moduleDir, target))),
+  );
   await buildExample("first-application.mts");
   const output = run(process.execPath, ["dist/index.js", "hello"], consumer);
   assert.match(output, /Hello, Ada!/);
@@ -217,12 +226,12 @@ try {
 
   run("pnpm", ["config", "set", "blockExoticSubdeps", "false", "--location", "project"], consumer);
   run("pnpm", ["add", "@efkit/storage", "@efkit/http", "@efkit/http-uws"], consumer);
-  for (const [source, target] of [
-    ["greeting-http-handler.mts", "presentation/handlers/greeting-http.handlers.ts"],
-    ["hello-http-module.mts", "hello.module.ts"],
-  ]) {
-    await copyFile(join(examples, source), join(moduleDir, target));
-  }
+  await Promise.all(
+    [
+      ["greeting-http-handler.mts", "presentation/handlers/greeting-http.handlers.ts"],
+      ["hello-http-module.mts", "hello.module.ts"],
+    ].map(([source, target]) => copyFile(join(examples, source), join(moduleDir, target))),
+  );
   await buildExample("first-http.mts");
   await verifyGreetingServer();
   const comparison = await readFile("src/content/docs/get-started/nestjs.mdx", "utf8");
@@ -301,17 +310,18 @@ try {
     const client = run(process.execPath, ["dist/index.js"], consumer);
     assert.match(client, /Reply from https:\/\/example\.test\/greeting/);
     run("pnpm", ["add", "@efkit/messaging", "@efkit/messaging-ws"], consumer);
-    const websocket = await readFile("src/content/docs/capabilities/websockets.md", "utf8");
+    const messaging = await readFile("src/content/docs/capabilities/messaging.md", "utf8");
+    const websocket = messaging.slice(messaging.indexOf("## WebSocket\n"));
     const websocketBlocks = [...websocket.matchAll(/```ts\n([\s\S]*?)\n```/g)].map(
       (match) => match[1],
     );
-    assert.equal(websocketBlocks.length, 2);
-    assert.match(websocketBlocks[1], /port: 3000/);
-    await writeFile(join(consumer, "src/app.ts"), websocketBlocks[0]);
-    await writeFile(
-      join(consumer, "src/main.ts"),
-      websocketBlocks[1].replace("port: 3000", "port: 0"),
-    );
+    const serverBlock = websocketBlocks.find((block) => block.includes("UseWS("));
+    const mainBlock = websocketBlocks.find((block) => block.includes("NodeRuntime.runMain"));
+    assert.ok(serverBlock);
+    assert.ok(mainBlock);
+    assert.match(mainBlock, /port: 3000/);
+    await writeFile(join(consumer, "src/app.ts"), serverBlock);
+    await writeFile(join(consumer, "src/main.ts"), mainBlock.replace("port: 3000", "port: 0"));
     run("pnpm", ["typecheck"], consumer);
     run("pnpm", ["build"], consumer);
     await verifyHttpServer(async (port) => {

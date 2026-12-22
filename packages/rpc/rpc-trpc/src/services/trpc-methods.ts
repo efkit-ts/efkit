@@ -10,7 +10,7 @@ const procedureEvent = "trpc:";
 
 /** What `@Procedure` declared: the procedure and its type are the event's own name, `trpc:<type>.<name>`. */
 function procedureOf(identity: string | undefined): TrpcMethod | undefined {
-  if (identity === undefined || !identity.startsWith(procedureEvent)) {
+  if (!identity?.startsWith(procedureEvent)) {
     return undefined;
   }
   const separator = identity.indexOf(".", procedureEvent.length);

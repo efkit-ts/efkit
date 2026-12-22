@@ -85,29 +85,52 @@ describe("application-wide timeout", () => {
     });
   });
 
-  it("lets the shortest of the application, handler and caller budgets win", async () => {
-    @On("short", { timeout: "10 millis" })
-    class Short {
-      handle() {
-        return Effect.never;
+  it.each([
+    ["an application budget shorter than the handler", "1 second", "10 millis", undefined, 10],
+    [
+      "an application budget shorter than the handler and caller",
+      "20 millis",
+      "10 seconds",
+      "10 seconds",
+      20,
+    ],
+    ["a caller shortening the handler budget", undefined, "20 millis", 5, 5],
+    ["a caller unable to extend the handler budget", undefined, "20 millis", "10 seconds", 20],
+  ] as const)(
+    "lets the shortest of the application, handler and caller budgets win (%s)",
+    async (_name, appTimeout, handlerTimeout, callerTimeout, expected) => {
+      @On("budgeted", { timeout: handlerTimeout })
+      class Budgeted {
+        handle() {
+          return Effect.never;
+        }
       }
-    }
-    @On("long", { timeout: "10 seconds" })
-    class Long {
-      handle() {
-        return Effect.never;
+      const run = (bus: EventBus) => {
+        const dispatch =
+          callerTimeout === undefined
+            ? bus.dispatch("budgeted")
+            : bus.dispatch("budgeted", { timeout: callerTimeout });
+        return expect(dispatch).rejects.toMatchObject({
+          _tag: "EventTimeoutError",
+          event: "budgeted",
+          timeout: expected,
+        });
+      };
+      if (appTimeout === undefined) {
+        await withBus([Budgeted], {}, async (bus) => {
+          const started = Date.now();
+          await run(bus);
+          expect(elapsed(started)).toBeLessThan(1000);
+        });
+      } else {
+        await withAppTimeout({ handlers: [Budgeted] }, appTimeout, async (bus) => {
+          const started = Date.now();
+          await run(bus);
+          expect(elapsed(started)).toBeLessThan(1000);
+        });
       }
-    }
-    await withAppTimeout({ handlers: [Short] }, "1 second", async (bus) => {
-      await expect(bus.dispatch("short")).rejects.toMatchObject({ timeout: 10 });
-    });
-    await withAppTimeout({ handlers: [Long] }, "20 millis", async (bus) => {
-      await expect(bus.dispatch("long")).rejects.toMatchObject({ timeout: 20 });
-      await expect(bus.dispatch("long", { timeout: "10 seconds" })).rejects.toMatchObject({
-        timeout: 20,
-      });
-    });
-  });
+    },
+  );
 
   it("bounds a transport envelope prepared from the bus", async () => {
     @On("unused")
@@ -492,29 +515,6 @@ describe("handler budgets", () => {
     await withBus([Rebuild], {}, async (bus) => {
       const started = Date.now();
       await expect(bus.dispatch("rebuild")).rejects.toMatchObject({
-        _tag: "EventTimeoutError",
-        event: "rebuild",
-        timeout: 20,
-      });
-      expect(elapsed(started)).toBeLessThan(1000);
-    });
-  });
-
-  it("lets a caller shorten an @On budget but never extend it", async () => {
-    @On("rebuild", { timeout: "20 millis" })
-    class Rebuild {
-      handle() {
-        return Effect.never;
-      }
-    }
-    await withBus([Rebuild], {}, async (bus) => {
-      await expect(bus.dispatch("rebuild", { timeout: 5 })).rejects.toMatchObject({
-        _tag: "EventTimeoutError",
-        event: "rebuild",
-        timeout: 5,
-      });
-      const started = Date.now();
-      await expect(bus.dispatch("rebuild", { timeout: "10 seconds" })).rejects.toMatchObject({
         _tag: "EventTimeoutError",
         event: "rebuild",
         timeout: 20,

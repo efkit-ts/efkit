@@ -16,18 +16,18 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "@trpc/server": "11.7.2"
+    "@trpc/server": "11.37.2"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.0",
+    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
     "@efkit/http": "workspace:*",
     "@efkit/rpc": "workspace:*",
-    "@trpc/client": "11.7.2",
-    "@types/node": "24.10.1",
-    "effect": "4.2.0"
+    "@trpc/client": "11.37.2",
+    "@types/node": "26.6.12",
+    "effect": "4.2.1"
   },
   "peerDependencies": {
     "@efkit/core": "workspace:^",

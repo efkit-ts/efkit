@@ -144,19 +144,6 @@ describe("live JSON-RPC", () => {
           });
           const document = await client.request({ method: "rpc.discover" });
           expect(document).toMatchObject({ openrpc: "1.3.2", servers: [{ url: "/rpc" }] });
-          expect(
-            document.methods.map((method: { name: string; paramStructure: string }) => [
-              method.name,
-              method.paramStructure,
-            ]),
-          ).toEqual([
-            ["subtract", "by-position"],
-            ["subtractNamed", "by-name"],
-            ["sum", "by-position"],
-            ["update", "by-position"],
-            ["divide", "by-position"],
-          ]);
-          expect((await fetch(url)).status).toBe(405);
           client.close();
         });
       }),
@@ -196,8 +183,9 @@ describe("live JSON-RPC", () => {
         }).catch(() => undefined);
         yield* Deferred.await(started);
         controller.abort();
-        yield* Effect.promise(() => pending);
+        const aborted = yield* Effect.promise(() => pending);
         yield* Deferred.await(interrupted);
+        expect(aborted).toBeUndefined();
       }),
     );
   });

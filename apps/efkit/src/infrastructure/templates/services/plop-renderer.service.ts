@@ -28,20 +28,28 @@ export class PlopRenderer extends TemplateRenderer {
     if (!(await this.exists(root))) {
       return files;
     }
-    const visit = async (directory: string): Promise<void> => {
-      for (const entry of await this.fs.readDirectoryEntries(directory).pipe(Effect.runPromise)) {
-        const path = this.path.join(directory, entry.name);
-        if (entry.type === "Directory") {
-          await visit(path);
-        } else if (entry.type === "File" && entry.name.endsWith(".hbs")) {
-          files.push({
-            path: plop.renderString(this.path.relative(root, path).slice(0, -4), data),
-            content: plop.renderString(await this.read(path), data),
-          });
-        }
-      }
+    const visit = async (directory: string): Promise<(typeof files)[number][]> => {
+      const entries = await this.fs.readDirectoryEntries(directory).pipe(Effect.runPromise);
+      const rendered = await Promise.all(
+        entries.map(async (entry): Promise<(typeof files)[number][]> => {
+          const path = this.path.join(directory, entry.name);
+          if (entry.type === "Directory") {
+            return visit(path);
+          }
+          if (entry.type !== "File" || !entry.name.endsWith(".hbs")) {
+            return [];
+          }
+          return [
+            {
+              path: plop.renderString(this.path.relative(root, path).slice(0, -4), data),
+              content: plop.renderString(await this.read(path), data),
+            },
+          ];
+        }),
+      );
+      return rendered.flat();
     };
-    await visit(root);
+    files.push(...(await visit(root)));
     return files;
   }
 

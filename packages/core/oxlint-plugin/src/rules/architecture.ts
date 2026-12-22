@@ -28,6 +28,9 @@ function preparePolicies<T extends DependencyPolicy>(
       return [];
     }
     const compile = (pattern: string) => compilePattern(pattern, captures);
+    if ((rule.ignore ?? []).some((pattern) => compile(pattern).match(path))) {
+      return [];
+    }
     return [
       {
         rule,
@@ -141,6 +144,9 @@ export default defineRule({
         return;
       }
       const imports = options.imports || {};
+      if (imports.generatedModules?.some((prefix) => specifier.startsWith(prefix))) {
+        return;
+      }
       const packageName = specifier.startsWith("@")
         ? specifier.split("/").slice(0, 2).join("/")
         : specifier.split("/")[0];

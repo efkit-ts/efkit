@@ -3,7 +3,7 @@ title: First application
 description: Run a finite command with an injected service.
 ---
 
-import { Code } from "@astrojs/starlight/components";
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import service from "../../../../examples/greeting-service.mts?raw";
 import handler from "../../../../examples/hello-handler.mts?raw";
 import module from "../../../../examples/hello-module.mts?raw";
@@ -52,20 +52,65 @@ ordinary TypeScript class.
 
 ## Run the application
 
-Replace `src/main.ts` with this CLI host:
+Replace `src/main.ts` with the CLI host for your runtime:
+
+<div className="code-tabs-with-file">
+<span className="code-tabs-filename" title="src/main.ts">src/main.ts</span>
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
 
 <Code code={host} lang="ts" title="src/main.ts" />
 
-`createApplication` returns an Effect. `NodeRuntime.runMain` runs it.
+</TabItem>
+<TabItem label="Bun">
+
+```ts
+import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { createApplication } from "@efkit/app";
+import { CliInvocation } from "@efkit/cli";
+import { Effect } from "effect";
+import { AppModule } from "./app.js";
+
+BunRuntime.runMain(
+  createApplication(AppModule).pipe(
+    Effect.provideService(CliInvocation, {
+      name: "greeting",
+      version: "0.0.0",
+      args: process.argv.slice(2),
+    }),
+    Effect.provide(BunServices.layer),
+  ),
+);
+```
+
+</TabItem>
+</Tabs>
+</div>
+
+`createApplication` returns an Effect. The selected runtime's `runMain` runs it.
 The CLI capability executes the selected command. When the command completes,
 the application closes its scope and the process exits.
 
 From the consumer project directory, run:
 
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
+
 ```sh
 pnpm build
 node dist/index.js hello
 ```
+
+</TabItem>
+<TabItem label="Bun">
+
+```sh
+pnpm build
+bun dist/index.js hello
+```
+
+</TabItem>
+</Tabs>
 
 The output includes:
 

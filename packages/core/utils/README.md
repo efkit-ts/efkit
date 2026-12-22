@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@efkit/utils/alpha)](https://www.npmjs.com/package/@efkit/utils)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/core/utils)
 
-Portable typed token, decorator and string utilities.
+Portable typed token, decorator, string and API request utilities.
 
 Dependency restrictions and maintenance rules are in [AGENTS.md](./AGENTS.md).
 
@@ -25,10 +25,51 @@ const Name = createToken<string>("Name");
   `undefined` source values leave the target's. Neither input changes.
 - `slugify` converts text to a slug using lowercase ASCII words.
 - `JsonMessageCodec` encodes JSON as text and strictly decodes UTF-8 bytes.
+- `createApi<Paths>` builds relative `ApiRequest` descriptors from an
+  OpenAPI-generated `Paths` interface; `isApiRequest` identifies descriptors it
+  created without adding properties to them.
 - `MessageBytes`, `MessageHeaders` and `MessagingCodec` are the shared
   framework-free message codec contracts.
-- Shared types include `Awaitable`, `Class`, `ServiceClass`, `TypedToken` and
-  decorator contracts.
+- Shared types include `Awaitable`, `Class`, `ServiceClass`, `TypedToken`,
+  decorator contracts and the API request types.
+
+## API requests
+
+`createApi<Paths>()` returns `get`, `post`, `put`, `patch` and `delete` functions
+typed by an OpenAPI-generated `Paths` interface. Each call returns an
+`ApiRequest<Success, Failure>` immediately; it performs no fetch, parsing or
+validation and needs no Effect or Node runtime.
+
+```ts
+import { createApi } from "@efkit/utils";
+import type { Paths } from "./generated/paths.js";
+
+const api = createApi<Paths>();
+
+api.get("/orders/{id}", { id: "a b/c" });
+// { method: "GET", url: "/orders/a%20b%2Fc" }
+
+api.get("/orders", { status: "open", tag: ["x", "y"] }, { headers: { "x-request-id": "r" } });
+// { method: "GET", url: "/orders?status=open&tag=x&tag=y", headers: { "x-request-id": "r" } }
+
+api.post("/orders", undefined, { item: "tea", quantity: 3 });
+// { method: "POST", url: "/orders", body: { item: "tea", quantity: 3 } }
+```
+
+`params` carries path and query parameters together: `{name}` path placeholders
+are filled and URL-encoded, and unused parameters become query values in
+OpenAPI's default form style (an array repeats the name). `options` carries
+per-call headers. Bodies are carried as plain data; the client owns base URLs,
+serialization, response parsing and the runtime `ApiError`.
+
+Types include `ApiRequest`, `ApiOperation`, `ApiMethod`, `ApiCallOptions`,
+`PathsWithMethod`, `ApiOperationOf`, `ApiSuccess`, `ApiFailure`, `ApiErrorShape`,
+`ApiArguments`, `ApiResult` and `Api`. `ApiErrorShape` is the type-only error
+shape (`_tag`, `status`, `body`, `response`); the Effect-aware `ApiError` class
+lives in the client packages. `isApiRequest(value)` recognizes descriptors
+created by `createApi` so a client can distinguish them from its own raw request
+options without storing a marker on the descriptor. The OpenAPI generator stays
+with the generator CLI and is not part of this package.
 
 ## String formatting
 

@@ -1,7 +1,7 @@
 import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
+import { eventMetadata } from "@efkit/event-bus";
 import type { HandlerClass, MiddlewareRegistration } from "../types/events.js";
 import type { DeclaredMiddleware } from "./declared-middleware.js";
-import { eventMetadata } from "../metadata/metadata-keys.js";
 
 type Declaration = { readonly registration: MiddlewareRegistration; readonly owner: ModuleClass };
 type Groups = [MiddlewareRegistration[], MiddlewareRegistration[], MiddlewareRegistration[]];

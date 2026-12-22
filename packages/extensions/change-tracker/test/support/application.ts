@@ -2,8 +2,7 @@ import type { UseChangeTrackerOptions } from "@efkit/change-tracker";
 import type { ModuleContext } from "@efkit/core/contracts";
 import type { Effect as EffectType } from "effect";
 import { createApplication } from "@efkit/app";
-import { ChangeTrackerService } from "@efkit/change-tracker";
-import { UseChangeTracker } from "@efkit/change-tracker";
+import { ChangeTrackerService, UseChangeTracker } from "@efkit/change-tracker";
 import { Module } from "@efkit/core";
 import { Effect } from "effect";
 

@@ -1,0 +1,18 @@
+import type { PageProps } from "@efkit/ui-platform-react";
+import { useDispatcher } from "@efkit/ui-platform-react/hydration";
+import { useState } from "react";
+import { Bump } from "../actions/bump.actions";
+
+/** The count is React state: it starts at what the server loaded, and each click asks the server for the next one. */
+export function Counter({ data }: PageProps<number>) {
+  const [count, setCount] = useState(data);
+  const bump = useDispatcher(Bump);
+  return (
+    <>
+      <h1>Server counter</h1>
+      <p>The count lives in a service on the server; each click is a server action.</p>
+      <button onClick={async () => setCount(await bump(new Bump({ delta: 1 })))}>{count}</button>
+    </>
+  );
+}
+

@@ -1,6 +1,6 @@
 import type { HttpEventContext, HttpEventHandler } from "@efkit/http";
 import type { Schema } from "effect";
-import type { EmptyResult, MultipleResult, SingleResult } from "../lib/result.js";
+import type { MultipleResult, SingleResult } from "../lib/result.js";
 import type { ResourceDefinition } from "../schemas/resource.js";
 
 type IndividualPath<R> = R extends ResourceDefinition
@@ -48,5 +48,5 @@ export interface RestUpdateHandler<
 > extends HttpEventHandler<UpdateContext<R, B>, SingleResult<R["schema"]["Type"]>> {}
 export interface RestDeleteHandler<R extends ResourceDefinition> extends HttpEventHandler<
   DeleteContext<R>,
-  EmptyResult
+  undefined
 > {}
