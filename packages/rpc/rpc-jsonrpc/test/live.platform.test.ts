@@ -145,7 +145,7 @@ describe("live JSON-RPC", () => {
 
   it("aborts the running call when the client aborts its request", async () => {
     const started = Deferred.makeUnsafe<void>();
-    const interrupted = Deferred.makeUnsafe<void>();
+    const interrupted = Deferred.makeUnsafe<Fiber.Fiber<unknown, unknown>>();
     @JsonRpcMethod("wait")
     @schema.Payload(Schema.Struct({}))
     @schema.Response(Schema.Void)
@@ -153,7 +153,9 @@ describe("live JSON-RPC", () => {
       handle() {
         return Deferred.succeed(started, undefined).pipe(
           Effect.andThen(Effect.never),
-          Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined)),
+          Effect.onInterrupt(() =>
+            Effect.withFiber((fiber) => Deferred.succeed(interrupted, fiber)),
+          ),
         );
       }
     }
@@ -171,7 +173,9 @@ describe("live JSON-RPC", () => {
         yield* Deferred.await(started);
         controller.abort();
         const aborted = yield* Effect.promise(() => pending);
-        yield* Deferred.await(interrupted);
+        const call = yield* Deferred.await(interrupted);
+        // The interrupt hook runs before the dispatch leaves the bus.
+        yield* Fiber.await(call);
         expect(aborted).toBeUndefined();
       }),
     );
