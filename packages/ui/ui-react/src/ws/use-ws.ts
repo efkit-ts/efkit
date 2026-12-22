@@ -1,6 +1,5 @@
-import type { WsState } from "@efkit/ui/ws";
+import type { WsService, WsState } from "@efkit/ui/ws";
 import { createStore } from "@efkit/ui/store";
-import { WsService, WsStore } from "@efkit/ui/ws";
 import { useEffect } from "react";
 import { useService } from "../services/use-service.js";
 import { useStore } from "../services/use-store.js";
@@ -21,10 +20,10 @@ export interface UseWsResult {
   close(this: void): Promise<void>;
 }
 
-/** Follows the page's WebSocket state and connects on mount. */
-export function useWs(): UseWsResult {
-  const service = useService(WsService);
-  const store = useService(WsStore);
+/** Follows the selected WebSocket client's state and connects on mount. */
+export function useWs(token: WsService): UseWsResult {
+  const service = useService(token);
+  const store = useService(token.store);
   const state = useStore(store ?? idleStore);
   useEffect(() => {
     service?.connect();

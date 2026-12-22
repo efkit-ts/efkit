@@ -1,8 +1,8 @@
 import type { Environment } from "@efkit/ui-platform-react/environment";
-import type { WsHandler, WsWebSocketConstructor } from "@efkit/ui-react/ws";
+import type { WsHandler, WsService, WsWebSocketConstructor } from "@efkit/ui-react/ws";
 import type { WebSocketEvent, WebSocketLike } from "effect/socket/Socket";
 import { createClientEnvironment, LevelEnvironment } from "@efkit/ui-platform-react/hydration";
-import { WsService } from "@efkit/ui-react/ws";
+import { createWsClient } from "@efkit/ui-react/ws";
 import { Context, Effect, Layer } from "effect";
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -103,11 +103,15 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-function render(onUpdate?: WsHandler): HTMLElement {
+function render(token: WsService, onUpdate?: WsHandler): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
   root = createRoot(target);
   root.render(
-    createElement(LevelEnvironment, { value: environment! }, createElement(WsProbe, { onUpdate })),
+    createElement(
+      LevelEnvironment,
+      { value: environment! },
+      createElement(WsProbe, { token, onUpdate }),
+    ),
   );
   return target;
 }
@@ -118,10 +122,9 @@ const text = (target: HTMLElement, selector: string) =>
 describe("React ws hooks", () => {
   it("connects on mount, follows state and events, and unsubscribes on unmount", async () => {
     const { webSocket, sockets } = socketFactory();
-    environment = await createClientEnvironment(
-      WsService.layer({ url: "ws://test/ws", webSocket, heartbeat: false }),
-    );
-    const target = render();
+    const Updates = createWsClient({ url: "ws://test/ws", webSocket, heartbeat: false });
+    environment = await createClientEnvironment(Updates.layer);
+    const target = render(Updates);
     const socket = await until(() => sockets[0]);
     await until(() => text(target, ".ws-status") === "connected");
     expect(text(target, ".ws-socket")).toEqual(expect.any(String));
@@ -159,13 +162,54 @@ describe("React ws hooks", () => {
     });
   });
 
+  it("selects independent connections, event subscriptions and state in one environment", async () => {
+    const productSocket = socketFactory();
+    const chatSocket = socketFactory();
+    const Products = createWsClient({
+      url: "ws://test/products",
+      webSocket: productSocket.webSocket,
+      heartbeat: false,
+      reconnect: false,
+    });
+    const Chat = createWsClient({
+      url: "ws://test/chat",
+      webSocket: chatSocket.webSocket,
+      heartbeat: false,
+    });
+    const browser = await createClientEnvironment(Layer.merge(Products.layer, Chat.layer));
+    environment = browser;
+    const target = document.body.appendChild(document.createElement("div"));
+    root = createRoot(target);
+    root.render(
+      createElement(
+        LevelEnvironment,
+        { value: environment },
+        createElement(
+          "div",
+          { className: "products" },
+          createElement(WsProbe, { token: Products }),
+        ),
+        createElement("div", { className: "chat" }, createElement(WsProbe, { token: Chat })),
+      ),
+    );
+    const products = await until(() => productSocket.sockets[0]);
+    const chat = await until(() => chatSocket.sockets[0]);
+    await until(() => text(target, ".products .ws-status") === "connected");
+    await until(() => text(target, ".chat .ws-status") === "connected");
+    products.message(JSON.stringify(wsEvent("product_update:p", { name: "Product" }, undefined)));
+    chat.message(JSON.stringify(wsEvent("product_update:c", { name: "Chat" }, undefined)));
+    await until(() => text(target, ".products .ws-update") === "p:Product");
+    await until(() => text(target, ".chat .ws-update") === "c:Chat");
+    await browser.resolve(Products)?.close();
+    await until(() => text(target, ".products .ws-status") === "closed");
+    expect(text(target, ".chat .ws-status")).toBe("connected");
+  });
+
   it("runs sync, async, generator and Effect handlers in the page environment", async () => {
     const { webSocket, sockets } = socketFactory();
+    const Updates = createWsClient({ url: "ws://test/ws", webSocket, heartbeat: false });
     environment = await createClientEnvironment(
-      Layer.merge(
-        Layer.succeed(Lookup, { describe: (id) => `product:${id}` }),
-        WsService.layer({ url: "ws://test/ws", webSocket, heartbeat: false }),
-      ),
+      Layer.merge(Layer.succeed(Lookup, { describe: (id) => `product:${id}` }), Updates.layer),
     );
     const seen: string[] = [];
     const handlers: readonly [string, WsHandler][] = [
@@ -202,7 +246,7 @@ describe("React ws hooks", () => {
     for (const [name, handler] of handlers) {
       const existing = sockets[0];
       const before = existing?.sent.filter((frame) => frame.includes("subscribe")).length ?? 0;
-      const target = render(handler);
+      const target = render(Updates, handler);
       const socket = await until(() => sockets[0]);
       await until(() => text(target, ".ws-status") === "connected");
       await until(() => socket.sent.filter((frame) => frame.includes("subscribe")).length > before);

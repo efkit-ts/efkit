@@ -101,30 +101,32 @@ adapts the resolved `Auth` service to the header provider accepted by `@efkit/ui
 
 ## WebSocket
 
-`@efkit/ui-ripple/ws` exports `useWs()`, `useWsEvent(name, handler)` and
-`useWsEvents(pattern, handler)`, which resolve the page's `WsService` and `WsStore`. Provide
-`WsService.layer(options)` in the browser layer (for example
-`RippleBrowser.layer({ services: WsService.layer({ url: "/ws" }) })`); the layer opens nothing until
-a hook mounts or `connect()` is called. The subscription hooks register the listener before
+`@efkit/ui-ripple/ws` exports `createWsClient` and the hooks `useWs(token)`,
+`useWsEvent(token, name, handler)` and `useWsEvents(token, pattern, handler)`.
+Provide the token's `.layer` in `RippleBrowser.layer({ services })`; use `Layer.merge` to
+provide multiple clients. The layer opens nothing until a hook mounts or `connect()` is called.
+The subscription hooks register the listener before
 connecting, connect on mount, unsubscribe on unmount and run each handler in the page environment;
 the handler may be synchronous, async, a generator yielding page services or an Effect.
 
 ```ts
 import { track } from "ripple";
-import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-ripple/ws";
+import { createWsClient, useWs, useWsEvent, useWsEvents } from "@efkit/ui-ripple/ws";
+
+export const Products = createWsClient({ url: "/products/ws" });
 
 export function ProductUpdates() @{
-  const { state } = useWs();
+  const { state } = useWs(Products);
   const socketId = track<string | null>(null);
   const eventId = track<string | null>(null);
   const name = track("");
 
-  useWsEvent("connected", (event) => {
+  useWsEvent(Products, "connected", (event) => {
     const data = event.data as { readonly socketId: string };
     socketId.value = data.socketId;
     eventId.value = event.id;
   });
-  useWsEvents("product_update:{prodId}", (event) => {
+  useWsEvents(Products, "product_update:{prodId}", (event) => {
     name.value = (event.data as { name?: string }).name ?? "";
   });
 
@@ -132,20 +134,21 @@ export function ProductUpdates() @{
 }
 ```
 
-`useWs()` returns `{ state, connect, close }`; `state` is a tracked `WsState` (`status`, `socketId`,
+`useWs(token)` returns `{ state, connect, close }`; `state` is a tracked `WsState` (`status`, `socketId`,
 `retryAttempt`, `nextRetryAt`, `lastClose`, `error`). The client reconnects with a fresh socket and
 resubscribes patterns, uses `{ efkit: "ws", action: "ping" | "pong" }` control frames for heartbeat,
 and emits local `connected` (`{ socketId, reconnected }`) and `disconnected` (`{ socketId, code?,
-reason?, willRetry }`) events. `WsService.layer` finalizer disposes the client; `close()` is
+reason?, willRetry }`) events. The layer's finalizer disposes the client; `close()` is
 reversible and `connect()` reopens it.
 
 ## Server-sent events
 
-Provide `SseService.layer({ url: "/events" })` in `RippleBrowser.layer({ services })`. In a component,
-call `useSseEvent(name, handler)` from `@efkit/ui-ripple/sse` with an exact name or `"message"`.
+Create `const Events = createSseClient({ url: "/events" })` from `@efkit/ui-ripple/sse` and provide
+`Events.layer` in `RippleBrowser.layer({ services })`. In a component, call
+`useSseEvent(Events, name, handler)` with an exact name or `"message"`.
 The callback receives a native `MessageEvent<string>`; the hook unsubscribes on unmount.
 Generator callbacks can `yield*` services from the browser layer.
-`useSse()` returns a tracked `status` and the `connect()` and `close()` actions.
+`useSse(Events)` returns a tracked `status` and the `connect()` and `close()` actions.
 See the [SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).
 
 ## Form

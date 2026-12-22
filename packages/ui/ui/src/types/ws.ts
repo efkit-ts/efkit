@@ -1,5 +1,16 @@
 import type { CloudEvent } from "@efkit/event-bus";
+import type { Context, Layer } from "effect";
 import type { WebSocketLike } from "effect/socket/Socket";
+import type { Store } from "./store.js";
+
+export type WsStore = { readonly _tag: "WsStore" };
+
+/** The WebSocket service token returned by `createWsClient`. */
+export interface WsService extends Context.Key<WsService, WsClient> {
+  readonly layer: Layer.Layer<WsService | WsStore>;
+  /** @internal Used by renderer hooks to follow this connection. */
+  readonly store: Context.Key<WsStore, Store<WsState>>;
+}
 
 /** The connection state a ws client reports to its readers. */
 export type WsStatus = "idle" | "connecting" | "connected" | "reconnecting" | "offline" | "closed";

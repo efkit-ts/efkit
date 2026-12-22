@@ -1,21 +1,28 @@
 import type { Environment } from "@efkit/ui-platform-ripple/hydration";
 import { RippleUiEnvironment } from "@efkit/ui-platform-ripple/hydration";
-import type { WsHandler } from "@efkit/ui-ripple/ws";
+import type { WsHandler, WsService } from "@efkit/ui-ripple/ws";
 import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-ripple/ws";
 import { track } from "ripple";
 
-export function WsProbe({ onUpdate }: { readonly onUpdate?: WsHandler | undefined }) @{
-  const { state } = useWs();
+export function WsProbe({
+  token,
+  onUpdate,
+}: {
+  readonly token: WsService;
+  readonly onUpdate?: WsHandler | undefined;
+}) @{
+  const { state } = useWs(token);
   const socketId = track<string | null>(null);
   const eventId = track<string | null>(null);
   const update = track("");
 
-  useWsEvent("connected", (event) => {
+  useWsEvent(token, "connected", (event) => {
     const data = event.data as { readonly socketId: string };
     socketId.value = data.socketId;
     eventId.value = event.id;
   });
   useWsEvents(
+    token,
     "product_update:{prodId}",
     onUpdate ??
       ((event) => {
@@ -33,12 +40,14 @@ export function WsProbe({ onUpdate }: { readonly onUpdate?: WsHandler | undefine
 }
 
 export function WsProbeIn({
+  token,
   onUpdate,
   environment,
 }: {
+  readonly token: WsService;
   readonly onUpdate?: WsHandler | undefined;
   readonly environment: Environment;
 }) @{
   RippleUiEnvironment.set(environment);
-  <WsProbe onUpdate={onUpdate} />
+  <WsProbe token={token} onUpdate={onUpdate} />
 }

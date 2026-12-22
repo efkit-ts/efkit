@@ -235,7 +235,25 @@ try {
   const documentation = await sections.getByRole("link", { name: "Documentation" }).boundingBox();
   assert.ok(title && documentation);
   const navigationGap = documentation.x - (title.x + title.width);
-  assert.ok(navigationGap > 0 && navigationGap <= 17, "The nav must sit next to the logo");
+  assert.ok(navigationGap >= 23 && navigationGap <= 25, "The nav must sit 24px from the logo");
+  assert.deepEqual(
+    await sections
+      .getByRole("link")
+      .evaluateAll((links) => links.map((link) => getComputedStyle(link).fontWeight)),
+    ["500", "500", "500", "500"],
+  );
+  const fontSize = (selector) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).fontSize);
+  assert.equal(await fontSize("#starlight__sidebar .top-level a[data-nav-icon]"), "15px");
+  assert.equal(await fontSize("starlight-toc a"), "15px");
+  assert.equal(await fontSize(".header-search button[data-open-modal]"), "15px");
+  const github = page.getByRole("link", { name: "View on GitHub", exact: true });
+  assert.equal(await github.getAttribute("href"), "https://github.com/efkit-ts/efkit");
+  assert.ok(await github.getByText("View on GitHub").isVisible());
+  assert.ok(await github.locator("svg").isVisible());
 
   const search = await page.getByRole("button", { name: "Search", exact: true }).boundingBox();
   const rightGroup = await page.locator(".header .right-group").boundingBox();
@@ -247,6 +265,13 @@ try {
     rightGroup.x - (search.x + search.width) < 32 && search.x > 1280 / 3,
     "The search box must align with the right-hand controls",
   );
+  await page.setViewportSize({ width: 828, height: 800 });
+  const compactSearch = page.getByRole("button", { name: "Search", exact: true });
+  assert.ok(await github.locator("svg").isVisible());
+  assert.equal(await github.getByText("View on GitHub").isVisible(), false);
+  assert.ok(await compactSearch.locator(":scope > span").isVisible());
+  assert.ok(await compactSearch.evaluate((button) => button.scrollWidth <= button.clientWidth));
+  await page.setViewportSize({ width: 1280, height: 800 });
   assert.equal(
     await page.getByRole("heading", { name: "Introduction", exact: true, level: 1 }).count(),
     1,
@@ -810,6 +835,8 @@ try {
   await page.goto(`${server.url}/get-started/first-http/`);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.ok(await github.locator("svg").isVisible());
+  assert.equal(await github.getByText("View on GitHub").isVisible(), false);
   assert.equal(
     await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
     "auto",

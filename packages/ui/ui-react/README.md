@@ -114,30 +114,32 @@ service to the header provider accepted by `@efkit/ui/http`.
 
 ## WebSocket
 
-`@efkit/ui-react/ws` exports `useWs()`, `useWsEvent(name, handler)` and
-`useWsEvents(pattern, handler)`, which resolve the page's `WsService` and `WsStore`. Provide
-`WsService.layer(options)` in the browser layer (for example
-`ReactBrowser.layer({ services: WsService.layer({ url: "/ws" }) })`); the layer opens nothing until
-a hook mounts or `connect()` is called. The subscription hooks register the listener before
+`@efkit/ui-react/ws` exports `createWsClient` and the hooks `useWs(token)`,
+`useWsEvent(token, name, handler)` and `useWsEvents(token, pattern, handler)`.
+Provide the token's `.layer` in `ReactBrowser.layer({ services })`; use `Layer.merge` to
+provide multiple clients. The layer opens nothing until a hook mounts or `connect()` is called.
+The subscription hooks register the listener before
 connecting, connect on mount, unsubscribe on unmount and run each handler in the page environment;
 the handler may be synchronous, async, a generator yielding page services or an Effect.
 
 ```tsx
-import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-react/ws";
+import { createWsClient, useWs, useWsEvent, useWsEvents } from "@efkit/ui-react/ws";
 import { useState } from "react";
 
+export const Products = createWsClient({ url: "/products/ws" });
+
 export function ProductUpdates() {
-  const { state } = useWs();
+  const { state } = useWs(Products);
   const [socketId, setSocketId] = useState<string | null>(null);
   const [eventId, setEventId] = useState<string | null>(null);
   const [name, setName] = useState("");
 
-  useWsEvent("connected", (event) => {
+  useWsEvent(Products, "connected", (event) => {
     const data = event.data as { readonly socketId: string };
     setSocketId(data.socketId);
     setEventId(event.id);
   });
-  useWsEvents("product_update:{prodId}", (event) => {
+  useWsEvents(Products, "product_update:{prodId}", (event) => {
     setName((event.data as { name?: string }).name ?? "");
   });
 
@@ -149,20 +151,21 @@ export function ProductUpdates() {
 }
 ```
 
-`useWs()` returns `{ state, connect, close }`; `state` follows `WsState` (`status`, `socketId`,
+`useWs(token)` returns `{ state, connect, close }`; `state` follows `WsState` (`status`, `socketId`,
 `retryAttempt`, `nextRetryAt`, `lastClose`, `error`). The client reconnects with a fresh socket and
 resubscribes patterns, uses `{ efkit: "ws", action: "ping" | "pong" }` control frames for heartbeat,
 and emits local `connected` (`{ socketId, reconnected }`) and `disconnected` (`{ socketId, code?,
-reason?, willRetry }`) events. `WsService.layer` finalizer disposes the client; `close()` is
+reason?, willRetry }`) events. The layer's finalizer disposes the client; `close()` is
 reversible and `connect()` reopens it.
 
 ## Server-sent events
 
-Provide `SseService.layer({ url: "/events" })` in `ReactBrowser.layer({ services })`. In a component,
-call `useSseEvent(name, handler)` from `@efkit/ui-react/sse` with an exact name or `"message"`.
+Create `const Events = createSseClient({ url: "/events" })` from `@efkit/ui-react/sse` and provide
+`Events.layer` in `ReactBrowser.layer({ services })`. In a component, call
+`useSseEvent(Events, name, handler)` with an exact name or `"message"`.
 The callback receives a native `MessageEvent<string>`; the hook unsubscribes on unmount.
 Generator callbacks can `yield*` services from the browser layer.
-`useSse()` returns the current `status` and the `connect()` and `close()` actions.
+`useSse(Events)` returns the current `status` and the `connect()` and `close()` actions.
 See the [SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).
 
 ## Form

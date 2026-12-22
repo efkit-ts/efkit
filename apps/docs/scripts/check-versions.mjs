@@ -114,9 +114,15 @@ try {
     ),
   );
   await Promise.all(
-    ["alert.tsx", "dropdown-menu.tsx", "navigation-menu.tsx", "separator.tsx", "switch.tsx"].map(
-      (component) =>
-        copyFile(join(root, "src/components/ui", component), join(components, "ui", component)),
+    [
+      "alert.tsx",
+      "badge.tsx",
+      "dropdown-menu.tsx",
+      "navigation-menu.tsx",
+      "separator.tsx",
+      "switch.tsx",
+    ].map((component) =>
+      copyFile(join(root, "src/components/ui", component), join(components, "ui", component)),
     ),
   );
   await copyFile(join(root, "src/lib/utils.ts"), join(fixture, "src/lib/utils.ts"));
@@ -160,6 +166,7 @@ const [coreReference, coreSidebar] = createStarlightTypeDocPlugin();
 const [trpcReference, trpcSidebar] = createStarlightTypeDocPlugin();
 export default defineConfig({ vite: { plugins: [tailwindcss()], resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) }, tsconfigPaths: false } }, integrations: [react(), starlight({
   title: "Test",
+  social: [{ icon: "github", label: "GitHub", href: "https://github.com/efkit-ts/efkit" }],
   customCss: ["./src/styles/site.css"],
   components: { Banner: "./src/components/VersionedBanner.astro", Header: "./src/components/Header.astro", PageTitle: "./src/components/PageTitle.astro", ThemeProvider: "./src/components/ThemeProvider.astro", ThemeSelect: "./src/components/ThemeSelect.astro" },
   plugins: [coreReference({ entryPoints: [${JSON.stringify(core)}], tsconfig: ${JSON.stringify(tsconfig)}, typeDoc: { entryFileName: "index.md" } }),
@@ -473,6 +480,13 @@ export const collections = {
       await assembledSelector.locator(".docs-version-major").textContent(),
       "v3.2.0-alpha.2",
     );
+    assert.deepEqual(
+      await assembledSelector.locator(".docs-version-major").evaluate((label) => {
+        const { fontSize, fontWeight } = getComputedStyle(label);
+        return { fontSize, fontWeight };
+      }),
+      { fontSize: "13px", fontWeight: "400" },
+    );
     await page.setViewportSize({ width: 320, height: 800 });
     const mobile = await assembledSelector.evaluate((trigger) => {
       const bounds = trigger.getBoundingClientRect();
@@ -492,6 +506,12 @@ export const collections = {
     assert.ok(mobile.versionRight <= mobile.iconLeft, "The full version must not overlap the icon");
     assert.ok(mobile.iconRight <= mobile.right, "The icon must fit inside the selector");
     assert.equal(mobile.channelDisplay, "none");
+    const github = page.getByRole("link", { name: "View on GitHub", exact: true });
+    const badge = await github.boundingBox();
+    assert.ok(
+      badge && badge.x >= mobile.right && badge.x + badge.width <= mobile.viewport,
+      `The GitHub badge must fit beside the version selector: ${JSON.stringify({ badge, mobile })}`,
+    );
     await assembledSelector.click();
     assert.deepEqual(await page.getByRole("menuitem").allTextContents(), [
       "v3.2.0-alpha.2alpha",

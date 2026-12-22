@@ -16,25 +16,23 @@ transport, and the layer finalizer drains work and releases resources.
 ```ts
 import { createApi } from "@efkit/utils";
 import { createHttpClient } from "@efkit/ui/http";
-import { Effect } from "effect";
 
 const api = createApi();
 const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
+const services = HttpService.layer;
+// ReactBrowser.layer({ services }) or RippleBrowser.layer({ services })
+```
 
-// Plain code and tests: create an unmanaged client and close it when done.
+For plain code and tests, create an unmanaged client and close it when done:
+
+```ts
 const http = HttpService.create();
 const orders = await http.request(api.get("/orders")).promise();
 const response = await http.get("/health").promise();
 await http.close();
-
-// In the browser page environment, provide HttpService.layer and yield* the service:
-const order = await Effect.runPromise(
-  Effect.gen(function* () {
-    const client = yield* HttpService;
-    return yield* client.request(api.get("/orders"));
-  }).pipe(Effect.provide(HttpService.layer)),
-);
 ```
+
+For a page using multiple services, combine their layers with `Layer.merge`.
 
 With an OpenAPI-generated `Paths` interface, `createApi<Paths>()` types paths, query parameters,
 bodies and declared error responses. The builder only constructs the relative descriptor; the

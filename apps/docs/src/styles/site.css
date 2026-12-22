@@ -357,7 +357,7 @@ starlight-tabs[data-sync-key^="efkit-code-"]
 
 #starlight__sidebar a {
   color: var(--sl-color-gray-2);
-  font-size: var(--sl-text-sm);
+  font-size: 0.9375rem;
   text-decoration: none;
 }
 
@@ -380,7 +380,6 @@ starlight-tabs[data-sync-key^="efkit-code-"]
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: var(--sl-text-sm);
   font-weight: 400;
 }
 
@@ -431,8 +430,16 @@ starlight-tabs[data-sync-key^="efkit-code-"]
   font-weight: 700;
 }
 
+starlight-toc a {
+  font-size: 0.9375rem;
+}
+
 .header-sections {
   display: none !important;
+}
+
+.header-sections a {
+  font-weight: 500;
 }
 
 .docs-header {
@@ -452,9 +459,10 @@ starlight-tabs[data-sync-key^="efkit-code-"]
 }
 
 .header-search {
+  container: header-search / inline-size;
   display: flex;
   justify-content: flex-end;
-  min-width: 0;
+  min-width: 2rem;
   max-width: 8rem;
   flex: 0 1 8rem;
 }
@@ -471,7 +479,7 @@ starlight-tabs[data-sync-key^="efkit-code-"]
   border: 1px solid var(--sl-color-gray-5);
   background: var(--sl-color-bg-nav);
   color: var(--sl-color-gray-2);
-  font-size: var(--sl-text-xs);
+  font-size: 0.9375rem;
   line-height: 1;
   transition: border-color 150ms ease;
 }
@@ -509,21 +517,49 @@ starlight-tabs[data-sync-key^="efkit-code-"]
   background: transparent;
 }
 
+@container header-search (width < 7.5rem) {
+  .header-search button[data-open-modal] {
+    width: 2rem;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .header-search button[data-open-modal] > :is(span, kbd) {
+    display: none !important;
+  }
+}
+
 .header-versions {
   flex: none;
   margin-inline-start: auto;
 }
 
 .right-group,
-.social-icons {
+.header-desktop-controls {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 
+.docs-header .github-badge {
+  min-height: 2rem;
+  padding-inline: 0.625rem;
+  background-color: var(--sl-color-bg-nav);
+  color: var(--sl-color-text);
+  font-size: 0.8125rem;
+}
+
+.github-badge:hover {
+  border-color: var(--sl-color-gray-4);
+}
+
+.docs-header .github-badge svg {
+  color: inherit;
+}
+
 .docs-version {
   max-width: 13rem;
-  font-size: var(--sl-text-sm);
+  font-size: var(--sl-text-xs);
 }
 
 .docs-version-trigger {
@@ -540,7 +576,7 @@ starlight-tabs[data-sync-key^="efkit-code-"]
 }
 
 .docs-version-major {
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
 }
 
@@ -579,6 +615,7 @@ starlight-tabs[data-sync-key^="efkit-code-"]
   gap: 0.5rem;
   padding: 0.4rem 0.5rem;
   color: inherit;
+  font-size: var(--sl-text-xs);
   text-decoration: none;
 }
 
@@ -650,18 +687,43 @@ starlight-tabs[data-sync-key^="efkit-code-"]
 }
 
 @media (min-width: 50rem) {
+  .docs-header .title-wrapper {
+    margin-inline-end: 0.5rem;
+  }
+
   .header-sections {
     display: flex !important;
   }
 }
 
 @media (max-width: 49.999rem) {
-  .header-search {
-    flex: 0 0 auto;
+  .docs-header {
+    gap: 0.5rem;
   }
 
-  .right-group {
+  .header-search {
+    flex: 0 0 2rem;
+  }
+
+  .header-desktop-controls {
     display: none;
+  }
+}
+
+@media (width < 60rem) {
+  .github-badge-label {
+    display: none;
+  }
+
+  .docs-header .github-badge {
+    width: 2rem;
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .docs-header:has(.docs-version-trigger) .site-title span {
+    @apply sr-only;
   }
 }
 
@@ -705,6 +767,10 @@ starlight-tabs[data-sync-key^="efkit-code-"]
 :focus-visible {
   outline: 3px solid var(--sl-color-accent);
   outline-offset: 3px;
+}
+
+#starlight__search .pagefind-ui__search-input {
+  font-size: var(--sl-text-lg);
 }
 
 #starlight__search .pagefind-ui__search-input:focus-visible {

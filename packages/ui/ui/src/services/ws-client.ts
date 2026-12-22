@@ -135,7 +135,7 @@ function cleanClose(result: SessionResult): boolean {
 }
 
 /** Creates one browser WebSocket client over its layer-owned state store. */
-export function createWsClient(
+export function createWsRuntime(
   store: WritableStore<WsState>,
   options: WsOptions = {},
 ): { readonly client: WsClient; readonly dispose: () => Promise<void> } {

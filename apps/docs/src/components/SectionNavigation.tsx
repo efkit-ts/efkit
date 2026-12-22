@@ -17,7 +17,7 @@ export default function SectionNavigation({ base, className, section }: Readonly
       <NavigationMenuList className="gap-4 space-x-0 justify-start ps-0">
         <NavigationMenuItem>
           <NavigationMenuLink
-            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:font-bold data-active:text-(--sl-color-text-accent)"
+            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:text-(--sl-color-text-accent)"
             href={base}
             aria-current={section === "documentation" ? "true" : undefined}
             data-active={section === "documentation" ? "" : undefined}
@@ -27,7 +27,7 @@ export default function SectionNavigation({ base, className, section }: Readonly
         </NavigationMenuItem>
         <NavigationMenuItem>
           <NavigationMenuLink
-            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:font-bold data-active:text-(--sl-color-text-accent)"
+            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:text-(--sl-color-text-accent)"
             href={`${base}extensions/`}
             aria-current={section === "extensions" ? "true" : undefined}
             data-active={section === "extensions" ? "" : undefined}
@@ -37,7 +37,7 @@ export default function SectionNavigation({ base, className, section }: Readonly
         </NavigationMenuItem>
         <NavigationMenuItem>
           <NavigationMenuLink
-            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:font-bold data-active:text-(--sl-color-text-accent)"
+            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:text-(--sl-color-text-accent)"
             href={`${base}ui/`}
             aria-current={section === "ui" ? "true" : undefined}
             data-active={section === "ui" ? "" : undefined}
@@ -47,7 +47,7 @@ export default function SectionNavigation({ base, className, section }: Readonly
         </NavigationMenuItem>
         <NavigationMenuItem>
           <NavigationMenuLink
-            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:font-bold data-active:text-(--sl-color-text-accent)"
+            className="whitespace-nowrap text-(--sl-color-gray-2) no-underline hover:text-(--sl-color-white) data-active:text-(--sl-color-text-accent)"
             href={`${base}reference/packages/`}
             aria-current={section === "api" ? "true" : undefined}
             data-active={section === "api" ? "" : undefined}

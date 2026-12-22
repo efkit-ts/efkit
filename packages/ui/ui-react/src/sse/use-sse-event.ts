@@ -1,13 +1,12 @@
-import type { SseHandler } from "@efkit/ui/sse";
+import type { SseHandler, SseService } from "@efkit/ui/sse";
 import { LevelEnvironment } from "@efkit/ui-platform-react/environment";
-import { SseService } from "@efkit/ui/sse";
 import { useContext, useEffect, useRef } from "react";
 import { runEventHandler } from "../services/run-event-handler.js";
 import { useService } from "../services/use-service.js";
 
 /** Subscribes to a server-sent event while the component is mounted. */
-export function useSseEvent(name: string, handler: SseHandler): void {
-  const service = useService(SseService);
+export function useSseEvent(token: SseService, name: string, handler: SseHandler): void {
+  const service = useService(token);
   const environment = useContext(LevelEnvironment);
   const latest = useRef(handler);
   useEffect(() => {

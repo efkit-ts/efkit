@@ -1,8 +1,8 @@
 import type { Environment } from "@efkit/ui-platform-ripple/environment";
-import type { WsHandler, WsWebSocketConstructor } from "@efkit/ui-ripple/ws";
+import type { WsHandler, WsService, WsWebSocketConstructor } from "@efkit/ui-ripple/ws";
 import type { WebSocketEvent, WebSocketLike } from "effect/socket/Socket";
 import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
-import { WsService } from "@efkit/ui-ripple/ws";
+import { createWsClient } from "@efkit/ui-ripple/ws";
 import { Context, Effect, Layer } from "effect";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it } from "vitest";
@@ -102,9 +102,9 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-function render(onUpdate?: WsHandler): HTMLElement {
+function render(token: WsService, onUpdate?: WsHandler): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
-  unmount = mount(WsProbeIn, { target, props: { onUpdate, environment } });
+  unmount = mount(WsProbeIn, { target, props: { token, onUpdate, environment } });
   return target;
 }
 
@@ -114,10 +114,9 @@ const text = (target: HTMLElement, selector: string) =>
 describe("Ripple ws hooks", () => {
   it("connects on mount, follows state and events, and unsubscribes on unmount", async () => {
     const { webSocket, sockets } = socketFactory();
-    environment = await createClientEnvironment(
-      WsService.layer({ url: "ws://test/ws", webSocket, heartbeat: false }),
-    );
-    const target = render();
+    const Updates = createWsClient({ url: "ws://test/ws", webSocket, heartbeat: false });
+    environment = await createClientEnvironment(Updates.layer);
+    const target = render(Updates);
     const socket = await until(() => sockets[0]);
     await until(() => text(target, ".ws-status") === "connected");
     expect(text(target, ".ws-socket")).toEqual(expect.any(String));
@@ -157,11 +156,9 @@ describe("Ripple ws hooks", () => {
 
   it("runs sync, async, generator and Effect handlers in the page environment", async () => {
     const { webSocket, sockets } = socketFactory();
+    const Updates = createWsClient({ url: "ws://test/ws", webSocket, heartbeat: false });
     environment = await createClientEnvironment(
-      Layer.merge(
-        Layer.succeed(Lookup, { describe: (id) => `product:${id}` }),
-        WsService.layer({ url: "ws://test/ws", webSocket, heartbeat: false }),
-      ),
+      Layer.merge(Layer.succeed(Lookup, { describe: (id) => `product:${id}` }), Updates.layer),
     );
     const seen: string[] = [];
     const handlers: readonly [string, WsHandler][] = [
@@ -198,7 +195,7 @@ describe("Ripple ws hooks", () => {
     for (const [name, handler] of handlers) {
       const existing = sockets[0];
       const before = existing?.sent.filter((frame) => frame.includes("subscribe")).length ?? 0;
-      const target = render(handler);
+      const target = render(Updates, handler);
       const socket = await until(() => sockets[0]);
       await until(() => text(target, ".ws-status") === "connected");
       await until(() => socket.sent.filter((frame) => frame.includes("subscribe")).length > before);

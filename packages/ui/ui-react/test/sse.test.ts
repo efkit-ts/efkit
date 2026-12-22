@@ -1,17 +1,18 @@
 import type { SseClient, SseHandler } from "@efkit/ui-react/sse";
 import type { SseStatus } from "@efkit/ui/sse";
 import { createClientEnvironment, LevelEnvironment } from "@efkit/ui-platform-react/hydration";
-import { SseService, useSse, useSseEvent } from "@efkit/ui-react/sse";
-import { SseStore } from "@efkit/ui/sse";
+import { createSseClient, useSse, useSseEvent } from "@efkit/ui-react/sse";
 import { createStore } from "@efkit/ui/store";
 import { Context, Effect, Layer } from "effect";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+const Events = createSseClient({ url: "/events" });
+
 function Probe({ handler }: { readonly handler: SseHandler }) {
-  const { status, close } = useSse();
-  useSseEvent("greeting", handler);
+  const { status, close } = useSse(Events);
+  useSseEvent(Events, "greeting", handler);
   return createElement("button", { onClick: close }, status);
 }
 
@@ -28,8 +29,8 @@ it("runs the latest React generator in the page layer and interrupts it on unmou
   const close = vi.fn();
   const environment = await createClientEnvironment(
     Layer.mergeAll(
-      Layer.succeed(SseService, { status: "idle", connect: vi.fn(), close, on }),
-      Layer.succeed(SseStore, store),
+      Layer.succeed(Events, { status: "idle", connect: vi.fn(), close, on }),
+      Layer.succeed(Events.store, store),
       Layer.succeed(Label, "product"),
     ),
   );

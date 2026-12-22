@@ -190,19 +190,21 @@ loading is safe.
 
 ## WebSocket
 
-The optional `@efkit/ui/ws` entrypoint exports `WsService` and `WsStore`. `WsService.layer(options?)`
-provides the browser WebSocket client for `@efkit/messaging-ws` endpoints and its state store; the
+The optional `@efkit/ui/ws` entrypoint exports `createWsClient(options?)`. Each call creates a
+distinct token whose `.layer` provides a client for one `@efkit/messaging-ws` endpoint. The
 `WsClient` shape has `socketId`, `status`, `connect()`, `close()` and `on(pattern, listener)`. It
 speaks the endpoint's CloudEvents JSON frames over Effect `Socket`, reads no browser globals and
 opens nothing until the first hook or `connect()` call, so importing it on the server is safe.
 
 ```ts
-import { WsService } from "@efkit/ui/ws";
-import { Effect } from "effect";
+import { createWsClient } from "@efkit/ui/ws";
+import { Effect, Layer } from "effect";
 
-const wsLayer = WsService.layer({ url: "/ws", prefix: "com.acme" });
+const Products = createWsClient({ url: "/products/ws", prefix: "com.acme" });
+const Chat = createWsClient({ url: "/chat/ws", prefix: "com.acme" });
+const services = Layer.merge(Products.layer, Chat.layer);
 const program = Effect.gen(function* () {
-  const ws = yield* WsService;
+  const ws = yield* Products;
   ws.on("product_update:{prodId}", (event) => {
     console.log(event.name, event.params?.prodId, event.data);
   });
@@ -240,11 +242,12 @@ subscription matching.
 
 ## Server-sent events
 
-Provide `SseService.layer({ url: "/events" })` from `@efkit/ui/sse` in the browser layer to listen to
-an `@Sse` endpoint with native `EventSource`. Resolve `yield* SseService` in the browser
+Define `const Events = createSseClient({ url: "/events" })` from `@efkit/ui/sse` and provide
+`Events.layer` in the browser layer to listen to an `@Sse` endpoint with native `EventSource`.
+Resolve `yield* Events` in the browser
 environment and call `sse.on("message", handler)` for default events or pass an exact event name.
 The callback receives a `MessageEvent<string>` with `data` and `lastEventId`. `on` returns the
-unsubscribe function. Listeners share the page's connection. The client exposes `status`,
+unsubscribe function. Listeners using the same token share its connection. The client exposes `status`,
 `connect()` and `close()`; page layer disposal releases the source. Components use `useSse`
 and `useSseEvent` from `@efkit/ui-react/sse` or `@efkit/ui-ripple/sse`. See the
 [SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).

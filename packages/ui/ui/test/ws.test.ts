@@ -1,9 +1,9 @@
 import type { WsEvent, WsOptions, WsWebSocketConstructor } from "@efkit/ui/ws";
 import type { WebSocketEvent, WebSocketLike } from "effect/socket/Socket";
-import { WsService, WsStore } from "@efkit/ui/ws";
+import { createWsClient } from "@efkit/ui/ws";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
-import type { WritableStore } from "../src/store.js";
+import type { Store } from "../src/store.js";
 import type { WsClient, WsState } from "../src/ws.js";
 
 type Listener = (event: WebSocketEvent) => void;
@@ -99,7 +99,7 @@ async function until<T>(read: () => T | undefined, timeout = 1000): Promise<T> {
 
 interface WsPage {
   readonly ws: WsClient;
-  readonly store: WritableStore<WsState>;
+  readonly store: Store<WsState>;
   dispose(): Promise<void>;
 }
 
@@ -110,10 +110,11 @@ afterEach(async () => {
 
 function page(options: WsOptions): WsPage {
   const scope = Effect.runSync(Scope.make());
-  const context = Effect.runSync(Scope.provide(Layer.build(WsService.layer(options)), scope));
+  const token = createWsClient(options);
+  const context = Effect.runSync(Scope.provide(Layer.build(token.layer), scope));
   const created: WsPage = {
-    ws: Context.get(context, WsService),
-    store: Context.get(context as unknown as Context.Context<WsStore>, WsStore),
+    ws: Context.get(context, token),
+    store: Context.get(context, token.store),
     dispose: () =>
       Effect.runPromise(Scope.close(scope, Exit.void)).then(
         () => undefined,

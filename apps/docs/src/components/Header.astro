@@ -1,20 +1,22 @@
 ---
+import { Icon } from "@astrojs/starlight/components";
 import { getCollection } from "astro:content";
 import LanguageSelect from "virtual:starlight/components/LanguageSelect";
 import Search from "virtual:starlight/components/Search";
 import SiteTitle from "virtual:starlight/components/SiteTitle";
-import SocialIcons from "virtual:starlight/components/SocialIcons";
 import ThemeSelect from "virtual:starlight/components/ThemeSelect";
 import config from "virtual:starlight/user-config";
 import type { VersionOption } from "./VersionSelector";
 import { versions } from "../versions.mjs";
 import HeaderShell from "./HeaderShell";
 import SectionNavigation from "./SectionNavigation.astro";
+import { Badge } from "./ui/badge";
 import { Separator } from "./ui/separator";
 import VersionSelector from "./VersionSelector";
 
 const showSearch =
   config.pagefind || config.components.Search !== "@astrojs/starlight/components/Search.astro";
+const github = config.social?.find(({ icon }) => icon === "github");
 const normalize = (id: string) => id.replace(/(^|\/)index$/, "").replace(/\/$/, "");
 const docs = versions.length ? await getCollection("docs") : [];
 const ids = new Set(docs.map((entry) => normalize(entry.id)));
@@ -57,13 +59,22 @@ const versionOptions = [{ label: "Development", slug: "", status: "development" 
   <div class="header-versions">
     <VersionSelector client:load options={versionOptions} />
   </div>
-  <div class="header-search print:hidden">{showSearch && <Search />}</div>
-  <div class="right-group">
-    <div class="social-icons">
-      <SocialIcons />
+  {showSearch && (
+    <div class="header-search print:hidden">
+      <Search />
     </div>
-    <Separator className="h-8 bg-(--sl-color-gray-5)" orientation="vertical" />
-    <ThemeSelect />
-    <LanguageSelect />
+  )}
+  <div class="right-group">
+    {github && (
+      <Badge className="github-badge" href={github.href} aria-label="View on GitHub">
+        <Icon name="github" size="1.125rem" />
+        <span class="github-badge-label">View on GitHub</span>
+      </Badge>
+    )}
+    <div class="header-desktop-controls">
+      <Separator className="h-8 bg-(--sl-color-gray-5)" orientation="vertical" />
+      <ThemeSelect />
+      <LanguageSelect />
+    </div>
   </div>
 </HeaderShell>
