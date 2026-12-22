@@ -11,8 +11,8 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
 
 ### Services are the public API
 
-- Layer features expose Effect service tokens. Dialog and auth have fixed tokens; HTTP, WebSocket
-  and SSE have one token per configured client. The token is what users provide and resolve.
+- Layer features expose Effect service tokens. Dialog has a fixed token; configured auth, HTTP,
+  WebSocket and SSE services have one token per declaration. Users resolve the token.
 - Users work through the service:
   - in a component: `useService(Token)` from `@efkit/ui-react/services` or
     `@efkit/ui-ripple/services`;
@@ -22,8 +22,8 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
 - There is no `useLayer`; `useService` is the component hook.
 - `@UseLayer` is backend module DI and is not part of this convention. Browser features are
   provided in the browser Layer: `ReactBrowser.layer({ services })`,
-  `RippleBrowser.layer({ services })` or `createClientEnvironment(layer)`. Configured HTTP, WebSocket
-  and SSE clients register their layers when their factories run. Browser startup snapshots these
+  `RippleBrowser.layer({ services })` or `createClientEnvironment(layer)`. Configured services
+  register their layers when their factories run. Browser startup snapshots these
   definitions, builds instances per environment and merges explicit services with override precedence.
   Fixed features such as `DialogService.layer()` are provided explicitly.
 
@@ -34,23 +34,20 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
 - Provided shape/capability: the natural name (`Dialog`, `Auth`, `HttpClient`, `WsClient`).
 - Internal state context: `<CapabilityName>Store` (`DialogStore`, `AuthStore`, `HttpStore`,
   `WsStore`).
-- Layer: `Token.layer(options?)` for a fixed token and `token.layer` for a configured client.
+- Layer: `Token.layer(options?)` for a fixed token and `token.layer` for a configured service.
   Do not export a separate `xLayer` value.
-- Multi-instance token factory: `create<CapabilityName>(options?)` (`createHttpClient`). It
-  returns a token, never a live instance; do not name it after the service
-  (`createHttpService` is wrong).
+- Configured token factory: `createAuthService` for OIDC and `create<Capability>Client`
+  for transports (for example `createHttpClient`). It returns a token, never a live instance.
 - Runtime hook: `use<CapabilityName>(...)`.
 
 ### Layers and stores
 
-- A single-instance feature has a fixed token and a static layer: `DialogService.layer()`,
-  `AuthService.layer(options?)`. The layer builds the store layer and
-  the service layer; the service `yield*`s its store.
-- A multi-instance feature (`createHttpClient`, `createWsClient`, `createSseClient`) returns a
+- A fixed service has a static layer, such as `DialogService.layer()`.
+  The layer builds the store layer and the service layer; the service `yield*`s its store.
+- A configured feature (`createAuthService`, `createHttpClient`, `createWsClient`, `createSseClient`) returns a
   distinct token with `.layer` and registers that layer with the shared client declarations.
   Register definitions, not live instances; registration must not build clients or read browser globals.
-  Each token has its own store; WebSocket and SSE hooks resolve
-  the read-only store from that token rather than from a shared key.
+  Auth, WebSocket and SSE hooks resolve the read-only store from the token rather than from a shared key.
 - The feature's state is a store service (`*Store`) provided in the Layer. The store is
   internal state context, not the user API. Feature services `yield*` the store; runtime hooks
   may resolve the store behind the scenes to subscribe, but users work through the service or
@@ -68,9 +65,10 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
 - Hooks resolve the service (and its internal store when needed) from the page environment
   with `useService` and return reactive state/actions. They must not expose a store as the
   user API.
-- Fixed single-instance features use bare hooks: `useDialog()`, `useAuth()`.
-- Multi-instance hooks take the token first: `useWs(token)`, `useWsEvents(token, pattern, handler)`,
+- Fixed services use bare hooks such as `useDialog()`.
+- Configured service hooks take the token first: `useAuth(token)`, `useWs(token)`, `useWsEvents(token, pattern, handler)`,
   `useSse(token)`, `useSseEvent(token, name, handler)`. Users can also resolve `useService(token)`.
+- Keep `AuthService.layer(options?)`, `AuthStore` and bare `useAuth()` compatible for explicit auth layers.
 - Hooks must tolerate `useService` returning `undefined` (SSR or a missing Layer) and no-op.
 - In `@efkit/ui-react` and `@efkit/ui-ripple`, keep each feature in its own folder (`dialog/`,
   `auth/`, `form/`, `ws/`). Shared runtime hooks

@@ -62,17 +62,18 @@ and a call that is interrupted closes its dialog.
 
 ## Auth
 
-`@efkit/ui-ripple/auth` exports `useAuth()`, which reads the page's `AuthStore` into a tracked
-value and starts the `AuthService` in a Ripple effect, returning the state and actions. Templates
-read `state.value`; multiple components can share one service because `start()` is idempotent.
-Provide `AuthService.layer(options)` in the browser layer (for example
-`RippleBrowser.layer({ services: AuthService.layer(...) })`).
+Declare a token with `createAuthService(options?)` in a shared module imported before browser
+mount. `useAuth(token)` follows that service's state in a tracked value and starts it in a
+Ripple effect. Templates read `state.value`; multiple components can share the same token
+because `start()` is idempotent.
 
 ```ts
-import { useAuth } from "@efkit/ui-ripple/auth";
+import { createAuthService, useAuth } from "@efkit/ui-ripple/auth";
+
+const AccountAuth = createAuthService({ authority: "https://idp.example.com", clientId: "orders-web" });
 
 export function Account() @{
-	const { state, signIn, signOut, accessToken } = useAuth();
+	const { state, signIn, signOut, accessToken } = useAuth(AccountAuth);
 	<>
 		@if (state.value.status === "loading") {
 			<p>Checking session...</p>
@@ -94,8 +95,8 @@ export function Account() @{
 
 The hook returns `{ state, refetch, signIn, signOut, renew, handleCallback, accessToken }`;
 `refetch` delegates to `auth.start()`. The tracked state never contains tokens; read them through
-`accessToken()`. The entrypoint re-exports the core auth APIs and types, including `AuthService`,
-`AuthStore`, `authHeaders`, `storageStore` and `AuthError`. `@efkit/ui/auth` is an optional peer
+`accessToken()`. The entrypoint re-exports the core auth APIs and types, including
+`createAuthService`, `authHeaders`, `storageStore` and `AuthError`. `@efkit/ui/auth` is an optional peer
 entrypoint of `@efkit/ui` backed by `oidc-client-ts`; `authHeaders(auth)` from that entrypoint
 adapts the resolved `Auth` service to the header provider accepted by `@efkit/ui/http`.
 

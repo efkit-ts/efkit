@@ -1,4 +1,5 @@
 import type { DIContainer, OperationScope } from "@efkit/core/contracts";
+import { createAuthService } from "@efkit/ui/auth";
 import { createHttpClient } from "@efkit/ui/http";
 import { createSseClient, type SseClient } from "@efkit/ui/sse";
 import { createWsClient } from "@efkit/ui/ws";
@@ -72,6 +73,31 @@ describe("Environment.resolve", () => {
     } finally {
       await first.dispose();
       await second.dispose();
+    }
+  });
+
+  it("automatically provides separate auth services and disposes them with the environment", async () => {
+    const Account = createAuthService({ clientId: "account" });
+    const Admin = createAuthService({ clientId: "admin" });
+    const environment = await createClientEnvironment();
+    try {
+      const [account, admin] = await environment.run(function* () {
+        return [yield* Account, yield* Admin] as const;
+      });
+      expect(environment.resolve(Account)).toBe(account);
+      expect(environment.resolve(Admin)).toBe(admin);
+      expect(account).not.toBe(admin);
+
+      const accountStore = environment.resolve(Account.store);
+      const adminStore = environment.resolve(Admin.store);
+      expect(accountStore?.get().status).toBe("loading");
+      expect(adminStore?.get().status).toBe("loading");
+      expect(accountStore).not.toBe(adminStore);
+
+      await environment.dispose();
+      await expect(account.start().promise()).rejects.toMatchObject({ code: "disposed" });
+    } finally {
+      await environment.dispose();
     }
   });
 

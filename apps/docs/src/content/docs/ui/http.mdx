@@ -8,16 +8,20 @@ description: Call an HTTP API with Effect HttpClient through a service layer, ty
 creates a distinct service with its own layer and internal state. The factory automatically registers
 the layer for browser startup. Resolve the `HttpClient` shape with `yield* HttpService` (or `useService` in a
 component); for plain code and tests, `HttpService.create()` returns an unmanaged client with
-`close()`. Typed requests use descriptors from `createApi` in `@efkit/utils` and return only parsed
+`close()`. Typed requests use descriptors from `createApi<Paths>()` in `@efkit/utils` and return only parsed
 data as an Effect with `.promise()`. Raw `get` and `request({})` calls return the raw
 `HttpClientResponse`. The client hides its EventBus handler and middleware, owns the default
 transport, and the layer finalizer drains work and releases resources.
 
-```ts
-import { createApi } from "@efkit/utils";
-import { createHttpClient } from "@efkit/ui/http";
+After [generating `Paths` from OpenAPI](/extensions/client-fetch/#generate-types-from-openapi),
+declare the request builder and the browser client in a shared module:
 
-const api = createApi();
+```ts
+import { createHttpClient } from "@efkit/ui/http";
+import { createApi } from "@efkit/utils";
+import type { Paths } from "./generated/paths.js";
+
+export const api = createApi<Paths>();
 export const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
 ```
 
@@ -25,18 +29,19 @@ Declare clients in shared modules imported before `ReactBrowser.mount` or `Rippl
 Each browser environment builds its own client instances and closes them on disposal.
 `HttpService.layer` remains available for explicitly provided Effects and tests.
 
-For plain code and tests, create an unmanaged client and close it when done:
+If the schema defines `GET /orders/{id}`, pass the typed descriptor to `http.request`.
+In plain code and tests, create an unmanaged client and close it when done:
 
 ```ts
 const http = HttpService.create();
-const orders = await http.request(api.get("/orders")).promise();
+const order = await http.request(api.get("/orders/{id}", { id: "1" })).promise();
 const response = await http.get("/health").promise();
 await http.close();
 ```
 
-With an OpenAPI-generated `Paths` interface, `createApi<Paths>()` types paths, query parameters,
-bodies and declared error responses. The builder only constructs the relative descriptor; the
-client owns the base URL, headers, transport and parsing.
+`Paths` checks routes and request arguments and supplies the declared success and error body
+types. The builder constructs the relative descriptor; the client owns the base URL, headers,
+transport and parsing.
 
 ## Configuration
 
@@ -88,23 +93,23 @@ Non-2xx responses fail with an `ApiError` (`_tag: "ApiError"`) carrying `status`
 A header provider is any function returning an Effect of headers. `@efkit/ui/auth` exports
 `authHeaders(auth)`, which reads the current access token (renewing it when needed) and sends it as
 a bearer token, or returns no header when no user is signed in. `authHeaders` takes the resolved
-`Auth` service shape, so resolve `AuthService` first or delegate through `AuthService.use`; the HTTP
-client itself has no auth or OIDC dependency, and provider failures propagate through the request
-error union.
+`Auth` service shape. Resolve your configured auth token in the browser environment and pass the
+resulting headers to the request. The HTTP client itself has no auth or OIDC dependency.
 
 ```ts
-import { AuthService, authHeaders } from "@efkit/ui/auth";
+import { authHeaders } from "@efkit/ui/auth";
 import { createHttpClient } from "@efkit/ui/http";
+import { Effect } from "effect";
+import { AccountAuth } from "./auth.js";
 
-const HttpService = createHttpClient({
-  baseUrl: "https://api.example.com",
-  headers: () => AuthService.use((auth) => authHeaders(auth)()),
+const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
+
+const loadAccount = Effect.gen(function* () {
+  const auth = yield* AccountAuth;
+  const http = yield* HttpService;
+  const headers = yield* authHeaders(auth)();
+  return yield* http.get("/account", { headers });
 });
-
-// Or, where the auth service is already resolved in a generator:
-const auth = yield * AuthService;
-const headers = authHeaders(auth);
-const token = yield * auth.accessToken();
 ```
 
 Use a custom provider for API keys or other credentials:

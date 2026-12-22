@@ -74,17 +74,20 @@ and a call that is interrupted closes its dialog.
 
 ## Auth
 
-`@efkit/ui-react/auth` exports `useAuth()`, which follows the page's `AuthStore` and starts the
-`AuthService` in a mount effect, returning the state and actions. There is no provider or
-module-level singleton: provide `AuthService.layer(options)` in the browser layer (for example
-`ReactBrowser.layer({ services: AuthService.layer(...) })`). Multiple components can call it for
-the same service because `start()` is idempotent.
+Declare a token with `createAuthService(options?)` in a shared module imported before browser
+mount. `useAuth(token)` follows that service's state and starts it in a mount effect. Multiple
+components can use the same token because `start()` is idempotent.
 
 ```tsx
-import { useAuth } from "@efkit/ui-react/auth";
+import { createAuthService, useAuth } from "@efkit/ui-react/auth";
+
+const AccountAuth = createAuthService({
+  authority: "https://idp.example.com",
+  clientId: "orders-web",
+});
 
 export function Account() {
-  const { state, signIn, signOut, accessToken } = useAuth();
+  const { state, signIn, signOut, accessToken } = useAuth(AccountAuth);
 
   if (state.status === "loading") return <p>Checking session...</p>;
   if (state.status !== "authenticated") {
@@ -107,7 +110,7 @@ export function Account() {
 
 The hook returns `{ state, refetch, signIn, signOut, renew, handleCallback, accessToken }`;
 `refetch` delegates to `auth.start()`. `state` is reactive and never contains tokens. The entrypoint
-re-exports the core auth APIs and types, including `AuthService`, `AuthStore`, `authHeaders`,
+re-exports the core auth APIs and types, including `createAuthService`, `authHeaders`,
 `storageStore` and `AuthError`. `@efkit/ui/auth` is an optional peer entrypoint of `@efkit/ui`
 backed by `oidc-client-ts`; `authHeaders(auth)` from that entrypoint adapts the resolved `Auth`
 service to the header provider accepted by `@efkit/ui/http`.

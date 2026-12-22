@@ -47,7 +47,7 @@ the browser uses the first. Put each page's title in the page.
 
 ## Read a cookie or a header
 
-A page's `handle()` receives the request:
+A page's `handle()` can read parsed cookies from `input.event.request.cookies`:
 
 ```ts
 import type { PageEvent, PageHandler } from "@efkit/ui-platform";
@@ -57,11 +57,12 @@ import { Account } from "@modules/accounts/components/account.tsrx";
 @Page(Account, "/account")
 export class AccountPage implements PageHandler<{ theme: string }> {
   handle({ input }: PageEvent) {
-    const cookies = input.request.headers.get("cookie") ?? "";
-    return { theme: /(?:^|; )theme=(\w+)/.exec(cookies)?.[1] ?? "light" };
+    return { theme: input.event.request.cookies.theme ?? "light" };
   }
 }
 ```
+
+For other headers, use `input.request.headers.get("accept-language")`.
 
 `input.event` is the HTTP handler's context, with what middleware set. Read
 the signed-in user from there, and from a layout's `handle()` when every page
