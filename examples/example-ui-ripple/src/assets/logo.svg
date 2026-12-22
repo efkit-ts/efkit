@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Efkit UI mark -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28" role="img" aria-label="Efkit UI">
+  <rect width="32" height="32" rx="8" fill="#3558c4" />
+  <path d="M9 9h14v4H14v3h8v4h-8v3h-5z" fill="#fff" />
+</svg>

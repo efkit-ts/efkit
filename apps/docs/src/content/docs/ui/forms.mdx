@@ -1,0 +1,389 @@
+---
+title: Forms
+description: Build headless forms on Effect Schema with JSON Pointer fields, native events, arrays and Effect parsing.
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+A form is renderer-neutral in `@efkit/ui/form`: `createForm(schema, options?)` makes a token for an
+Effect `Schema` or a Standard Schema v1, and `token.create({ initialValues, checks? })` makes an
+instance for plain DOM code and tests. In a component, `useForm(token, { initialValues, checks? })`
+from `@efkit/ui-react/form` or `@efkit/ui-ripple/form` creates and publishes one instance and subscribes the
+component to its state. `initialValues` belongs to the instance, not the token, so one token can
+create independent instances with different initial data.
+
+```ts
+import { createForm } from "@efkit/ui/form";
+import { Schema } from "effect";
+
+const Signup = Schema.Struct({
+  email: Schema.NonEmptyString.pipe(Schema.annotateKey({ messageMissingKey: "Email is required" })),
+  description: Schema.String,
+  role: Schema.Literals(["member", "admin"]).pipe(
+    Schema.annotateKey({ messageMissingKey: "Pick a role" }),
+  ),
+});
+
+// Created once, outside components. The token holds only form-definition options.
+const SignupForm = createForm(Signup, { mode: "onBlur" });
+
+// Plain DOM code and tests create an instance with its initial values.
+const form = SignupForm.create({
+  initialValues: { email: "", description: "", role: "member" },
+});
+```
+
+The schema is the one validation declaration. For an Effect `Schema.Struct`, required messages and
+field rules come from its fields; `parse()` runs the whole schema through Standard Schema v1 and
+yields the decoded output or fails with `FormInvalid`. Field paths are JSON Pointers (`/email`,
+`/address/city`, `/addresses/0/zip`), so the native `name` attribute and error paths share one
+address. `form.parse()` and `token.submitted` return lazy `FormEffect`s with `.promise()`;
+`token.submitted` reads the active instance and fails with `FormNotReady` when none is active.
+
+## Usage
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { useForm } from "@efkit/ui-ripple/form";
+
+export function SignupPage() @{
+	const form = useForm(SignupForm, {
+		initialValues: { email: "", description: "", role: "member" },
+	});
+	<form
+		novalidate
+		onsubmit={(event) => {
+			event.preventDefault();
+			void form.parse().promise();
+		}}
+	>
+		<input {...form.field("/email").getProps("input:email")} />
+		<textarea {...form.field("/description").getProps("textarea")} />
+		<select {...form.field("/role").getProps("select")}>
+			<option value="member">Member</option>
+			<option value="admin">Admin</option>
+		</select>
+		<button type="submit">Sign up</button>
+	</form>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import { useForm } from "@efkit/ui-react/form";
+
+export function SignupPage() {
+  const form = useForm(SignupForm, {
+    initialValues: { email: "", description: "", role: "member" },
+  });
+
+  return (
+    <form
+      novalidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.parse().promise();
+      }}
+    >
+      <input {...form.field("/email").getProps("input:email")} />
+      <textarea {...form.field("/description").getProps("textarea")} />
+      <select {...form.field("/role").getProps("select")}>
+        <option value="member">Member</option>
+        <option value="admin">Admin</option>
+      </select>
+      <button type="submit">Sign up</button>
+    </form>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+`useForm` subscribes the component so the prop getters read current state. Children resolve the
+same token with `useField(SignupForm, "/email")` for one field's derived state and
+`useFormContext(SignupForm)` for the form's element getters and actions; no provider is needed
+because the token itself is the context key.
+
+## Fields, values and errors
+
+`form.field(path)` returns a cached field binding with explicit accessors and
+`getProps(kind?, options?)` binders. Omitting the kind selects the controlled pair
+`{ name, value, onChange, onBlur }`; other kinds cover text-like inputs (`input`, `input:text`,
+`input:email`, `input:number`, ...), `input:checkbox`, `input:radio`, `input:file`,
+`input:hidden`, `textarea`, `select` and `select:multiple`. The handlers read native DOM events
+and write through `setValue`; `onBlur` calls `field.validate()`. The form does not render a
+`<form>` or handle submit.
+
+```ts
+const email = form.field("/email");
+
+email.value(); // current control value
+email.errors(); // [] when valid, messages when invalid
+email.setValue("ada@example.com"); // sets value, marks edited, clears rejected errors
+email.validate(); // validates the field, starts checks, returns whether acceptable
+email.edited(); // true after the user changed the field
+email.dirty(); // true while the value differs from initial values
+email.reject("Email is already taken"); // field-level rejected errors; [] clears
+```
+
+The same data is available at form, context and field levels:
+
+| Level   | Read values        | Write values                                           | Read errors        | Set errors                                                     |
+| ------- | ------------------ | ------------------------------------------------------ | ------------------ | -------------------------------------------------------------- |
+| Form    | `form.values()`    | `form.setValue(path, value)` / `form.setValues(patch)` | `form.errors()`    | `form.reject(errors)` / `form.rejectField(path, errors)`       |
+| Context | `context.values()` | `context.setValue(path, value)`                        | `context.errors()` | `context.reject(errors)` / `context.rejectField(path, errors)` |
+| Field   | `field.value()`    | `field.setValue(value)`                                | `field.errors()`   | `field.reject(errors)` (or `form.rejectField(path, errors)`)   |
+
+`form.edited()` and `context.edited()` report any edited field in scope; `form.dirty()` and
+`context.dirty()` report whether any value differs from the initial values; `form.submitted()`
+reports whether `parse()` was attempted. `setValue` marks the field edited, clears rejected errors
+and starts checks. `setValues(patch)` accepts a nested patch matching the value shape: nested
+objects merge, while leaves and arrays replace.
+
+```ts
+form.setValues({ email: "ada@example.com", description: "", role: "member" });
+form.setValues({ profile: { city: "Paris" } }); // nested partial update
+form.setValues({ addresses: [{ street: "Main", zip: "75001" }] }); // arrays replace
+```
+
+`form.reject` and `context.reject` accept a nested error map mirroring the value shape; use
+`rejectField(path, errors)` for container or root errors. Passing an empty array clears that
+field's rejected errors, and `reset()` clears all rejected errors.
+
+```ts
+form.rejectField("/email", "Email is already taken");
+form.reject({
+  email: "Email is already taken",
+  profile: { city: ["City is required"] },
+});
+form.reject({
+  addresses: [{ zip: "Zip is required" }, { zip: [] }],
+});
+form.errors(); // [{ path: "/email", errors: ["Email is already taken"] }]
+```
+
+## Rendering errors
+
+Field errors are derived state read from `form.field(path).errors()` or `useField(token, path)`.
+A field's `errors()` returns messages from `Validation` rules or rejected schema/server errors.
+Error display is application-owned: render errors when `field.edited() || form.submitted()` (or
+another policy). Rejected errors show immediately and clear on the next change of that field.
+
+```tsx
+import { useField, useFormContext } from "@efkit/ui-react/form";
+
+function EmailField() {
+  const { field } = useFormContext(SignupForm);
+  const email = useField(SignupForm, "/email");
+  return (
+    <>
+      <input
+        {...field("/email").getProps("input:email")}
+        aria-invalid={email._tag === "Invalid" || undefined}
+      />
+      {email._tag === "Invalid" ? <p role="alert">{email.errors[0]}</p> : null}
+    </>
+  );
+}
+```
+
+In React, `useField(token, path)` returns the field state and follows only that field; in Ripple it
+returns a tracked value, so templates read `email.value.errors[0]`. `form.errors()` returns field
+errors for the form and `context.errors()` returns field errors for the context view, each as
+`{ path, errors }` entries with full JSON Pointer paths. Non-field schema issues and thrown
+validation are returned in `FormInvalid.errors` with their pointer (`""` for root) for the
+application to handle, for example by mapping them to a field with `rejectField(path, errors)`.
+
+## Selected fields and steps
+
+`useFormContext(token, { fields? })` is the public entry to a cached context view over the same
+root form; omitted `fields` returns the root view and `[]` selects no fields. Context resolution
+stays internal to the hook. `field(path)` and `array(path)` resolve against the context's field
+set and throw outside it; writes go through to the root form, `validate()` validates only its
+active fields and `errors()` returns only its fields. `parse()` and `reset()` stay on the root
+form.
+
+```tsx
+function AccountStep({ onNext }: { onNext: () => void }) {
+  const account = useFormContext(CheckoutForm, {
+    fields: ["/email", "/password"],
+  });
+
+  return (
+    <fieldset>
+      <input {...account.field("/email").getProps("input:email")} />
+      <input {...account.field("/password").getProps("input:password")} />
+      <button
+        type="button"
+        onClick={() => {
+          if (account.validate()) {
+            onNext();
+          }
+        }}
+      >
+        Next
+      </button>
+    </fieldset>
+  );
+}
+
+function AddressStep({ onBack }: { onBack: () => void }) {
+  const address = useFormContext(CheckoutForm, {
+    fields: ["/address"], // covers /address/city and /address/zip
+  });
+
+  return (
+    <fieldset>
+      <input {...address.field("/address/city").getProps("input")} />
+      <input {...address.field("/address/zip").getProps("input")} />
+      <button type="button" onClick={onBack}>
+        Back
+      </button>
+    </fieldset>
+  );
+}
+```
+
+`account.values()` contains only its selected fields, and `account.errors()` only that slice's
+errors. `account.field("/address/city")` throws because it is outside the selected fields; use
+`useField(CheckoutForm, path)` for one field outside a context.
+
+## Arrays and removed rows
+
+`form.field(path)` recognizes when `path` names an array, from Effect Schema introspection when
+available or from the current array value otherwise, and returns a `FormArrayField` extending
+`Field`. It adds `path`, `at(index)`, `items(options?)`, `append(value)`, `remove(index)`,
+`restore(index)`, `swap(a, b)` and `removed()` to the field binding. `form.array(path)` remains as
+an alias.
+
+```ts
+const addresses = form.field("/addresses"); // or form.array("/addresses")
+const row = addresses.at(0); // cached row view at /addresses/0
+row.field("/addresses/0/zip");
+
+addresses.items().map((row) => {
+  row.field(`/addresses/${row.index}/zip`);
+});
+
+addresses.append({ street: "", zip: "" });
+addresses.remove(0); // marks row 0 removed; position and index stay
+addresses.restore(0); // active again
+addresses.swap(0, 1); // swaps any two rows, including removed ones
+addresses.removed(); // [{ path: "/addresses/0", value: ... }]
+form.patch(); // { removed, appended, changed }
+```
+
+Rows keep their positions: `remove(index)` marks the row pointer removed without splicing, aborts
+its checks, excludes its fields from validation and errors, and omits it from `parse()` output;
+`restore(index)` clears the mark; `append(value)` adds a row at the end; `swap(a, b)` exchanges
+values, removed and appended flags, metadata and settled check state between any two rows.
+Whole-array `setValue` clears removed and appended marks under the array path. `items()` returns
+active row views; pass `includeRemoved: true` to show removed rows as disabled fields and read the
+row's reactive `removed` flag. Use `row.index` for field paths when removed rows are skipped, and
+use `at(index)`/`items()` as plain handles rather than hooks.
+
+```tsx
+function SignupPage() {
+  const form = useForm(SignupForm, { initialValues: { addresses: [] } });
+  const addresses = form.field("/addresses");
+  return (
+    <form>
+      {addresses.items().map((row) => (
+        <AddressRow key={row.index} index={row.index} />
+      ))}
+      <button type="button" onClick={() => addresses.append({ street: "", zip: "" })}>
+        Add address
+      </button>
+    </form>
+  );
+}
+
+function AddressRow({ index }: { index: number }) {
+  const row = useFormContext(SignupForm, {
+    fields: [`/addresses/${index}`],
+  });
+  return (
+    <>
+      <input {...row.field(`/addresses/${index}/street`).getProps("input")} />
+      <input {...row.field(`/addresses/${index}/zip`).getProps("input")} />
+    </>
+  );
+}
+```
+
+`parse()` compacts active rows before schema validation and maps schema issue pointers from
+compacted indices back to the original row pointers.
+
+## Async checks
+
+Pass `checks` to `useForm(token, { initialValues, checks })` or `token.create({ initialValues,
+checks })`. A check maps a JSON Pointer to a `FormCheckResult`: messages, a Promise, an Effect or a
+generator yielding Effects/services. It receives the field value and all values, returns error
+messages (empty means valid), and in components runs in the page environment so it can use page
+services.
+
+```ts
+const form = useForm(SignupForm, {
+  initialValues: { email: "", name: "" },
+  checks: {
+    // Normal function: synchronous messages.
+    "/name": (name) => (String(name).trim() === "" ? ["Name is required"] : []),
+    // Async function: Promise of messages.
+    "/email": async (email) =>
+      (await isEmailTaken(String(email))) ? ["Email is already taken"] : [],
+    // Generator: yields the page service and returns messages.
+    "/emailGenerator": function* (email) {
+      const users = yield* Users;
+      return (yield* users.isEmailTaken(String(email))) ? ["Email is already taken"] : [];
+    },
+    // Effect: same contract when Effect composition is needed.
+    "/emailEffect": (email) =>
+      Effect.gen(function* () {
+        const users = yield* Users;
+        return (yield* users.isEmailTaken(String(email))) ? ["Email is already taken"] : [];
+      }),
+  },
+});
+```
+
+The form keeps the latest checks map, one `AsyncResult` per checked field and one running fiber per
+pointer. On a change to a checked field that passes its synchronous rules, the previous check is
+cancelled, the result becomes pending and a new check runs; only the latest generation commits.
+While a check is pending the field is `Validating`; `validate()` returns `false` until it settles,
+and `parse()` starts missing checks and awaits pending ones before validating. Thrown or rejected
+checks are mapped to a message consistently, including in `token.create`, which runs checks in the
+core Effect runtime.
+
+## Submitting with Effect
+
+The application owns the native `submit` event and calls `event.preventDefault()` synchronously
+itself. `form.parse()` and `token.submitted` are lazy `FormEffect`s with `.promise()` for event
+handlers; `yield* form.parse()` in an Effect generator yields the parsed data or fails with the
+tagged `FormInvalid` error carrying control `values` and `errors`. `FormNotReady` is the token-level
+failure when no instance is active.
+
+```ts
+const submit = useEffectCallback(function* () {
+  const data = yield* SignupForm.submitted;
+  yield* save(data);
+});
+
+<form
+  novalidate
+  onSubmit={(event) => {
+    event.preventDefault();
+    submit();
+  }}
+>
+  ...
+</form>
+```
+
+`useEffectCallback` from `@efkit/ui-platform-react/hydration` or
+`@efkit/ui-platform-ripple/hydration` runs a generator, Effect or async function locally in the
+page environment with no server roundtrip.

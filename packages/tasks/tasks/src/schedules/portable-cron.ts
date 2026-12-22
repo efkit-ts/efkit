@@ -7,12 +7,12 @@ import { InvalidTaskSchedule } from "../errors/invalid-task-schedule.js";
  */
 export function assertPortableCron(schedule: NormalizedCron, id: string): void {
   const { cron } = schedule;
-  const unportable =
-    cron.days.size > 0 && cron.weekdays.size > 0
-      ? "restricts both day of month and weekday"
-      : cron.onDstOverlap !== "earlier"
-        ? `uses the ${cron.onDstOverlap} daylight-overlap policy`
-        : undefined;
+  let unportable: string | undefined;
+  if (cron.days.size > 0 && cron.weekdays.size > 0) {
+    unportable = "restricts both day of month and weekday";
+  } else if (cron.onDstOverlap !== "earlier") {
+    unportable = `uses the ${cron.onDstOverlap} daylight-overlap policy`;
+  }
   if (unportable) {
     throw new InvalidTaskSchedule({
       message: `Schedule ${id} ${unportable}, which a persistent backend cannot store; the in-process adapter can`,

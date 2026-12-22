@@ -1,32 +1,56 @@
+import { EventBus } from "@efkit/event-bus";
 import { Effect } from "effect";
 import type { DispatcherInput, DispatcherResult } from "../types/dispatcher.js";
 import type { EventDispatchOptions, EventKey, HandlerClass } from "../types/events.js";
-import { EventBus } from "./event-bus.js";
 
 export class Dispatcher {
   constructor(
     private readonly bus: EventBus,
     private readonly handlers: ReadonlyMap<HandlerClass, EventKey>,
+    /** The registered handlers by the exact event name their `@On` declares. */
+    private readonly names: ReadonlyMap<string, HandlerClass> = new Map(),
   ) {}
 
+  /** Runs a handler, given as its class or as the event name its `@On` declares. */
   dispatch<H extends HandlerClass>(
     handler: H,
     input: DispatcherInput<H>,
     options?: EventDispatchOptions,
-  ): Promise<DispatcherResult<H>> {
-    return Effect.runPromise(this.dispatchEffect(handler, input, options));
+  ): Promise<DispatcherResult<H>>;
+  dispatch(name: string, input: unknown, options?: EventDispatchOptions): Promise<unknown>;
+  dispatch(
+    handler: HandlerClass | string,
+    input: unknown,
+    options?: EventDispatchOptions,
+  ): Promise<unknown> {
+    return Effect.runPromise(this.dispatchEffect(handler as string, input, options));
   }
 
   dispatchEffect<H extends HandlerClass>(
     handler: H,
     input: DispatcherInput<H>,
     options?: EventDispatchOptions,
-  ): Effect.Effect<DispatcherResult<H>, unknown> {
+  ): Effect.Effect<DispatcherResult<H>, unknown>;
+  dispatchEffect(
+    name: string,
+    input: unknown,
+    options?: EventDispatchOptions,
+  ): Effect.Effect<unknown, unknown>;
+  dispatchEffect(
+    target: HandlerClass | string,
+    input: unknown,
+    options?: EventDispatchOptions,
+  ): Effect.Effect<unknown, unknown> {
     return Effect.suspend(() => {
-      const event = this.handlers.get(handler);
-      if (!event) {
-        // @effect-diagnostics-next-line globalErrorInEffectFailure:off
-        return Effect.fail(new Error(`No dispatcher handler registered for ${handler.name}`));
+      const handler = typeof target === "string" ? this.names.get(target) : target;
+      const event = handler && this.handlers.get(handler);
+      if (!handler || !event) {
+        return Effect.fail(
+          // @effect-diagnostics-next-line globalErrorInEffectFailure:off
+          new Error(
+            `No dispatcher handler registered for ${typeof target === "string" ? target : target.name}`,
+          ),
+        );
       }
       const owner = this.bus.ownerOf(handler);
       return this.bus
@@ -51,6 +75,6 @@ export class Dispatcher {
             }),
           ),
         );
-    }) as Effect.Effect<DispatcherResult<H>, unknown>;
+    });
   }
 }

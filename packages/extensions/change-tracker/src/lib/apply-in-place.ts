@@ -54,13 +54,12 @@ export function applyInPlace(document: object, operation: InPlaceOperation): voi
 
 /** The container below `parent` at `token`, which must exist. */
 function childOf(parent: object, token: string, at: string): object {
-  const node: unknown = Array.isArray(parent)
-    ? index.test(token) && Number(token) < parent.length
-      ? parent[Number(token)]
-      : undefined
-    : Object.hasOwn(parent, token)
-      ? (parent as Record<string, unknown>)[token]
-      : undefined;
+  let node: unknown;
+  if (Array.isArray(parent)) {
+    node = index.test(token) && Number(token) < parent.length ? parent[Number(token)] : undefined;
+  } else {
+    node = Object.hasOwn(parent, token) ? (parent as Record<string, unknown>)[token] : undefined;
+  }
   if (node === null || typeof node !== "object") {
     throw new Error(`No value at ${at}`);
   }

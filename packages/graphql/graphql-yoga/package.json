@@ -16,10 +16,10 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "graphql-yoga": "6.1.1"
+    "graphql-yoga": "6.2.0"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.0",
+    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
@@ -29,12 +29,12 @@
     "@efkit/http-uws": "workspace:*",
     "@efkit/rpc": "workspace:*",
     "@efkit/rpc-trpc": "workspace:*",
-    "@trpc/client": "11.7.2",
-    "@types/node": "24.10.1",
-    "effect": "4.2.0",
+    "@trpc/client": "11.37.2",
+    "@types/node": "26.6.12",
+    "effect": "4.2.1",
     "graphql": "16.15.0",
-    "graphql-scalars": "1.25.0",
-    "type-graphql": "2.0.0-rc.3"
+    "graphql-scalars": "1.26.0",
+    "type-graphql": "2.0.0-rc.4"
   },
   "peerDependencies": {
     "@efkit/core": "workspace:^",

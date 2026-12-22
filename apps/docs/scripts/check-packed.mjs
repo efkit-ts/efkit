@@ -11,7 +11,7 @@ if (!slug || !directory || process.argv.length !== 4) {
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 validateSnapshots(versions, root);
 const snapshot = versions.find((candidate) => candidate.slug === slug);
-if (!snapshot || snapshot.status !== "pending") {
+if (snapshot?.status !== "pending") {
   throw new Error(`Pending snapshot not found: ${slug}`);
 }
 validateCheckout(root, snapshot.sourceTag);

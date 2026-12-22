@@ -269,13 +269,9 @@ export class ApplicationRuntime {
         ? (context: Context.Context<never>) => prepared.projectContext(module, context)
         : services?.projectContext?.bind(services, module);
       const bounded = deadline ? this.#bounded(invoke, module, namedHook, deadline) : invoke;
+      const contextual = environment ? bounded.pipe(Effect.provideContext(environment)) : bounded;
       const exit = yield* Effect.exit(
-        (projectContext
-          ? bounded.pipe(Effect.updateContext(projectContext))
-          : environment
-            ? bounded.pipe(Effect.provideContext(environment))
-            : bounded
-        ).pipe(
+        (projectContext ? bounded.pipe(Effect.updateContext(projectContext)) : contextual).pipe(
           Effect.ensuring(Effect.sync(() => lease.release())),
           Effect.provideService(BackgroundWork, this.#background),
           Effect.provideService(ApplicationReadiness, { ready: Deferred.await(this.#ready) }),
@@ -330,6 +326,7 @@ export class ApplicationRuntime {
   }
 
   #startup(): Effect.Effect<void, unknown> {
+    const { root, declarations, settings } = this;
     return this.runtime.lifecycle
       .runEffect({
         name: "startup",
@@ -340,11 +337,11 @@ export class ApplicationRuntime {
             hooks: [
               () =>
                 Effect.gen({ self: this }, function* () {
-                  const startup = this.runtime.composer.prepare(this.root, this.declarations);
+                  const startup = this.runtime.composer.prepare(root, declarations);
                   this.#prepared = yield* this.runtime.resources.prepareEffect(
                     {
                       ...startup,
-                      ...(this.settings ? { applicationConfig: this.settings } : {}),
+                      ...(settings ? { applicationConfig: settings } : {}),
                     },
                     this.#scope,
                   );

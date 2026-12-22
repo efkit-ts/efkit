@@ -1,7 +1,6 @@
 import { Context, Effect } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { ConfigurableModule as ContractConfigurableModule } from "../src/contracts.js";
-import type { MetadataKey } from "../src/extension.js";
 import type {
   ConfigurableModule as ExtensionConfigurableModule,
   LazyOptions,
@@ -127,9 +126,12 @@ describe("core without an application host", () => {
   it("preserves mixed metadata addition order, frozen views and fork independence", () => {
     const registry = new MetadataRegistry();
     const Many = createToken<readonly string[]>("mixed-metadata");
+    const Value = createToken<string>("shared-value");
+    const Added = createToken<string>("fork-value");
     const target = {};
     const base = ["base"];
     registry.set(Many, target, base);
+    registry.set(Value, target, "original");
     const initial = registry.snapshot();
     registry.add(Many, target, "tail-one");
     const first = registry.get(Many, target);
@@ -139,20 +141,55 @@ describe("core without an application host", () => {
     expect(first).toEqual(["base", "tail-one"]);
     const snapshot = registry.snapshot();
     const fork = registry.fork();
+    fork.set(Added, target, "fork");
     registry.add(Many, target, "head-one", true);
     registry.add(Many, target, "tail-two");
     registry.add(Many, target, "head-two", true);
+    registry.add(Many, target, "parent");
     fork.add(Many, target, "fork-tail");
     fork.add(Many, target, "fork-head", true);
+    fork.add(Many, target, "fork");
+    expect(fork.get(Value, target)).toBe("original");
     expect(registry.get(Many, target)).toEqual([
       "head-two",
       "head-one",
       "base",
       "tail-one",
       "tail-two",
+      "parent",
     ]);
-    expect(fork.get(Many, target)).toEqual(["fork-head", "base", "tail-one", "fork-tail"]);
+    expect(fork.get(Many, target)).toEqual(["fork-head", "base", "tail-one", "fork-tail", "fork"]);
     expect(snapshot.get(Many, target)).toBe(first);
+    expect(registry.has(Added, target)).toBe(false);
+    expect(snapshot.has(Added, target)).toBe(false);
+    const before = [registry.snapshot(), registry.snapshot()];
+    registry.add(Many, target, "next");
+    for (const beforeSnapshot of before) {
+      expect(beforeSnapshot.get(Many, target)).toEqual([
+        "head-two",
+        "head-one",
+        "base",
+        "tail-one",
+        "tail-two",
+        "parent",
+      ]);
+    }
+    expect(registry.snapshot().get(Many, target)).toEqual([
+      "head-two",
+      "head-one",
+      "base",
+      "tail-one",
+      "tail-two",
+      "parent",
+      "next",
+    ]);
+    expect(fork.snapshot().get(Many, target)).toEqual([
+      "fork-head",
+      "base",
+      "tail-one",
+      "fork-tail",
+      "fork",
+    ]);
   });
 
   it("preserves caller services through provider acquisition and scoped cleanup", async () => {
@@ -184,67 +221,15 @@ describe("core without an application host", () => {
     expect(released).toEqual(["caller"]);
   });
 
-  it("keeps forked metadata and snapshots isolated when shared records are changed", () => {
-    const registry = new MetadataRegistry();
-    const Value = createToken<string>("shared-value");
-    const Added = createToken<string>("fork-value");
-    const Many = createToken<readonly string[]>("shared-many");
-    const target = {};
-    registry.set(Value, target, "original");
-    registry.add(Many, target, "original");
-    const fork = registry.fork();
-    const snapshot = fork.snapshot();
-    fork.set(Added, target, "fork");
-    fork.add(Many, target, "fork");
-    registry.add(Many, target, "parent");
-    expect(fork.get(Value, target)).toBe("original");
-    expect(fork.get(Many, target)).toEqual(["original", "fork"]);
-    expect(registry.get(Many, target)).toEqual(["original", "parent"]);
-    expect(snapshot.get(Many, target)).toEqual(["original"]);
-    expect(registry.has(Added, target)).toBe(false);
-    expect(snapshot.has(Added, target)).toBe(false);
-  });
-
-  it("uses typed metadata categories, ordered additions and registration snapshots", () => {
+  it("uses typed metadata categories and rejects duplicate definitions", () => {
     const registry = new MetadataRegistry();
     const One = createToken<string>("one");
-    const Many: MetadataKey<readonly string[]> = createToken<readonly string[]>("many");
     const target = {};
     registry.set(One, target, "original");
     const token = createToken<unknown>("service");
     registry.set(One, token, "provider");
     expect(registry.get(One, token)).toBe("provider");
-    registry.add(Many, target, "last");
-    const snapshot = registry.snapshot();
-    registry.add(Many, target, "first", true);
-    expect(snapshot.get(One, target)).toBe("original");
-    expect(snapshot.get(Many, target)).toEqual(["last"]);
-    expect(registry.get(Many, target)).toEqual(["first", "last"]);
     expect(() => registry.set(One, target, "replacement")).toThrow("already defined");
-  });
-
-  it("keeps repeated snapshots current after writes and independent fork updates", () => {
-    const registry = new MetadataRegistry();
-    const Value = createToken<string | undefined>("snapshot-value");
-    const Many = createToken<readonly string[]>("snapshot-many");
-    const target = {};
-    registry.set(Value, target, undefined);
-    const before = [registry.snapshot(), registry.snapshot()];
-    const fork = registry.fork();
-    registry.add(Many, target, "parent");
-    const after = [registry.snapshot(), registry.snapshot()];
-    fork.add(Many, target, "fork");
-    registry.add(Many, target, "next");
-    for (const snapshot of before) {
-      expect(snapshot.has(Value, target)).toBe(true);
-      expect(snapshot.get(Value, target)).toBeUndefined();
-      expect(snapshot.has(Many, target)).toBe(false);
-    }
-    for (const snapshot of after) {
-      expect(snapshot.get(Many, target)).toEqual(["parent"]);
-    }
-    expect(registry.snapshot().get(Many, target)).toEqual(["parent", "next"]);
-    expect(fork.snapshot().get(Many, target)).toEqual(["fork"]);
   });
 
   it("composes and resolves module resources using only core", async () => {

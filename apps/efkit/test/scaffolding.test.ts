@@ -117,6 +117,182 @@ describe("scaffolding", () => {
     };
     expect(versions["@mikro-orm/core"]).toBe(orm.devDependencies["@mikro-orm/core"]);
     expect(versions["@mikro-orm/sqlite"]).toBe(orm.devDependencies["@mikro-orm/sqlite"]);
+    const ui = JSON.parse(await readFile("examples/example-ui-ripple/package.json", "utf8")) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(versions["ripple"]).toBe(ui.dependencies["ripple"]);
+    expect(versions["vite"]).toBe(ui.devDependencies["vite"]);
+    expect(versions["@tailwindcss/vite"]).toBe(ui.devDependencies["@tailwindcss/vite"]);
+    expect(versions["tailwindcss"]).toBe(ui.devDependencies["tailwindcss"]);
+    const react = JSON.parse(await readFile("examples/example-ui-react/package.json", "utf8")) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(versions["react"]).toBe(react.dependencies["react"]);
+    expect(versions["react-dom"]).toBe(react.dependencies["react-dom"]);
+    expect(versions["@types/react"]).toBe(react.devDependencies["@types/react"]);
+    expect(versions["@types/react-dom"]).toBe(react.devDependencies["@types/react-dom"]);
+  });
+
+  it("creates a UI application started by Vite, and refuses what the UI platform does not run on", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "efkit-scaffold-ui-"));
+    const previous = process.cwd();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      process.chdir(directory);
+      const create = new CreateService(fileWriter(), pathResolver(), templateRenderer());
+      const base = {
+        name: "site",
+        cli: false,
+        runtime: "node",
+        packageManager: "pnpm",
+        install: false,
+        force: false,
+      };
+      await create.run({ ...base, ui: "ripple" });
+      const manifest = JSON.parse(await readFile("site/package.json", "utf8")) as {
+        scripts: Record<string, string>;
+        dependencies: Record<string, string>;
+        devDependencies: Record<string, string>;
+      };
+      expect(manifest.scripts).toMatchObject({
+        dev: "vite",
+        build: "vite build",
+        start: "node dist/server/main.js",
+      });
+      expect(manifest.dependencies).toMatchObject({
+        "@effect/platform-browser": versions["@effect/platform-browser"],
+        "@efkit/ui-platform-ripple": "latest",
+        ripple: versions["ripple"],
+      });
+      expect(manifest.devDependencies).toMatchObject({
+        "@efkit/vite": "latest",
+        "@tailwindcss/vite": versions["@tailwindcss/vite"],
+        tailwindcss: versions["tailwindcss"],
+        vite: versions["vite"],
+      });
+      expect(manifest.devDependencies).not.toHaveProperty("tsdown");
+      const files = await readdir("site", { recursive: true });
+      for (const file of [
+        "vite.config.ts",
+        "src/main.ts",
+        "src/assets/styles.css",
+        "src/assets/logo.svg",
+        "src/routes.gen.ts",
+        "src/shared/components/not-found.tsrx",
+        "src/modules/site/components/app-shell.tsrx",
+        "src/modules/site/components/theme.tsrx",
+        "src/modules/counter/actions/bump.actions.ts",
+        "src/modules/counter/actions/bump.handler.actions.ts",
+        "public/robots.txt",
+      ]) {
+        expect(files).toContain(file);
+      }
+      expect(files).not.toContain("tsdown.config.ts");
+      expect(files).not.toContain("src/cli.ts");
+      expect(files.some((file) => file.includes("logging"))).toBe(false);
+      expect(await readFile("site/src/main.ts", "utf8")).toContain("RippleUiPlatform.layer()");
+      expect(await readFile("site/vite.config.ts", "utf8")).toContain("tailwindcss()");
+      expect(await readFile("site/src/assets/styles.css", "utf8")).toContain(
+        '@import "tailwindcss"',
+      );
+      expect(await readFile("site/src/modules/site/components/theme.tsrx", "utf8")).toContain(
+        "@apply rounded-md",
+      );
+      expect(await readFile("site/src/config/env.d.ts", "utf8")).toContain("virtual:efkit/assets");
+      const tsconfig = JSON.parse(await readFile("site/tsconfig.json", "utf8"));
+      expect(tsconfig.extends).toBe("@efkit/config/ts-config.ripple.json");
+      expect(tsconfig.tsrx).toEqual({ compiler: "ripple/compiler" });
+      expect(tsconfig.include).toContain("src/**/*.tsrx");
+      await create.run({ ...base, name: "bun-site", runtime: "bun", ui: "ripple" });
+      const bunManifest = JSON.parse(await readFile("bun-site/package.json", "utf8"));
+      expect(bunManifest.scripts).toMatchObject({ dev: "vite", start: "bun dist/server/main.js" });
+      await expect(create.run({ ...base, name: "cli", cli: true, ui: "ripple" })).rejects.toThrow(
+        "--cli",
+      );
+      await expect(create.run({ ...base, name: "other", ui: "vue" })).rejects.toThrow(
+        "Unknown UI runtime",
+      );
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("creates a UI application on React, with React components and the React runtime", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "efkit-scaffold-react-"));
+    const previous = process.cwd();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      process.chdir(directory);
+      const create = new CreateService(fileWriter(), pathResolver(), templateRenderer());
+      await create.run({
+        name: "site",
+        cli: false,
+        runtime: "node",
+        packageManager: "pnpm",
+        install: false,
+        force: false,
+        ui: "react",
+      });
+      const manifest = JSON.parse(await readFile("site/package.json", "utf8")) as {
+        scripts: Record<string, string>;
+        dependencies: Record<string, string>;
+        devDependencies: Record<string, string>;
+      };
+      expect(manifest.scripts).toMatchObject({
+        dev: "vite",
+        build: "vite build",
+        start: "node dist/server/main.js",
+      });
+      expect(manifest.dependencies).toMatchObject({
+        "@efkit/ui-platform": "latest",
+        "@efkit/ui-platform-react": "latest",
+        react: versions["react"],
+        "react-dom": versions["react-dom"],
+      });
+      expect(manifest.dependencies).not.toHaveProperty("@efkit/ui-platform-ripple");
+      expect(manifest.dependencies).not.toHaveProperty("ripple");
+      expect(manifest.devDependencies).toMatchObject({
+        "@efkit/vite": "latest",
+        "@types/react": versions["@types/react"],
+        "@types/react-dom": versions["@types/react-dom"],
+        vite: versions["vite"],
+      });
+      const files = await readdir("site", { recursive: true });
+      for (const file of [
+        "vite.config.ts",
+        "src/main.ts",
+        "src/assets/styles.css",
+        "src/assets/logo.svg",
+        "src/routes.gen.ts",
+        "src/shared/components/not-found.tsx",
+        "src/modules/site/components/app-shell.tsx",
+        "src/modules/counter/actions/bump.handler.actions.ts",
+        "public/robots.txt",
+      ]) {
+        expect(files).toContain(file);
+      }
+      expect(files.some((file) => file.endsWith(".tsrx"))).toBe(false);
+      expect(await readFile("site/src/main.ts", "utf8")).toContain("ReactUiPlatform.layer()");
+      expect(await readFile("site/vite.config.ts", "utf8")).toContain("react()");
+      expect(await readFile("site/src/config/env.d.ts", "utf8")).toContain("export const files");
+      expect(
+        await readFile("site/src/modules/site/components/app-shell.tsx", "utf8"),
+      ).not.toContain("virtual:efkit/assets");
+      expect(await readFile("site/src/routes.gen.ts", "utf8")).toContain(
+        "@efkit/ui-platform/router",
+      );
+      const tsconfig = JSON.parse(await readFile("site/tsconfig.json", "utf8"));
+      expect(tsconfig.extends).toBe("@efkit/config/ts-config.react.json");
+      expect(tsconfig.include).toContain("src/**/*.tsx");
+    } finally {
+      process.chdir(previous);
+      log.mockRestore();
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("creates and patches projects, refusing conflicts and unsupported combinations", async () => {
@@ -607,8 +783,8 @@ describe("database scaffolding", () => {
         dependencies: Record<string, string>;
       };
       expect(manifest.dependencies).toMatchObject({
-        "@mikro-orm/core": "7.2.13",
-        "@mikro-orm/sqlite": "7.2.13",
+        "@mikro-orm/core": "7.2.16",
+        "@mikro-orm/sqlite": "7.2.16",
         "@efkit/mikro-orm": "latest",
       });
 

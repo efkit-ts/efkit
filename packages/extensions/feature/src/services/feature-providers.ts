@@ -68,27 +68,29 @@ export function featureProviders(
     branches.set(name, provider.token);
     providers.push(provider);
   }
-  providers.push({
-    token: handoff,
-    *use() {
-      return yield* serviceKey(FeatureFlagAdapter);
+  providers.push(
+    {
+      token: handoff,
+      *use() {
+        return yield* serviceKey(FeatureFlagAdapter);
+      },
     },
-  });
-  providers.push({
-    token: feature,
-    lifetime: "request",
-    *use() {
-      const source = yield* serviceKey(handoff);
-      // A bare reference is resolved as a token, so the running context is read from an Effect.
-      const environment = yield* Effect.context<never>();
-      const subject = subjectOf(Context.get(environment, CurrentLifecycleContext));
-      const decision = yield* Effect.exit(
-        invoke(() => source.evaluate(key, subject)) as Effect.Effect<unknown, unknown>,
-      );
-      return yield* serviceKey(
-        branchOf(declaration, branches, Exit.isSuccess(decision) ? decision.value : undefined),
-      );
+    {
+      token: feature,
+      lifetime: "request",
+      *use() {
+        const source = yield* serviceKey(handoff);
+        // A bare reference is resolved as a token, so the running context is read from an Effect.
+        const environment = yield* Effect.context<never>();
+        const subject = subjectOf(Context.get(environment, CurrentLifecycleContext));
+        const decision = yield* Effect.exit(
+          invoke(() => source.evaluate(key, subject)) as Effect.Effect<unknown, unknown>,
+        );
+        return yield* serviceKey(
+          branchOf(declaration, branches, Exit.isSuccess(decision) ? decision.value : undefined),
+        );
+      },
     },
-  });
+  );
   return providers;
 }

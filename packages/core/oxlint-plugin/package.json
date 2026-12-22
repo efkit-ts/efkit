@@ -18,11 +18,11 @@
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "dependencies": {
-    "@oxlint/plugins": "1.93.0",
-    "get-tsconfig": "4.14.3"
+    "@oxlint/plugins": "1.98.0",
+    "get-tsconfig": "4.14.8"
   },
   "devDependencies": {
-    "oxlint": "1.93.0"
+    "oxlint": "1.98.0"
   },
   "peerDependencies": {
     "oxlint": "^1.93.0"

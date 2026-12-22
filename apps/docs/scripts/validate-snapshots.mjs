@@ -9,14 +9,14 @@ function verifyTag(root, tag) {
     throw new Error("A source tag is required");
   }
   const ref = `refs/tags/${tag}`;
-  const valid = spawnSync("git", ["check-ref-format", ref], { cwd: root });
+  const valid = spawnSync("git", ["check-ref-format", ref], { cwd: root }); // NOSONAR: developer toolchain, PATH is trusted
   if (valid.error) {
     throw valid.error;
   }
   if (valid.status !== 0) {
     throw new Error(`Invalid source tag: ${tag}`);
   }
-  const resolved = spawnSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: root });
+  const resolved = spawnSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: root }); // NOSONAR: developer toolchain, PATH is trusted
   if (resolved.error) {
     throw resolved.error;
   }
@@ -46,7 +46,7 @@ function readArchive(root, slug, packageCount) {
       match[1],
       {
         version: match[2],
-        entrypoints: [...match[3].matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map((link) => ({
+        entrypoints: [...match[3].matchAll(/\[([^[\]]+)\]\(([^()]+)\)/g)].map((link) => ({
           label: link[1],
           href: link[2],
         })),

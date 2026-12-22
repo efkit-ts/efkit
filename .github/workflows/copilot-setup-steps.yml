@@ -29,7 +29,7 @@ jobs:
           node --version
           pnpm --version
           test "$(node --version)" = "v24.11.0"
-          test "$(pnpm --version)" = "12.23.0"
+          test "$(pnpm --version)" = "12.30.1"
       - run: pnpm install --frozen-lockfile
       - name: Verify Effect guidance
         run: test -r node_modules/effect/AGENTS.md

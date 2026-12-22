@@ -49,7 +49,11 @@ function start(client: UnleashClient) {
     const [first, ...rest] = reports;
     if (first !== undefined) {
       client.destroy();
-      return yield* Effect.fail(rest.length ? new AggregateError([first, ...rest]) : first);
+      return yield* Effect.fail(
+        rest.length
+          ? new AggregateError([first, ...rest], "Unleash reported an error during start")
+          : first,
+      );
     }
   });
 }

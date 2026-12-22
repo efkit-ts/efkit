@@ -24,7 +24,7 @@ export function mailClient(
       *use() {
         const { transport, defaults } = yield* lazy(options);
         const transporter = yield* Effect.acquireRelease(
-          Effect.sync(() => nodemailer.createTransport(transport, defaults)),
+          Effect.sync(() => nodemailer.createTransport(transport, defaults)), // NOSONAR: transport options, not a URL
           (owned) => Effect.sync(() => owned.close()),
         );
         const send = (request: MailRequest): Effect.Effect<MailResult, unknown> =>

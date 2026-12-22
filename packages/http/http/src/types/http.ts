@@ -67,7 +67,7 @@ export interface HttpModuleOptions {
   readonly bodyParser?: Readonly<Record<string, Token<BodyParser>>>;
   readonly server?: { readonly url: string };
   readonly cors?: HttpCorsOptions;
-  readonly static?: HttpStaticOptions;
+  readonly static?: HttpStaticOptions | undefined;
   readonly rateLimit?: HttpRateLimitOptions;
   readonly endpoints?: readonly HttpEndpoint[];
   readonly routes?: ServiceClass<{

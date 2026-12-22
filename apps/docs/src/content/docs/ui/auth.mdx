@@ -1,0 +1,203 @@
+---
+title: Auth
+description: Add browser OIDC sign-in with a layer service, discovery or supplied metadata, a reactive store and token-free state.
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+`@efkit/ui/auth` is an optional browser OIDC service built on `oidc-client-ts`. `AuthService.layer(options?)`
+provides the `AuthService` (the `Auth` shape: actions that return Effects and `.promise()` for event
+handlers) and the `AuthStore` state store. Components read state and actions with `useAuth()` from
+`@efkit/ui-react/auth` or `@efkit/ui-ripple/auth`; browser generators and Effects resolve the
+service with `yield* AuthService`. There is no module-level singleton. The root `@efkit/ui`
+entrypoint does not load auth, and `oidc-client-ts` is an optional peer dependency.
+
+```ts
+import { AuthService } from "@efkit/ui/auth";
+
+// Zero config: authority and client ID default to location.origin.
+const authLayer = AuthService.layer();
+// Provide authLayer in the browser layer:
+// ReactBrowser.layer({ services: authLayer }) or RippleBrowser.layer({ services: authLayer })
+```
+
+## Discovery and supplied configuration
+
+Without `metadata`, the service discovers provider metadata lazily from
+`${authority}/.well-known/openid-configuration` on the first operation that needs provider
+endpoints, and caches it for the manager's lifetime. `auth.discover()` prefetches and validates it
+early. The discovered issuer must match the normalized authority; a mismatch, network error, missing
+endpoint or invalid document fails with an `AuthError` (`code: "discovery"`).
+
+Supply `metadata` when the provider's discovery endpoint is blocked by CORS or configuration is
+static. Supplying metadata skips discovery; `signingKeys` skips the JWKS request; `metadataSeed`
+merges into fetched metadata.
+
+```ts
+import { AuthService } from "@efkit/ui/auth";
+
+const authLayer = AuthService.layer({
+  authority: "https://idp.example.com",
+  clientId: "orders-web",
+  metadata: {
+    issuer: "https://idp.example.com",
+    authorizationEndpoint: "https://idp.example.com/authorize",
+    tokenEndpoint: "https://idp.example.com/token",
+    jwksUri: "https://idp.example.com/jwks",
+  },
+});
+```
+
+Omitted options use browser defaults: current origin as authority and client ID, the current clean
+page (`origin + pathname`) as redirect URI, `origin` as post-logout redirect URI, `openid profile
+email` as scope, `code` as response type with PKCE, `loadUserInfo: false`, silent renew opt-in,
+session monitoring off, `localStorage` with prefix `efkit.auth.` for interaction state and
+`sessionStorage` with the same prefix for the user. A client secret, `disablePkce: true`, a response
+type other than `code`, invalid URLs or incomplete supplied metadata fail with `AuthError`
+(`code: "config"`). Standard OIDC parameters (`prompt`, `loginHint`, `uiLocales`, `acrValues`,
+`resource`, `maxAge`, `display`) have dedicated options; `extraQueryParams`, `extraTokenParams` and
+`extraHeaders` pass provider-specific values through.
+
+## State and actions
+
+`AuthStore` holds `AuthState`: `{ status, user, error, returnTo? }` where `status` is `loading`,
+`anonymous`, `redirecting` or `authenticated`. `AuthUser` holds only `sub`, the filtered claims
+profile, parsed scopes and optional `expiresAt`; tokens and raw `User` objects never enter the
+store. `AuthService` is the action shape:
+
+```ts
+import { AuthService } from "@efkit/ui/auth";
+import { Effect } from "effect";
+
+const account = Effect.gen(function* () {
+  const auth = yield* AuthService;
+  yield* auth.discover();
+  yield* auth.signIn({ returnTo: "/account?tab=1" });
+  const token = yield* auth.accessToken(); // renews if expired or within 30s
+  const raw = yield* auth.accessToken({ renewIfExpired: false });
+  return { token, raw };
+});
+```
+
+`start()` is idempotent, loads the persisted user, processes a callback URL when present and leaves
+state `loading` on the server. `signIn()` redirects by default, or opens a popup with
+`{ method: "popup" }`. `signOut()` redirects to the provider when metadata advertises
+`end_session_endpoint`, otherwise removes the local user; `{ local: true }` always signs out
+locally without discovery. `renew()` calls `signinSilent`; concurrent expired-token renewals share
+one request and keep the stored user if renewal fails. The layer scope releases the OIDC manager;
+there is no public `dispose()` on the service.
+
+Failed actions record the same `AuthError` in `state.error` and fail their Effect. Codes are
+`config`, `unavailable`, `discovery`, `callback`, `signin`, `signout`, `renew` and `disposed`;
+provider error responses keep their OIDC error and description in `error.details`.
+
+## Callbacks and return paths
+
+`start()` detects a sign-in response (`state` with `code` or `error`) or a sign-out response
+(`state` without `code`) before loading the stored user. `handleCallback(url?)` processes a URL
+directly. After handling, only OIDC response parameters (`code`, `state`, `session_state`, `iss`,
+`error`, `error_description`, `error_uri`) are removed from the address bar; unrelated query
+parameters and the hash stay. A failed callback still cleans the URL, records `code: "callback"` and
+leaves the service usable.
+
+`signIn({ returnTo })` stores a local return path in the OIDC state; it defaults to the current
+path, search and hash. `handleCallback()` returns `{ user, returnTo? }` and `state.returnTo` holds
+the validated value. Only paths starting with `/` and not `//` are accepted.
+
+## Storage
+
+`storageStore(storage, { prefix? })` and the `StateStore` interface are exported from
+`@efkit/ui/store`, so any feature can adapt Web Storage without depending on auth. It falls back to memory when
+storage is unavailable or throws; `@efkit/ui/auth` re-exports it for compatibility and uses it for
+its default stores. Custom `stateStore` and `userStore` values can replace the defaults; `AuthState`
+itself is never persisted.
+
+```ts
+import { storageStore } from "@efkit/ui/store";
+import { AuthService } from "@efkit/ui/auth";
+
+const authLayer = AuthService.layer({
+  stateStore: storageStore(localStorage, { prefix: "efkit.auth." }),
+  userStore: storageStore(sessionStorage, { prefix: "efkit.auth." }),
+});
+```
+
+## Components
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { useAuth } from "@efkit/ui-ripple/auth";
+
+export function Account() @{
+	const { state, signIn, signOut } = useAuth();
+	<>
+		@if (state.value.status === "loading") {
+			<p>Checking session...</p>
+		} @else if (state.value.status === "authenticated" && state.value.user) {
+			<>
+				<span>{String(state.value.user.profile.name ?? state.value.user.sub)}</span>
+				<button onclick={() => signOut().promise()}>Sign out</button>
+			</>
+		} @else {
+			<>
+				{state.value.error ? <p role="alert">{state.value.error.message}</p> : null}
+				<button onclick={() => signIn().promise()}>Sign in</button>
+			</>
+		}
+	</>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import { useAuth } from "@efkit/ui-react/auth";
+
+export function Account() {
+  const { state, signIn, signOut } = useAuth();
+
+  if (state.status === "loading") return <p>Checking session...</p>;
+  if (state.status !== "authenticated") {
+    return (
+      <>
+        {state.error ? <p role="alert">{state.error.message}</p> : null}
+        <button onClick={() => void signIn().promise()}>Sign in</button>
+      </>
+    );
+  }
+  return (
+    <>
+      <span>{String(state.user.profile.name ?? state.user.sub)}</span>
+      <button onClick={() => void signOut().promise()}>Sign out</button>
+    </>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+Both hooks call `start()` on mount, follow the `AuthStore` reactively and return `{ state, refetch,
+signIn, signOut, renew, handleCallback, accessToken }`. Ripple exposes `state` as a tracked value
+read with `state.value`; React exposes `state` directly. On the server the state stays `loading`,
+so server and first browser render match. Without `AuthService.layer` in the page layer the hook
+keeps the loading state and its actions fail with `AuthError` (`code: "unavailable"`).
+
+For API calls, `authHeaders(auth)` from `@efkit/ui/auth` adapts the resolved `Auth` service to the
+header provider accepted by the [HTTP client](/ui/http/):
+
+```ts
+import { AuthService, authHeaders } from "@efkit/ui/auth";
+import { createHttpClient } from "@efkit/ui/http";
+
+const HttpService = createHttpClient({
+  baseUrl: "https://api.example.com",
+  headers: () => AuthService.use((auth) => authHeaders(auth)()),
+});
+```
+
+In a component, resolve both services with `useService(AuthService)` and `useService(HttpService)`;
+in a browser generator, `yield* AuthService` and `yield* HttpService`.

@@ -19,7 +19,7 @@ function flattenSymbols(entries) {
       return flattenSymbols(entry.entries);
     }
     const directory = entry.href
-      .replace(/[?#].*$/, "")
+      .replace(/[?#].*/, "")
       .split("/")
       .filter(Boolean)
       .at(-2);
@@ -57,8 +57,19 @@ export const onRequest = defineRouteMiddleware(async ({ locals }, next) => {
     return;
   }
   const guides = route.sidebar.slice(0, index);
-  const extensions = (entry) =>
-    entry.type === "group" &&
-    entry.entries.some((item) => item.type === "link" && item.href.includes("/extensions/"));
-  route.sidebar = guides.filter((entry) => extensions(entry) === (section === "extensions"));
+  // A group belongs to the section its links live under, however deeply nested; the others are
+  // Documentation.
+  const linksUnder = (entry, name) =>
+    entry.type === "link"
+      ? entry.href.includes(`/${name}/`)
+      : entry.entries.some((item) => linksUnder(item, name));
+  const sectionOf = (entry) =>
+    entry.type === "group"
+      ? ["extensions", "ui"].find((name) => linksUnder(entry, name))
+      : undefined;
+  const selected = guides.filter((entry) => (sectionOf(entry) ?? "documentation") === section);
+  route.sidebar =
+    section === "ui"
+      ? selected.flatMap((entry) => (entry.type === "group" ? entry.entries : [entry]))
+      : selected;
 });

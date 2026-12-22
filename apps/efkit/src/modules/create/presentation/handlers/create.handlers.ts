@@ -12,6 +12,7 @@ import { CreateService } from "../../application/services/create.service.js";
 const fields = {
   name: Schema.String,
   cli: Switch,
+  ui: Optional(Schema.String),
   runtime: Optional(Schema.String),
   "package-manager": Optional(Schema.String),
   "efkit-source": Optional(Schema.String),
@@ -40,6 +41,7 @@ export class CreateHandler {
         create.run({
           name: payload.name,
           cli: payload.cli,
+          ui: payload.ui,
           runtime,
           packageManager,
           efkitSource: payload["efkit-source"],

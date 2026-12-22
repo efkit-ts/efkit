@@ -74,12 +74,12 @@ function requestWrapper(
   return Effect.gen(function* () {
     const limiter = features.rateLimit ? yield* RateLimiter.RateLimiter : undefined;
     return (app: HttpApp): HttpApp => {
-      const limited =
-        limiter && features.rateLimit
-          ? rateLimit(app, limiter, features.rateLimit, features.cors)
-          : features.cors
-            ? HttpMiddleware.cors(features.cors)(app)
-            : app;
+      let limited = app;
+      if (limiter && features.rateLimit) {
+        limited = rateLimit(app, limiter, features.rateLimit, features.cors);
+      } else if (features.cors) {
+        limited = HttpMiddleware.cors(features.cors)(app);
+      }
       const gated = Effect.andThen(ready, limited);
       return errors ? errors.handle(gated) : gated;
     };

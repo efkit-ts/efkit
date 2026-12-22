@@ -21,10 +21,10 @@ const rootFiles = new Set([
   "pnpm-workspace.yaml",
 ]);
 
-const linkPattern = /\[[^\]]*\]\(([^)]+)\)/g;
+const linkPattern = /\[[^[\]]*\]\(([^)[]+)\)/g;
 const codePattern = /`([^`]+)`/g;
 const fencePattern = /^\s*(```|~~~)/;
-const headingPattern = /^#{1,6}\s+(.+?)\s*$/;
+const headingPattern = /^#{1,6}\s+(\S(?:.*\S)?)\s*$/;
 const explicitIdPattern = /\b(?:id|name)="([^"]+)"/g;
 
 const errors = [];
@@ -89,7 +89,7 @@ function proseOf(file) {
 
 function slugify(text) {
   return text
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^[\]]*)\]\([^)[]*\)/g, "$1")
     .replace(/[`*_~]/g, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s_-]/gu, "")
@@ -119,10 +119,25 @@ function anchorsOf(file) {
   return found;
 }
 
+function withoutTitle(target) {
+  if (!target.endsWith('"')) {
+    return target;
+  }
+  const open = target.lastIndexOf('"', target.length - 2);
+  if (open <= 0) {
+    return target;
+  }
+  let start = open;
+  while (start > 0 && /\s/.test(target[start - 1])) {
+    start--;
+  }
+  return start === open ? target : target.slice(0, start);
+}
+
 function resolveLink(file, target) {
   let clean;
   try {
-    clean = decodeURIComponent(target.replace(/\s+"[^"]*"$/, "").replace(/^<|>$/g, ""));
+    clean = decodeURIComponent(withoutTitle(target).replace(/^<|>$/g, ""));
   } catch {
     return null;
   }
@@ -230,7 +245,15 @@ const files = [
   ]),
 ]
   .filter((file) => file.endsWith(".md") && existsSync(join(root, file)))
-  .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  .sort((a, b) => {
+    if (a < b) {
+      return -1;
+    }
+    if (a > b) {
+      return 1;
+    }
+    return 0;
+  });
 
 for (const file of files) {
   checkLinks(file);

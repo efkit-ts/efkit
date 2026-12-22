@@ -37,7 +37,7 @@ function sourceOf(tag) {
 }
 
 function isAncestor(source, head) {
-  const result = spawnSync("git", ["merge-base", "--is-ancestor", source, head]);
+  const result = spawnSync("git", ["merge-base", "--is-ancestor", source, head]); // NOSONAR: developer toolchain, PATH is trusted
   if (result.error) {
     throw result.error;
   }
@@ -52,6 +52,70 @@ function commits(from, to) {
     .split("\0")
     .map((message) => message.trim())
     .filter(Boolean);
+}
+
+function packageFiles() {
+  return [
+    ...Object.values(packageDirectories()).map((directory) =>
+      path.join("packages", directory, "package.json"),
+    ),
+    path.join("apps", "efkit", "package.json"),
+  ];
+}
+
+function newestVersion(...versions) {
+  return versions.filter(Boolean).sort(semver.rcompare)[0];
+}
+
+async function npmDistTags(name) {
+  let response;
+  try {
+    response = await fetch(
+      `https://registry.npmjs.org/-/package/${encodeURIComponent(name)}/dist-tags`,
+      { signal: AbortSignal.timeout(30_000) },
+    );
+  } catch (error) {
+    throw new Error(`Could not read npm dist-tags for ${name}: ${error.message}`);
+  }
+  // npm answers 401 for a scoped package it has never published.
+  if (response.status === 401 || response.status === 404) {
+    return {};
+  }
+  if (!response.ok) {
+    throw new Error(`Could not read npm dist-tags for ${name}: HTTP ${response.status}`);
+  }
+  const data = await response.json();
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error(`Invalid npm dist-tags for ${name}`);
+  }
+  return data;
+}
+
+async function publishedVersions() {
+  const names = [];
+  for (const file of packageFiles()) {
+    const manifest = JSON.parse(await readFile(file, "utf8"));
+    if (manifest.private !== true) {
+      names.push(manifest.name);
+    }
+  }
+  const tags = await Promise.all(names.map(npmDistTags));
+  let latestStable;
+  let latestAlpha;
+  for (const entries of tags) {
+    for (const version of Object.values(entries)) {
+      if (typeof version !== "string" || semver.valid(version) !== version) {
+        continue;
+      }
+      const prerelease = semver.prerelease(version);
+      if (!prerelease) {
+        latestStable = newestVersion(latestStable, version);
+      } else if (prerelease[0] === "alpha") {
+        latestAlpha = newestVersion(latestAlpha, version);
+      }
+    }
+  }
+  return { latestStable, latestAlpha };
 }
 
 async function skipRelease(reason) {
@@ -152,8 +216,7 @@ if (recovery) {
   if (response.ok) {
     const release = await response.json();
     if (
-      !release ||
-      release.tag_name !== `v${channelLatest}` ||
+      release?.tag_name !== `v${channelLatest}` ||
       typeof release.draft !== "boolean" ||
       release.prerelease !== (mode === "alpha") ||
       !Array.isArray(release.assets)
@@ -183,12 +246,21 @@ if (recovery) {
   const previousSource = channelSource ?? sourceOf(`v${previous}`);
   const messages = commits(previousSource, head);
   const entries = messages.map(releaseModel.note).filter(Boolean);
+  let floors = { latestStable, latestAlpha };
+  // A failed run can leave a version on npm without its tag; automatic selection
+  // must still advance past it.
+  if (!requested) {
+    const published = await publishedVersions();
+    floors = {
+      latestStable: newestVersion(latestStable, published.latestStable),
+      latestAlpha: newestVersion(latestAlpha, published.latestAlpha),
+    };
+  }
   version =
     requested ||
     releaseModel.automaticVersion({
       mode,
-      latestStable,
-      latestAlpha,
+      ...floors,
       messages,
     });
   if (!version) {
@@ -199,18 +271,12 @@ if (recovery) {
   if (allVersions.includes(version)) {
     throw new Error(`Release tag v${version} already exists`);
   }
-  releaseModel.assertNewRelease({ mode, version, latestStable, latestAlpha });
+  releaseModel.assertNewRelease({ mode, version, ...floors });
   notes = entries.join("\n") || `Release ${version}`;
 }
 
-const files = [
-  ...Object.values(packageDirectories()).map((directory) =>
-    path.join("packages", directory, "package.json"),
-  ),
-  path.join("apps", "efkit", "package.json"),
-];
 const packages = [];
-for (const file of files) {
+for (const file of packageFiles()) {
   const manifest = JSON.parse(await readFile(file, "utf8"));
   if (manifest.private === true) {
     continue;
@@ -233,7 +299,7 @@ for (const file of files) {
   const legacy = path.join("packages", manifest.name.replace(/^@efkit\//, ""), "CHANGELOG.md");
   let prior;
   for (const candidate of new Set([changelog, legacy])) {
-    const exists = spawnSync("git", ["cat-file", "-e", `v${previous}:${candidate}`]);
+    const exists = spawnSync("git", ["cat-file", "-e", `v${previous}:${candidate}`]); // NOSONAR: developer toolchain, PATH is trusted
     if (exists.error) {
       throw exists.error;
     }

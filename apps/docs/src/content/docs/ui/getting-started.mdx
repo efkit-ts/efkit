@@ -1,0 +1,544 @@
+---
+title: Get started
+description: Run a first Efkit UI page and explore the example application.
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+
+export const uiHostRipple = `import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { createApplication } from "@efkit/app";
+import { RippleUiPlatform } from "@efkit/ui-platform-ripple";
+import { Effect } from "effect";
+import { createServer } from "node:http";
+import { AppModule } from "./app.js";
+
+const port = Number(process.env.PORT ?? 3000);
+
+NodeRuntime.runMain(
+createApplication(AppModule).pipe(
+Effect.provide([NodeHttpServer.layer(createServer, { port }), RippleUiPlatform.layer()]),
+),
+);`;
+
+export const uiHostReact = `import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { createApplication } from "@efkit/app";
+import { ReactUiPlatform } from "@efkit/ui-platform-react";
+import { Effect } from "effect";
+import { createServer } from "node:http";
+import { AppModule } from "./app.js";
+
+const port = Number(process.env.PORT ?? 3000);
+
+NodeRuntime.runMain(
+createApplication(AppModule).pipe(
+Effect.provide([NodeHttpServer.layer(createServer, { port }), ReactUiPlatform.layer()]),
+),
+);`;
+
+This guide starts an Efkit UI application with one server-rendered page. It
+uses Ripple; where React's code differs, a React tab holds it beside the
+Ripple code.
+
+## Create an application
+
+The Efkit CLI scaffolds a UI application. Use Node.js 24.11 or later in the
+24.x line, or Node.js 26 or later, and pnpm 12.30.1. For the Bun runtime,
+install Bun too. Vite runs on Node for both choices.
+
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
+
+```sh
+pnpm dlx --package=@efkit/create@alpha create my-site \
+  --ui ripple --runtime node --package-manager pnpm --install
+cd my-site
+pnpm dev
+```
+
+</TabItem>
+<TabItem label="Bun">
+
+```sh
+pnpm dlx --package=@efkit/create@alpha create my-site \
+  --ui ripple --runtime bun --package-manager pnpm --install
+cd my-site
+pnpm dev
+```
+
+</TabItem>
+</Tabs>
+
+`--ui react` scaffolds the same application with React components.
+
+Open [http://localhost:5173/](http://localhost:5173/). `pnpm dev` runs
+`vite`: the Vite dev server serves the browser's modules and hot updates, and
+the Efkit application in `src/main.ts` serves the pages and your HTTP
+routes behind it. Edit a component and the page updates in place; edit a
+server file and the application restarts.
+
+For production:
+
+```sh
+pnpm build   # vite build: the browser bundle, then the server in dist/server
+pnpm start   # runs the built server on the selected runtime; PORT chooses the port
+```
+
+The scaffold is described in [the project layout](#the-project-layout). The
+rest of this page builds the same application by hand.
+
+## Try the complete example
+
+The [UI example](https://github.com/efkit-ts/efkit/tree/main/examples/example-ui-ripple)
+has a home page, layouts, a list with a detail slot page, a dashboard, Tailwind, and
+a counter whose button calls a server action. The
+[React example](https://github.com/efkit-ts/efkit/tree/main/examples/example-ui-react)
+is the same application with React components. From the repository root:
+
+```sh
+pnpm install
+pnpm example:ui-ripple         # or pnpm example:ui-react
+```
+
+Open [http://localhost:5173/](http://localhost:5173/).
+
+| URL                     | What to look for                                        |
+| ----------------------- | ------------------------------------------------------- |
+| `/`                     | An application shell, a home-only layout, a button.     |
+| `/users`                | A user list inside a section layout.                    |
+| `/users/2`              | The same list, with the user's page in its slot.        |
+| `/users/99`             | The user's page, which reports an unknown user.         |
+| `/dashboard?range=week` | Stats from the page's handler and the route's query.    |
+| `/counter`              | Buttons whose clicks call a server action on a service. |
+
+The footer is a slot of the root layout. Its visit count is what its handler
+returns, from a service shared across requests.
+
+## The project layout
+
+```text
+public/                      files served as they are
+src/
+  main.ts                    the server entry: HTTP server, component runtime
+  app.ts                     the root module: the modules, UseHttp and the error pages
+  assets/                    files an import names: styles, images, icons
+  shared/                    what several modules use: components, hooks, lib, contracts
+  modules/<name>/
+    <name>.module.ts         providers, and UseUi with the module's routes
+    pages/ layouts/ slots/   page, layout and slot handlers
+    components/              the renderer's components (.tsrx)
+    services/ actions/       plain code: services, and server action classes and handlers
+vite.config.ts               efkit() and any other Vite plugin
+```
+
+A module has one folder per kind and no folders inside them. The kinds written
+for the renderer, which for Ripple are `components`, `pages`, `layouts`,
+`slots`, `hooks`, `tracks` and `atoms`, may use the module's other kinds. The
+rest, such as `services` and `actions`, can use Efkit and Effect but not the
+renderer, so any renderer can wire them. `@efkit/config/oxlint/ripple`, or
+`@efkit/config/oxlint/react` on React, checks this.
+
+`@modules`, `@assets` and `@shared` are the application's own import aliases
+for `src/modules`, `src/assets` and `src/shared` (the folders beside the root
+module), so a file imports `@shared/components/button.tsrx` instead of climbing
+out with `..`. The scaffold adds them to `tsconfig.json` as `paths` for the
+editor; the plugin adds them to Vite. `shared` holds the kinds a module has,
+under the same names (`components`, `hooks`, `lib`, `contracts`, ...); shared
+code serves the modules and does not import one. Efkit finds nothing by folder
+name except the files you list: the routes are
+the page, layout and slot handlers each module's `@UseUi` lists, and the plugin finds `main.ts`,
+`app.ts` by the conventions in
+[Vite and assets](/ui/vite/).
+
+<div data-llms-full-only>
+
+## Create an application by hand
+
+This is what the scaffold generates. Add the packages:
+
+```sh
+mkdir my-efkit-ui
+cd my-efkit-ui
+pnpm init
+```
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```sh
+pnpm add @efkit/app@alpha @efkit/core@alpha @efkit/events@alpha @efkit/http@alpha \
+  @efkit/ui-platform@alpha @efkit/ui-platform-ripple@alpha \
+  @effect/platform-browser@4.2.0 @effect/platform-node@4.2.0 effect@4.2.0 ripple@0.6.1
+pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
+  @tailwindcss/vite@4.3.5 tailwindcss@4.3.5 vite@8.3.8
+```
+
+</TabItem>
+<TabItem label="React">
+
+```sh
+pnpm add @efkit/app@alpha @efkit/core@alpha @efkit/events@alpha @efkit/http@alpha \
+  @efkit/ui-platform@alpha @efkit/ui-platform-react@alpha \
+  @effect/platform-browser@4.2.0 @effect/platform-node@4.2.0 effect@4.2.0 react@19.3.1 react-dom@19.3.1
+pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
+  @tailwindcss/vite@4.3.5 tailwindcss@4.3.5 vite@8.3.8 \
+  @types/react@19.3.3 @types/react-dom@19.3.0
+```
+
+</TabItem>
+</Tabs>
+
+Keep the `@efkit/*` packages on the same release. In `package.json`, set
+`"type": "module"` and add the scripts for your chosen runtime:
+
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
+
+```json
+{
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node dist/server/main.js"
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Bun">
+
+```json
+{
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "bun dist/server/main.js"
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+Add these fields to the manifest that `pnpm init` created; retain its
+dependencies and other fields. Create `tsconfig.json`:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```json
+{
+  "extends": "@efkit/config/ts-config.ripple.json",
+  "tsrx": { "compiler": "ripple/compiler" },
+  "compilerOptions": {
+    "paths": {
+      "@modules/*": ["./src/modules/*"],
+      "@assets/*": ["./src/assets/*"],
+      "@shared/*": ["./src/shared/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsrx", "vite.config.ts"]
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```json
+{
+  "extends": "@efkit/config/ts-config.react.json",
+  "compilerOptions": {
+    "paths": {
+      "@modules/*": ["./src/modules/*"],
+      "@assets/*": ["./src/assets/*"],
+      "@shared/*": ["./src/shared/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"]
+}
+```
+
+</TabItem>
+</Tabs>
+
+A React component is a `.tsx` file, which the editor, `typecheck` and Oxfmt
+handle as they do `.ts`. A Ripple component is a `.tsrx` file, which they
+need help with. For VS Code, install the
+[TSRX extension](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin).
+The configuration selects Ripple's compiler for its editor features. The scaffold's native
+TypeScript 7 `typecheck` does not currently check `.tsrx` files; Vite compiles them in builds.
+Ripple 0.6.1 can fail to generate editor mappings for files containing `@try`.
+
+Oxfmt does not format `.tsrx`. To format those files, install TSRX's Prettier plugin:
+
+```sh
+pnpm add -D prettier@3.10.3 @tsrx/prettier-plugin@0.7.28
+pnpm exec prettier --plugin @tsrx/prettier-plugin --write "src/**/*.tsrx"
+```
+
+Create `src/config/env.d.ts` so TypeScript knows the renderer's component
+imports, the files `src/assets` holds and the module the plugin generates:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+declare module "*.tsrx";
+
+declare module "*.css";
+
+// An SVG file is its markup as a component: `<Logo />` renders it.
+declare module "*.svg" {
+  const Embedded: () => void;
+  export default Embedded;
+}
+
+// Any other file an import names is the path the page links it by.
+declare module "*.png" {
+  const path: string;
+  export default path;
+}
+
+declare module "virtual:efkit/assets" {
+  export const files: { readonly root: string; readonly prefix: string } | undefined;
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```ts
+declare module "*.css";
+
+// An SVG file, as an address the page links it by: `import logo from "@assets/logo.svg?url"`.
+declare module "*?url" {
+  const path: string;
+  export default path;
+}
+
+// Any other file an import names is the path the page links it by.
+declare module "*.png" {
+  const path: string;
+  export default path;
+}
+
+declare module "virtual:efkit/assets" {
+  export const files: { readonly root: string; readonly prefix: string } | undefined;
+}
+```
+
+</TabItem>
+</Tabs>
+
+### Configure Vite
+
+Create `vite.config.ts`:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { ripple } from "@efkit/ui-platform-ripple/vite";
+import { efkit } from "@efkit/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [efkit({ renderer: ripple(), styles: ["src/assets/styles.css"] }), tailwindcss()],
+});
+```
+
+</TabItem>
+<TabItem label="React">
+
+```ts
+import { react } from "@efkit/ui-platform-react/vite";
+import { efkit } from "@efkit/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [efkit({ renderer: react(), styles: ["src/assets/styles.css"] }), tailwindcss()],
+});
+```
+
+</TabItem>
+</Tabs>
+
+Create `src/assets/styles.css`:
+
+```css
+@import "tailwindcss";
+```
+
+`efkit()` compiles the components through the renderer, lowers Efkit's decorators, runs
+`src/main.ts` in development, and builds the browser and the server.
+
+### Write a component
+
+Create `src/home.tsrx`, or `src/home.tsx` on React:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+export function Home() @{
+  <main>
+    <h1>Hello from Efkit UI</h1>
+    <p>Your first page is running.</p>
+  </main>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+export function Home() {
+  return (
+    <main>
+      <h1>Hello from Efkit UI</h1>
+      <p>Your first page is running.</p>
+    </main>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+Ripple uses `.tsrx` files and the `@{ ... }` component body. Component markup
+has one root; use a fragment (`<>...</>`) when the output needs multiple
+siblings.
+
+### Write the document
+
+The page's `<head>` belongs to a layout, so you write the head you want.
+Create `src/shell.tsrx`, or `src/shell.tsx` on React:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import type { LayoutProps } from "@efkit/ui-platform";
+
+export function Shell({ children }: LayoutProps) @{
+  <>
+    <head>
+      <meta charset="utf-8" />
+      <title>My site</title>
+    </head>
+    {children}
+  </>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import type { LayoutProps } from "@efkit/ui-platform-react";
+
+export function Shell({ children }: LayoutProps) {
+  return (
+    <>
+      <meta charSet="utf-8" />
+      <title>My site</title>
+      {children}
+    </>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+Efkit writes the rest of the document: the tags that load the browser's script
+and the stylesheet, whatever their names are in development or in a build, go
+at the start of the head, before what the shell wrote. On Ripple, the runtime
+moves the shell's `<head>` into the document's head, and Efkit writes the
+surrounding `<html>`, `<body>` and the element your page renders into. On
+React, the runtime renders the document itself, moves the shell's title and
+meta tags into the head, and Efkit adds the tags after them.
+
+### Register the page
+
+A module owns its pages. Create `src/site.module.ts`:
+
+```ts
+import { Module } from "@efkit/core";
+import { Layout, Page, UseUi } from "@efkit/ui-platform";
+import { Home } from "./home.tsrx";
+import { Shell } from "./shell.tsrx";
+
+@Layout(Shell, "/")
+class ShellLayout {}
+
+@Page(Home, "/")
+class HomePage {}
+
+@Module()
+@UseUi("/", { routes: [ShellLayout, HomePage] })
+export class SiteModule {}
+```
+
+`@Page` associates the component with a route and `@Layout` wraps the pages
+below a path; both are plain handler classes. `@UseUi` mounts them under its
+prefix, `/` here, in the module it decorates.
+
+The root module only composes. Create `src/app.ts`:
+
+```ts
+import { Module, UseModule } from "@efkit/core";
+import { UseHttp } from "@efkit/http";
+import { files } from "virtual:efkit/assets";
+import { SiteModule } from "./site.module.js";
+
+@Module()
+@UseModule(SiteModule)
+@UseHttp({ handlers: [] }, { static: files })
+export class AppModule {}
+```
+
+Each further section of the application is a module with its own `@UseUi`,
+imported here with `@UseModule`. `files` is the folder of built browser files in
+production, which Efkit's HTTP module then serves; in development Vite serves
+them and `files` is undefined.
+
+### Start the host
+
+Create `src/main.ts`. It is the same on Node and Bun: Vite starts it with Node
+in development, and the Bun choice runs the built server with Bun in
+production.
+
+<div className="code-tabs-with-file">
+<span className="code-tabs-filename" title="src/main.ts">src/main.ts</span>
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+<Code code={uiHostRipple} lang="ts" title="src/main.ts" />
+
+</TabItem>
+<TabItem label="React">
+
+<Code code={uiHostReact} lang="ts" title="src/main.ts" />
+
+</TabItem>
+</Tabs>
+</div>
+
+The host provides both the HTTP server and the component runtime. Efkit UI
+does not choose a server for the application. During `vite`, `PORT` is
+chosen by the plugin; in production it is yours.
+
+```sh
+pnpm dev
+```
+
+Open [http://localhost:5173/](http://localhost:5173/). You should see
+“Hello from Efkit UI”. Stop with Ctrl+C. Continue with
+[Vite and assets](/ui/vite/) and
+[pages and layouts](/ui/pages-and-layouts/).
+
+</div>

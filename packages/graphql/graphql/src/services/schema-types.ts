@@ -15,7 +15,7 @@ const name = (value: string) => ({ kind: Kind.NAME, value }) as const;
 const named = (value: string): NamedTypeNode => ({ kind: Kind.NAMED_TYPE, name: name(value) });
 
 function validName(value: string, location: string): string {
-  if (!/^[_A-Za-z][_0-9A-Za-z]*$/.test(value) || value.startsWith("__")) {
+  if (!/^[_A-Za-z]\w*$/.test(value) || value.startsWith("__")) {
     throw new TypeError(`Invalid GraphQL name "${value}" at ${location}`);
   }
   return value;

@@ -44,7 +44,7 @@ function comment(doc: string | undefined, indent = ""): string {
     : doc
         .replace(/\r\n?/g, "\n")
         .split("\n")
-        .map((line) => `${indent}//${line ? ` ${line}` : ""}\n`)
+        .map((line) => (line ? `${indent}// ${line}\n` : `${indent}//\n`))
         .join("");
 }
 
@@ -139,11 +139,12 @@ export function emitProto(
       const messages = [...pkg.messages].sort(byName).map(([, entry]) => entry);
       const services = [...pkg.services].sort(byName);
       const file = name ? `${name}.proto` : "_services.proto";
+      const packageStatement = name ? `\npackage ${name};` : "";
       return Object.freeze({
         name: file,
         content:
           [
-            `syntax = "proto3";${name ? `\npackage ${name};` : ""}`,
+            `syntax = "proto3";${packageStatement}`,
             ...messages.map(([, source]) => source),
             ...services.map(([service, rpcs]) => serviceSource(service, rpcs, prefix)),
           ].join("\n\n") + "\n",

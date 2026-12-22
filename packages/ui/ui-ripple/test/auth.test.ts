@@ -1,0 +1,115 @@
+import type { Environment } from "@efkit/ui-platform-ripple/environment";
+import type { Auth, AuthEffect, AuthState } from "@efkit/ui-ripple/auth";
+import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
+import { AuthService, AuthStore } from "@efkit/ui-ripple/auth";
+import { createStore, type WritableStore } from "@efkit/ui/store";
+import { Effect, Layer } from "effect";
+import { mount } from "ripple";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AuthProbeIn } from "./fixtures/auth.tsrx";
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
+
+function effect<A>(run: () => Promise<A>): AuthEffect<A> {
+  return Object.assign(Effect.promise(run), { promise: run }) as unknown as AuthEffect<A>;
+}
+
+function fakeAuth() {
+  const store = createStore<AuthState>({
+    status: "loading",
+    user: null,
+    error: null,
+    returnTo: undefined,
+  });
+  const calls = {
+    start: vi.fn(() => {
+      store.set({ status: "anonymous", user: null, error: null, returnTo: undefined });
+    }),
+    discover: vi.fn(),
+    handleCallback: vi.fn(),
+    signIn: vi.fn(),
+    signOut: vi.fn(),
+    renew: vi.fn(),
+    accessToken: vi.fn(),
+  };
+  const auth: Auth = {
+    start: () => effect(async () => calls.start()),
+    discover: () => effect(async () => calls.discover()),
+    handleCallback: (url) => effect(async () => calls.handleCallback(url) ?? null),
+    signIn: (options) => effect(async () => calls.signIn(options)),
+    signOut: (options) => effect(async () => calls.signOut(options)),
+    renew: () => effect(async () => calls.renew()),
+    accessToken: (options) => effect(async () => calls.accessToken(options) ?? null),
+  };
+  return { auth, store, calls };
+}
+
+let unmount: (() => void) | undefined;
+let environment: (Environment & { dispose(): Promise<void> }) | undefined;
+afterEach(async () => {
+  unmount?.();
+  unmount = undefined;
+  await environment?.dispose();
+  environment = undefined;
+  document.body.innerHTML = "";
+});
+
+async function page(auth: Auth, store: WritableStore<AuthState>): Promise<Environment> {
+  environment = await createClientEnvironment(
+    Layer.merge(Layer.succeed(AuthStore, store), Layer.succeed(AuthService, auth)),
+  );
+  return environment;
+}
+
+function render(env: Environment): HTMLElement {
+  const target = document.body.appendChild(document.createElement("div"));
+  unmount = mount(AuthProbeIn, { target, props: { environment: env } });
+  return target;
+}
+
+const text = (target: HTMLElement, selector: string) =>
+  target.querySelector(selector)?.textContent ?? null;
+const click = (target: HTMLElement, selector: string) =>
+  target.querySelector<HTMLButtonElement>(selector)!.click();
+
+describe("Ripple useAuth", () => {
+  it("follows the auth store in a tracked value and starts on mount", async () => {
+    const { auth, store, calls } = fakeAuth();
+    const target = render(await page(auth, store));
+    await settle();
+    expect(calls.start).toHaveBeenCalledTimes(1);
+    expect(text(target, ".auth-status")).toBe("anonymous");
+
+    store.set({
+      status: "authenticated",
+      user: { sub: "alice", profile: { sub: "alice" }, scopes: [] },
+      error: null,
+      returnTo: "/after",
+    });
+    await settle();
+    expect(text(target, ".auth-status")).toBe("authenticated");
+    expect(text(target, ".auth-user")).toBe("alice");
+    expect(text(target, ".auth-return")).toBe("/after");
+  });
+
+  it("returns actions that delegate to the auth context", async () => {
+    const { auth, store, calls } = fakeAuth();
+    const target = render(await page(auth, store));
+    await settle();
+
+    click(target, ".auth-refetch");
+    click(target, ".auth-signin");
+    click(target, ".auth-signout");
+    click(target, ".auth-renew");
+    click(target, ".auth-callback");
+    click(target, ".auth-token");
+    await settle();
+
+    expect(calls.start).toHaveBeenCalledTimes(2);
+    expect(calls.signIn).toHaveBeenCalledWith({ returnTo: "/x" });
+    expect(calls.signOut).toHaveBeenCalledWith({ local: true });
+    expect(calls.renew).toHaveBeenCalledTimes(1);
+    expect(calls.handleCallback).toHaveBeenCalledWith("/cb");
+    expect(calls.accessToken).toHaveBeenCalledWith({ renewIfExpired: false });
+  });
+});

@@ -1,0 +1,96 @@
+---
+title: Server-sent events
+description: Subscribe to server-sent events in React and Ripple with native EventSource.
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+`SseService.layer(options)` from `@efkit/ui/sse` provides a native `EventSource` client
+for one endpoint, including a [route served by `@Sse`](/capabilities/http/). Add the layer to
+the browser entry:
+
+```ts
+import { SseService } from "@efkit/ui/sse";
+
+const services = SseService.layer({ url: "/events" });
+// ReactBrowser.layer({ services }) or RippleBrowser.layer({ services })
+```
+
+In a component, pass the exact `event` name to `useSseEvent`. Use `"message"` for unnamed events:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { useSse, useSseEvent } from "@efkit/ui-ripple/sse";
+import { track } from "ripple";
+
+export function Updates() @{
+  const { status, connect, close } = useSse();
+  const latest = track("");
+  useSseEvent("greeting", (event) => {
+    latest.value = event.data;
+  });
+  <div>
+    <p>{status.value}: {latest.value}</p>
+    <button onclick={connect}>Connect</button>
+    <button onclick={close}>Disconnect</button>
+  </div>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import { useSse, useSseEvent } from "@efkit/ui-react/sse";
+import { useState } from "react";
+
+export function Updates() {
+  const { status, connect, close } = useSse();
+  const [latest, setLatest] = useState("");
+  useSseEvent("greeting", (event) => setLatest(event.data));
+  return (
+    <div>
+      <p>
+        {status}: {latest}
+      </p>
+      <button onClick={connect}>Connect</button>
+      <button onClick={close}>Disconnect</button>
+    </div>
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+The callback receives a native `MessageEvent<string>`: `data` is the wire text, and `lastEventId`
+is the browser's last event ID. Parse JSON in the callback if the endpoint sends it. Hook
+callbacks can be synchronous, async, generators, or Effects. A generator callback can
+`yield*` services provided in the browser layer, and unmount interrupts Effects still running.
+Browser generators and Effects can also resolve `yield* SseService` and call
+`sse.on(name, listener)` to register a plain listener and get an unsubscribe function.
+
+## Connection lifecycle
+
+`useSse()` reads `status` (`idle`, `connecting`, `connected`, `reconnecting`, or `closed`) and
+provides `connect()` and `close()`. Reading status does not open a connection. The first
+subscription opens it, subscribers share it, and unmount removes the component's listener.
+The last unsubscribe closes a subscriber-owned connection. `connect()` without subscribers
+keeps the connection open until `close()` or page disposal.
+
+The browser retries recoverable interruptions on the same `EventSource`, sending `Last-Event-ID`
+when it has one. Replay depends on the server. `connect()` does nothing during an active
+connection or browser retry. `close()` stops the connection and native retries without removing
+subscriptions. After an explicit close or a terminal failure, call `connect()` to create a fresh
+source for those subscriptions. A fresh source does not carry the old source's event ID.
+Page disposal permanently closes the source and removes all listeners.
+
+Each tab has its own connection and cursor. Closing one tab does not affect another.
+Use HTTP/2 or HTTP/3 when many simultaneous streams would hit the browser's per-origin HTTP/1.x
+connection limit.
+
+Set `withCredentials: true` for cross-origin credentialed requests. Set `onError` to observe
+native connection errors, including errors the browser will retry. Without that callback,
+terminal connection failures are logged to the browser console.

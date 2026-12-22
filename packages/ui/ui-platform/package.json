@@ -1,0 +1,42 @@
+{
+  "name": "@efkit/ui-platform",
+  "version": "1.0.0-alpha.0",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./hydration": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client.js"
+    },
+    "./router": {
+      "types": "./dist/router/index.d.ts",
+      "import": "./dist/router.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "effect": "4.2.1"
+  },
+  "peerDependencies": {
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/http": "workspace:^",
+    "effect": "^4.2.0"
+  },
+  "efkit": {
+    "browser": "./hydration"
+  }
+}

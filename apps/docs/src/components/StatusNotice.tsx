@@ -18,7 +18,7 @@ export default function StatusNotice({
   message,
   sourceTag,
   trailing,
-}: Props) {
+}: Readonly<Props>) {
   return (
     <Alert className={cn("border-border", className)} data-pagefind-ignore>
       <Info className="size-4 -translate-y-1" aria-hidden />

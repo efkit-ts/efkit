@@ -1,0 +1,283 @@
+/* The page components' styles. A React component has no scoped `<style>` of its own: the
+   stylesheet is global, and Efkit links it from `styles` in the head of every document. */
+
+.shell {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid #d8dce2;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: #1b1f24;
+  text-decoration: none;
+}
+
+.brand img {
+  vertical-align: -0.4rem;
+  margin-right: 0.4rem;
+}
+
+nav a {
+  margin-left: 1.25rem;
+  color: #3558c4;
+  text-decoration: none;
+}
+
+nav a[aria-current="page"] {
+  font-weight: 700;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+main {
+  padding: 1.5rem 0;
+}
+
+footer {
+  border-top: 1px solid #d8dce2;
+  padding-top: 1rem;
+  color: #5a6472;
+  font-size: 0.9rem;
+}
+
+.hero {
+  margin-bottom: 1.5rem;
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(120deg, #3558c4, #7a4fd1);
+  color: white;
+}
+
+.hero h1 {
+  margin: 0 0 0.5rem;
+}
+
+.hero p {
+  margin: 0;
+  opacity: 0.92;
+}
+
+.hero code {
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0 0.3rem;
+  border-radius: 0.25rem;
+}
+
+.hero .intro {
+  vertical-align: -0.6rem;
+  margin-right: 0.5rem;
+}
+
+.tour {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tour li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.9rem 1rem;
+  background: white;
+  border: 1px solid #d8dce2;
+  border-radius: 0.6rem;
+}
+
+.tour a {
+  font-weight: 600;
+  color: #3558c4;
+  text-decoration: none;
+}
+
+.tour span {
+  color: #5a6472;
+}
+
+.users h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.users small {
+  color: #5a6472;
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  background: white;
+  border: 1px solid #d8dce2;
+  border-radius: 0.6rem;
+}
+
+.list li.current {
+  border-color: #3558c4;
+  box-shadow: 0 0 0 2px #3558c433;
+}
+
+.list a {
+  color: #3558c4;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.list span {
+  color: #5a6472;
+}
+
+.backdrop {
+  margin-top: 1rem;
+}
+
+.card {
+  padding: 1.25rem;
+  background: white;
+  border: 1px solid #3558c4;
+  border-radius: 0.75rem;
+  box-shadow: 0 0.5rem 1.5rem #1b1f2420;
+}
+
+.card h3 {
+  margin: 0 0 0.25rem;
+}
+
+.card p {
+  margin: 0 0 0.75rem;
+  color: #5a6472;
+}
+
+.card a {
+  color: #3558c4;
+  text-decoration: none;
+}
+
+.range {
+  color: #5a6472;
+}
+
+.counter {
+  padding: 1.25rem;
+  background: white;
+  border: 1px solid #d8dce2;
+  border-radius: 0.75rem;
+}
+
+.counter h2 {
+  margin: 0 0 0.5rem;
+}
+
+.counter-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.count {
+  min-width: 6rem;
+  padding: 0.75rem 1.25rem;
+  border: 1px solid #d8dce2;
+  border-radius: 0.75rem;
+  background: #f4f5f7;
+  color: #1b1f24;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.count:hover {
+  border-color: #3558c4;
+}
+
+.double {
+  padding: 0.5rem 1rem;
+  border: 1px solid #3558c4;
+  border-radius: 0.5rem;
+  background: #3558c4;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.double:hover {
+  background: #2a46a0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.6rem 1.5rem;
+  margin: 1rem 0 0;
+  padding: 1.25rem 1.5rem;
+  background: white;
+  border: 1px solid #d8dce2;
+  border-radius: 0.75rem;
+}
+
+.stats dt {
+  color: #5a6472;
+}
+
+.stats dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.asks button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #3558c4;
+  border-radius: 0.5rem;
+  background: white;
+  color: #3558c4;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.asks button:hover {
+  background: rgb(53 88 196 / 0.08);
+}
+
+.dialog-answer {
+  min-height: 1.5em;
+  margin: 1rem 0 0;
+  color: #3558c4;
+  font-weight: 600;
+}

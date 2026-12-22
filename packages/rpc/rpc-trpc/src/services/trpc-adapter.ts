@@ -9,9 +9,17 @@ import { Effect } from "effect";
 import { trpcCall } from "./trpc-call.js";
 import { trpcMethods } from "./trpc-methods.js";
 
+function withoutTrailingSlashes(path: string): string {
+  let end = path.length;
+  while (end > 0 && path.codePointAt(end - 1) === 47) {
+    end--;
+  }
+  return path.slice(0, end);
+}
+
 /** Whether `path` is one procedure under `basePath`, the way the declared route would match it. */
 function serves(path: string, basePath: string | undefined): boolean {
-  const prefix = (basePath ?? "").replace(/\/+$/, "");
+  const prefix = withoutTrailingSlashes(basePath ?? "");
   return (
     path.length > prefix.length + 1 &&
     path.startsWith(`${prefix}/`) &&
@@ -63,7 +71,7 @@ export class TrpcAdapter implements RpcAdapter {
           return Promise.resolve(new Response(null, { status: 404 }));
         }
         const endpoint = anyPath
-          ? (basePath ?? "/").replace(/\/+$/, "") || "/"
+          ? withoutTrailingSlashes(basePath ?? "/") || "/"
           : path.slice(0, path.lastIndexOf("/")) || "/";
         return fetchRequestHandler({ req, router, endpoint });
       });

@@ -3,7 +3,7 @@ title: Installation
 description: Create an Efkit project with the CLI.
 ---
 
-import { Code } from "@astrojs/starlight/components";
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import tsconfig from "../../../../examples/tsconfig.json?raw";
 import buildConfig from "../../../../examples/tsdown.config.mts?raw";
 import pnpmConfig from "../../../../../efkit/templates/app/default/pnpm-workspace.yaml.hbs?raw";
@@ -12,19 +12,42 @@ export const efkitVersion = process.env.EFKIT_DOCS_RELEASE ?? "latest";
 
 ## Prerequisites
 
-Use Node.js 24.11 or later in the 24.x line, or Node.js 26 or later. The
-tutorials are tested with pnpm 12.23.0.
+Use Node.js 24.11 or later in the 24.x line, or Node.js 26 or later, for
+the tooling, and pnpm 12.30.1. To run the application on Bun, install Bun
+as well. The Bun CI job uses Bun 1.4.5.
 
 ## Create a project with the CLI
 
 Start with the Efkit CLI. It generates the package manifest, build
 configuration, and starter source files:
 
-<Code code={`pnpm dlx --package=@efkit/create@${efkitVersion} create efkit-greeting`} lang="sh" />
+Choose the application's runtime. The tabs in the CLI tutorials remember
+your selection; both variants use pnpm as the package manager.
+
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
+
+<Code
+  code={`pnpm dlx --package=@efkit/create@${efkitVersion} create efkit-greeting \\
+  --runtime node --package-manager pnpm`}
+  lang="sh"
+/>
+
+</TabItem>
+<TabItem label="Bun">
+
+<Code
+  code={`pnpm dlx --package=@efkit/create@${efkitVersion} create efkit-greeting \\
+  --runtime bun --package-manager pnpm`}
+  lang="sh"
+/>
+
+</TabItem>
+</Tabs>
 
 If pnpm asks which dependencies to build, leave them unselected and press
-Enter. At the Efkit prompts, choose `node` and `pnpm`, then install the
-project's dependencies:
+Enter. The flags select the runtime and package manager without prompts.
+Move into the project:
 
 ```sh
 cd efkit-greeting
@@ -47,7 +70,8 @@ Continue to [your first application](/get-started/first-application/).
 
 ## Manual setup
 
-Choose this alternative if you want to configure the build yourself.
+This alternative configures a Node application by hand. For Bun, use the
+generated project above.
 
 <details>
 <summary>Show manual setup steps</summary>

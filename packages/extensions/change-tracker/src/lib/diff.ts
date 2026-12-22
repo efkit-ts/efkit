@@ -39,7 +39,15 @@ function walk(before: unknown, after: unknown, path: string, patch: JsonPatchOpe
     return;
   }
   if (isRecord(before) && isRecord(after)) {
-    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort((a, b) => {
+      if (a < b) {
+        return -1;
+      }
+      if (a > b) {
+        return 1;
+      }
+      return 0;
+    });
     for (const key of keys) {
       const keyPath = `${path}/${JsonPointer.escapeToken(key)}`;
       if (!Object.hasOwn(before, key)) {
@@ -56,7 +64,7 @@ function walk(before: unknown, after: unknown, path: string, patch: JsonPatchOpe
   const equal =
     before instanceof Date && after instanceof Date
       ? before.getTime() === after.getTime() ||
-        (before.getTime() !== before.getTime() && after.getTime() !== after.getTime())
+        (Number.isNaN(before.getTime()) && Number.isNaN(after.getTime()))
       : typeof before !== "object" && typeof after !== "object" && Equal.equals(before, after);
   if (!equal) {
     patch.push({ op: path === "" ? "add" : "replace", path, value: json(after) });

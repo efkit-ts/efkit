@@ -79,7 +79,7 @@ export class LoggingService {
   ): void {
     const writer: unknown = Reflect.get(context, DECLARATION_WRITER);
     if (typeof writer !== "function") {
-      throw new Error("Logger installs may only be staged during an active init hook");
+      throw new TypeError("Logger installs may only be staged during an active init hook");
     }
     Reflect.apply(writer, undefined, [registration, install]);
   }

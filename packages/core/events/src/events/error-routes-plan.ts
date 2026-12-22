@@ -1,7 +1,7 @@
 import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
-import type { ErrorMatch } from "../decorators/on-error.js";
+import type { ErrorMatch } from "@efkit/event-bus";
+import { eventMetadata } from "@efkit/event-bus";
 import type { ErrorRouteDefinition, EventUse, HandlerClass } from "../types/events.js";
-import { eventMetadata } from "../metadata/metadata-keys.js";
 
 /**
  * The error routes of each module: its `errorHandlers`, in the order given. The first handler whose

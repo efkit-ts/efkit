@@ -17,15 +17,27 @@ if (
 }
 
 const groups = [
-  ["Foundation", ["core", "app", "utils", "events"]],
-  ["HTTP and WebSockets", ["http", "rest", "upload", "storage", "http-uws", "messaging-ws"]],
+  ["Foundation", ["core", "app", "utils", "event-bus", "events"]],
+  ["HTTP", ["http", "rest", "upload", "storage", "http-uws"]],
   [
     "RPC and GraphQL",
     ["rpc", "rpc-grpc", "rpc-trpc", "rpc-jsonrpc", "graphql", "graphql-apollo", "graphql-yoga"],
   ],
-  ["Messaging", ["messaging", "messaging-kafka", "messaging-socketio"]],
+  ["Messaging", ["messaging", "messaging-ws", "messaging-kafka", "messaging-socketio"]],
   ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
   ["Rendering", ["renderer", "renderer-jsx"]],
+  [
+    "UI",
+    [
+      "ui",
+      "ui-platform",
+      "ui-platform-react",
+      "ui-platform-ripple",
+      "ui-react",
+      "ui-ripple",
+      "vite",
+    ],
+  ],
   ["Schemas", ["schema", "apidocs"]],
   ["Databases", ["drizzle", "mikro-orm", "typeorm"]],
   ["Change tracking", ["change-tracker", "state-machine"]],
@@ -64,7 +76,7 @@ export const referencePackages = groups
       }
       const suffix = subpath === "." ? "" : subpath.slice(2);
       const output = suffix ? `${directory}--${suffix.replaceAll("/", "--")}` : directory;
-      const label = `${manifest.name}${suffix ? `/${suffix}` : ""}`;
+      const label = suffix ? `${manifest.name}/${suffix}` : manifest.name;
       if (directory === "config" && typeof entry === "string" && entry.endsWith(".json")) {
         return {
           kind: "asset",
@@ -99,7 +111,7 @@ export const referencePackages = groups
       name: manifest.name,
       version: manifest.version,
       group,
-      experimental: directory === "http-uws",
+      experimental: false,
       entrypoints,
     };
   })

@@ -1,0 +1,13 @@
+import { track } from "ripple";
+import { theme } from "./theme.tsrx";
+
+export function Home() @{
+	const clicks = track(0);
+	<>
+		<h1>{{name}}</h1>
+		<p>Server-rendered by Efkit, then hydrated in the browser.</p>
+		<p class="theme-note">A shared Ripple theme, <span class="accent">composed with Tailwind CSS</span>.</p>
+		<button onClick={() => clicks.value++}>{`Clicked ${clicks.value} times`}</button>
+		<style apply={theme} />
+	</>
+}

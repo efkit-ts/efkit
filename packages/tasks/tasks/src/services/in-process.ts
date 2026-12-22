@@ -1,6 +1,10 @@
 import { createToken } from "@efkit/core/extension";
-import type { TaskAdapter, TaskAdapterDefinition, JsonRegistry } from "../types/tasks.js";
-import type { InProcessTasksOptions } from "../types/tasks.js";
+import type {
+  InProcessTasksOptions,
+  JsonRegistry,
+  TaskAdapter,
+  TaskAdapterDefinition,
+} from "../types/tasks.js";
 import { InProcessTasks } from "./in-process-tasks.js";
 
 /**
@@ -16,8 +20,10 @@ export function inProcessTasks<const S extends JsonRegistry<S>>(
     // A new adapter for each application that registers the definition.
     provider: {
       token,
-      *use() {
-        return new InProcessTasks<S>(options);
+      use: class extends InProcessTasks<S> {
+        constructor() {
+          super(options);
+        }
       },
     },
   };

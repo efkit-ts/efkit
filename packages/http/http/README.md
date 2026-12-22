@@ -491,6 +491,9 @@ part of it is written, so a value cannot inject extra fields or events. Events
 are framed by Effect's SSE encoder; an unnamed event keeps an explicit
 `event: message` line, after the `id:` line when one is present.
 
+Browser components can subscribe to this stream with native `EventSource` through
+[`@efkit/ui/sse`](https://efkit-ts.github.io/efkit/ui/sse/).
+
 When the client disconnects, the transport interrupts writes and closes the
 iterator. If an async generator is waiting on a Promise, its `finally` block
 can only run once the pending `next()` settles. Sources that need prompt
@@ -591,7 +594,9 @@ They expose:
 - `module`: the registering owner for a decorated route.
 
 The same context object reaches request middleware, the route handler and
-response middleware. Bodies remain lazy: use `context.request.json`,
+response middleware. The Node and uWebSockets adapters parse
+`context.request.cookies` on first access and cache it per request view.
+Bodies remain lazy: use `context.request.json`,
 `text`, multipart or streams explicitly. A JSON or multipart content type alone
 does not trigger decoding. `@Payload({ query: Model })` decodes only the query
 and leaves the body unread. Efkit does not copy matched path or query values into

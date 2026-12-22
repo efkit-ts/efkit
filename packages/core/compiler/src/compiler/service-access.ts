@@ -99,7 +99,7 @@ function isLazyType(type: Type, checker: Checker, lazy: LazyTypes): boolean {
   if (
     symbol &&
     [lazy.generator, lazy.options].some(
-      (canonical) => canonical && dereference(checker, symbol).id === canonical.id,
+      (canonical) => canonical?.id === dereference(checker, symbol).id,
     )
   ) {
     return true;

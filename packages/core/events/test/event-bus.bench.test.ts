@@ -3,12 +3,11 @@ import type { LifecycleStore } from "@efkit/core/contracts";
 import { createApplication } from "@efkit/app";
 import { Module, UseLayer, UseModule, createModuleRuntime, serviceKey } from "@efkit/core";
 import { methodDependency } from "@efkit/core/extension";
+import { createBus } from "@efkit/event-bus";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EventContext, HandlerClass } from "../src/index.js";
-import { prepareEventBus } from "../src/events/prepare-event-bus.js";
 import { EventBus, EventModule, On } from "../src/index.js";
-import { parseEventPattern } from "../src/index.js";
 import { reportMedianAsyncNs } from "./support/median-async.js";
 
 /**
@@ -24,50 +23,30 @@ class Owner {}
 
 const owner = Owner as ModuleClass;
 const runner = createModuleRuntime().lifecycle;
-const handlers = Array.from({ length: 32 }, (_, index) => {
-  class Handler {
-    handle() {
-      return index;
-    }
+
+@On("ping")
+class LiteralHandler {
+  handle(context: EventContext<unknown>) {
+    return context.store;
   }
-  return Handler as unknown as HandlerClass & { handle(): number };
-});
+}
+
+@On("room1.{id}")
+class PatternHandler {
+  handle() {
+    return "pattern";
+  }
+}
 
 describe.skipIf(!enabled)("event bus bench", () => {
   it("measures literal, pattern and miss dispatch", async () => {
-    const literalRoute = Symbol("ping");
-    const patternRoute = Symbol("room1.{id}");
-    const bus = prepareEventBus({
-      routes: new Map([
-        [
-          literalRoute,
-          {
-            handler: { handle: (context: EventContext<unknown>) => context.store },
-            before: [],
-            after: [],
-          },
-        ],
-        [patternRoute, { handler: { handle: () => "pattern" }, before: [], after: [] }],
-      ]),
-      runner,
-      module: owner,
-      matchers: new Map([
-        [
-          handlers[0] as HandlerClass,
-          { event: literalRoute, matcher: { kind: "text", text: "ping" } },
-        ],
-        [
-          handlers[1] as HandlerClass,
-          {
-            event: patternRoute,
-            matcher: { kind: "pattern", pattern: parseEventPattern("room1.{id}") },
-          },
-        ],
-      ]),
-    });
-    const literalHandlers = Object.freeze([handlers[0] as HandlerClass]);
-    const patternHandlers = Object.freeze([handlers[1] as HandlerClass]);
-    const allHandlers = Object.freeze([handlers[0] as HandlerClass, handlers[1] as HandlerClass]);
+    const literalHandlers = Object.freeze([LiteralHandler as unknown as HandlerClass]);
+    const patternHandlers = Object.freeze([PatternHandler as unknown as HandlerClass]);
+    const allHandlers = Object.freeze([...literalHandlers, ...patternHandlers]);
+    const bus = createBus(
+      { before: [], after: [] },
+      { handlers: allHandlers, module: owner, runner },
+    );
     const context = (store: LifecycleStore) => ({ input: "ping", store, result: undefined });
 
     const prepared = bus.prepareMessageDispatch(literalHandlers, {
@@ -233,7 +212,7 @@ for (const provider of startupProviders) {
 describe.skipIf(!enabled)("synthetic startup and shutdown bench", () => {
   it("measures planning and binding for 128 class providers", async () => {
     await Effect.runPromise(createApplication(StartupRoot));
-    await reportMedianAsyncNs(
+    const median = await reportMedianAsyncNs(
       "synthetic startup + shutdown",
       async () => {
         await Effect.runPromise(createApplication(MeasuredStartupRoot));
@@ -241,5 +220,6 @@ describe.skipIf(!enabled)("synthetic startup and shutdown bench", () => {
       10,
       30,
     );
+    expect(median).toBeGreaterThan(0);
   });
 });

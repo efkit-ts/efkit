@@ -23,6 +23,7 @@ export class EmailRenderer extends JsxRenderer {
     const html = /^<html[\s>]/i.test(rendered.trimStart())
       ? `<!doctype html>${rendered}`
       : rendered;
-    return inlineCss(html, await (this.#build ??= compileCss(this.#css)));
+    this.#build ??= compileCss(this.#css);
+    return inlineCss(html, await this.#build);
   }
 }

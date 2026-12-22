@@ -9,7 +9,7 @@ if (!command) {
   process.exit(2);
 }
 
-const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+const ansi = new RegExp(String.raw`${String.fromCodePoint(27)}\[[0-9;]*m`, "g");
 const escape = (text) =>
   text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 

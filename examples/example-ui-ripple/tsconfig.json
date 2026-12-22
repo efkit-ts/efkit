@@ -1,0 +1,26 @@
+{
+  "tsrx": {
+    "compiler": "ripple/compiler"
+  },
+  "compilerOptions": {
+    "paths": {
+      "@modules/*": ["./src/modules/*"],
+      "@assets/*": ["./src/assets/*"],
+      "@shared/*": ["./src/shared/*"]
+    },
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": false,
+        "ignoreEffectWarningsInTscExitCode": true,
+        "noExternal": true,
+        "diagnosticSeverity": {
+          "unstableApiUsage": "off",
+          "experimentalApiUsage": "off"
+        }
+      }
+    ]
+  },
+  "extends": "@efkit/config/ts-config.ripple.json",
+  "include": ["src/**/*.ts", "src/**/*.tsrx", "test/**/*.ts"]
+}

@@ -8,7 +8,7 @@ const kinds = new Set<string>(["query", "mutation", "subscription"]);
 
 /** What `@Query`, `@Mutation` and `@Subscription` declared: the kind and name are the event's own, `graphql:<kind>.<name>`. */
 function operationOf(identity: string | undefined) {
-  if (identity === undefined || !identity.startsWith("graphql:")) {
+  if (!identity?.startsWith("graphql:")) {
     return undefined;
   }
   const separator = identity.indexOf(".", "graphql:".length);

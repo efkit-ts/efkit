@@ -250,12 +250,7 @@ function moduleSettings(
   const result = new Map<ModuleClass, ModuleSetting>();
   for (const module of graph.modules) {
     const identity = moduleIdentity(graph.metadata.get(coreMetadata.module, module));
-    const key =
-      identity === undefined
-        ? undefined
-        : identity.startsWith("@efkit/")
-          ? identity.slice(7)
-          : identity;
+    const key = identity?.startsWith("@efkit/") ? identity.slice(7) : identity;
     result.set(module, {
       module,
       key,
@@ -385,26 +380,24 @@ function resolveProvider<T>(
     throw new Error(`Missing provider: ${tokenName(token)}`);
   }
   assertProviderAccess(state, token, owners);
-  const value =
-    Context.isKey(token) && token.key === ApplicationConfig.key
-      ? owners
-        ? state.config.snapshot
-        : state.settings
-      : binding.value;
+  let value = binding.value;
+  if (Context.isKey(token) && token.key === ApplicationConfig.key) {
+    value = owners ? state.config.snapshot : state.settings;
+  }
   return (owners ? scopedDependency(state, scopes, token, value, owners) : value) as T;
 }
 
 function configurationFor(state: RuntimeState, owners?: ProviderOwners): ConfigService {
   const owner = moduleOwner(owners, state.graph.root);
   // A provider with no single owning module has an ambiguous caller.
-  return state.config.forModule(
-    owner
-      ? state.configPending && state.configUnresolved.has(owner)
-        ? ConfigService.pending
-        : (state.configOptions?.get(owner) ?? [])
-      : undefined,
-    owner ? state.moduleSettings.get(owner)! : "ambiguous",
-  );
+  if (!owner) {
+    return state.config.forModule(undefined, "ambiguous");
+  }
+  const options =
+    state.configPending && state.configUnresolved.has(owner)
+      ? ConfigService.pending
+      : (state.configOptions?.get(owner) ?? []);
+  return state.config.forModule(options, state.moduleSettings.get(owner)!);
 }
 
 function scopedDependency(
@@ -518,7 +511,7 @@ function projectionFor(state: RuntimeState, owner: ModuleClass): OwnerProjection
     values.set(key, value);
   }
   // Every native service the owner cannot see is hidden, were a caller's context to carry it.
-  for (const key of layerContext(layers, state.graph, undefined).mapUnsafe.keys()) {
+  for (const key of layerContext(layers, state.graph).mapUnsafe.keys()) {
     if (!visible.has(key) && !values.has(key)) {
       hidden.add(key);
     }

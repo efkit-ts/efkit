@@ -4,9 +4,10 @@
 // `/efkit/` that links `/_astro/app.css` loads no styles, so this fails the deploy instead.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
+import { trimBase } from "../src/base-path.mjs";
 
 const [directory, rawBase] = process.argv.slice(2);
-const base = (rawBase ?? "").replace(/\/+$/, "");
+const base = trimBase(rawBase);
 if (!directory || !base) {
   console.error("usage: node scripts/check-base.mjs <dist> <base>");
   process.exit(2);

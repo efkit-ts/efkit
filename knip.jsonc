@@ -33,6 +33,10 @@
         "*.js",
       ],
     },
+    "packages/ui/ui-vite": {
+      // The generated browser entry imports `@effect/platform-browser`, which no source file does.
+      "ignoreDependencies": ["@effect/platform-browser"],
+    },
     "apps/benchmark": {
       "entry": ["bench/{profile,selector,stage,temps}.ts", "suite/{run,worker}.ts"],
       "project": ["{bench,suite}/**/*.ts"],
@@ -85,7 +89,32 @@
     },
     "examples/*": {
       "entry": ["src/{main,cli}.ts", "test/**/*.test.ts"],
-      "project": ["src/**/*.ts", "test/**/*.{ts,mjs}"],
+      "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,mjs}"],
+    },
+    "examples/example-ui-ripple": {
+      // `@efkit/vite` finds the pages and layouts by the glob in `app.ts`, and components import their actions and hooks from `.tsrx`, which knip does not read.
+      "entry": [
+        "src/main.ts",
+        "src/client.ts",
+        "src/modules/*/{pages,layouts,slots,actions}/*.ts",
+        "src/modules/*/hooks/*.hooks.ts",
+        "test/**/*.test.ts",
+      ],
+      // `vite.config.ts` names the stylesheet, and the stylesheet imports Tailwind by name; knip follows neither.
+      "ignore": ["src/assets/styles.css", "src/routes.gen.ts"],
+      "ignoreDependencies": ["tailwindcss"],
+    },
+    "examples/example-ui-react": {
+      // The same layout as the Ripple example, with `.tsx` components that knip does not read.
+      "entry": [
+        "src/main.ts",
+        "src/client.ts",
+        "test/client/**/*.test.ts",
+        "src/modules/*/{pages,layouts,slots,actions}/*.ts",
+        "test/**/*.test.ts",
+      ],
+      "ignore": ["src/assets/styles.css", "src/assets/components.css", "src/routes.gen.ts"],
+      "ignoreDependencies": ["tailwindcss"],
     },
   },
 }

@@ -56,12 +56,14 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
   readonly #processEvery: string | number | undefined;
   /** The single job name of every schedule `scheduleTask` creates; `data.id` tells them apart. */
   readonly #scheduled: string;
-  #connecting: Promise<void> | undefined;
-  #agenda: Agenda | undefined;
-  #context: TaskStartContext | undefined;
-  #environment: Context.Context<never> | undefined;
-  #stopped: Deferred.Deferred<void, never> | undefined;
-  #closing: Promise<void> | undefined;
+  readonly #state: {
+    connecting?: Promise<void>;
+    agenda?: Agenda;
+    context?: TaskStartContext;
+    environment?: Context.Context<never>;
+    stopped?: Deferred.Deferred<void, never>;
+    closing?: Promise<void>;
+  } = {};
 
   constructor(
     readonly namespace: string,
@@ -85,21 +87,21 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
    * and never disconnects. Do not start or stop it yourself.
    */
   get agenda(): Agenda {
-    if (!this.#agenda) {
+    if (!this.#state.agenda) {
       const agenda = new Agenda({
         backend: this.#shared(),
         ...(this.#processEvery !== undefined && { processEvery: this.#processEvery }),
       });
       agenda.on("error", (error) => this.#report(error));
-      this.#agenda = agenda;
+      this.#state.agenda = agenda;
     }
-    return this.#agenda;
+    return this.#state.agenda;
   }
 
   trigger(name: string, input: unknown): Promise<void> {
     return submitToBackend(
       this.#gate,
-      () => this.#context?.plan,
+      () => this.#state.context?.plan,
       name,
       input,
       (snapshot) => this.agenda.now(this.#manual(name), snapshot).then(() => undefined),
@@ -152,10 +154,10 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
     context: TaskStartContext,
   ): Effect.Effect<Effect.Effect<void, unknown>, unknown, Scope.Scope> =>
     Effect.gen({ self: this }, function* () {
-      this.#environment = yield* Effect.context<never>();
-      this.#context = context;
-      this.#stopped = Deferred.makeUnsafe<void, never>();
-      const stopped: Deferred.Deferred<void, never> = this.#stopped;
+      this.#state.environment = yield* Effect.context<never>();
+      this.#state.context = context;
+      this.#state.stopped = Deferred.makeUnsafe<void, never>();
+      const stopped: Deferred.Deferred<void, never> = this.#state.stopped;
       // The task scope runs it after a failed startup and at shutdown; `stop` has run it before EventBus stops.
       yield* Effect.addFinalizer(() => Effect.promise(() => this.#shutdown()));
       // Startup awaits the backend, the definitions and the schedules declared at bootstrap.
@@ -178,7 +180,8 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
   }
 
   #connect(): Promise<void> {
-    return (this.#connecting ??= this.#backend.connect());
+    this.#state.connecting ??= this.#backend.connect();
+    return this.#state.connecting;
   }
 
   /**
@@ -227,7 +230,8 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
       }
       agenda.define(
         name,
-        (record) => dispatchToBackend(context.dispatch, job(record.attrs.data), this.#environment!),
+        (record) =>
+          dispatchToBackend(context.dispatch, job(record.attrs.data), this.#state.environment!),
         { ...this.#jobs, removeOnComplete },
       );
     };
@@ -253,9 +257,7 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
       },
       true,
     );
-    for (const declared of context.plan.schedules) {
-      await this.#declare(agenda, declared);
-    }
+    await Promise.all(context.plan.schedules.map((declared) => this.#declare(agenda, declared)));
   }
 
   /**
@@ -301,23 +303,25 @@ export class AgendaTasks implements TaskAdapter<TaskSchemas>, TaskWorker {
   }
 
   #report(error: Error): void {
-    const context = this.#context;
-    if (!context || !this.#environment) {
+    const context = this.#state.context;
+    if (!context || !this.#state.environment) {
       return;
     }
     const report = Effect.ignore(context.reportFailure(Cause.fail(error), "task.worker.error"));
-    void Effect.runPromise(Effect.provideContext(report, this.#environment)).catch(() => undefined);
+    void Effect.runPromise(Effect.provideContext(report, this.#state.environment)).catch(
+      () => undefined,
+    );
   }
 
-  #shutdown = (): Promise<void> => (this.#closing ??= this.#close());
+  readonly #shutdown = (): Promise<void> => (this.#state.closing ??= this.#close());
 
   /** Stops looking for jobs, waits for the running ones and releases the others; the backend stays open. */
   async #close(): Promise<void> {
     try {
-      await this.#agenda?.drain({ closeConnection: false });
+      await this.#state.agenda?.drain({ closeConnection: false });
     } finally {
-      if (this.#stopped) {
-        Deferred.doneUnsafe(this.#stopped, Effect.void);
+      if (this.#state.stopped) {
+        Deferred.doneUnsafe(this.#state.stopped, Effect.void);
       }
     }
   }

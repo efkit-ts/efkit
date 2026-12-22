@@ -1,5 +1,4 @@
 import type { Path, PlatformError } from "effect";
-import { generateApiPaths } from "@efkit/client-fetch";
 import { Effect, FileSystem, Result, Schema, Stream } from "effect";
 import { Yaml } from "effect/encoding";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -11,6 +10,7 @@ import { fromPromise } from "../../../lib/promise.lib.js";
 import { ProtobufGenerationFailed } from "../errors/protobuf-generation-failed.errors.js";
 import { asyncApiTypes } from "./asyncapi-types.service.js";
 import { graphqlTypes } from "./graphql-types.service.js";
+import { generateApiPaths } from "./openapi-paths.service.js";
 
 const captureLimit = 1024 * 1024;
 
@@ -118,6 +118,19 @@ const publish = (
     }
   });
 
+/** The generator of a schema kind, and where its types go unless the call names a file. */
+function generatorOf(type: string) {
+  if (type === "openapi") {
+    return {
+      out: "src/generated/paths.ts",
+      types: (text: string) => generateApiPaths(Result.getOrThrow(Yaml.parse(text))),
+    };
+  }
+  return type === "graphql"
+    ? { out: "src/generated/graphql.ts", types: graphqlTypes }
+    : { out: "src/generated/channels.ts", types: asyncApiTypes };
+}
+
 export class DefaultTypeGenerator extends TypeGenerator {
   constructor(
     private readonly source: SchemaSource,
@@ -148,29 +161,18 @@ export class DefaultTypeGenerator extends TypeGenerator {
         `Unknown type "${input.type}"; supported: openapi, protobuf, asyncapi, graphql`,
       );
     }
+    const generator = generatorOf(input.type);
     const text = await this.source.read(input.schema, input.header);
     let output: string;
     try {
-      output =
-        input.type === "openapi"
-          ? generateApiPaths(Result.getOrThrow(Yaml.parse(text)))
-          : input.type === "graphql"
-            ? await graphqlTypes(text)
-            : await asyncApiTypes(text);
+      output = await generator.types(text);
     } catch (cause) {
       throw new Error(
         `${input.schema} is not valid ${input.type}: ${cause instanceof Error ? cause.message : String(cause)}`,
         { cause },
       );
     }
-    const out =
-      input.out ??
-      (input.type === "openapi"
-        ? "src/generated/paths.ts"
-        : input.type === "graphql"
-          ? "src/generated/graphql.ts"
-          : "src/generated/channels.ts");
-    await this.writer.create(this.path.resolve(out), output, input.force);
+    await this.writer.create(this.path.resolve(input.out ?? generator.out), output, input.force);
   }
 
   private protobuf(input: TypeGenerationInput, text: string) {

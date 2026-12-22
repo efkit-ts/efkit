@@ -552,6 +552,8 @@ describe("messaging modules", () => {
       }
     }
     await Effect.runPromise(runApplication(createApplication(Root), done));
+    expect(first.closed).toBe(true);
+    expect(second.closed).toBe(true);
   });
 
   it("starts and stops HTTP and messaging together before readiness", async () => {

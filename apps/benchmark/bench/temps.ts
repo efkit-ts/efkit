@@ -14,7 +14,6 @@ import { Effect } from "effect";
  */
 
 const counts = [1, 32, 512, 2048] as const;
-const warmRepeats = 20;
 const rounds = 7;
 
 /** Distinct pattern shapes: static head + param — never ambiguous. */
@@ -81,7 +80,6 @@ async function measure(count: number, mix: Mix) {
     }
     warm.sort((a, b) => a - b);
     const warmMedian = warm[Math.floor(warm.length / 2)]!;
-    void warmRepeats;
     result = {
       startupMs,
       coldP50: coldP(0.5),

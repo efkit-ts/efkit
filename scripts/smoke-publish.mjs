@@ -26,27 +26,28 @@ if (entries.length === 0) {
 const integrity = (algorithm, body) =>
   `${algorithm}-${createHash(algorithm).update(body).digest("base64")}`;
 
-const packages = [];
-for (const entry of entries) {
-  const file = path.resolve(planDir, entry.tarball.path);
-  const body = await readFile(file).catch(() =>
-    fail(`tarball ${entry.tarball.path} listed for ${entry.name} is missing next to the plan`),
-  );
-  const manifest = JSON.parse(
-    execFileSync("tar", ["-xzOf", file, "package/package.json"], { maxBuffer: 16 * 1024 * 1024 }),
-  );
-  if (manifest.name !== entry.name || manifest.version !== entry.version) {
-    fail(`tarball ${path.basename(file)} does not match its plan entry`);
-  }
-  const [algorithm, digest] = String(entry.tarball.integrity ?? "").split("-");
-  if (!algorithm || !digest) {
-    fail(`plan entry for ${entry.name} has no tarball integrity`);
-  }
-  if (integrity(algorithm, body) !== entry.tarball.integrity) {
-    fail(`tarball ${path.basename(file)} does not match its planned integrity`);
-  }
-  packages.push({ entry, file, body, manifest });
-}
+const packages = await Promise.all(
+  entries.map(async (entry) => {
+    const file = path.resolve(planDir, entry.tarball.path);
+    const body = await readFile(file).catch(() =>
+      fail(`tarball ${entry.tarball.path} listed for ${entry.name} is missing next to the plan`),
+    );
+    const manifest = JSON.parse(
+      execFileSync("tar", ["-xzOf", file, "package/package.json"], { maxBuffer: 16 * 1024 * 1024 }), // NOSONAR: developer toolchain, PATH is trusted
+    );
+    if (manifest.name !== entry.name || manifest.version !== entry.version) {
+      fail(`tarball ${path.basename(file)} does not match its plan entry`);
+    }
+    const [algorithm, digest] = String(entry.tarball.integrity ?? "").split("-");
+    if (!algorithm || !digest) {
+      fail(`plan entry for ${entry.name} has no tarball integrity`);
+    }
+    if (integrity(algorithm, body) !== entry.tarball.integrity) {
+      fail(`tarball ${path.basename(file)} does not match its planned integrity`);
+    }
+    return { entry, file, body, manifest };
+  }),
+);
 
 function serve() {
   let base = "";
@@ -153,7 +154,7 @@ try {
   // so the install runs detached from the event loop and is awaited instead.
   const result = await new Promise((resolve) => {
     const child = spawn(
-      "pnpm",
+      "pnpm", // NOSONAR: developer toolchain, PATH is trusted
       [
         "install",
         "--ignore-workspace",
@@ -184,15 +185,14 @@ try {
     // and the result is settled without waiting for `close`.
     const limit = Number(process.env.SMOKE_INSTALL_TIMEOUT_MS ?? 600_000);
     const timer = setTimeout(() => {
-      const processes = spawnSync("ps", ["-eo", "pid,ppid,etime,args"], { encoding: "utf8" })
+      const processes = spawnSync("ps", ["-eo", "pid,ppid,etime,args"], { encoding: "utf8" }) // NOSONAR: developer toolchain, PATH is trusted
         .stdout.split("\n")
         .filter((line) => /git|ssh|pnpm|node/.test(line))
         .slice(0, 12)
         .join("\n");
       const tail = output.trim().split("\n").slice(-8).join("\n");
-      console.log(
-        `::error::pnpm install exceeded ${limit / 1000}s.%0A${annotate(`${tail}\n--\n${processes}`)}`,
-      );
+      const details = annotate(`${tail}\n--\n${processes}`);
+      console.log(`::error::pnpm install exceeded ${limit / 1000}s.%0A${details}`);
       if (child.pid) {
         process.kill(-child.pid, "SIGKILL");
       }

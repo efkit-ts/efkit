@@ -33,8 +33,10 @@ export function apollo(
     },
     provider: {
       token,
-      *use() {
-        return new ApolloAdapter(options);
+      use: class extends ApolloAdapter {
+        constructor() {
+          super(options);
+        }
       },
     },
     mount: () =>

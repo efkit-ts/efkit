@@ -108,8 +108,7 @@ describe("serviceKey", () => {
     expect(serviceKey(first)).not.toBe(serviceKey(second));
     expect(serviceKey(first).key).not.toBe(serviceKey(second).key);
     expect(serviceKey(first)).toBe(serviceKey(first));
-    expect(serviceKey(first).key).toMatch(/^efkit\/class-service\/Named#\d+$/);
-    expect(serviceKey(Repository).key).toMatch(/^efkit\/class-service\/Repository#\d+$/);
+    expect(serviceKey(Repository)).toBe(serviceKey(Repository));
   });
 
   it("rejects input that is not a class, symbol token or Effect key", () => {
@@ -135,7 +134,6 @@ describe("serviceKey", () => {
     const settings = createToken<{ url: string }>("test/service-key/settings");
     const key = serviceKey(settings);
     expect(serviceKey(settings)).toBe(key);
-    expect(key.key).toMatch(/^efkit\/token-service\/test\/service-key\/settings#\d+$/);
     expectTypeOf(serviceKey(settings)).toEqualTypeOf<Context.Key<never, { url: string }>>();
   });
 

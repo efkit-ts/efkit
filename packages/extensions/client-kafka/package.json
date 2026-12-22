@@ -20,7 +20,7 @@
     "@efkit/client": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "kafkajs": "2.2.4"
   },
   "peerDependencies": {

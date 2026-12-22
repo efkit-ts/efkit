@@ -12,8 +12,8 @@ let loads = 0;
 
 class Users {
   @Cacheable(UserById)
-  async find(_tenant: string, id: string): Promise<User> {
-    return { id, value: ++loads };
+  find(_tenant: string, id: string): Promise<User> {
+    return Promise.resolve({ id, value: ++loads });
   }
 }
 

@@ -13,11 +13,10 @@ export class ProtobufGenerationFailed extends Schema.TaggedError<ProtobufGenerat
 ) {
   override get message(): string {
     const { reason } = this;
-    const detail =
-      reason._tag === "OutputLimit"
-        ? `${reason.stream} maxBuffer length exceeded`
-        : reason.stderr.trim() ||
-          (reason._tag === "Exited" ? `exit code ${reason.code}` : `signal ${reason.signal}`);
-    return `${this.schema} is not valid protobuf: ${detail}`;
+    if (reason._tag === "OutputLimit") {
+      return `${this.schema} is not valid protobuf: ${reason.stream} maxBuffer length exceeded`;
+    }
+    const ended = reason._tag === "Exited" ? `exit code ${reason.code}` : `signal ${reason.signal}`;
+    return `${this.schema} is not valid protobuf: ${reason.stderr.trim() || ended}`;
   }
 }

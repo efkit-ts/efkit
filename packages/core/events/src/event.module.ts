@@ -12,6 +12,7 @@ import type {
 import type { Duration } from "effect";
 import { Module } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
+import { EventBus as EventDispatcher, eventMetadata, toBudget } from "@efkit/event-bus";
 import type {
   AppMiddlewareEntry,
   EventModuleOptions,
@@ -20,9 +21,6 @@ import type {
 } from "./types/events.js";
 import { configureEvents } from "./events/configure-events.js";
 import { registeredHandlers } from "./events/registered-handlers.js";
-import { toBudget } from "./events/to-budget.js";
-import { eventMetadata } from "./metadata/metadata-keys.js";
-import { EventBus as EventDispatcher } from "./services/event-bus.js";
 
 declare module "@efkit/core" {
   interface ApplicationModuleSettings {

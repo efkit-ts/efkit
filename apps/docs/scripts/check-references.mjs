@@ -1,20 +1,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { chromium } from "playwright-core";
 import ts from "typescript";
 import { referencePackages } from "../src/reference-packages.mjs";
+import { launchBrowser } from "./launch-browser.mjs";
 import { serveDist } from "./serve-dist.mjs";
 
 const server = await serveDist("dist");
 let browser;
 try {
-  const executablePath =
-    process.env.CHROME_PATH ??
-    (process.platform === "darwin"
-      ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-      : "/usr/bin/chromium");
-  browser = await chromium.launch({ executablePath, headless: true });
+  browser = await launchBrowser();
   const page = await browser.newPage();
   for (const reference of referencePackages) {
     for (const entry of reference.entrypoints) {
@@ -68,29 +63,39 @@ try {
     }
   }
   await page.goto(`${server.url}/reference/packages/`);
-  for (const reference of referencePackages) {
-    const row = page
-      .getByRole("row")
-      .filter({ has: page.getByText(reference.name, { exact: true }) });
-    assert.equal(await row.count(), 1, `${reference.name}: missing package index row`);
-    assert.equal((await row.locator("td").nth(1).textContent())?.trim(), reference.version);
-    if (reference.experimental) {
-      assert.match(await row.textContent(), /experimental/i);
-    }
-    for (const entry of reference.entrypoints) {
-      assert.equal(
-        await row.locator(`a[href="${entry.href}"]`).filter({ hasText: entry.label }).count(),
-        1,
-        `${entry.label}: missing package index link`,
+  await Promise.all(
+    referencePackages.map(async (reference) => {
+      const row = page
+        .getByRole("row")
+        .filter({ has: page.getByText(reference.name, { exact: true }) });
+      assert.equal(await row.count(), 1, `${reference.name}: missing package index row`);
+      assert.equal((await row.locator("td").nth(1).textContent())?.trim(), reference.version);
+      if (reference.experimental) {
+        assert.match(await row.textContent(), /experimental/i);
+      } else {
+        assert.doesNotMatch(await row.textContent(), /experimental/i);
+      }
+      await Promise.all(
+        reference.entrypoints.map(async (entry) => {
+          assert.equal(
+            await row.locator(`a[href="${entry.href}"]`).filter({ hasText: entry.label }).count(),
+            1,
+            `${entry.label}: missing package index link`,
+          );
+        }),
       );
-    }
-  }
+    }),
+  );
   await page.goto(`${server.url}/tooling/development-config/`);
-  for (const reference of referencePackages) {
-    for (const entry of reference.entrypoints.filter((item) => item.kind === "asset")) {
-      assert.equal(await page.getByText(entry.label, { exact: true }).count(), 1);
-    }
-  }
+  await Promise.all(
+    referencePackages.flatMap((reference) =>
+      reference.entrypoints
+        .filter((item) => item.kind === "asset")
+        .map(async (entry) => {
+          assert.equal(await page.getByText(entry.label, { exact: true }).count(), 1);
+        }),
+    ),
+  );
   console.log(
     "Verified generated reference groups against the selected package export declarations.",
   );

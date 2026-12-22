@@ -23,8 +23,8 @@
     "@efkit/events": "workspace:*",
     "@efkit/messaging": "workspace:*",
     "@efkit/utils": "workspace:*",
-    "@types/node": "24.10.1",
-    "effect": "4.2.0",
+    "@types/node": "26.6.12",
+    "effect": "4.2.1",
     "kafkajs": "2.2.4"
   },
   "peerDependencies": {

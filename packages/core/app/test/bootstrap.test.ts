@@ -275,7 +275,7 @@ describe("complete decorated application programs", () => {
     class Handler {
       constructor(private readonly container: DIContainer) {}
       *handle() {
-        const value = yield* this.container.resolve(Late);
+        const value = yield* this.container.resolve<string>(Late);
         const config = yield* SettingsService.key;
         calls.push(`${config.app.app?.name}:${value}`);
         return value;

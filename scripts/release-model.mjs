@@ -75,11 +75,13 @@ function automaticVersion({ mode, latestStable, latestAlpha, messages }) {
     return null;
   }
   if (mode === "latest") {
-    const level = impacts.includes("major")
-      ? "major"
-      : impacts.includes("minor")
-        ? "minor"
-        : "patch";
+    let level = "patch";
+    if (impacts.includes("minor")) {
+      level = "minor";
+    }
+    if (impacts.includes("major")) {
+      level = "major";
+    }
     const version = latestStable && semver.inc(latestStable, level);
     if (!version) {
       throw new Error("A previous stable release is required for automatic version selection");

@@ -1,0 +1,5 @@
+{
+  "extends": "@efkit/config/ts-config.react.json",
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx"],
+  "exclude": []
+}

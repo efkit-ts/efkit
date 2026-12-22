@@ -1,0 +1,7 @@
+import type { LayoutHandler } from "@efkit/ui-platform";
+import { Layout } from "@efkit/ui-platform";
+import { AppShell } from "../components/app-shell.tsrx";
+
+/** The shell every page renders inside; Efkit writes the document around it. */
+@Layout(AppShell, "/")
+export class AppLayout implements LayoutHandler<void> {}

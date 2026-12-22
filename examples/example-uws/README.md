@@ -2,7 +2,7 @@
 
 A DI-managed greeting application served through `@efkit/http`, Effect HTTP and
 `@efkit/http-uws`, with native models from `@efkit/schema`.
-Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.23.0.
+Workspace builds require Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1.
 
 From the repository root:
 

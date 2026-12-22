@@ -151,7 +151,8 @@ The Efkit module registers the service with `@UseLayer` and the route handler
 with `@UseHttp`. `@Payload` validates the body against the `GreetingBody`
 schema before the handler runs. The handler reads the service with
 `yield* serviceKey(GreetingService)`. See [First HTTP route](/get-started/first-http/)
-for uWebSockets.js installation.
+for uWebSockets.js installation. This uWebSockets.js host is Node-only; the
+first HTTP route also shows a Bun HTTP host.
 
 ## Modules and injection
 

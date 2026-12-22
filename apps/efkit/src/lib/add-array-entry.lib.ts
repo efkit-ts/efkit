@@ -11,7 +11,7 @@ export function addArrayEntry(
   imported: string,
 ): string {
   const declaration = new RegExp(
-    `^(\\s*(?:export const )?${array}\\s*[=:]\\s*\\[)([^\\]]*)(\\])`,
+    String.raw`^(\s*(?:export const )?${array}\s*[=:]\s*\[)([^\]]*)(\])`,
     "m",
   );
   const match = declaration.exec(source);

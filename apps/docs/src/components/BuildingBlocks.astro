@@ -19,21 +19,18 @@ const blocks = [
   <p class="author">Modules and decorators — what you write</p>
   <div class="block-frame">
     <ol class="blocks" role="list">
-      {
-        blocks.map(({ name, detail }) => (
-          <li>
-            <strong>{name}</strong>
-            <span>{detail}</span>
-          </li>
-        ))
-      }
+      {blocks.map(({ name, detail }) => (
+        <li>
+          <strong>{name}</strong>
+          <span>{detail}</span>
+        </li>
+      ))}
     </ol>
     <p class="base">Effect — dependency injection, scopes, and resource lifetimes</p>
   </div>
   <figcaption>
-    Efkit turns modules and decorators into scoped Effect execution. A module
-    may use any of the three blocks: only layers, only handlers, or only an
-    adapter.
+    Efkit turns modules and decorators into scoped Effect execution. A module may use any of the
+    three blocks: only layers, only handlers, or only an adapter.
   </figcaption>
 </figure>
 

@@ -2,7 +2,7 @@ import { Cause, Deferred, Effect, Equal, Exit, Fiber, Scope } from "effect";
 
 /** The same underlying failure, ignoring the annotations a stage adds as the cause travels. */
 function sameFailure(first: Cause.Reason<unknown>, second: Cause.Reason<unknown> | undefined) {
-  if (second === undefined || first._tag !== second._tag) {
+  if (first._tag !== second?._tag) {
     return false;
   }
   if (Cause.isFailReason(first) && Cause.isFailReason(second)) {

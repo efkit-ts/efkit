@@ -1,0 +1,259 @@
+import { Module } from "@efkit/core";
+import {
+  Layout,
+  Page,
+  UseUi,
+  levelKey,
+  payloadPath,
+  readHave,
+  reuseHeader,
+} from "@efkit/ui-platform";
+import { afterEach, describe, expect, it } from "vitest";
+import { BoardHost, Detail, Dialog, DialogShell, ListHost } from "../fixtures/nested.tsx";
+import { click, open, text } from "./support";
+
+@Page(ListHost, { path: "/list", slots: ["detail"] })
+class ListPage {}
+
+@Page(Detail, { path: "/list/:id", asSlot: "detail" })
+class DetailPage {}
+
+@Module()
+@UseUi("/", { routes: [ListPage, DetailPage] })
+class AppModule {}
+
+@Layout(DialogShell, { path: "/board", slots: ["dialog"] })
+class BoardShell {}
+
+@Page(BoardHost, "/board")
+class BoardPage {}
+
+@Page(Dialog, { path: "/board/share", asSlot: "dialog" })
+class SharePage {}
+
+@Module()
+@UseUi("/", { routes: [BoardShell, BoardPage, SharePage] })
+class BoardApp {}
+
+const settleSlow = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+const context = (path: string) => ({ url: `http://localhost${path}`, query: {} });
+
+/** The list's payload when it is the page. */
+const listPage = (path = "/list") => ({
+  path: "/list",
+  params: {},
+  data: "rows",
+  parents: [],
+  context: context(path),
+  slots: {},
+});
+
+/** The payload for the detail over the list: the server leaves the list's data out when told the browser holds it. */
+const detailPage = (id: string, held: ReadonlySet<string>) => {
+  const key = levelKey("/list", {}, "");
+  const reused = held.has(key);
+  return {
+    path: "/list/:id",
+    params: { id },
+    data: `detail ${id}`,
+    background: { path: "/list", params: {}, ...(reused ? {} : { data: "rows" }) },
+    ...(reused ? { reused: [key] } : {}),
+    parents: [],
+    context: context(`/list/${id}`),
+    slots: {},
+  };
+};
+
+/** What the browser asked the server, and which pages it said it holds. */
+const asked: { readonly path: string; readonly held: string | null }[] = [];
+
+const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const requested = new URL(input instanceof Request ? input.url : String(input));
+  // The browser asks for the page's payload; the page is the rest of the address.
+  const url = new URL(`/${requested.pathname.slice(payloadPath.length)}`, requested);
+  if (url.pathname.startsWith("/board")) {
+    const share = url.pathname === "/board/share";
+    const body = {
+      path: share ? "/board/share" : "/board",
+      params: {},
+      data: share ? "share it" : "rows",
+      ...(share ? { background: { path: "/board", params: {}, data: "rows" } } : {}),
+      parents: [null],
+      context: context(url.pathname),
+      slots: {},
+    };
+    return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+  }
+  const header = new Headers(init?.headers).get(reuseHeader);
+  asked.push({ path: url.pathname, held: header });
+  const held = readHave(header).skip;
+  const detail = /^\/list\/(\d+)$/.exec(url.pathname);
+  const body = detail ? detailPage(detail[1]!, held) : listPage(url.pathname);
+  return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+}) as typeof fetch;
+
+let unmount: (() => void) | undefined;
+
+async function start(path: string, payload: object, app: typeof AppModule = AppModule) {
+  unmount = await open(app, { payload: payload as never, path, fetch: fetcher });
+  await settleSlow();
+}
+
+afterEach(() => {
+  unmount?.();
+  unmount = undefined;
+  document.body.innerHTML = "";
+  asked.length = 0;
+});
+
+describe("a slot page", () => {
+  it("keeps the host mounted, with its state and data, while the slot page comes and goes", async () => {
+    await start("/list", listPage());
+    click(".count");
+    click(".count");
+    await settleSlow();
+    const host = document.querySelector(".host");
+    expect(text(".count")).toBe("2");
+    expect(document.querySelector(".modal")).toBeNull();
+
+    click(".to-two");
+    await settleSlow();
+    // The browser named the list it holds, and the server's answer left its data out.
+    expect(asked.at(-1)).toEqual({ path: "/list/2", held: expect.stringContaining("%2Flist") });
+    expect(document.querySelector(".host")).toBe(host);
+    expect(text(".count")).toBe("2");
+    expect(text(".rows")).toBe("rows");
+    expect(text(".modal .detail-id")).toBe("2");
+    expect(text(".modal .detail-data")).toBe("detail 2");
+
+    click(".close");
+    await settleSlow();
+    expect(document.querySelector(".host")).toBe(host);
+    expect(text(".count")).toBe("2");
+    expect(text(".rows")).toBe("rows");
+    expect(document.querySelector(".modal")).toBeNull();
+  });
+
+  it("shows the page behind without asking the server when the slot page closes", async () => {
+    await start("/list", listPage());
+    click(".count");
+    click(".to-two");
+    await settleSlow();
+    const host = document.querySelector(".host");
+    asked.length = 0;
+
+    // Hovering the link does not ask for a page the browser already shows.
+    document
+      .querySelector(".close")!
+      .dispatchEvent(new MouseEvent("pointerover", { bubbles: true, cancelable: true }));
+    await settleSlow();
+    click(".close");
+    await settleSlow();
+    expect(asked).toEqual([]);
+    expect(location.pathname).toBe("/list");
+    expect(document.querySelector(".modal")).toBeNull();
+    expect(document.querySelector(".host")).toBe(host);
+    expect(text(".count")).toBe("1");
+    expect(text(".rows")).toBe("rows");
+    expect(JSON.parse(text(".route")!)[0]).toMatchObject({ path: "/list", pathname: "/list" });
+  });
+
+  it("asks the server again when the page behind read the request", async () => {
+    await start(
+      "/list/2",
+      { ...detailPage("2", new Set()), volatile: [levelKey("/list", {}, "")] },
+      AppModule,
+    );
+    asked.length = 0;
+    click(".close");
+    await settleSlow();
+    expect(asked.map(({ path }) => path)).toEqual(["/list"]);
+    expect(document.querySelector(".modal")).toBeNull();
+  });
+
+  it("follows the slot page's new params and data in place", async () => {
+    await start("/list/2", { ...detailPage("2", new Set()), context: context("/list/2") });
+    const detail = document.querySelector(".detail");
+    click(".detail-count");
+    await settleSlow();
+    expect(text(".detail-count")).toBe("1");
+
+    click(".to-three");
+    await settleSlow();
+    expect(document.querySelector(".detail")).toBe(detail);
+    expect(text(".detail-id")).toBe("3");
+    expect(text(".detail-data")).toBe("detail 3");
+    expect(text(".detail-count")).toBe("1");
+  });
+
+  it("loads every page again on a refresh: the server is told the browser holds nothing", async () => {
+    await start("/list", listPage());
+    click(".to-two");
+    await settleSlow();
+    asked.length = 0;
+    click(".refresh");
+    await settleSlow();
+    expect(asked).toEqual([{ path: "/list/2", held: null }]);
+    expect(text(".rows")).toBe("rows");
+  });
+
+  it("does not name a host whose load read the request", async () => {
+    await start("/list", { ...listPage(), volatile: [levelKey("/list", {}, "")] });
+    click(".to-two");
+    await settleSlow();
+    // It is named by its validator only: the server must run its load.
+    expect(readHave(asked.at(-1)!.held).skip.has(levelKey("/list", {}, ""))).toBe(false);
+    expect(readHave(asked.at(-1)!.held).etags.has(levelKey("/list", {}, ""))).toBe(true);
+  });
+
+  it("is rendered by a layout that lists its name, over the page behind it, which stays", async () => {
+    await start(
+      "/board",
+      {
+        path: "/board",
+        params: {},
+        data: "rows",
+        parents: [null],
+        context: context("/board"),
+        slots: {},
+      },
+      BoardApp,
+    );
+    click(".board-count");
+    await settleSlow();
+    const board = document.querySelector(".board");
+    expect(text(".board-count")).toBe("1");
+    expect(document.querySelector(".dialog")).toBeNull();
+
+    click(".to-share");
+    await settleSlow();
+    expect(document.querySelector(".board")).toBe(board);
+    expect(text(".board-count")).toBe("1");
+    expect(text(".dialog .dialog-text")).toContain("share it");
+
+    click(".dialog-close");
+    await settleSlow();
+    expect(document.querySelector(".board")).toBe(board);
+    expect(document.querySelector(".dialog")).toBeNull();
+    expect(text(".board-count")).toBe("1");
+  });
+
+  it("reports the slot page's route to the router, and the page behind it as current", async () => {
+    await start("/list", listPage());
+    const route = () => JSON.parse(text(".route")!);
+    expect(route()).toEqual([
+      { path: "/list", pathname: "/list", params: {}, search: {} },
+      true,
+      true,
+    ]);
+    click(".to-two");
+    await settleSlow();
+    // The matched page is the slot page; its route is registered and typed like any other.
+    expect(route()).toEqual([
+      { path: "/list/:id", pathname: "/list/2", params: { id: "2" }, search: {} },
+      true,
+      false,
+    ]);
+  });
+});

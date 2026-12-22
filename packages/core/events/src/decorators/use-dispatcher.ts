@@ -1,26 +1,45 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
-import { applyDecorators } from "@efkit/core/extension";
+import { applyDecorators, metadata } from "@efkit/core/extension";
+import { eventMetadata } from "@efkit/event-bus";
 import { Schema } from "effect";
 import type { DispatcherOptions, DispatcherRegistration } from "../types/dispatcher.js";
+import type { HandlerClass } from "../types/events.js";
 import { DispatcherModule } from "../dispatcher.module.js";
 import { EventModule } from "../event.module.js";
 import { DispatcherLifecycle } from "../events/dispatcher-lifecycle.js";
 import { dispatcherValidation } from "../events/dispatcher-validation.js";
 
-export function UseDispatcher<const R extends readonly DispatcherRegistration[]>(
+export function UseDispatcher<const R extends readonly (DispatcherRegistration | HandlerClass)[]>(
   options: DispatcherOptions<R>,
 ): (target: ModuleClass) => void {
   if (!options || !Array.isArray(options.handlers)) {
     throw new TypeError("Dispatcher requires a handlers array");
   }
-  const lifecycle = options.lifecycle === undefined ? DispatcherLifecycle : options.lifecycle;
+  // An omitted lifecycle takes the default; `null` is not a lifecycle and is rejected below.
+  const { lifecycle = DispatcherLifecycle } = options;
   if (!lifecycle || !Array.isArray(lifecycle.before) || !lifecycle.before.includes("validate")) {
     throw new TypeError("Dispatcher lifecycle requires a before validate stage");
   }
-  const schemas = new Map<DispatcherRegistration["handler"], Schema.Constraint>();
-  const registrations: readonly DispatcherRegistration[] = options.handlers;
+  const schemas = new Map<HandlerClass, Schema.Constraint>();
+  const add = (handler: HandlerClass, schema: Schema.Constraint) => {
+    if (schemas.has(handler)) {
+      throw new Error("Dispatcher handler is registered more than once");
+    }
+    schemas.set(handler, schema);
+  };
+  const registrations: readonly (DispatcherRegistration | HandlerClass)[] = options.handlers;
   for (const registration of registrations) {
+    if (typeof registration === "function") {
+      const declared = metadata.get(eventMetadata.action, registration);
+      if (!declared) {
+        throw new TypeError(
+          `${registration.name} must be marked with @Action() or registered with a schema`,
+        );
+      }
+      add(registration, declared);
+      continue;
+    }
     if (
       !registration ||
       typeof registration.handler !== "function" ||
@@ -28,11 +47,7 @@ export function UseDispatcher<const R extends readonly DispatcherRegistration[]>
     ) {
       throw new TypeError("Dispatcher handlers require a class and schema");
     }
-    const { handler, schema } = registration;
-    if (schemas.has(handler)) {
-      throw new Error("Dispatcher handler is registered more than once");
-    }
-    schemas.set(handler, schema);
+    add(registration.handler, registration.schema);
   }
   const handlers = [...schemas.keys()];
   const middleware = [

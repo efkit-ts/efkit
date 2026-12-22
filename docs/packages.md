@@ -7,7 +7,8 @@ One entry per workspace package and application. Each entry has the same fields:
 ## @efkit/utils
 
 Purpose: framework-free typed tokens, decorator composition and target resolution,
-message codecs, and shared types. It has no Efkit, Effect, or Node runtime dependency.
+string helpers, the pure API request builder, message codecs, and shared types. It has no
+Efkit, Effect, or Node runtime dependency.
 
 Band: Foundations
 
@@ -21,11 +22,11 @@ Key files:
 - `packages/core/utils/src/lib/resolve-decorator-target.ts` resolves class and method targets.
 - `packages/core/utils/src/codecs/json.ts` implements the shared strict JSON message codec.
 - `packages/core/utils/src/lib/deep-merge.ts` merges settings without changing either input.
+- `packages/core/utils/src/lib/create-api.ts` is `createApi<Paths>()`: it expands `{name}` path templates with URL encoding, turns unused parameters into OpenAPI form-style query values, merges headers and carries bodies as plain data, returning relative `ApiRequest` descriptors. `packages/core/utils/src/lib/is-api-request.ts` is `isApiRequest`, which identifies descriptors created by `createApi` without adding properties to them. `packages/core/utils/src/types/api.ts` declares `ApiRequest`, `ApiOperation`, `ApiMethod`, `ApiCallOptions`, `PathsWithMethod`, `ApiOperationOf`, `ApiSuccess`, `ApiFailure`, `ApiErrorShape`, `ApiArguments`, `ApiResult` and `Api`.
 
-Exports: `applyDecorators`, `createToken`, `deepMerge`, `resolveDecoratorTarget`,
-`JsonMessageCodec`, and the decorator, token, and messaging codec types.
+Exports: `applyDecorators`, `createApi`, `createToken`, `deepMerge`, `format`, `isApiRequest`, `resolveDecoratorTarget`, `slugify`, `JsonMessageCodec`, the decorator, token and messaging codec types, and the API request types.
 
-Tests: `packages/extensions/client/test/codecs.test.ts` verifies the compatibility re-export.
+Tests: `packages/core/utils/test`; `packages/extensions/client/test/codecs.test.ts` verifies the compatibility re-export.
 
 ## @efkit/core
 
@@ -55,6 +56,26 @@ Exports: from `.`: `Module`, `UseModule`, `UseLayer`, `ModuleInfo`, `ConfigServi
 
 Tests: `packages/core/core/test`.
 
+## @efkit/event-bus
+
+Purpose: the standalone, browser-safe event bus engine: dispatch, event matching and ordering, lifecycle execution, middleware hooks, error routes, execution budgets, and stop/drain/close. It needs no `EventModule`, application or module graph.
+
+Band: Foundations
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/core/event-bus/src/services/event-bus.ts` owns dispatch, selection, error dispatch, execution budgets and pending drain/close.
+- `packages/core/event-bus/src/events/create-bus.ts` is `createBus(lifecycle, options)`: it builds a bus from decorated handler, middleware and error-handler classes without `EventModule`; each bus owns the instances it creates. `packages/core/event-bus/src/events/build-event-bus.ts` builds a bus from a route plan and resolved instances, as `@efkit/events` does for `EventModule`; `prepare-event-bus.ts` is its internal constructor seam.
+- `packages/core/event-bus/src/services/create-lifecycle-runner.ts` is `createLifecycleRunner()`, the runner a standalone bus uses when none is supplied.
+- `packages/core/event-bus/src/events/dispatch-event.ts` builds the CloudEvent every dispatch executes, exposed as `context.event`. `event-pattern.ts`, `parse-event-pattern.ts`, `pattern-group.ts`, `matches-event.ts`, `ordered.ts`, `event-name.ts` and `event-prefix.ts` own matching, ordering and event identity. `apply-deadline.ts`, `current-deadline.ts`, `to-budget.ts` and `errors/event-timeout-error.ts` own execution budgets.
+- `packages/core/event-bus/src/decorators/on.ts`, `on-error.ts`, `on-stage.ts` and `middleware.ts` declare dispatch, error and middleware metadata; `packages/core/event-bus/src/metadata/metadata-keys.ts` holds `eventMetadata`; `packages/core/event-bus/src/events/methods-for.ts` reads a middleware class's stage methods. `types/events.ts` and `types/cloudevent.ts` hold the shared event and `CloudEvent` types.
+
+Exports: `EventBus`, `createBus`, `buildEventBus`, `createLifecycleRunner`, `On`, `OnError`, `OnStage`, `Middleware`, `eventMetadata`, `eventName`, `eventPrefix`, `EventPriority`, `EventTimeoutError`, `parseEventPattern`, `patternGroup`, `ordered`, `methodsFor`, `toBudget`, the event types and the `CloudEvent` type.
+
+Tests: `packages/core/event-bus/test`; `browser.test.ts` runs in jsdom and `browser-bundle.test.ts` bundles the package for the browser.
+
 ## @efkit/app
 
 Purpose: scoped Effect application creation and startup and shutdown policy.
@@ -75,7 +96,7 @@ Tests: `packages/core/app/test`.
 
 ## @efkit/events
 
-Purpose: event handlers, method-stage middleware, and event lifecycle definitions. It is the dispatch engine that transports share.
+Purpose: the `EventModule` integration of the event bus: handler, middleware and error-handler registration, route planning and lifecycle selection, the typed `Dispatcher`, the CloudEvents codec and schema, and transport-facing helpers. It consumes `@efkit/event-bus` and re-exports the standalone engine, decorators and shared types for compatibility.
 
 Band: Capabilities
 
@@ -83,18 +104,14 @@ Entrypoints: `.`, `./chain`.
 
 Key files:
 
-- `packages/core/events/src/services/event-bus.ts` owns dispatch.
-- `packages/core/events/src/event.module.ts` registers handlers and lifecycles.
-- `packages/core/events/src/services/dispatcher.ts` wraps the bus for typed, schema-validated local dispatch.
-- `packages/core/events/src/events/configure-events.ts` builds the bus plan.
-- `packages/core/events/src/events/route-descriptors.ts` selects the middleware hooks of each handler's stages.
-- `packages/core/events/src/events/prepare-event-bus.ts` is the parameterized seam for isolated tests.
-- `packages/core/events/src/events/message-lifecycle.ts` is the generic message lifecycle.
-- `packages/core/events/src/events/dispatch-event.ts` builds the CloudEvent every dispatch executes, exposed as `context.event`.
-- `packages/core/events/src/events/cloud-event-codec.ts`, `packages/core/events/src/events/cloud-event-schema.ts` and `packages/core/events/src/types/cloudevent.ts` own the CloudEvents 1.0 envelope: the structured and binary codec, the schema and the `CloudEvent` type. `packages/core/events/src/events/event-prefix.ts`, `packages/core/events/src/events/event-prefix-from-config.ts` and `packages/core/events/src/events/parse-event-type.ts` derive the `com.<app.name>` prefix and split a wire `type`.
-- `packages/core/events/src/decorators/on.ts`, `packages/core/events/src/decorators/on-stage.ts`, `packages/core/events/src/decorators/use-middleware.ts`, and `packages/core/events/src/decorators/on-error.ts` declare dispatch and middleware.
+- `packages/core/events/src/event.module.ts` registers handlers and lifecycles, builds the bus through `buildEventBus` from `@efkit/event-bus`, and stops and drains it on shutdown.
+- `packages/core/events/src/services/dispatcher.ts` wraps the bus for typed, schema-validated local dispatch of a handler given as its class or as its declared event name; `packages/core/events/src/dispatcher.module.ts` indexes the registered handlers by that name and rejects one name declared twice; `packages/core/events/src/decorators/use-dispatcher.ts` registers handler classes marked `@Action` and `{ handler, schema }` pairs.
+- `packages/core/events/src/events/configure-events.ts` builds the bus plan from module registrations. `route-descriptors.ts` selects the middleware hooks of each handler's stages; `lifecycles.ts`, `error-routes-plan.ts`, `middleware-catalog.ts` and `middleware-replacements.ts` own module lifecycle, error-route and middleware planning.
+- `packages/core/events/src/events/message-lifecycle.ts` and `dispatcher-lifecycle.ts` declare the message and dispatcher lifecycles.
+- `packages/core/events/src/events/cloud-event-codec.ts` and `cloud-event-schema.ts` own the CloudEvents 1.0 envelope: the structured and binary codec and the schema. `event-prefix-from-config.ts` and `parse-event-type.ts` derive the `com.<app.name>` prefix from the application config and split a wire `type`; `event-routing-key.ts` derives a transport routing key. The `CloudEvent` type is re-exported from `@efkit/event-bus`.
+- `packages/core/events/src/decorators/action.ts` (`@Action(Message)`: the event named by a `Schema.TaggedClass` message's tag, with the class as its schema), `use-events.ts`, `use-middleware.ts` and `use-dispatcher.ts` declare module, handler and dispatcher registration. `@On`, `@OnError`, `@OnStage`, `@Middleware` and `eventMetadata` are re-exported from `@efkit/event-bus`.
 
-Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `CloudEventCodec`, `CloudEventSchema`, `eventPrefix`, `eventPrefixFromConfig`, `parseEventType`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `./chain` exports `createChainHandler`.
+Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `Action`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `CloudEventCodec`, `CloudEventSchema`, `eventPrefix`, `eventPrefixFromConfig`, `parseEventType`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `EventBus`, the shared decorators, metadata and helpers are re-exported from `@efkit/event-bus`. `./chain` exports `createChainHandler`.
 
 Tests: `packages/core/events/test`.
 
@@ -129,7 +146,7 @@ Entrypoints: `.`.
 Key files:
 
 - `packages/core/oxlint-plugin/src/plugins/plugin.ts` registers the rules.
-- `packages/core/oxlint-plugin/src/rules/architecture.ts`, `packages/core/oxlint-plugin/src/rules/clean-architecture.ts`, `packages/core/oxlint-plugin/src/rules/folder-convention.ts`, and `packages/core/oxlint-plugin/src/rules/one-export-per-file.ts` implement the rules.
+- `packages/core/oxlint-plugin/src/rules/architecture.ts`, `packages/core/oxlint-plugin/src/rules/clean-architecture.ts`, `packages/core/oxlint-plugin/src/rules/folder-convention.ts`, `packages/core/oxlint-plugin/src/rules/relative-module-imports.ts` and `packages/core/oxlint-plugin/src/rules/one-export-per-file.ts` implement the rules.
 - `packages/core/oxlint-plugin/src/architecture/define-architecture.ts`, `packages/core/oxlint-plugin/src/architecture/check-dependency.ts`, and `packages/core/oxlint-plugin/src/architecture/resolve-import.ts` implement the policy engine.
 - `packages/core/oxlint-plugin/src/contracts/consts/policy-schema.ts` declares the policy schema.
 
@@ -143,12 +160,13 @@ Purpose: development-only TypeScript and Oxlint profiles for packages, applicati
 
 Band: Tooling
 
-Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`.
+Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.ripple.json`, `./ts-config.react.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`, `./oxlint/react`.
 
 Key files:
 
 - `packages/core/config/package.json` declares the exports.
-- `packages/core/config/ts-config.json`, `packages/core/config/ts-config.module.json`, `packages/core/config/ts-config.app.json`, and `packages/core/config/ts-config.tooling.json` are the TypeScript profiles.
+- `packages/core/config/ts-config.json`, `packages/core/config/ts-config.module.json`, `packages/core/config/ts-config.app.json`, `packages/core/config/ts-config.ripple.json`, `packages/core/config/ts-config.react.json`, and `packages/core/config/ts-config.tooling.json` are the TypeScript profiles.
+- `packages/core/config/oxlint.react.js` is the Oxlint preset of a React UI application, over `packages/core/config/oxlint.ui.js`.
 - `packages/core/config/oxlint.js`, `packages/core/config/oxlint.module.js`, `packages/core/config/oxlint.app.js`, and `packages/core/config/oxlint.tooling.js` are the Oxlint presets.
 - `packages/core/config/architecture.js` and `packages/core/config/architecture-package.js`, `packages/core/config/architecture-boundaries.js`, `packages/core/config/architecture-modules.js`, `packages/core/config/architecture-app.js` hold Efkit architecture presets.
 
@@ -367,7 +385,7 @@ Tests: `packages/extensions/feature-unleash/test`. `unleash.integration.test.ts`
 
 ## @efkit/http-uws
 
-Purpose: experimental uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
+Purpose: uWebSockets.js replacement for `NodeHttpServer`; it provides Effect's `HttpServer` without Efkit packages.
 
 Band: Capabilities
 
@@ -406,7 +424,7 @@ Tests: `packages/extensions/client/test`.
 
 ## @efkit/client-fetch
 
-Purpose: outbound HTTP client: Effect's `HttpClient` over `fetch`, and a `fetchApi` client typed by an OpenAPI `Paths` type.
+Purpose: unopinionated outbound HTTP client: Effect's `HttpClient` over `fetch`, a raw `request` helper, and generic typed `request(ApiRequest)` execution with JSON or supplied response parsers.
 
 Band: Extensions
 
@@ -414,13 +432,13 @@ Entrypoints: `.`.
 
 Key files:
 
-- `packages/extensions/client-fetch/src/services/fetch-client.ts` builds the `HttpClient`; `packages/extensions/client-fetch/src/services/fetch-api.ts` and `packages/extensions/client-fetch/src/api/make-api.ts` build the typed client over it.
-- `packages/extensions/client-fetch/src/codegen/generate-api-paths.ts` writes the `Paths` TypeScript of an OpenAPI document.
+- `packages/extensions/client-fetch/src/services/fetch-client.ts` builds the `FetchClient`: it keeps the `HttpClient` transport, prepends `baseUrl` only to relative URLs, merges default headers, applies timeout and scope-close aborts, runs `UseClient` middleware, exposes raw `request({ method, url, headers?, query?, body? })`, and executes `ApiRequest` descriptors from `@efkit/utils` with default JSON or a supplied parser.
+- `packages/extensions/client-fetch/src/api/api-error.ts` is the runtime `ApiError` (`Schema.TaggedError` with `status`, `body` and the live `response`); typed request failures use `ApiErrorShape`/`ApiFailure` from `@efkit/utils`.
 - `packages/extensions/client-fetch/src/middleware/oidc-auth.ts`, `packages/extensions/client-fetch/src/middleware/static-auth.ts`, and `packages/extensions/client-fetch/src/middleware/token-endpoint-auth.ts` are the auth middleware; `packages/extensions/client-fetch/src/auth/` holds their token handling.
 
-Exports: `fetchClient`, `fetchApi`, `generateApiPaths`, `ApiError`, `OidcAuthMiddleware`, `StaticAuthMiddleware`, `TokenEndpointAuthMiddleware`, and the API and auth types.
+Exports: `fetchClient`, `ApiError`, `OidcAuthMiddleware`, `StaticAuthMiddleware`, `TokenEndpointAuthMiddleware`, and the `FetchClient`, request, parser and auth types.
 
-Tests: `packages/extensions/client-fetch/test`.
+Tests: `packages/extensions/client-fetch/test`; `auth.integration.test.ts` runs with `pnpm test:integration`. OpenAPI `Paths` generation is tested with the CLI in `apps/efkit/test/openapi-paths.test.ts`.
 
 ## @efkit/client-grpc
 
@@ -472,24 +490,6 @@ Key files:
 Exports: `mailClient` and the mailer types.
 
 Tests: `packages/extensions/client-mailer/test`.
-
-## @efkit/messaging-ws
-
-Purpose: native WebSocket connection handlers over Effect HTTP and sockets.
-
-Band: Capabilities
-
-Entrypoints: `.`.
-
-Key files:
-
-- `packages/websockets/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
-- `packages/websockets/messaging-ws/src/events/dispatch-connection.ts` and `packages/websockets/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission.
-- `packages/websockets/messaging-ws/src/codecs/json.ts` decodes and encodes frames.
-
-Exports: `UseWS`, `ws`, `WsAdapter`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, and the WebSocket types.
-
-Tests: `packages/websockets/messaging-ws/test`.
 
 ## @efkit/rpc
 
@@ -895,6 +895,25 @@ Exports: `socketio`, `SocketIoAdapter`, and the `SocketIoOptions` type.
 
 Tests: `packages/messaging/messaging-socketio/test`.
 
+## @efkit/messaging-ws
+
+Purpose: native WebSocket connection handlers over Effect HTTP and sockets, with per-connection event pattern subscriptions, built-in control frames (subscribe, unsubscribe, ping/pong) and `WsAdapter.publish` fan-out.
+
+Band: Capabilities
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/messaging/messaging-ws/src/decorators/use-ws.ts` declares WebSocket handlers.
+- `packages/messaging/messaging-ws/src/events/dispatch-connection.ts` and `packages/messaging/messaging-ws/src/events/prepare-frame-dispatch.ts` own frame admission; the latter intercepts `{ efkit: "ws" }` control frames before CloudEvent routing and answers `ping` with `pong`.
+- `packages/messaging/messaging-ws/src/codecs/json.ts` decodes and encodes frames.
+- `packages/messaging/messaging-ws/src/services/ws-hub.ts` is `createWsHub`, which registers connections, compiles subscription patterns, merges matched parameters into the payload and writes published CloudEvents.
+
+Exports: `UseWS`, `ws`, `WsAdapter`, `JsonCodec`, `On` re-exported from `@efkit/events`, `OnMessage` re-exported from `@efkit/messaging`, `WsPublisher` and the WebSocket types including `WsPublishOptions`.
+
+Tests: `packages/messaging/messaging-ws/test` covers frame routing, error boundaries, connection cleanup, publishing with subscriptions and the built-in ping/pong control handler.
+
 ## @efkit/tasks
 
 Purpose: typed tasks and cron schedules dispatched through `TaskLifecycle`, with the in-process adapter and the contract persistent adapters implement.
@@ -1022,6 +1041,154 @@ Key files:
 Exports: `consolaAdapter`, `makeConsolaLogger`, and the `ConsolaAdapterOptions` type.
 
 Tests: `packages/observability/logger-consola/test`.
+
+## @efkit/ui
+
+Purpose: the headless forms, dialogs, stores, standalone event bus factory, optional browser OIDC auth service, optional HTTP service and optional WebSocket service, features of the browser that every component runtime shares. `createForm(schema, options)` returns a token holding form-definition options and one active `Form`; each instance takes `initialValues` when created with `token.create` or `useForm`, validates fields with Effect `Validation`, parses with a Standard Schema v1 schema, addresses fields with JSON Pointers, exposes explicit `values`/`errors`/`edited`/`dirty`/`submitted` accessors and keeps nested values and array rows with `removed`/`patch` support. One page-scoped `DialogService` provided by `DialogService.layer()` is the `Dialog` facade; its `DialogStore` keeps the queue and view context in one `SubscriptionRef`; a store is a value with `get` and `subscribe`, and a writable store adds `set`. `createStore` makes a store and `storageStore` adapts Web Storage to a `StateStore` for any feature. `createEventBus` builds a standalone browser-safe bus for a UI lifecycle. `AuthService.layer(options?)` from `@efkit/ui/auth` provides the `Auth` action service and `AuthStore` (`AuthState`) over `oidc-client-ts`, with discovery or supplied metadata, browser defaults, callback cleanup, validated `returnTo`, on-demand `accessToken()` renewal and `authHeaders`; `oidc-client-ts` is an optional peer and the root entrypoint does not load auth. `createHttpClient` from `@efkit/ui/http` returns a distinct `HttpService` token with `.layer` and `.create()`; the client runs typed and raw requests through Effect `HttpClient`/`FetchHttpClient` and a hidden EventBus lifecycle with generic header providers, parser/status ownership, `.promise()` Effects and `close()`. `WsService.layer(options?)` from `@efkit/ui/ws` provides the `WsClient` service and `WsStore` (`WsState`) over Effect `Socket`: it speaks `@efkit/messaging-ws` CloudEvents, reconnects with a fresh socket and resubscribed patterns, emits local `connected`/`disconnected` events, uses `{ efkit: "ws", action: "ping" | "pong" }` heartbeat control frames and sends subscription control frames for pattern subscribers. Nothing renders: the runtime's package, `@efkit/ui-ripple` or `@efkit/ui-react`, draws the dialogs, reads stores with `useStore` and adds the dialog, form, auth and WebSocket hooks.
+
+Band: UI
+
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./event-bus`, `./auth`, `./http`, `./ws`. The root barrel re-exports dialog, form, store and event-bus; `@efkit/ui/auth` has the optional peer dependency `oidc-client-ts` (`^3.5.0`); `@efkit/ui/http` consumes `@efkit/utils` and `@efkit/event-bus`; `@efkit/ui/ws` consumes `@efkit/events` and `@efkit/event-bus`.
+
+Key files:
+
+- `packages/ui/ui/src/dialog.ts`, `form.ts`, `store.ts`, `event-bus.ts`, `auth.ts`, `http.ts`, `ws.ts` and `index.ts` are the public entrypoint barrels. `packages/ui/ui/src/services/dialog-service.ts` is `DialogService`, the page's dialog token and static `layer()`, whose shape is the `Dialog` facade; `packages/ui/ui/src/services/dialog-store.ts` is `DialogStore`, the state context token; `packages/ui/ui/src/services/create-dialog-store.ts` is `createDialogStore`, which creates one `SubscriptionRef<DialogState>` and the store's `ask` and `render`; `packages/ui/ui/src/services/dialog-of.ts` is `dialogOf(store)`, which binds `alert`, `confirm` and `prompt` to the store or falls back to the browser's own dialogs; `packages/ui/ui/src/services/shown-dialog.ts` is `shownDialog(store, state)`, which derives the first waiting dialog's `DialogProps`. `packages/ui/ui/src/types/dialog.ts` declares the dialog, service and state types. `packages/ui/ui/src/services/store.ts` is `createStore`: a writable store whose `set` tells its readers; `packages/ui/ui/src/services/storage-store.ts` is `storageStore`, which adapts Web Storage to a `StateStore` with memory fallback; `packages/ui/ui/src/types/store.ts` declares `Store`, `WritableStore` and `StateStore`.
+- `packages/ui/ui/src/services/form.ts` is `createForm(schema, options)`, which normalizes the schema and returns a token; `packages/ui/ui/src/services/form-instance.ts` is `createFormInstance`, the form-level and sub-context state, field bindings, arrays, checks, validation and `parse()`; `packages/ui/ui/src/services/form-field.ts` and `field-props.ts` build cached fields and their native prop getters; `packages/ui/ui/src/lib/form-schema.ts`, `form-values.ts`, `field-event.ts` and `form-effect.ts` derive field rules, handle JSON Pointer values, read native events and attach `.promise()`; `packages/ui/ui/src/errors/form-invalid.ts` and `form-not-ready.ts` declare the tagged errors; `packages/ui/ui/src/types/form.ts` declares the form types.
+- `packages/ui/ui/src/services/create-event-bus.ts` is `createEventBus(lifecycle, options)`, which delegates to `@efkit/event-bus`'s `createBus` without an `EventModule`, application or module graph. Each bus owns the handler and middleware instances it creates. `packages/ui/ui/src/types/event-bus.ts` declares `CreateEventBusOptions`.
+- `packages/ui/ui/src/auth.ts` exports `AuthService`, `AuthStore`, `authHeaders` and `AuthError` and re-exports `storageStore` and `StateStore` for compatibility; `packages/ui/ui/src/services/auth-service.ts` is `AuthService`, the fixed token and static `layer(options?)`; `auth-store.ts` is `AuthStore`, the state store token; `services/auth.ts` is `createAuthRuntime`, which owns the actions and lifecycle over a provided store, `auth-options.ts` resolves browser defaults using `storageStore` and validates settings and metadata, `auth-manager.ts` wraps `UserManager`, validates lazy discovery and owns event listeners, `auth-user.ts` projects token-free users and `auth-error.ts` builds tagged errors with provider details. `packages/ui/ui/src/lib/auth-url.ts` handles callback detection, URL cleanup and `returnTo` validation; `packages/ui/ui/src/services/auth-effect.ts` adds `.promise()`; `packages/ui/ui/src/errors/auth-error.ts` and `types/auth.ts` declare the error and public types; `services/auth-headers.ts` builds the generic HTTP header provider.
+- `packages/ui/ui/src/http.ts` exports `createHttpClient` and the `HttpService` type; `packages/ui/ui/src/services/http-client.ts` is `createHttpClient`, the per-call `HttpService` token factory with `.layer` and `.create()`; `http-store.ts` is the internal `HttpStore` lifecycle state; `services/http-runtime.ts` owns the per-client EventBus, transport runtime, timeout and close, `services/http-request.ts` builds Effect requests from API descriptors and raw options, `lib/http-parser.ts` resolves default/parser/schema parsing, `events/http-lifecycle.ts` and `events/http-handler.ts` define the internal `UiHttpLifecycle` and `UiHttpHandler`, `middleware/http-auth.ts`, `http-envelope.ts` and `http-response.ts` run the hidden stages, `errors/http-api-error.ts` is the internal `ApiError`, and `types/http.ts`/`types/http-internal.ts` declare the public and internal types.
+- `packages/ui/ui/src/ws.ts` exports `WsService`, `WsStore` and the WebSocket types; `services/ws-service.ts` is `WsService`, the fixed token and static `layer(options?)`; `ws-store.ts` is `WsStore`, the state store token; `ws-client.ts` owns the Effect `Socket` connection loop, retry/backoff, network and page observers, heartbeat, local lifecycle events and pattern subscriptions; `lib/ws-control.ts` encodes and recognizes control frames, `lib/ws-retry.ts` owns retry policy and jittered backoff, `lib/ws-heartbeat.ts` owns ping/pong timers, `lib/ws-network.ts` reads online/visibility/page lifecycle, `lib/ws-url.ts` resolves endpoints, `lib/ws-id.ts` mints ids and `lib/ws-local-event.ts` builds local events; `types/ws.ts` declares `WsClient`, `WsEvent`, `WsOptions`, `WsState`, `WsStatus`, `WsCloseInfo`, `WsRetryContext`, `WsConnectedData`, `WsDisconnectedData`, `WsHandler`, `WsListener` and `WsWebSocketConstructor`.
+
+Exports: `./dialog` exports `DialogService`, `DialogStore`, `dialogOf`, `shownDialog` and dialog types; `./form` exports `createForm`, `FormInvalid`, `FormNotReady` and form, field, field-prop and state types; `./store` exports `createStore`, `storageStore` and store/storage types; `./event-bus` exports `createEventBus` and `CreateEventBusOptions`; `./auth` exports `AuthService`, `AuthStore`, `authHeaders`, `AuthError` and auth types; `./http` exports `createHttpClient`, `HttpService` and HTTP types; `./ws` exports `WsService`, `WsStore` and the WebSocket types. The root barrel exports the dialog, form, store and event-bus APIs and types. the `Store`, `WritableStore`, `StateStore`, `StorageLike`, `StorageStoreOptions`, `DialogContext`, `DialogState`, `Waiting`, `DialogStoreShape`, `CreateEventBusOptions`, `AuthOptions`, `AuthState`, `Auth`, `AuthUser`, `AuthCallbackResult`, `AuthEffect`, `SignInOptions`, `SignOutOptions` and auth metadata/storage types, the dialog types, and from `./http`: `createHttpClient` with the `HttpClientConfig`, `HttpClient`, `HttpRequestEffect`, `RawRequestOptions`, `ResponseParser`, `TypedRequestOptions` and `ParserError` types.
+
+Tests: `packages/ui/ui/test/form.test.ts` covers tokens, fields, validation, nested pointers, arrays, sub-contexts, async checks, Standard Schema parsing and prop getters; `packages/ui/ui/test/auth.test.ts` covers defaults, supplied metadata, lazy discovery and issuer validation, storage bridging, callbacks, URL cleanup, returnTo validation, event projection, sign-in/out, token freshness, SSR and disposal; `packages/ui/ui/test/http.test.ts` covers typed and raw requests, base URL/headers/provider precedence, authHeaders, parsers/schema, empty and non-2xx responses, timeout, interruption, custom transport/fetch/requestInit, close/drain and client isolation; `packages/ui/ui/test/dialog.test.ts` builds `DialogService.layer()`, hands the dialogs to a view and answers them; `packages/ui/ui/test/store.test.ts` checks that a store tells its readers; `packages/ui/ui/test/event-bus.test.ts` covers the UI event bus factory; `packages/ui/ui/test/ws.test.ts` covers connection state, socket ids, local lifecycle events, pattern subscriptions, control frames, reconnection, close-code policy, heartbeat and dispose; `packages/ui/ui/test/ws-network.test.ts` covers offline/online, visibility and page lifecycle.
+
+## @efkit/ui-platform
+
+Purpose: pages, layouts and slots as handlers of the modules that mount them,
+served over HTTP through a runtime the host provides. The platform is runtime-agnostic.
+
+Band: UI
+
+Entrypoints: `.`, `./hydration`, `./router`.
+
+Key files:
+
+- `packages/ui/ui-platform/src/decorators/page.ts`, `packages/ui/ui-platform/src/decorators/layout.ts` and `packages/ui/ui-platform/src/decorators/slot.ts` declare a page (a route), a layout (a route prefix) and a slot (content a page or layout lists by name), each a handler class with an optional `handle()` that loads its data; a server action is a class made with `Schema.TaggedClass`, shared by the browser and the server, run by an `@Action(Class)` handler, the dispatcher's decorator from `@efkit/events`, which the server entry re-exports with `ActionContext`; the browser entry's `Action` (`packages/ui/ui-platform/src/decorators/declare-action.ts`) marks the class and holds nothing of the events package.
+- `packages/ui/ui-platform/src/decorators/use-ui.ts` is `@UseUi(prefix, { routes, actions })`, applied to every module that owns pages: it takes the handler classes, the namespaces of files, or the glob or `RegExp` the Vite plugin expands, serves each page with one `@Get` handler under the prefix through `UseHttp`'s `server.url`, and runs each handler with a `handle()` and each action as an event of that module. `packages/ui/ui-platform/src/decorators/error-page.ts` is `@ErrorPage`, declared on the root module, which registers the error handler that answers for every module.
+- `packages/ui/ui-platform/src/router/create-ui-routes.ts` and `packages/ui/ui-platform/src/lib/match-ui-route.ts` index and match the pages by the patterns `routePattern` compiles (`packages/ui/ui-platform/src/router/route-pattern.ts`), with optional params, and `packages/ui/ui-platform/src/lib/ui-chains.ts` derives every page's layout chain from path prefixes.
+- `packages/ui/ui-platform/src/services/page-environment.ts` binds the container view of the module that mounts a handler, which its `handle()` and its component's `environment` read through, and resolves a service synchronously from the projected Effect context or a committed module provider; `Environment` declares `run` and `resolve`.
+- `packages/ui/ui-platform/src/services/compile-ui.ts` resolves every page, layout and slot once, and `packages/ui/ui-platform/src/services/render-page.ts` is the page pipeline: the layouts' `handle()`, the page's, the slots', the render and the document; a request for `payloadPath` is answered with the payload alone by `packages/ui/ui-platform/src/services/ui-payload-handler.ts`, which leaves out the data the browser holds (`packages/ui/ui-platform/src/lib/read-have.ts`) and names the plan's shape (`packages/ui/ui-platform/src/lib/plan-id.ts`); a `handle()` that calls `cancel` (`packages/ui/ui-platform/src/lib/cancel.ts`) stops the render with 204; an action that calls `refresh` (`packages/ui/ui-platform/src/lib/refresh.ts`) marks its answer for a refresh; with a platform that streams, `packages/ui/ui-platform/src/lib/stream-page.ts` sends the shell as soon as the runtime wrote it and `packages/ui/ui-platform/src/lib/ui-document-template.ts` is the document around it.
+- `packages/ui/ui-platform/src/services/ui-platform.ts` is the runtime contract the host provides, `packages/ui/ui-platform/src/services/ui-server.ts` the `UiServer` key the route handlers read, `packages/ui/ui-platform/src/ui.module.ts` builds it once for every module's `@UseUi` and mounts the payload and action routes, and `packages/ui/ui-platform/src/services/ui-actions-handler.ts` serves the runtime's server functions at `actionsPath` followed by a hash, the only route the browser reaches them by (`useDispatcher`): a same-origin POST that runs in the environment of the page it names, and says in a header when the action asked to refresh.
+
+Package manifest: the `efkit` field of `package.json` tells `@efkit/vite` whether a package may run in the browser (`browser`), which dependencies have no side effects (`pure`) and which decorators only the server needs (`server`: `@efkit/core` lists `UseLayer`); the browser build also removes the `handle()` of every class that carries a decorator of an `@efkit/*` package; `@efkit/core`, `@efkit/utils`, `@efkit/event-bus`, `@efkit/ui`, `@efkit/ui-platform`, `@efkit/ui-platform-ripple`, `@efkit/ui-platform-react`, `@efkit/ui-ripple` and `@efkit/ui-react` carry it.
+
+Exports: `UseUi`, `Page`, `Layout`, `Slot`, `Action` (from `@efkit/events`), `actionsPath`, `ErrorPage`, `UiModule`, `UiRouteHandler`, `UiActionsHandler`, `UiPlatform`, `pageHeader`, `payloadPath`, `payloadUrl`, `reuseHeader`, `refreshHeader`, `readHave`, `writeHave`, `hashOf`, `planId`, `cancel`, `refresh`, `UiServer`, `PageEnvironment`, `metadataTokens`, `readPlan`, `pageContext`, `createRoutes`, `matchRoute`, `payloadId`, `rootId`, `runAnswered`, `registerServerFunctions`, `serverFunctionRegistry` and the UI types.
+
+`./hydration` is the browser's entry, without the server (`UseUi`, the decorators and the helpers the browser reads; `packages/ui/ui-platform/src/client/index.ts`). It also holds what every component runtime shares in the browser: `readUiPayload`, `clientView` and `clientErrorView` read the server's payload into a view (`packages/ui/ui-platform/src/client/payload.ts`, `packages/ui/ui-platform/src/client/client-view.ts`, `packages/ui/ui-platform/src/client/client-error-view.ts`); `closedPayload` shows the page behind a closed slot page from what the browser holds (`packages/ui/ui-platform/src/client/closed-payload.ts`); and `createClientEnvironment` is the browser's environment (`packages/ui/ui-platform/src/client/client-environment.ts`), built once from the browser's Layer; `Environment.resolve` reads a service from that built context synchronously. `runAnswered` (`packages/ui/ui-platform/src/lib/run-answered.ts`), exported from the server's entry and from `./hydration`, answers an Effect `Stream` as an `AsyncIterable` for the call hooks of every runtime, and ends it when the call's `signal` aborts. The router's `route` lists its fields as `serverRouter` does, so a page that prints its route hydrates with the text the server rendered. `./router` is the router: `href`, `isCurrent` and `resolveHref`, the address a navigation or an `isCurrent` check resolves to (`packages/ui/ui-platform/src/router/href.ts`, `packages/ui/ui-platform/src/router/is-current.ts`, `packages/ui/ui-platform/src/router/resolve-href.ts`), with its types; `serverRouter`, the router a page reads while the server renders it (`packages/ui/ui-platform/src/router/server-router.ts`); and `createUiRouter`, which follows links, `navigate` and history over a route the runtime provides, with the cells its address and shown route live in (`packages/ui/ui-platform/src/client/create-ui-router.ts`). `registerServerFunctions` records the server functions a build compiled out of components, which the runtime serves, and the browser's scripts and stylesheets, whose tags `packages/ui/ui-platform/src/lib/ui-assets.ts` writes into the head of every document beside the payload script (`packages/ui/ui-platform/src/services/register-server-functions.ts`, `packages/ui/ui-platform/src/services/server-function-registry.ts`); a runtime that writes the whole document reads them from `UiStreamTemplate`, beside `payloadScript`.
+
+Tests: `packages/ui/ui-platform/test/ui.test.ts` serves routes in process with a stub runtime.
+
+## @efkit/ui-platform-ripple
+
+Purpose: the Ripple runtime: server rendering, `useDispatcher` for calling server
+actions from a component, the client route and the browser entry.
+
+Band: UI
+
+Entrypoints: `.`, `./hydration`, `./router`, `./vite`.
+
+Key files:
+
+- `packages/ui/ui-platform-ripple/src/vite/ripple.ts` is the renderer `efkit({ renderer: ripple() })` takes: Ripple's compiler and the browser mount; `packages/ui/ui-platform-ripple/src/vite/svg-components-plugin.ts` makes a component of a plain `.svg` import over Vite's `?raw`.
+- `packages/ui/ui-platform-ripple/src/services/ripple-ui-platform.ts` is the host layer that provides the runtime, `packages/ui/ui-platform-ripple/src/services/ripple-renderer.ts` renders with `ripple/server`, and `packages/ui/ui-platform-ripple/src/services/ripple-root.ts` composes the layouts, the page and the slots into one root component.
+- `packages/ui/ui-platform-ripple/src/services/use-dispatcher.ts` is `useDispatcher`: it turns an action class into a function of the action that the Vite plugin compiles into a server function dispatching it, and resolves with what the handler returned, an `AsyncIterable` when it returned an Effect `Stream` (`runAnswered` of `@efkit/ui-platform` converts it, for `useDispatcher` and `useServerAction` alike); the compile step is `@efkit/vite`'s `inlineActionsPlugin`, which `packages/ui/ui-platform-ripple/src/vite/ripple-inline-actions.ts` runs per `.tsrx` module with Ripple's parser and `packages/ui/ui-platform-ripple/src/vite/inline-actions-renderer.ts`, where the hooks come from and how the browser calls a server function and `packages/ui/ui-platform-ripple/src/services/ripple-actions.ts` serves the compiled functions through Ripple's handler, answering a `Stream` as a stream, from the registry `packages/ui/ui-vite/src/plugins/efkit-actions.ts` builds as `virtual:efkit/actions`; `packages/ui/ui-platform-ripple/src/services/ripple-environment.ts` is the environment context a component reads; `packages/ui/ui-platform-ripple/src/services/ripple-stream.ts` renders a page as a stream when `RippleUiPlatform.layer({ streaming: true })` asks.
+- `packages/ui/ui-platform-ripple/src/client/mount-ui.ts` mounts or hydrates the page a browser is on, it creates the shared `createUiRouter` of `@efkit/ui-platform/hydration` with Ripple's `tracked` cells, `packages/ui/ui-platform-ripple/src/client/ripple-browser.ts` is the browser host, which merges `DialogService.layer()` into the browser services, and the program that hydrates the page, `packages/ui/ui-platform-ripple/src/client/ui-browser.ts` its service key, `packages/ui/ui-platform-ripple/src/client/ui-route.ts` is the client route whose shared layouts persist across navigations, and `packages/ui/ui-platform-ripple/src/client/track-ui-page.ts` routes the calls of `useDispatcher`, which Ripple sends to its own path, to the platform's route and tags them with the page and shows the page again when an action asked to refresh.
+
+Exports: `RippleUiPlatform`, `rippleUiPlatform`, `RippleUiEnvironment`, `rippleRoot`, `registerServerFunctions`, `useDispatcher`, `useServerAction`, `useEffectCallback` and the platform option types; `./environment` exports `RippleUiEnvironment` and the `Environment` type; `./hydration` exports `RippleBrowser`, `Browser`, `RippleUiEnvironment`, `useDispatcher`, `useServerAction`, `useEffectCallback`, `hydrate`, `createClientEnvironment` (from `@efkit/ui-platform/hydration`), `trackPage`, `mountedRoute`, `pageHeader` and the `Environment` type; `./router` exports `useRouter` and the router of `@efkit/ui-platform/router`; `./vite` exports `ripple`.
+
+Tests: `packages/ui/ui-platform-ripple/test/vite` runs the SVG component plugin, `packages/ui/ui-platform-ripple/test/server` serves routes through `createApplication` in process, and `packages/ui/ui-platform-ripple/test/client` mounts components and navigates in jsdom.
+
+## @efkit/ui-platform-react
+
+Purpose: the React runtime: server rendering and streaming of the document, the view tree that
+keeps shared layouts mounted, `useDispatcher` for calling server actions from a component, the
+browser host and the Vite renderer.
+
+Band: UI
+
+Entrypoints: `.`, `./hydration`, `./router`, `./vite`.
+
+Key files:
+
+- `packages/ui/ui-platform-react/src/services/react-ui-platform.ts` is the host layer that provides the runtime, `packages/ui/ui-platform-react/src/services/react-renderer.ts` renders a view with `react-dom/server` (whole, or as a stream that carries the payload script in its head when `ReactUiPlatform.layer({ streaming: true })` asks, through `packages/ui/ui-platform-react/src/lib/head-script.ts`), and `packages/ui/ui-platform-react/src/services/react-actions.ts` serves the compiled server functions: a value as devalue text, a `Stream` as NDJSON that stops when the reader stops or the request aborts.
+- `packages/ui/ui-platform-react/src/services/document.ts` is the document React renders and hydrates, `packages/ui/ui-platform-react/src/services/view-root.ts` the tree of levels and slots over it, `packages/ui/ui-platform-react/src/services/view-store.ts` the store whose level and slot descriptors keep their identity while what they read is equal, and `packages/ui/ui-platform-react/src/services/level-environment.ts` the context each level provides for the call hooks.
+- `packages/ui/ui-platform-react/src/services/cells.ts` makes the cells `createUiRouter` of `@efkit/ui-platform/hydration` keeps its address and shown route in, `packages/ui/ui-platform-react/src/router/use-router.ts` is `useRouter`, which renders again when they change, and `packages/ui/ui-platform-react/src/types/props.ts` types the page, layout and slot props with `children` and `slots` as React nodes.
+- `packages/ui/ui-platform-react/src/client/mount-ui.ts` hydrates the page a browser is on, `packages/ui/ui-platform-react/src/client/react-browser.ts` is the browser host, which merges `DialogService.layer()` into the browser services, `packages/ui/ui-platform-react/src/client/rpc.ts` is the browser's request to a server function, held until the page is shown again when the action asked to refresh (`packages/ui/ui-platform-react/src/client/page-refresh.ts`), and `packages/ui/ui-platform-react/src/client/use-dispatcher.ts` and `packages/ui/ui-platform-react/src/client/use-server-action.ts` are the call hooks.
+- `packages/ui/ui-platform-react/src/vite/react.ts` is the renderer `efkit({ renderer: react() })` takes: the compile step of `@efkit/vite` over Vite's own parse of `.tsx` and `.ts` files (`packages/ui/ui-platform-react/src/vite/react-inline-actions.ts`, `packages/ui/ui-platform-react/src/vite/inline-actions-renderer.ts`), `@vitejs/plugin-react`, and a browser entry that imports the Fast Refresh runtime first.
+
+Exports: `ReactUiPlatform`, `reactUiPlatform`, `registerServerFunctions`, `useDispatcher`, `useServerAction`, `useEffectCallback`, `LevelEnvironment` and the platform option and props types; `./environment` exports `LevelEnvironment` and the `Environment` type; `./hydration` exports `useDispatcher`, `useServerAction`, `useEffectCallback`, `rpc`, `ReactBrowser`, `Browser`, `LevelEnvironment`, `pageHeader`, `createClientEnvironment`, the `Environment` type and the props types; `./router` exports `useRouter` and the router of `@efkit/ui-platform/router`; `./vite` exports `react`.
+
+Tests: `packages/ui/ui-platform-react/test/server` renders views and serves routes in process, `packages/ui/ui-platform-react/test/client` hydrates and navigates in jsdom, and `packages/ui/ui-platform-react/test/vite` runs the compile step over `.tsx` programs.
+
+## @efkit/ui-react
+
+Purpose: the React variant of Efkit's UI features: `useStore`, `useService` and `useSubscriptionRef`, the form, auth and WebSocket hooks, the environment-aware dialog hooks, and the dialog with the package's own dialog component.
+
+Band: UI
+
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./ws`. The root barrel re-exports the dialog, form, store and services APIs; `./auth` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types.
+
+Key files:
+
+- `packages/ui/ui-react/src/services/use-store.ts` is `useStore`: a store as a component reads it, through `useSyncExternalStore`, so a change renders the component again; the subscription lives as long as the component.
+- `packages/ui/ui-react/src/services/use-service.ts` is `useService(token)`, which resolves a service synchronously from `LevelEnvironment`; `packages/ui/ui-react/src/services/use-subscription-ref.ts` is `useSubscriptionRef(ref)`, which follows a `SubscriptionRef` through `useSyncExternalStore` and the page environment.
+- `packages/ui/ui-react/src/form/use-form.ts` is `useForm`, which creates and publishes the token's instance once per component, keeps its latest checks wrapped in the page environment and subscribes the component with `useStore`; `use-form-context.ts` resolves the active instance's cached sub-context with `useStore`; `use-field.ts` returns one field's derived state with `useStore`; `form-checks.ts` wraps async checks in the page environment.
+- `packages/ui/ui-react/src/dialog/use-dialog.ts` is `useDialog`, which resolves `DialogService` through `useService` and falls back to `dialogOf()`; `packages/ui/ui-react/src/dialog/use-render-dialog.ts` is `useRenderDialog(view, options)`, which resolves `DialogStore` and sets and restores the dialog view from a component. `packages/ui/ui-react/src/dialog/dialog-host.tsx` is `DialogHost`, which resolves `DialogStore` and draws each dialog in a portal over the page: the view in the dialog context, its `view` prop, or the package's `DialogView`. `packages/ui/ui-react/src/dialog/dialog.tsx` is `DialogView`, the package's dialog, styled by itself; `dialog-options.ts` builds its options and `types.ts` declares `DialogHostProps`. `packages/ui/ui-react/src/form/` holds `use-form.ts`, `use-form-context.ts`, `use-field.ts` and `form-checks.ts`.
+- `packages/ui/ui-react/src/auth/use-auth.ts` is `useAuth()`, which resolves `AuthService` and `AuthStore`, follows the store with `useStore`, calls `service.start()` in a mount effect and returns the state and actions; `packages/ui/ui-react/src/ws/use-ws.ts` is `useWs()`, which resolves `WsService` and `WsStore`; `packages/ui/ui-react/src/ws/use-ws-subscription.ts`, `use-ws-event.ts` and `use-ws-events.ts` resolve `WsService`, subscribe patterns, connect lazily and run handlers in the page environment through `run-ws-handler.ts`; `packages/ui/ui-react/src/dialog.ts`, `form.ts`, `store.ts`, `services.ts`, `auth.ts`, `ws.ts` and `index.ts` are the public entrypoint barrels.
+
+Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./auth` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
+
+Tests: `packages/ui/ui-react/test` mounts `useStore`, `DialogHost`, `useAuth` and the WebSocket hooks in jsdom.
+
+## @efkit/ui-ripple
+
+Purpose: the Ripple variant of Efkit's UI features: `useStore`, `useService` and `useSubscriptionRef`, the form, auth and WebSocket hooks, the environment-aware dialog hooks, and the dialog with the package's own dialog component.
+
+Band: UI
+
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./auth`, `./ws`. The root barrel re-exports the dialog, form, store and services APIs; `./auth` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types.
+
+Key files:
+
+- `packages/ui/ui-ripple/src/services/use-store.ts` is `useStore`: a store as a component reads it, the store's value in a tracked value that the store's next write updates; the subscription lives as long as the component.
+- `packages/ui/ui-ripple/src/services/use-service.ts` is `useService(token)`, which resolves a service synchronously from `RippleUiEnvironment`; `packages/ui/ui-ripple/src/services/use-subscription-ref.ts` is `useSubscriptionRef(ref)`, which follows a `SubscriptionRef` into a tracked value through the page environment.
+- `packages/ui/ui-ripple/src/dialog/use-dialog.ts` is `useDialog`, which resolves `DialogService` through `useService` and falls back to `dialogOf()`; `packages/ui/ui-ripple/src/dialog/use-render-dialog.ts` is `useRenderDialog(view, options)`, which resolves `DialogStore` and sets and restores the dialog view from a component. `packages/ui/ui-ripple/src/dialog/dialog-host.tsrx` is the render of `DialogHost`, which resolves `DialogStore` and draws each dialog in a portal over the page: the view in the dialog context, its `view` prop, or the package's `DialogView`. `packages/ui/ui-ripple/src/dialog/dialog.tsrx` is the render of `DialogView`, the package's dialog, styled by itself. `dialog-host.ts` and `dialog.ts` are their typed exports: TypeScript reads a `.tsrx` module as `any`, so the public types are declared there; `dialog-options.ts` builds its options and `types.ts` declares `DialogHostProps`. `packages/ui/ui-ripple/src/form/` holds `use-form.ts`, `use-form-context.ts`, `use-field.ts`, `form-checks.ts` and `reactive-proxy.ts`.
+- `packages/ui/ui-ripple/src/auth/use-auth.ts` is `useAuth()`, which resolves `AuthService` and `AuthStore`, reads the store into a tracked value with `useStore`, calls `service.start()` in a Ripple effect and returns the tracked state and actions; `packages/ui/ui-ripple/src/ws/use-ws.ts` is `useWs()`, which resolves `WsService` and `WsStore`; `packages/ui/ui-ripple/src/ws/use-ws-subscription.ts`, `use-ws-event.ts` and `use-ws-events.ts` resolve `WsService`, subscribe patterns, connect lazily and run handlers in the page environment through `run-ws-handler.ts`; `packages/ui/ui-ripple/src/dialog.ts`, `form.ts`, `store.ts`, `services.ts`, `auth.ts`, `ws.ts` and `index.ts` are the public entrypoint barrels.
+- Ripple compiles a component for the server and for the browser, so the package is published as its sources: the application's Vite compiles `src` as it does the application's own components, and `dist` holds the declarations.
+
+Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./auth` exports `useAuth` and the auth APIs/types; `./ws` exports `useWs`, `useWsEvent`, `useWsEvents` and the WebSocket APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
+
+Tests: `packages/ui/ui-ripple/test` mounts `useStore`, `DialogHost`, `useAuth` and the WebSocket hooks in jsdom.
+
+## @efkit/vite
+
+Purpose: the renderer-neutral Vite plugin of an Efkit UI application: it lowers the decorators, takes its renderer's compiler through the `renderer` option, runs `main` in development behind Vite's dev server, generates the browser entry and `virtual:efkit/assets`, and builds the browser and the server.
+
+Band: UI
+
+Entrypoints: `.`, `./syntax`. The `efkit-routes` binary writes the route types.
+
+Key files:
+
+- `packages/ui/ui-vite/src/plugins/efkit.ts` composes the plugins; `packages/ui/ui-vite/src/plugins/efkit-build.ts` configures the browser and server builds, `packages/ui/ui-vite/src/plugins/efkit-dev.ts` runs and proxies the application in development, `packages/ui/ui-vite/src/plugins/efkit-modules.ts` generates the browser entry and `virtual:efkit/assets`, and `packages/ui/ui-vite/src/plugins/efkit-actions.ts` registers from the server entry the server functions every component exports (`virtual:efkit/actions`), and `packages/ui/ui-vite/src/plugins/efkit-inline-actions.ts` is the compile step of `useDispatcher` and `useServerAction`, the same for every renderer (`packages/ui/ui-vite/src/services/inline-actions.ts`, `packages/ui/ui-vite/src/services/inline-action-sites.ts`, `packages/ui/ui-vite/src/services/captured-names.ts`), which takes from the renderer what differs (`packages/ui/ui-vite/src/types/inline-action-renderer.ts`). `packages/ui/ui-vite/src/types/ui-vite-renderer.ts` is what a renderer provides, `packages/ui/ui-vite/src/plugins/efkit-browser.ts` keeps the server out of the browser build, as each package's `efkit` manifest field says (`packages/ui/ui-vite/src/lib/package-manifest.ts`): it removes the decorators of the server packages and the `handle()` of every class marked `@Page`, `@Layout`, `@Slot` or `@Action`, with the imports only they used (`packages/ui/ui-vite/src/services/strip-server-decorators.ts`, `packages/ui/ui-vite/src/services/handler-methods.ts`), `packages/ui/ui-vite/src/plugins/efkit-route-types.ts` writes the declaration file that registers the pages' routes, each joined to its module's `@UseUi` prefix, on `@efkit/ui-platform/router` (`packages/ui/ui-vite/src/services/page-routes.ts`, `packages/ui/ui-vite/src/services/route-types.ts`), `packages/ui/ui-vite/src/plugins/efkit-routes.ts` expands a glob or `RegExp` of `@UseUi` routes into the files' namespaces, a glob relative to the file that holds the call (`packages/ui/ui-vite/src/services/discover-routes.ts`), and `packages/ui/ui-vite/src/syntax` holds the AST helpers renderers share.
+- `packages/ui/ui-vite/src/lib/start-worker.ts` starts the development child process and `packages/ui/ui-vite/src/services/dev-worker.ts` is the script it runs. `packages/ui/ui-vite/src/services/routes-cli.ts` is the `efkit-routes` command, which writes the route types without the dev server.
+
+Exports: `efkit`, its option type, `UiViteRenderer`, `inlineActionsPlugin`, `inlineActions`, `inlineActionPrefix`, `actionHash` and the `InlineActionRenderer` type; `./syntax` exports `walk`, `references`, `patternNames` and `pruneImports`.
+
+`virtual:efkit/assets` names the browser's scripts and stylesheets for the server entry, which registers them so the platform writes their tags into each document's head, and the built files for `UseHttp({ static })`; a renderer's `mount.devImports` are imported first by the browser entry while Vite serves it. `packages/ui/ui-vite/src/plugins/efkit-browser.ts` and `packages/ui/ui-vite/src/plugins/efkit-routes.ts` parse `.tsx` files as JSX through `packages/ui/ui-vite/src/lib/source-lang.ts`.
+
+Tests: `packages/ui/ui-vite/test` holds unit tests of the generated code, with a renderer other than Ripple or React, `vite.integration.test.ts`, which builds and runs the Ripple example through the plugin, and `react-vite.integration.test.ts`, which does the same for the React example.
 
 ## apps/efkit
 
@@ -1177,3 +1344,41 @@ Key files:
 Exports: none.
 
 Tests: `examples/example-uws/test`.
+
+## examples/example-ui-ripple
+
+Purpose: an application of pages, layouts and slots, with Ripple components, over `@efkit/ui-platform`, started by Vite through `@efkit/vite`.
+
+Band: Application
+
+Entrypoints: none.
+
+Key files:
+
+- `examples/example-ui-ripple/src/main.ts` and `examples/example-ui-ripple/src/app.ts` are the entrypoint and composition root; `app.ts` imports the modules and declares the error pages.
+- `examples/example-ui-ripple/vite.config.ts` applies `@efkit/vite` with the Ripple renderer and Tailwind; `examples/example-ui-ripple/src/modules/counter` has the `Bump` action (`actions/bump.actions.ts` defines it, `actions/bump.handler.actions.ts` runs it) behind two buttons.
+- `examples/example-ui-ripple/src/modules/users/users.module.ts` mounts the users pages, the section layout and the user detail slot page under `/users`, with the `FindUser` action (`examples/example-ui-ripple/src/modules/users/actions`) that the detail component calls with `useDispatcher`.
+- `examples/example-ui-ripple/src/modules/site/site.module.ts` and `examples/example-ui-ripple/src/modules/dashboard/dashboard.module.ts` mount the shell, with the visitors slot, whose footer count is followed live through the `Visits` action (`examples/example-ui-ripple/src/modules/site/actions`) that returns the service's `Stream`, and the dashboard, whose page handler loads its stats, under `/`.
+
+Exports: none.
+
+Tests: `examples/example-ui-ripple/test`, run by the `ui-ripple-server` Vitest project.
+
+## examples/example-ui-react
+
+Purpose: the UI example with React components, over `@efkit/ui-platform-react`: the same pages, layouts, slots, actions and modules as `examples/example-ui-ripple`, started by Vite through `@efkit/vite`.
+
+Band: Application
+
+Entrypoints: none.
+
+Key files:
+
+- `examples/example-ui-react/src/main.ts` provides `ReactUiPlatform.layer({ streaming: true })` beside the HTTP server, the one line that differs from the Ripple example's entry; `examples/example-ui-react/vite.config.ts` applies `@efkit/vite` with the React renderer and Tailwind.
+- `examples/example-ui-react/src/modules/site/components/app-shell.tsx` is the shell layout: it writes the document's title and meta tags, which React hoists into the head, where Efkit puts the browser's script and stylesheets.
+- `examples/example-ui-react/src/modules/site/components/visitors.tsx` follows the `Visits` action's `Stream` from an effect, and `examples/example-ui-react/src/modules/users/components/user-detail.tsx` calls the `FindUser` action from a button.
+- `examples/example-ui-react/src/assets/components.css` holds the components' styles, which a React component has no scoped `<style>` for.
+
+Exports: none.
+
+Tests: `examples/example-ui-react/test`, run by the `ui-react-server` Vitest project; its page test makes the same visible-text assertions as the Ripple example's.

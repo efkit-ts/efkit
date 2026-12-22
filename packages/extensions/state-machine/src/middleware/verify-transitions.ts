@@ -1,6 +1,5 @@
 import type { ChangeContext, ChangeSet, CompositeChangeContext } from "@efkit/change-tracker";
-import { EventChangeSets } from "@efkit/change-tracker";
-import { ChangeLifecycle } from "@efkit/change-tracker";
+import { ChangeLifecycle, EventChangeSets } from "@efkit/change-tracker";
 import { Middleware, OnStage } from "@efkit/events";
 import { Effect } from "effect";
 import type { IllegalTransition } from "../errors/illegal-transition.js";

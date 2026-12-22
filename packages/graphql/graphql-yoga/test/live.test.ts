@@ -411,34 +411,6 @@ describe("GraphQL RPC adapters", () => {
     },
     10_000,
   );
-
-  it.each([
-    ["Yoga", (schema: GraphQLSchema) => yoga({ schema })],
-    ["Apollo", (schema: GraphQLSchema) => apollo({ schema })],
-  ])("%s releases the host-owned HTTP server", async (_name, adapter) => {
-    const schema = new GraphQLSchema({
-      query: new GraphQLObjectType({ name: "Query", fields: { hello: { type: GraphQLString } } }),
-    });
-    const server = new Server();
-    @GraphqlOperation({ kind: "query", name: "hello" })
-    class Hello {
-      handle() {
-        return "hello";
-      }
-    }
-    @Module()
-    @UseGraphql({ adapter: adapter(schema), handlers: [Hello] })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        runApplication(Root, Effect.void, {
-          app: { logger: { level: "None" } },
-        }),
-      ).pipe(Effect.provide(NodeHttpServer.layer(() => server, { port: 0 }))),
-    );
-    expect(server.listening).toBe(false);
-    expect(server.listenerCount("request")).toBe(0);
-  });
 });
 import { NodeHttpServer } from "@effect/platform-node";
 

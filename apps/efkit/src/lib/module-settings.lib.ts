@@ -45,7 +45,7 @@ export function declareModuleSettings(
       );
     }
   }
-  const opening = new RegExp(`^interface ${name.pascal}Settings \\{\\n`, "m");
+  const opening = new RegExp(String.raw`^interface ${name.pascal}Settings \{\n`, "m");
   if (opening.test(next)) {
     return next.replace(opening, (line) => `${line}${section}`);
   }

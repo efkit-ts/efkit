@@ -26,11 +26,26 @@ Maintainer rules and profile restrictions are in [AGENTS.md](./AGENTS.md).
   code as errors (`allowUnreachableCode: false`).
 - `@efkit/config/ts-config.module.json`: portable library/module profile, no ambient Node globals.
 - `@efkit/config/ts-config.app.json`: application/CLI profile with Node types.
+- `@efkit/config/ts-config.ripple.json`: Ripple UI application profile with Node and DOM types,
+  and Ripple JSX settings.
+- `@efkit/config/ts-config.react.json`: React UI application profile with Node and DOM types,
+  and the automatic React JSX runtime.
 - `@efkit/config/ts-config.tooling.json`: separate Node tooling profile for compilers and linters.
 
 Consumers of Node profiles must install `@types/node`. All profiles default to
 type-checking only. Library declaration builds can override `noEmit: false`,
 `declaration: true` and `emitDeclarationOnly: true`.
+
+For Ripple editor support, install `ripple` and select its TSRX compiler in the
+application's own configuration:
+
+```json
+{
+  "extends": "@efkit/config/ts-config.ripple.json",
+  "tsrx": { "compiler": "ripple/compiler" },
+  "include": ["src/**/*.ts", "src/**/*.tsrx"]
+}
+```
 
 ## Oxlint
 
@@ -51,6 +66,8 @@ export default defineConfig({
   `src/modules/<name>/`; `src/infrastructure/<name>/` uses code-type folders
   without inner-layer direction. Shared `src/contracts/` uses contract subfolders.
 - `/oxlint/tooling`: code-type folders for Node tooling.
+- `/oxlint/ripple` and `/oxlint/react`: a UI application's profile for the renderer, whose own
+  module kinds (`components`, `pages`, `layouts`, `slots`, `hooks`) may import its packages.
 - `/oxlint/base`: common strict rules without a package-role policy.
 
 All profiles require braces around control-flow bodies, including single statements.
@@ -78,6 +95,11 @@ return declarative `efkit/architecture` options:
 - `cleanModules()`: inward dependencies and framework restrictions for
   `src/modules/*` only, independent of naming and app-wide isolation.
 - `appArchitecture()`: app locations and naming plus both application policies.
+- `uiArchitecture(framework)`: a UI application, `src/modules/<name>/<kind>/` with one
+  folder per kind and no layers. The framework's own kinds (`"ripple"`: `components`,
+  `pages`, `layouts`, `slots`, `hooks`, `tracks`, `atoms`) may use the module's other
+  kinds; the rest may use Efkit and Effect but not the framework's packages or kinds.
+  `@efkit/config/oxlint/ripple` is the profile.
 
 ```ts
 import { appArchitecture, packageArchitecture } from "@efkit/config/architecture";

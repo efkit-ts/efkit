@@ -29,9 +29,7 @@ function scheduleIdOf(handler: HandlerClass, reader: MetadataReader): string | u
 function eventSuffix(handler: HandlerClass, reader: MetadataReader, prefix: string) {
   const declared = EventModule.getEvent(handler, reader);
   const identity = declared === undefined ? undefined : eventName(declared);
-  return identity !== undefined && identity.startsWith(prefix)
-    ? identity.slice(prefix.length)
-    : undefined;
+  return identity?.startsWith(prefix) ? identity.slice(prefix.length) : undefined;
 }
 
 function declaredTask(

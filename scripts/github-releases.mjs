@@ -18,7 +18,7 @@ export async function listReleases(repository, token) {
     }
     const batch = await response.json();
     if (!Array.isArray(batch)) {
-      throw new Error("Invalid GitHub releases response");
+      throw new TypeError("Invalid GitHub releases response");
     }
     releases.push(...batch);
     if (batch.length < 100) {

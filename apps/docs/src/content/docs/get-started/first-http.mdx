@@ -1,9 +1,9 @@
 ---
 title: First HTTP route
-description: Run a validated route on uWebSockets.js.
+description: Run a validated HTTP route on Node or Bun.
 ---
 
-import { Code } from "@astrojs/starlight/components";
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import handler from "../../../../examples/greeting-http-handler.mts?raw";
 import module from "../../../../examples/hello-http-module.mts?raw";
 import host from "../../../../examples/first-http.mts?raw";
@@ -13,21 +13,38 @@ and build configuration from [your first application](/get-started/first-applica
 
 ## Add the route
 
-This tutorial uses the experimental uWebSockets.js server. Its native addon
-must support your platform and Node.js version, and it is pinned to a GitHub
-tag. pnpm 12 blocks Git-sourced transitive dependencies by default.
+For Node, we encourage using the uWebSockets.js transport, but it is optional:
+the host can provide another Effect HTTP server instead. Its native addon must
+support your platform and Node.js version, and it is pinned to a GitHub tag.
+pnpm 12 blocks Git-sourced transitive dependencies by default.
 
-If your dependency policy permits this, disable the check **for this
-tutorial project only**, then install the HTTP capability and transport:
+If your dependency policy permits this, the Node command disables that check
+**for this tutorial project only**. This permits other exotic transitive
+dependencies in the project as well. To keep the check enabled or use a
+platform without a supported native addon, [use Node HTTP instead](#use-node-http-instead).
+The uWebSockets.js adapter is Node-only. The Bun variant uses Effect's
+`BunHttpServer`; its generated project already includes `@effect/platform-bun`.
+
+Install the capability for the runtime selected in
+[Installation](/get-started/installation/):
+
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
 
 ```sh
 pnpm config set blockExoticSubdeps false --location project
 pnpm add @efkit/http @efkit/http-uws
 ```
 
-This permits other exotic transitive dependencies in the project as well.
-To keep the check enabled or use a platform without a supported native addon,
-[use Node HTTP instead](#use-node-http-instead).
+</TabItem>
+<TabItem label="Bun">
+
+```sh
+pnpm add @efkit/http
+```
+
+</TabItem>
+</Tabs>
 
 Keep `GreetingService` and the `HelloModule` registration in `src/app.ts` from
 the first application. Create
@@ -48,20 +65,66 @@ but is no longer registered.
 
 ## Run the HTTP host
 
-Replace `src/main.ts` with:
+Replace `src/main.ts` with the host for your runtime:
+
+<div className="code-tabs-with-file">
+<span className="code-tabs-filename" title="src/main.ts">src/main.ts</span>
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
 
 <Code code={host} lang="ts" title="src/main.ts" />
 
-The host provides `UwsHttpServer.layer` explicitly. Efkit does not choose or
-open a default listener. The example listens on `127.0.0.1:3000`; set `PORT`
-to select another port.
+</TabItem>
+<TabItem label="Bun">
+
+```ts
+import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
+import { createApplication } from "@efkit/app";
+import { Config, Effect, Schema } from "effect";
+import { AppModule } from "./app.js";
+
+const port = Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65535 })),
+  "PORT",
+).pipe(Config.withDefault(3000));
+
+BunRuntime.runMain(
+  Effect.flatMap(port, (value) =>
+    createApplication(AppModule).pipe(
+      Effect.provide(BunHttpServer.layer({ hostname: "127.0.0.1", port: value })),
+    ),
+  ),
+);
+```
+
+</TabItem>
+</Tabs>
+</div>
+
+The host provides its server layer explicitly. Efkit does not choose or open
+a default listener. Both examples listen on `127.0.0.1:3000`; set `PORT` to
+select another port.
 
 From the consumer project directory, run:
+
+<Tabs syncKey="efkit-code-runtime">
+<TabItem label="Node">
 
 ```sh
 pnpm build
 node dist/index.js
 ```
+
+</TabItem>
+<TabItem label="Bun">
+
+```sh
+pnpm build
+bun dist/index.js
+```
+
+</TabItem>
+</Tabs>
 
 In another terminal, send a valid request:
 

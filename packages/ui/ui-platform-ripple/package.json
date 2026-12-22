@@ -1,0 +1,72 @@
+{
+  "name": "@efkit/ui-platform-ripple",
+  "version": "1.0.0-alpha.0",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./environment": {
+      "types": "./dist/environment.d.ts",
+      "import": "./dist/environment.js"
+    },
+    "./hydration": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client.js"
+    },
+    "./vite": {
+      "types": "./dist/vite/index.d.ts",
+      "import": "./dist/vite.js"
+    },
+    "./router": {
+      "types": "./dist/router/index.d.ts",
+      "import": "./dist/router.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@ripple-ts/adapter": "0.6.1",
+    "@ripple-ts/adapter-node": "0.6.1",
+    "@ripple-ts/vite-plugin": "0.6.1"
+  },
+  "devDependencies": {
+    "@efkit/app": "workspace:*",
+    "@efkit/core": "workspace:*",
+    "@efkit/events": "workspace:*",
+    "@efkit/http": "workspace:*",
+    "@efkit/ui-platform": "workspace:*",
+    "@efkit/vite": "workspace:*",
+    "devalue": "6.0.4",
+    "effect": "4.2.1",
+    "ripple": "0.6.1",
+    "vite": "8.4.4"
+  },
+  "peerDependencies": {
+    "@efkit/core": "workspace:^",
+    "@efkit/events": "workspace:^",
+    "@efkit/http": "workspace:^",
+    "@efkit/ui-platform": "workspace:^",
+    "@efkit/vite": "workspace:^",
+    "effect": "^4.2.0",
+    "ripple": "^0.6.1",
+    "vite": "^8.3.8"
+  },
+  "peerDependenciesMeta": {
+    "@efkit/vite": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
+  "efkit": {
+    "browser": "./hydration"
+  }
+}
