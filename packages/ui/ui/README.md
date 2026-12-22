@@ -106,18 +106,21 @@ runner, operation scope and module-effect-context inputs. `CreateEventBusOptions
 ## Auth
 
 The optional `@efkit/ui/auth` entrypoint wraps `oidc-client-ts` in a renderer-neutral service.
-`AuthService.layer(options?)` provides `AuthService` (the `Auth` shape: actions that return Effects
-with `.promise()` for event handlers) and `AuthStore` (`AuthState`). `oidc-client-ts` is an optional
-peer dependency, so applications that never import `@efkit/ui/auth` do not load it and the root
-entrypoint keeps its exports.
+`createAuthService(options?)` returns a distinct token and registers its layer for browser startup.
+Declare it in a shared module imported before mounting. Each browser environment builds its own
+`Auth` service and store; the token's `.layer` is also available for explicitly provided Effects
+and tests. `oidc-client-ts` is an optional peer dependency.
 
 ```ts
-import { AuthService } from "@efkit/ui/auth";
+import { createAuthService } from "@efkit/ui/auth";
 import { Effect } from "effect";
 
-const authLayer = AuthService.layer();
+const AccountAuth = createAuthService({
+  authority: "https://idp.example.com",
+  clientId: "orders-web",
+});
 const program = Effect.gen(function* () {
-  const auth = yield* AuthService;
+  const auth = yield* AccountAuth;
   yield* auth.discover();
   yield* auth.signIn({ returnTo: "/account?tab=1" });
   const token = yield* auth.accessToken(); // renews when expired or within 30s
@@ -132,7 +135,7 @@ current clean page, the default scope is `openid profile email`, silent renew is
 and public clients are enforced: a client secret, `disablePkce: true`, or a response type other
 than `code` fails with an `AuthError` (`code: "config"`).
 
-`AuthStore` holds only `{ status, user, error, returnTo? }`; tokens stay with `UserManager` and are
+The auth store holds only `{ status, user, error, returnTo? }`; tokens stay with `UserManager` and are
 never written to the store. Read them through `accessToken()` on demand, or pass
 `{ renewIfExpired: false }` for a raw read. `start()` is idempotent and loads the persisted user or
 handles an OIDC callback URL; `handleCallback(url?)` processes a callback directly, cleans only
@@ -144,7 +147,7 @@ public `dispose()` on the service.
 
 `stateStore` defaults to `localStorage` with the `efkit.auth.` prefix and `userStore` to
 `sessionStorage` with the same prefix, both through `storageStore` from `@efkit/ui/store`. Components use
-`useAuth()` from `@efkit/ui-react/auth` or `@efkit/ui-ripple/auth`; `authHeaders(auth)` adapts the
+`useAuth(AccountAuth)` from `@efkit/ui-react/auth` or `@efkit/ui-ripple/auth`; `authHeaders(auth)` adapts the
 resolved `Auth` service to the generic header provider accepted by `@efkit/ui/http`.
 
 ## HTTP
@@ -154,21 +157,18 @@ token (one per call) for a browser HTTP client over Effect's `HttpClient` and `F
 a hidden EventBus lifecycle. The factory registers its layer for browser startup.
 `HttpService.layer` provides the client and closes it with the layer
 scope; `HttpService.create()` returns an unmanaged client for plain code and tests. Typed requests
-take a descriptor from `createApi` in `@efkit/utils` and return parsed data as an Effect with
+take a descriptor from `createApi<Paths>()` in `@efkit/utils` and return parsed data as an Effect with
 `.promise()`; raw `request({})` and `get` return the raw `HttpClientResponse` without parsing or
 status mapping. The client owns the default transport (or takes a configured `httpClient`), base
 URL, default headers or header provider, timeout and default JSON parser.
 
 ```ts
-import { AuthService, authHeaders } from "@efkit/ui/auth";
 import { createHttpClient } from "@efkit/ui/http";
 import { createApi } from "@efkit/utils";
+import type { Paths } from "./generated/paths.js";
 
-const api = createApi();
-const HttpService = createHttpClient({
-  baseUrl: "https://api.example.com",
-  headers: () => AuthService.use((auth) => authHeaders(auth)()),
-});
+const api = createApi<Paths>();
+const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
 
 // Plain code and tests: create an unmanaged client and close it when done.
 const http = HttpService.create();

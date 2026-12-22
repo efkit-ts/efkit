@@ -1,3 +1,4 @@
+export { createAuthService } from "./services/create-auth-service.js";
 export { AuthService } from "./services/auth-service.js";
 export { AuthStore } from "./services/auth-store.js";
 export { authHeaders } from "./services/auth-headers.js";
@@ -12,6 +13,7 @@ export type {
   AuthMetadata,
   AuthMetadataInput,
   AuthOptions,
+  AuthServiceToken,
   AuthState,
   AuthUser,
   SignInOptions,

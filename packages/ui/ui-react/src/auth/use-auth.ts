@@ -1,10 +1,13 @@
 import type {
+  Auth,
   AuthCallbackResult,
   AuthEffect,
+  AuthServiceToken,
   AuthState,
   SignInOptions,
   SignOutOptions,
 } from "@efkit/ui/auth";
+import type { Store } from "@efkit/ui/store";
 import { AuthError, AuthService, AuthStore } from "@efkit/ui/auth";
 import { createStore } from "@efkit/ui/store";
 import { Effect } from "effect";
@@ -41,9 +44,9 @@ export interface UseAuthResult {
 }
 
 /** Follows the page's auth store and starts the auth service when the component mounts. */
-export function useAuth(): UseAuthResult {
-  const service = useService(AuthService);
-  const store = useService(AuthStore);
+export function useAuth(token?: AuthServiceToken): UseAuthResult {
+  const service = useService<unknown, Auth>(token ?? AuthService);
+  const store = useService<unknown, Store<AuthState>>(token?.store ?? AuthStore);
   const state = useStore(store ?? idleStore);
   useEffect(() => {
     void service

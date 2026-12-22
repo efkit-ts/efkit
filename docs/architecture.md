@@ -243,14 +243,14 @@ re-exports, and a compiled server function dispatches them manually (see [Manual
 ## UI dialogs and page services
 
 `@efkit/ui` provides browser Layer services for dialog, auth, HTTP, WebSocket and SSE.
-Fixed single-instance features expose a `Context.Service` token with a static `layer(options?)`
-(`DialogService.layer()`, `AuthService.layer(options)`). `createHttpClient`, `createWsClient` and
-`createSseClient` register client layer definitions and return distinct tokens with `.layer`.
+Dialog exposes a fixed `Context.Service` token with a static `DialogService.layer()`.
+`createAuthService`, `createHttpClient`, `createWsClient` and `createSseClient` register layer
+definitions and return distinct tokens with `.layer`.
 Browser environment creation snapshots those definitions and builds separate instances per environment.
 Explicit browser services override registered clients, and each environment disposes its own acquisitions.
 A feature's state lives in a store provided
-in the layer. The WebSocket and SSE hooks resolve each connection's store through its client
-token; HTTP keeps its store private with `Layer.provide`. Users resolve services with
+in the layer. The auth, WebSocket and SSE hooks resolve each store through its service token;
+HTTP keeps its store private with `Layer.provide`. Users resolve services with
 `useService(token)` or `yield* token`. `dialogOf(store)` binds the dialog facade for plain code. The runtime
 packages mirror the core entrypoints (`./dialog`, `./form`, `./store`, `./services`, `./auth` and
 `./ws` and `./sse`), while their root barrels re-export
@@ -265,9 +265,9 @@ or failing with `FormInvalid`; `useForm`, `useFormContext` and `useField` in the
 subscribe components without a provider, while `useEffectCallback` runs local Effect work in the
 page environment. The general `@efkit/ui` store modules also export `storageStore` and `StateStore`
 for Web Storage adapters. The optional `@efkit/ui/auth` entrypoint wraps `oidc-client-ts` in
-`AuthService.layer(options)` over an `AuthStore`: it discovers metadata or validates supplied
+`createAuthService(options?)`: it discovers metadata or validates supplied
 configuration, keeps only a token-free projected user in state, renews `accessToken()` on demand,
-validates callback URLs and `returnTo`, and is bridged by `useAuth()` in both runtime packages; the
+validates callback URLs and `returnTo`, and is bridged by `useAuth(token)` in both runtime packages; the
 root UI entrypoints do not load auth. The optional `@efkit/ui/http` entrypoint exposes
 `createHttpClient`, whose `HttpService` layer runs typed and raw requests through Effect
 `HttpClient`/`FetchHttpClient` and a per-client hidden EventBus lifecycle (`auth`, `envelope`,

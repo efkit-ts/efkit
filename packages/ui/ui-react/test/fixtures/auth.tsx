@@ -1,7 +1,7 @@
-import { useAuth } from "@efkit/ui-react/auth";
+import { useAuth, type AuthServiceToken } from "@efkit/ui-react/auth";
 
-export function AuthProbe() {
-  const { state, refetch, signIn, signOut, renew, handleCallback, accessToken } = useAuth();
+export function AuthProbe({ token }: { readonly token?: AuthServiceToken | undefined }) {
+  const { state, refetch, signIn, signOut, renew, handleCallback, accessToken } = useAuth(token);
   return (
     <div>
       <span className="auth-status">{state.status}</span>

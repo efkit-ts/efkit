@@ -1,6 +1,15 @@
-import type { Effect } from "effect";
+import type { Context, Effect, Layer } from "effect";
 import type { AuthError } from "../errors/auth-error.js";
-import type { StateStore } from "./store.js";
+import type { StateStore, Store } from "./store.js";
+
+export type AuthServiceStore = { readonly _tag: "AuthServiceStore" };
+
+/** The OIDC service token returned by `createAuthService`. */
+export interface AuthServiceToken extends Context.Key<AuthServiceToken, Auth> {
+  readonly layer: Layer.Layer<AuthServiceToken | AuthServiceStore>;
+  /** @internal Used by renderer hooks to follow this service's state. */
+  readonly store: Context.Key<AuthServiceStore, Store<AuthState>>;
+}
 
 /** The projected signed-in user: no tokens, only the identity and expiry a component renders. */
 export interface AuthUser {
@@ -46,7 +55,7 @@ export interface AuthMetadata {
 /** Metadata input: camelCase fields with optional extra provider keys; validated when auth starts. */
 export type AuthMetadataInput = Partial<AuthMetadata> & { readonly [key: string]: unknown };
 
-/** What `AuthService.layer` takes: browser defaults plus the relevant oidc-client-ts settings in camelCase. */
+/** Browser defaults and OIDC settings accepted by `createAuthService`. */
 export interface AuthOptions {
   authority?: string | undefined;
   clientId?: string | undefined;

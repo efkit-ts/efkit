@@ -1,7 +1,7 @@
 import type { Environment } from "@efkit/ui-platform-ripple/environment";
-import type { Auth, AuthEffect, AuthState } from "@efkit/ui-ripple/auth";
+import type { Auth, AuthEffect, AuthServiceToken, AuthState } from "@efkit/ui-ripple/auth";
 import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
-import { AuthService, AuthStore } from "@efkit/ui-ripple/auth";
+import { AuthService, AuthStore, createAuthService } from "@efkit/ui-ripple/auth";
 import { createStore, type WritableStore } from "@efkit/ui/store";
 import { Effect, Layer } from "effect";
 import { mount } from "ripple";
@@ -54,16 +54,22 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-async function page(auth: Auth, store: WritableStore<AuthState>): Promise<Environment> {
+async function page(
+  auth: Auth,
+  store: WritableStore<AuthState>,
+  token?: AuthServiceToken,
+): Promise<Environment> {
   environment = await createClientEnvironment(
-    Layer.merge(Layer.succeed(AuthStore, store), Layer.succeed(AuthService, auth)),
+    token
+      ? Layer.merge(Layer.succeed(token.store, store), Layer.succeed(token, auth))
+      : Layer.merge(Layer.succeed(AuthStore, store), Layer.succeed(AuthService, auth)),
   );
   return environment;
 }
 
-function render(env: Environment): HTMLElement {
+function render(env: Environment, token?: AuthServiceToken): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
-  unmount = mount(AuthProbeIn, { target, props: { environment: env } });
+  unmount = mount(AuthProbeIn, { target, props: { environment: env, token } });
   return target;
 }
 
@@ -92,10 +98,12 @@ describe("Ripple useAuth", () => {
     expect(text(target, ".auth-return")).toBe("/after");
   });
 
-  it("returns actions that delegate to the auth context", async () => {
+  it("follows the configured token's state and delegates actions to its service", async () => {
+    const token = createAuthService();
     const { auth, store, calls } = fakeAuth();
-    const target = render(await page(auth, store));
+    const target = render(await page(auth, store, token), token);
     await settle();
+    expect(text(target, ".auth-status")).toBe("anonymous");
 
     click(target, ".auth-refetch");
     click(target, ".auth-signin");

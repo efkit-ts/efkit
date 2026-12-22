@@ -1,7 +1,7 @@
 import type { Environment } from "@efkit/ui-platform-react/environment";
-import type { Auth, AuthEffect, AuthState } from "@efkit/ui-react/auth";
+import type { Auth, AuthEffect, AuthServiceToken, AuthState } from "@efkit/ui-react/auth";
 import { createClientEnvironment, LevelEnvironment } from "@efkit/ui-platform-react/hydration";
-import { AuthService, AuthStore } from "@efkit/ui-react/auth";
+import { AuthService, AuthStore, createAuthService } from "@efkit/ui-react/auth";
 import { createStore, type WritableStore } from "@efkit/ui/store";
 import { Effect, Layer } from "effect";
 import { createElement } from "react";
@@ -56,17 +56,19 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-async function page(auth: Auth, store: WritableStore<AuthState>) {
+async function page(auth: Auth, store: WritableStore<AuthState>, token?: AuthServiceToken) {
   environment = await createClientEnvironment(
-    Layer.merge(Layer.succeed(AuthStore, store), Layer.succeed(AuthService, auth)),
+    token
+      ? Layer.merge(Layer.succeed(token.store, store), Layer.succeed(token, auth))
+      : Layer.merge(Layer.succeed(AuthStore, store), Layer.succeed(AuthService, auth)),
   );
   return environment;
 }
 
-function render(env: Environment): HTMLElement {
+function render(env: Environment, token?: AuthServiceToken): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
   root = createRoot(target);
-  root.render(createElement(LevelEnvironment, { value: env }, createElement(AuthProbe)));
+  root.render(createElement(LevelEnvironment, { value: env }, createElement(AuthProbe, { token })));
   return target;
 }
 
@@ -95,10 +97,12 @@ describe("React useAuth", () => {
     expect(text(target, ".auth-return")).toBe("/after");
   });
 
-  it("returns actions that delegate to the auth context", async () => {
+  it("follows the configured token's state and delegates actions to its service", async () => {
+    const token = createAuthService();
     const { auth, store, calls } = fakeAuth();
-    const target = render(await page(auth, store));
+    const target = render(await page(auth, store, token), token);
     await settle();
+    expect(text(target, ".auth-status")).toBe("anonymous");
 
     click(target, ".auth-refetch");
     click(target, ".auth-signin");
