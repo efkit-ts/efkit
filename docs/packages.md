@@ -1055,6 +1055,7 @@ distinct token for typed or raw requests through Effect `HttpClient`/`FetchHttpC
 EventBus lifecycle. `createWsClient` returns a distinct token for an Effect `Socket` client that
 speaks `@efkit/messaging-ws` CloudEvents and owns pattern subscriptions, reconnect and heartbeat.
 `createSseClient` returns a distinct token for a native `EventSource` with event-name subscriptions.
+All three client factories register layer definitions; browser startup builds a snapshot per environment.
 React and Ripple provide the rendering and hooks.
 
 Band: UI
@@ -1073,6 +1074,10 @@ Key files:
   loop, retry and backoff, browser observers, heartbeat, local lifecycle events and subscriptions.
 - `packages/ui/ui/src/sse.ts` exports `createSseClient` and the SSE types. `services/sse-service.ts`
   defines one client and status store token per call and manages native `EventSource` subscriptions.
+- `packages/ui/ui/src/services/client-services.ts` holds registered client layer definitions.
+  `packages/ui/ui-platform/src/client/client-environment.ts` builds a snapshot of these layers
+  together with explicitly supplied services, which take precedence. Each environment owns its
+  instances and their scoped cleanup.
 
 Exports: `./dialog` exports `DialogService`, `DialogStore`, `dialogOf`, `shownDialog` and dialog types; `./form` exports `createForm`, `FormInvalid`, `FormNotReady` and form, field, field-prop and state types; `./store` exports `createStore`, `storageStore` and store/storage types; `./event-bus` exports `createEventBus` and `CreateEventBusOptions`; `./auth` exports `AuthService`, `AuthStore`, `authHeaders`, `AuthError` and auth types; `./http`, `./ws` and `./sse` export `createHttpClient`, `createWsClient` and `createSseClient` with their respective types. The root barrel exports the dialog, form, store, event-bus and HTTP APIs and types.
 

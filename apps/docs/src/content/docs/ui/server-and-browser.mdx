@@ -157,12 +157,16 @@ document is what holds the head the server wrote. The host waits for the
 browser to finish parsing the document, so an entry loaded before the page
 still finds it.
 
-`layer({ services })` provides the browser services components resolve with
-`useService` or `yield*`, such as `DialogService.layer()`, `AuthService.layer(...)`,
-or the `.layer` on a token from `createHttpClient`, `createWsClient` or `createSseClient`. The browser host merges only
-the given `services`; the generated entry passes none unless the devtools layer
-is enabled, so provide a custom `client` entry when the application uses these
-services.
+`createHttpClient`, `createWsClient` and `createSseClient` register their client layers automatically.
+At mount, the browser environment snapshots the declarations from imported modules and builds
+its own instances, available through `useService` or `yield*`. A declaration made after startup
+is included only in later environments. Registration opens no connections during SSR.
+
+`layer({ services })` adds explicit browser services, such as `DialogService.layer()` and
+`AuthService.layer(...)`, and can override registered clients. Reusing a token's `.layer` here
+shares that acquisition rather than building a second instance. The generated entry passes no
+explicit services unless the devtools layer is enabled, so use a custom `client` entry for these
+additional layers.
 
 </div>
 

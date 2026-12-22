@@ -6,18 +6,19 @@ description: Subscribe to server-sent events in React and Ripple with native Eve
 import { TabItem, Tabs } from "@astrojs/starlight/components";
 
 `createSseClient(options)` from `@efkit/ui/sse` creates a service token for a native `EventSource`
-client, including for a [route served by `@Sse`](/capabilities/http/). Define the token in a shared
-module and provide its layer in the browser entry:
+client, including for a [route served by `@Sse`](/capabilities/http/). Define tokens in a shared
+module imported before `ReactBrowser.mount` or `RippleBrowser.mount`. The factory automatically
+registers each client's layer for browser startup:
 
 ```ts
 import { createSseClient } from "@efkit/ui/sse";
 
 export const Events = createSseClient({ url: "/events" });
-export const services = Events.layer;
-// ReactBrowser.layer({ services }) or RippleBrowser.layer({ services })
 ```
 
-To listen to multiple endpoints, create a token for each and combine their layers with `Layer.merge`.
+Each browser environment builds its own client instances and closes them on disposal.
+To listen to multiple endpoints, create a token for each. The token's `.layer` remains available
+for explicitly provided Effects and tests.
 In a component, pass the token and the exact `event` name to `useSseEvent`. Use `"message"` for unnamed events:
 
 <Tabs syncKey="efkit-code-renderer">

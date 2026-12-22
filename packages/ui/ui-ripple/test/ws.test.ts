@@ -115,7 +115,7 @@ describe("Ripple ws hooks", () => {
   it("connects on mount, follows state and events, and unsubscribes on unmount", async () => {
     const { webSocket, sockets } = socketFactory();
     const Updates = createWsClient({ url: "ws://test/ws", webSocket, heartbeat: false });
-    environment = await createClientEnvironment(Updates.layer);
+    environment = await createClientEnvironment();
     const target = render(Updates);
     const socket = await until(() => sockets[0]);
     await until(() => text(target, ".ws-status") === "connected");
@@ -152,6 +152,8 @@ describe("Ripple ws hooks", () => {
       action: "unsubscribe",
       pattern: "product_update:{prodId}",
     });
+    await environment?.dispose();
+    expect(socket.readyState).toBe(3);
   });
 
   it("runs sync, async, generator and Effect handlers in the page environment", async () => {

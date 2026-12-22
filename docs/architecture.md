@@ -245,7 +245,10 @@ re-exports, and a compiled server function dispatches them manually (see [Manual
 `@efkit/ui` provides browser Layer services for dialog, auth, HTTP, WebSocket and SSE.
 Fixed single-instance features expose a `Context.Service` token with a static `layer(options?)`
 (`DialogService.layer()`, `AuthService.layer(options)`). `createHttpClient`, `createWsClient` and
-`createSseClient` return distinct tokens with `.layer`. A feature's state lives in a store provided
+`createSseClient` register client layer definitions and return distinct tokens with `.layer`.
+Browser environment creation snapshots those definitions and builds separate instances per environment.
+Explicit browser services override registered clients, and each environment disposes its own acquisitions.
+A feature's state lives in a store provided
 in the layer. The WebSocket and SSE hooks resolve each connection's store through its client
 token; HTTP keeps its store private with `Layer.provide`. Users resolve services with
 `useService(token)` or `yield* token`. `dialogOf(store)` binds the dialog facade for plain code. The runtime

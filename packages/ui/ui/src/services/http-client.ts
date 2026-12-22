@@ -1,13 +1,14 @@
 import { Context, Effect, Layer } from "effect";
 import type { HttpState } from "../types/http-internal.js";
 import type { HttpClient as UiHttpClient, HttpClientConfig, HttpService } from "../types/http.js";
+import { clientServices } from "./client-services.js";
 import { createHttpClientRuntime } from "./http-runtime.js";
 import { HttpStore } from "./http-store.js";
 import { createStore } from "./store.js";
 
 let sequence = 0;
 
-/** Creates one HTTP client token with its own layer and state; each call is a distinct service. */
+/** Registers an HTTP client layer for browser startup and returns its distinct service token. */
 export function createHttpClient<ProviderError = never, ParseError = never>(
   config: HttpClientConfig<ProviderError, ParseError> = {},
 ): HttpService<ProviderError, ParseError> {
@@ -30,5 +31,6 @@ export function createHttpClient<ProviderError = never, ParseError = never>(
   >;
   const create = (): UiHttpClient<ProviderError, ParseError> =>
     createHttpClientRuntime(config, createStore<HttpState>({ closed: false }));
+  clientServices.register(layer);
   return Object.assign(token, { layer, create }) as HttpService<ProviderError, ParseError>;
 }

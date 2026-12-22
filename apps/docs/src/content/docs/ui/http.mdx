@@ -5,8 +5,8 @@ description: Call an HTTP API with Effect HttpClient through a service layer, ty
 
 `@efkit/ui/http` exports `createHttpClient(config?)`, a browser HTTP client built on Effect's
 `HttpClient` and `FetchHttpClient`. `createHttpClient` returns an `HttpService` token: each call
-creates a distinct service with its own layer and internal state. Provide `HttpService.layer` in the
-browser layer and resolve the `HttpClient` shape with `yield* HttpService` (or `useService` in a
+creates a distinct service with its own layer and internal state. The factory automatically registers
+the layer for browser startup. Resolve the `HttpClient` shape with `yield* HttpService` (or `useService` in a
 component); for plain code and tests, `HttpService.create()` returns an unmanaged client with
 `close()`. Typed requests use descriptors from `createApi` in `@efkit/utils` and return only parsed
 data as an Effect with `.promise()`. Raw `get` and `request({})` calls return the raw
@@ -18,10 +18,12 @@ import { createApi } from "@efkit/utils";
 import { createHttpClient } from "@efkit/ui/http";
 
 const api = createApi();
-const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
-const services = HttpService.layer;
-// ReactBrowser.layer({ services }) or RippleBrowser.layer({ services })
+export const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
 ```
+
+Declare clients in shared modules imported before `ReactBrowser.mount` or `RippleBrowser.mount`.
+Each browser environment builds its own client instances and closes them on disposal.
+`HttpService.layer` remains available for explicitly provided Effects and tests.
 
 For plain code and tests, create an unmanaged client and close it when done:
 
@@ -31,8 +33,6 @@ const orders = await http.request(api.get("/orders")).promise();
 const response = await http.get("/health").promise();
 await http.close();
 ```
-
-For a page using multiple services, combine their layers with `Layer.merge`.
 
 With an OpenAPI-generated `Paths` interface, `createApi<Paths>()` types paths, query parameters,
 bodies and declared error responses. The builder only constructs the relative descriptor; the

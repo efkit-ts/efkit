@@ -1,6 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 import type { SseClient, SseOptions, SseService, SseStatus, SseStore } from "../types/sse.js";
 import type { WritableStore } from "../types/store.js";
+import { clientServices } from "./client-services.js";
 import { createStore } from "./store.js";
 
 let sequence = 0;
@@ -137,7 +138,7 @@ function createClient(
   };
 }
 
-/** Creates a token that provides an independent EventSource client in the browser layer. */
+/** Registers an EventSource client layer for browser startup and returns its distinct service token. */
 export function createSseClient(options: SseOptions): SseService {
   const id = ++sequence;
   const token = Context.Service<SseService, SseClient>(`efkit/ui/SseService#${id}`);
@@ -155,5 +156,6 @@ export function createSseClient(options: SseOptions): SseService {
     clientLayer,
     Layer.sync(store, () => createStore<SseStatus>("idle")),
   );
+  clientServices.register(layer);
   return Object.assign(token, { layer, store });
 }

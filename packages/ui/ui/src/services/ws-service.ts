@@ -1,6 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 import type { WritableStore } from "../types/store.js";
 import type { WsClient, WsOptions, WsService, WsState, WsStore } from "../types/ws.js";
+import { clientServices } from "./client-services.js";
 import { createStore } from "./store.js";
 import { createWsRuntime } from "./ws-client.js";
 
@@ -17,7 +18,7 @@ function initialState(): WsState {
   };
 }
 
-/** Creates a token that provides an independent WebSocket client in the browser layer. */
+/** Registers a WebSocket client layer for browser startup and returns its distinct service token. */
 export function createWsClient(options: WsOptions = {}): WsService {
   const id = ++sequence;
   const token = Context.Service<WsService, WsClient>(`efkit/ui/WsService#${id}`);
@@ -35,5 +36,6 @@ export function createWsClient(options: WsOptions = {}): WsService {
     clientLayer,
     Layer.sync(store, () => createStore(initialState())),
   );
+  clientServices.register(layer);
   return Object.assign(token, { layer, store });
 }

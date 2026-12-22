@@ -22,8 +22,10 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
 - There is no `useLayer`; `useService` is the component hook.
 - `@UseLayer` is backend module DI and is not part of this convention. Browser features are
   provided in the browser Layer: `ReactBrowser.layer({ services })`,
-  `RippleBrowser.layer({ services })` or `createClientEnvironment(layer)`. The browser host merges
-  only the given `services`; features such as `DialogService.layer()` are not included automatically.
+  `RippleBrowser.layer({ services })` or `createClientEnvironment(layer)`. Configured HTTP, WebSocket
+  and SSE clients register their layers when their factories run. Browser startup snapshots these
+  definitions, builds instances per environment and merges explicit services with override precedence.
+  Fixed features such as `DialogService.layer()` are provided explicitly.
 
 ### Naming
 
@@ -45,7 +47,9 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
   `AuthService.layer(options?)`. The layer builds the store layer and
   the service layer; the service `yield*`s its store.
 - A multi-instance feature (`createHttpClient`, `createWsClient`, `createSseClient`) returns a
-  distinct token with `.layer`. Each token has its own store; WebSocket and SSE hooks resolve
+  distinct token with `.layer` and registers that layer with the shared client declarations.
+  Register definitions, not live instances; registration must not build clients or read browser globals.
+  Each token has its own store; WebSocket and SSE hooks resolve
   the read-only store from that token rather than from a shared key.
 - The feature's state is a store service (`*Store`) provided in the Layer. The store is
   internal state context, not the user API. Feature services `yield*` the store; runtime hooks

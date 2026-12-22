@@ -28,12 +28,14 @@
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
     "@efkit/http": "workspace:*",
+    "@efkit/ui": "workspace:*",
     "effect": "4.2.1"
   },
   "peerDependencies": {
     "@efkit/core": "workspace:^",
     "@efkit/events": "workspace:^",
     "@efkit/http": "workspace:^",
+    "@efkit/ui": "workspace:^",
     "effect": "^4.2.0"
   },
   "efkit": {

@@ -123,7 +123,7 @@ describe("React ws hooks", () => {
   it("connects on mount, follows state and events, and unsubscribes on unmount", async () => {
     const { webSocket, sockets } = socketFactory();
     const Updates = createWsClient({ url: "ws://test/ws", webSocket, heartbeat: false });
-    environment = await createClientEnvironment(Updates.layer);
+    environment = await createClientEnvironment();
     const target = render(Updates);
     const socket = await until(() => sockets[0]);
     await until(() => text(target, ".ws-status") === "connected");
@@ -160,6 +160,8 @@ describe("React ws hooks", () => {
       action: "unsubscribe",
       pattern: "product_update:{prodId}",
     });
+    await environment?.dispose();
+    expect(socket.readyState).toBe(3);
   });
 
   it("selects independent connections, event subscriptions and state in one environment", async () => {
@@ -176,7 +178,7 @@ describe("React ws hooks", () => {
       webSocket: chatSocket.webSocket,
       heartbeat: false,
     });
-    const browser = await createClientEnvironment(Layer.merge(Products.layer, Chat.layer));
+    const browser = await createClientEnvironment();
     environment = browser;
     const target = document.body.appendChild(document.createElement("div"));
     root = createRoot(target);

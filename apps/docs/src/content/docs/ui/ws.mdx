@@ -13,28 +13,19 @@ client with `yield* token`.
 
 ## Usage
 
-Define tokens in a shared module and provide the layer through the browser host:
+Define tokens in a shared module imported before `ReactBrowser.mount` or `RippleBrowser.mount`.
+The factory automatically registers each client's layer for browser startup:
 
 ```ts
 import { createWsClient } from "@efkit/ui/ws";
-
-export const Products = createWsClient({ url: "/products/ws" });
-export const services = Products.layer;
-// ReactBrowser.layer({ services }) or RippleBrowser.layer({ services })
-```
-
-For multiple backends, create a token for each and merge their layers:
-
-```ts
-import { createWsClient } from "@efkit/ui/ws";
-import { Layer } from "effect";
 
 export const Products = createWsClient({ url: "/products/ws" });
 export const Chat = createWsClient({ url: "/chat/ws" });
-export const services = Layer.merge(Products.layer, Chat.layer);
 ```
 
-Components using the same token share its client.
+Each browser environment builds its own client instances and closes them on disposal.
+Components using the same token share its client. The token's `.layer` remains available for
+explicitly provided Effects and tests.
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">

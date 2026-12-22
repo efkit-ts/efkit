@@ -116,8 +116,8 @@ service to the header provider accepted by `@efkit/ui/http`.
 
 `@efkit/ui-react/ws` exports `createWsClient` and the hooks `useWs(token)`,
 `useWsEvent(token, name, handler)` and `useWsEvents(token, pattern, handler)`.
-Provide the token's `.layer` in `ReactBrowser.layer({ services })`; use `Layer.merge` to
-provide multiple clients. The layer opens nothing until a hook mounts or `connect()` is called.
+Declare clients before browser mount; the factory registers each layer automatically.
+Each browser environment owns its instances and cleanup. The layer opens nothing until a hook mounts or `connect()` is called.
 The subscription hooks register the listener before
 connecting, connect on mount, unsubscribe on unmount and run each handler in the page environment;
 the handler may be synchronous, async, a generator yielding page services or an Effect.
@@ -160,8 +160,8 @@ reversible and `connect()` reopens it.
 
 ## Server-sent events
 
-Create `const Events = createSseClient({ url: "/events" })` from `@efkit/ui-react/sse` and provide
-`Events.layer` in `ReactBrowser.layer({ services })`. In a component, call
+Create `const Events = createSseClient({ url: "/events" })` from `@efkit/ui-react/sse` before browser
+mount; the factory registers its layer automatically. In a component, call
 `useSseEvent(Events, name, handler)` with an exact name or `"message"`.
 The callback receives a native `MessageEvent<string>`; the hook unsubscribes on unmount.
 Generator callbacks can `yield*` services from the browser layer.
