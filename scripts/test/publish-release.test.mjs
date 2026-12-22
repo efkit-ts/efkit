@@ -34,8 +34,7 @@ async function exercise(
   existingIntegrity,
   githubSha = "a".repeat(40),
   token = "test-token",
-  staleMs = 0,
-  verificationStaleMs = 0,
+  npmTimesOut = false,
 ) {
   const directory = await mkdtemp(path.join(tmpdir(), "efkit-publish-test-"));
   try {
@@ -82,8 +81,7 @@ async function exercise(
           RELEASE_OUTPUT: directory,
           MOCK_REGISTRY: path.join(directory, "registry.json"),
           MOCK_COMMANDS: log,
-          MOCK_STALE_MS: String(staleMs),
-          MOCK_VERIFICATION_STALE_MS: String(verificationStaleMs),
+          MOCK_NPM_TIMES_OUT: npmTimesOut ? "1" : "",
         },
       },
     );
@@ -121,7 +119,7 @@ await test("stable publication permits a newer alpha without moving it", async (
   assert.equal(commands.at(-1)[0], "git");
 });
 
-await test("publication confirms through uncached registry endpoints when the packument is stale", async () => {
+await test("a stalled npm publish fails without pushing a tag", async () => {
   const registry = { "@efkit/core": { versions: {}, "dist-tags": {} } };
   const { result, commands } = await exercise(
     "latest",
@@ -130,49 +128,10 @@ await test("publication confirms through uncached registry endpoints when the pa
     undefined,
     "a".repeat(40),
     "test-token",
-    600_000,
-    0,
-  );
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(
-    commands.map((command) => command[0]),
-    ["npm", "git"],
-  );
-});
-
-await test("publication waits beyond the old six-minute verification window", async () => {
-  const registry = { "@efkit/core": { versions: {}, "dist-tags": {} } };
-  const { result, commands } = await exercise(
-    "latest",
-    "1.1.0",
-    registry,
-    undefined,
-    "a".repeat(40),
-    "test-token",
-    0,
-    400_000,
-  );
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(
-    commands.map((command) => command[0]),
-    ["npm", "git"],
-  );
-});
-
-await test("publication does not push a tag if registry verification times out", async () => {
-  const registry = { "@efkit/core": { versions: {}, "dist-tags": {} } };
-  const { result, commands } = await exercise(
-    "latest",
-    "1.1.0",
-    registry,
-    undefined,
-    "a".repeat(40),
-    "test-token",
-    0,
-    1_200_000,
+    true,
   );
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /Registry did not confirm/);
+  assert.match(result.stderr, /npm publish for @efkit\/core@1\.1\.0 did not finish/);
   assert.deepEqual(
     commands.map((command) => command[0]),
     ["npm"],
