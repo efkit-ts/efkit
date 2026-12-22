@@ -223,6 +223,7 @@ which carries the where-to-look table.
 - [Utilities](./packages/core/utils/AGENTS.md)
 - [Shared configuration](./packages/core/config/AGENTS.md)
 - [Oxlint plugin](./packages/core/oxlint-plugin/AGENTS.md)
+- [UI features](./packages/ui/AGENTS.md)
 
 ## Learning more about Effect
 

@@ -3,11 +3,14 @@ import { Schema } from "effect";
 /** A URI-reference per RFC 3986: an absolute URI, or a relative reference. */
 const uriReference = /^(?:[A-Za-z][A-Za-z0-9+.-]*:[^\s]*|\/\/[^\s]*|[^\s?#][^\s]*)$/;
 
-/** One type segment: a letter, then letters, digits, hyphens or underscores. */
+/** A prefix or namespace segment: a letter, then letters, digits, hyphens or underscores. */
 const segment = "[a-z][a-z0-9_-]*";
 
+/** An event segment, which may start with a digit so an event can carry an id such as `42`. */
+const eventSegment = "[a-z0-9_-]+";
+
 /** The event `type` on the wire: `<prefix>.<namespace>.<event>`, such as `com.acme.messaging.order_created`. */
-const eventType = new RegExp(String.raw`^${segment}(?:\.${segment}){3,}(?:\.[a-z0-9_-]+)*$`);
+const eventType = new RegExp(String.raw`^${segment}(?:\.${segment}){2,}(?:\.${eventSegment})+$`);
 
 /** The RFC 3339 timestamp form CloudEvents requires for `time`. */
 const rfc3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;

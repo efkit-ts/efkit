@@ -1,11 +1,42 @@
+import { Context, Effect, Exit, Layer, Scope } from "effect";
 // @vitest-environment jsdom
 import { ErrorResponse, User, UserManager } from "oidc-client-ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAuth } from "../src/auth.js";
+import type { Auth, AuthOptions, AuthState } from "../src/auth.js";
+import { AuthService, AuthStore } from "../src/auth.js";
 import { AuthError } from "../src/errors/auth-error.js";
 import { storageStore, type StorageLike } from "../src/index.js";
 
 const origin = () => window.location.origin;
+
+interface TestAuth extends Auth {
+  get(): AuthState;
+  subscribe(reader: (value: AuthState) => void): () => void;
+  dispose(): Promise<void>;
+}
+
+function createAuth(options: AuthOptions = {}): TestAuth {
+  const scope = Effect.runSync(Scope.make());
+  const context = Effect.runSync(Scope.provide(Layer.build(AuthService.layer(options)), scope));
+  const service = Context.get(context, AuthService);
+  const store = Context.get(context as unknown as Context.Context<AuthStore>, AuthStore);
+  let disposed = false;
+  return {
+    ...service,
+    get: () => store.get(),
+    subscribe: (reader) => store.subscribe(reader),
+    dispose: async () => {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      await Effect.runPromise(Scope.close(scope, Exit.void)).then(
+        () => undefined,
+        () => undefined,
+      );
+    },
+  };
+}
 
 function metadata(issuer = origin()) {
   return {

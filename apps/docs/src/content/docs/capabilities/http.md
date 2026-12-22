@@ -233,7 +233,8 @@ Supply the host services and run `program` at the entrypoint. A `GET` or `HEAD`
 issues the CSRF cookie; subsequent unsafe methods send the cookie and the token
 portion in `x-csrf-token`. The cookie is secure by default; use HTTPS.
 
-`@Sse` provides server-sent events. See the
+`@Sse` provides server-sent events that [UI components can consume with `EventSource`](/ui/sse/).
+See the
 [HTTP package guide](https://github.com/efkit-ts/efkit/tree/main/packages/http/http)
 for streaming and security options.
 

@@ -1,6 +1,6 @@
 import type { Effect } from "effect";
 import type { AuthError } from "../errors/auth-error.js";
-import type { StateStore, Store } from "./store.js";
+import type { StateStore } from "./store.js";
 
 /** The projected signed-in user: no tokens, only the identity and expiry a component renders. */
 export interface AuthUser {
@@ -46,7 +46,7 @@ export interface AuthMetadata {
 /** Metadata input: camelCase fields with optional extra provider keys; validated when auth starts. */
 export type AuthMetadataInput = Partial<AuthMetadata> & { readonly [key: string]: unknown };
 
-/** What `createAuth` takes: browser defaults plus the relevant oidc-client-ts settings in camelCase. */
+/** What `AuthService.layer` takes: browser defaults plus the relevant oidc-client-ts settings in camelCase. */
 export interface AuthOptions {
   authority?: string | undefined;
   clientId?: string | undefined;
@@ -133,8 +133,8 @@ export interface SignOutOptions {
   readonly extraQueryParams?: Readonly<Record<string, string | number | boolean>> | undefined;
 }
 
-/** The browser OIDC context: a read-only auth store plus the actions that change it. */
-export interface AuthContext extends Store<AuthState> {
+/** The browser OIDC service: the actions that read and change the auth state. */
+export interface Auth {
   start(this: void): AuthEffect<void>;
   discover(this: void): AuthEffect<void>;
   handleCallback(this: void, url?: string): AuthEffect<AuthCallbackResult | null>;
@@ -145,5 +145,4 @@ export interface AuthContext extends Store<AuthState> {
     this: void,
     options?: { readonly renewIfExpired?: boolean | undefined },
   ): AuthEffect<string | null>;
-  dispose(this: void): Promise<void>;
 }

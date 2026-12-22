@@ -1,5 +1,5 @@
 import type { ApiRequest } from "@efkit/utils";
-import type { Duration, Effect, Schema } from "effect";
+import type { Context, Duration, Effect, Layer, Schema } from "effect";
 import type {
   Headers,
   HttpClient as EffectHttpClient,
@@ -63,7 +63,7 @@ export interface HttpClientConfig<ProviderError = unknown, ParseError = unknown>
   readonly httpClient?: EffectHttpClient.HttpClient | undefined;
 }
 
-/** The UI HTTP client: typed data-only requests, raw access and close. */
+/** The UI HTTP client service: typed data-only requests, raw access and close. */
 export interface HttpClient<ProviderError = never, ParseError = never> {
   request<A, E>(
     request: ApiRequest<A, E>,
@@ -111,4 +111,15 @@ export interface HttpClient<ProviderError = never, ParseError = never> {
   >;
   /** Drains/closes the internal bus and releases the owned transport. */
   close(): Promise<void>;
+}
+
+/** The UI HTTP client token: one per `createHttpClient(config)` call. */
+export interface HttpService<ProviderError = never, ParseError = never> extends Context.Key<
+  HttpService<ProviderError, ParseError>,
+  HttpClient<ProviderError, ParseError>
+> {
+  /** The layer providing this client; its finalizer closes the client. */
+  readonly layer: Layer.Layer<HttpService<ProviderError, ParseError>>;
+  /** Creates an unmanaged client for plain code and tests. */
+  create(): HttpClient<ProviderError, ParseError>;
 }

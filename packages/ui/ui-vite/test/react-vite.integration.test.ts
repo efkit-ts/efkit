@@ -196,13 +196,14 @@ describe("@efkit/vite on the React UI example", () => {
       return response.status === 200 ? response : undefined;
     });
     expect(page.body).toContain('type="module" src="/@vite/client"');
+    expect(page.body).toContain('type="module" src="/@id/virtual:efkit/client"');
     expect(page.body).toContain('rel="stylesheet" href="/src/assets/styles.css"');
 
     const client = await text(base, "/@id/virtual:efkit/client");
     expect(client.type).toContain("javascript");
     // The Fast Refresh runtime is imported before the first component module, as an `index.html` would carry it.
-    expect(client.body).toContain("@vitejs/plugin-react/preamble");
-    expect(client.body).toContain("BrowserRuntime.runMain(ReactBrowser.mount(AppModule)");
+    expect(client.body).toMatch(/@vitejs\/plugin-react\/preamble[\s\S]+import "\/src\/client\.ts"/);
+    expect((await text(base, "/src/client.ts")).body).toContain("ReactBrowser.mount(AppModule)");
     const preamble = await text(base, "/@id/__x00__@vitejs/plugin-react/preamble");
     expect(preamble.status).toBe(200);
     expect(preamble.body).toContain("injectIntoGlobalHook(window)");

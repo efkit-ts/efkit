@@ -1,9 +1,9 @@
 export { useAuth } from "./auth/use-auth.js";
 export type { UseAuthResult } from "./auth/use-auth.js";
-export { AuthError, authHeaders, createAuth, storageStore } from "@efkit/ui/auth";
+export { AuthError, AuthService, AuthStore, authHeaders, storageStore } from "@efkit/ui/auth";
 export type {
+  Auth,
   AuthCallbackResult,
-  AuthContext,
   AuthEffect,
   AuthErrorCode,
   AuthMetadata,

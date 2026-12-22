@@ -31,19 +31,20 @@
       "types": "./dist/auth.d.ts",
       "import": "./dist/auth.js"
     },
-    "./phone-number": {
-      "types": "./dist/phone-number.d.ts",
-      "import": "./dist/phone-number.js"
+    "./ws": {
+      "types": "./dist/ws.d.ts",
+      "import": "./dist/ws.js"
     },
-    "./password-strength": {
-      "types": "./dist/password-strength.d.ts",
-      "import": "./dist/password-strength.js"
+    "./sse": {
+      "types": "./dist/sse.d.ts",
+      "import": "./dist/sse.js"
     }
   },
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
+    "@efkit/core": "workspace:*",
     "@efkit/ui": "workspace:*",
     "@efkit/ui-platform-react": "workspace:*",
     "@types/react": "19.3.4",
@@ -53,6 +54,7 @@
     "react-dom": "19.3.1"
   },
   "peerDependencies": {
+    "@efkit/core": "workspace:^",
     "@efkit/ui": "workspace:^",
     "@efkit/ui-platform-react": "workspace:^",
     "effect": "^4.2.0",

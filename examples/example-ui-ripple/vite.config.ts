@@ -4,5 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [efkit({ renderer: ripple(), styles: ["src/assets/styles.css"] }), tailwindcss()],
+  plugins: [
+    efkit({ renderer: ripple(), client: "src/client.ts", styles: ["src/assets/styles.css"] }),
+    tailwindcss(),
+  ],
 });

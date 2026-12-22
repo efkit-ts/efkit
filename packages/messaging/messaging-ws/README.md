@@ -137,6 +137,66 @@ inside hooks and handlers. Use `WsEventHandler<T>` for validated message types.
 A peer disconnect interrupts the request fiber on uWS; use scoped finalizers for
 cleanup.
 
+### Subscriptions and publishing
+
+A client can subscribe to event patterns with a transport control frame, a JSON object such as
+`{ "efkit": "ws", "action": "subscribe", "pattern": "product_update:{prodId}" }`; `unsubscribe`
+removes the same pattern. The transport also has a built-in heartbeat handler: a
+`{ "efkit": "ws", "action": "ping" }` frame is answered with
+`{ "efkit": "ws", "action": "pong" }`, and an incoming `pong` is ignored. Control frames are not
+CloudEvents and are intercepted before handler routing, so an application's `@On("subscribe")` and
+`@On("ping")` handlers keep working. A pattern uses the event pattern syntax
+(`product_update:{prodId}`, `product_update:*`, or an exact event name such as `product_update:42`);
+an invalid pattern fails the frame and closes the connection with code 1011.
+
+`WsAdapter` implements `WsPublisher`:
+
+```ts
+publish<T>(eventName: string, data: T, options?: WsPublishOptions): Effect.Effect<void, unknown>;
+```
+
+`eventName` is an internal identity (`<namespace>:<event>`, such as `product_update:42`). The
+adapter builds one CloudEvent with type `<prefix>.<namespace>.<event>` and writes it only to open
+connections whose subscription patterns match `eventName`. For each matching connection, the
+matched pattern parameters are added to the event's `data`: `{ ...data, ...params }` for an object
+payload, `{ data, ...params }` for another defined payload and `{ ...params }` when it is
+`undefined`. `options` accepts `source`, `subject`, `correlationid`, `causationid` and
+`datacontenttype`. Connections with no matching subscription receive nothing; a failed write to one
+connection does not fail the publish.
+
+One `ws()` definition creates one hub shared by its endpoint and its adapter provider, so name the
+adapter with a token to publish from a service or handler:
+
+```ts
+import { Module } from "@efkit/core";
+import { UseMessaging } from "@efkit/messaging";
+import { JsonCodec, OnMessage, ws, type WsAdapter, type WsEventContext } from "@efkit/messaging-ws";
+import { Context, Effect } from "effect";
+
+@OnMessage("echo")
+class Echo {
+  handle(context: WsEventContext) {
+    return { echoed: context.message };
+  }
+}
+
+class ProductsAdapter extends Context.Service<ProductsAdapter, WsAdapter>()("products/ws") {}
+
+const adapter = ws({ server: { url: "/ws" }, codec: JsonCodec }, ProductsAdapter);
+
+@Module()
+@UseMessaging({ adapter, handlers: [Echo] })
+export class AppModule {}
+
+export const publish = Effect.gen(function* () {
+  const socket = yield* ProductsAdapter;
+  yield* socket.publish("product_update:42", { name: "Widget" });
+});
+```
+
+The [`@efkit/ui/ws`](../../ui/ui/README.md#websocket) service and its React and Ripple hooks send
+these control frames, send heartbeat pings and deliver matched events to components.
+
 ### Connection and frame errors
 
 `@UseWS` accepts `errorHandlers` from `@efkit/events`.

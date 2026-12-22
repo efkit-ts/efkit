@@ -1,17 +1,17 @@
-export { DialogHost } from "./services/dialog-host.js";
-export { DialogView } from "./services/dialog.js";
-export { useDialog } from "./services/use-dialog.js";
-export { useRenderDialog } from "./services/use-render-dialog.js";
-export type { DialogHostProps } from "./types/dialog-host.js";
-export { DialogService, dialogLayer, dialogOf, shownDialog } from "@efkit/ui/dialog";
+export { DialogHost } from "./dialog/dialog-host.js";
+export { DialogView } from "./dialog/dialog.js";
+export { useDialog } from "./dialog/use-dialog.js";
+export { useRenderDialog } from "./dialog/use-render-dialog.js";
+export type { DialogHostProps } from "./dialog/types.js";
+export { DialogService, DialogStore, dialogOf, shownDialog } from "@efkit/ui/dialog";
 export type {
   Dialog,
   DialogContext,
   DialogEffect,
   DialogOptions,
   DialogProps,
-  DialogServiceShape,
   DialogState,
+  DialogStoreShape,
   PromptOptions,
   Waiting,
 } from "@efkit/ui/dialog";

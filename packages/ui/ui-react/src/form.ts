@@ -1,6 +1,6 @@
-export { useForm } from "./services/use-form.js";
-export { useFormContext } from "./services/use-form-context.js";
-export { useField } from "./services/use-field.js";
+export { useForm } from "./form/use-form.js";
+export { useFormContext } from "./form/use-form-context.js";
+export { useField } from "./form/use-field.js";
 export { createForm, FormInvalid, FormNotReady } from "@efkit/ui/form";
 export type {
   AsArrayOptions,

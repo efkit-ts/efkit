@@ -95,6 +95,7 @@
       // `@efkit/vite` finds the pages and layouts by the glob in `app.ts`, and components import their actions and hooks from `.tsrx`, which knip does not read.
       "entry": [
         "src/main.ts",
+        "src/client.ts",
         "src/modules/*/{pages,layouts,slots,actions}/*.ts",
         "src/modules/*/hooks/*.hooks.ts",
         "test/**/*.test.ts",
@@ -107,6 +108,7 @@
       // The same layout as the Ripple example, with `.tsx` components that knip does not read.
       "entry": [
         "src/main.ts",
+        "src/client.ts",
         "test/client/**/*.test.ts",
         "src/modules/*/{pages,layouts,slots,actions}/*.ts",
         "test/**/*.test.ts",

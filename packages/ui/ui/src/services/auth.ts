@@ -6,14 +6,15 @@ import type {
 } from "oidc-client-ts";
 import { Effect } from "effect";
 import type {
+  Auth,
   AuthCallbackResult,
-  AuthContext,
   AuthEffect,
   AuthOptions,
   AuthState,
   SignInOptions,
   SignOutOptions,
 } from "../types/auth.js";
+import type { WritableStore } from "../types/store.js";
 import { AuthError, type AuthErrorCode } from "../errors/auth-error.js";
 import { authUrl } from "../lib/auth-url.js";
 import { authEffect } from "./auth-effect.js";
@@ -21,7 +22,6 @@ import { authError } from "./auth-error.js";
 import { createAuthManager, type AuthManager } from "./auth-manager.js";
 import { resolveAuthOptions, type ResolvedAuthOptions } from "./auth-options.js";
 import { projectAuthUser } from "./auth-user.js";
-import { createStore } from "./store.js";
 
 const RESERVED_QUERY_PARAMS = new Set([
   "state",
@@ -126,14 +126,11 @@ function signInArgs(
   return args;
 }
 
-/** Creates one browser OIDC auth context: a read-only auth store and its actions. */
-export function createAuth(options: AuthOptions = {}): AuthContext {
-  const store = createStore<AuthState>({
-    status: "loading",
-    user: null,
-    error: null,
-    returnTo: undefined,
-  });
+/** Creates one browser OIDC auth runtime over its state store. */
+export function createAuthRuntime(
+  store: WritableStore<AuthState>,
+  options: AuthOptions = {},
+): { readonly auth: Auth; readonly dispose: () => Promise<void> } {
   let disposed = false;
   let manager: AuthManager | undefined;
   let initPromise: Promise<AuthManager> | undefined;
@@ -576,15 +573,15 @@ export function createAuth(options: AuthOptions = {}): AuthContext {
   };
 
   return {
-    get: () => store.get(),
-    subscribe: (reader) => store.subscribe(reader),
-    start,
-    discover,
-    handleCallback,
-    signIn,
-    signOut,
-    renew,
-    accessToken,
+    auth: {
+      start,
+      discover,
+      handleCallback,
+      signIn,
+      signOut,
+      renew,
+      accessToken,
+    },
     dispose,
   };
 }

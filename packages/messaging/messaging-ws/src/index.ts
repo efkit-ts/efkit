@@ -9,6 +9,8 @@ export type {
   WsFrameContext,
   WsEventContext,
   WsEventHandler,
+  WsPublishOptions,
+  WsPublisher,
   UseWSOptions,
 } from "./types/ws.js";
 export { ws } from "./services/ws.js";

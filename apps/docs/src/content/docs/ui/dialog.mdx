@@ -171,11 +171,12 @@ function ConfirmDialog({
 
 ## Without the package's dialog
 
-Both packages build on `@efkit/ui/dialog`, which keeps a page's dialogs in one
-`DialogService` provided by `dialogLayer`, with its queue and view context in
-one `SubscriptionRef`. Plain code and tests bind `alert`, `confirm` and `prompt`
-with `dialogOf(service)`; `DialogService` also exposes `state` and `render`.
-`useService` resolves a page service synchronously and `useSubscriptionRef`
-follows a `SubscriptionRef`; `DialogHost` of `@efkit/ui-ripple/dialog` or
-`@efkit/ui-react/dialog` is the built-in host. The browser Layers include
-`dialogLayer` automatically.
+Both packages build on `@efkit/ui/dialog`. `DialogService.layer()` provides
+the page's `DialogService`, the `Dialog` facade with `alert`, `confirm` and
+`prompt`, and its `DialogStore`. The store keeps the queue and view context in
+one `SubscriptionRef` and exposes `ask` and `render`. Browser code resolves the
+facade with `yield* DialogService` or `useService(DialogService)`; plain code
+and tests can bind the same facade with `dialogOf(store)`. `useSubscriptionRef`
+follows the store's `SubscriptionRef`; `DialogHost` of
+`@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog` is the built-in host. The
+browser host does not include it automatically: provide `DialogService.layer()` in `ReactBrowser.layer({ services })` or `RippleBrowser.layer({ services })`.

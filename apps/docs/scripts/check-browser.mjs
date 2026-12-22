@@ -335,7 +335,7 @@ try {
   }
   assert.match(brandingFonts.monoFamily, /Geist Mono Variable/);
   assert.match(brandingFonts.body, /Geist Variable/);
-  assert.equal(brandingFonts.size, "14px");
+  assert.equal(brandingFonts.size, "16px");
   assert.equal(brandingFonts.variations, "normal");
   assert.equal(brandingFonts.sansLoaded, true, "The self-hosted Geist variable font did not load");
   assert.equal(brandingFonts.sansItalicLoaded, true, "The Geist variable italic font did not load");
@@ -875,7 +875,12 @@ try {
     await assertSurfaceColors(page, theme);
     const codeBlock = page.locator(".expressive-code pre").first();
     assert.equal(
-      await codeBlock.evaluate((element) => getComputedStyle(element).borderBottomColor),
+      await codeBlock.evaluate(
+        (element) =>
+          getComputedStyle(
+            element.closest('starlight-tabs[data-sync-key^="efkit-code-"]') ?? element,
+          ).borderBottomColor,
+      ),
       theme === "light" ? "rgb(203, 213, 225)" : "rgb(71, 85, 105)",
     );
     assert.equal(
@@ -1010,15 +1015,34 @@ try {
   const codeFrame = await runtimeTabs()
     .first()
     .evaluate((element) => {
-      const tabs = element.querySelector(".tablist-wrapper").getBoundingClientRect();
+      const wrapper = element.querySelector(".tablist-wrapper");
+      const tabs = wrapper.getBoundingClientRect();
       const code = element
         .querySelector('[role="tabpanel"]:not([hidden]) .frame')
         .getBoundingClientRect();
       const pre = element.querySelector('[role="tabpanel"]:not([hidden]) pre');
-      return { gap: code.top - tabs.bottom, language: getComputedStyle(pre, "::before").content };
+      const borders = (target) => {
+        const style = getComputedStyle(target);
+        return [
+          style.borderTopWidth,
+          style.borderRightWidth,
+          style.borderBottomWidth,
+          style.borderLeftWidth,
+        ];
+      };
+      return {
+        gap: code.top - tabs.bottom,
+        language: getComputedStyle(pre, "::before").content,
+        outer: borders(element),
+        divider: borders(wrapper),
+        inner: borders(pre),
+      };
     });
   assert.ok(Math.abs(codeFrame.gap) <= 1, "The tabs and code must form one frame");
   assert.equal(codeFrame.language, '"bash"');
+  assert.deepEqual(codeFrame.outer, ["1px", "1px", "1px", "1px"]);
+  assert.deepEqual(codeFrame.divider, ["0px", "0px", "1px", "0px"]);
+  assert.deepEqual(codeFrame.inner, ["0px", "0px", "0px", "0px"], "No nested code block outline");
   await runtimeTabs().first().getByRole("tab", { name: "Node", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await expectSelected(runtimeTabs(), "Bun", 1);
@@ -1134,8 +1158,8 @@ try {
       "Dialog",
       "Auth",
       "HTTP client",
-      "Phone number",
-      "Password strength",
+      "WebSocket",
+      "Server-sent events",
       "Recipes",
       "Troubleshooting",
     ],

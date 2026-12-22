@@ -5,9 +5,8 @@ import { createClientEnvironment, LevelEnvironment } from "@efkit/ui-platform-re
 import {
   DialogHost,
   DialogService,
+  DialogStore,
   DialogView,
-  dialogLayer,
-  dialogOf,
   useDialog,
   useRenderDialog,
 } from "@efkit/ui-react/dialog";
@@ -32,9 +31,9 @@ afterEach(async () => {
 
 /** Puts the browser on a page with one dialog service. */
 async function page() {
-  environment = await createClientEnvironment(dialogLayer);
-  const service = environment.resolve(DialogService)!;
-  dialogs = dialogOf(service);
+  environment = await createClientEnvironment(DialogService.layer());
+  const service = environment.resolve(DialogStore)!;
+  dialogs = environment.resolve(DialogService)!;
   return service;
 }
 

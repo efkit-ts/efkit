@@ -247,5 +247,46 @@ Use `wss://` for HTTPS deployments. Validate the upgrade origin and
 authenticate it in HTTP middleware or an
 upstream proxy; CORS headers do not protect WebSocket handshakes.
 
+### Subscriptions and publishing
+
+A client can subscribe to event patterns with a control frame, a JSON object
+such as `{ "efkit": "ws", "action": "subscribe", "pattern": "product_update:{prodId}" }`
+(and `unsubscribe` to remove it). Control frames are not CloudEvents, so they do
+not collide with an application's `@On("subscribe")` handler. The transport also
+handles `{ "efkit": "ws", "action": "ping" }` with a
+`{ "efkit": "ws", "action": "pong" }` reply; `pong` frames are ignored. Both
+control handlers are built into `@efkit/messaging-ws`, before CloudEvent
+validation or application routing. The client in [`@efkit/ui/ws`](/ui/ws/) sends
+subscription frames and client-driven heartbeat pings for its `useWs`,
+`useWsEvents` and `useWsEvent` hooks.
+
+`WsAdapter` implements `WsPublisher`: `publish(eventName, data, options?)`
+sends one CloudEvent to every open connection whose subscription patterns match
+`eventName` (`<namespace>:<event>`, such as `product_update:42`). For each
+matching connection, the pattern parameters are added to the event's `data`
+(`prodId: "42"`), and non-object payloads become `{ data, ...params }`. The
+adapter and its endpoint share one hub, so inject the adapter with a named token
+to publish from a service or handler:
+
+```ts
+import { Module } from "@efkit/core";
+import { UseMessaging } from "@efkit/messaging";
+import { JsonCodec, ws, type WsAdapter } from "@efkit/messaging-ws";
+import { Context, Effect } from "effect";
+
+class ProductsAdapter extends Context.Service<ProductsAdapter, WsAdapter>()("products/ws") {}
+
+const adapter = ws({ server: { url: "/ws" }, codec: JsonCodec }, ProductsAdapter);
+
+@Module()
+@UseMessaging({ adapter, handlers: [Echo] })
+export class AppModule {}
+
+export const publish = Effect.gen(function* () {
+  const socket = yield* ProductsAdapter;
+  yield* socket.publish("product_update:42", { name: "Widget" });
+});
+```
+
 For a separate Effect `SocketServer` layer, pass `connection` to `UseWS`.
 The [Socket.IO section](#socketio) shows the same with Socket.IO.

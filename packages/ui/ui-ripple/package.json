@@ -32,25 +32,27 @@
       "types": "./dist/auth.d.ts",
       "import": "./src/auth.ts"
     },
-    "./phone-number": {
-      "types": "./dist/phone-number.d.ts",
-      "import": "./src/phone-number.ts"
+    "./ws": {
+      "types": "./dist/ws.d.ts",
+      "import": "./src/ws.ts"
     },
-    "./password-strength": {
-      "types": "./dist/password-strength.d.ts",
-      "import": "./src/password-strength.ts"
+    "./sse": {
+      "types": "./dist/sse.d.ts",
+      "import": "./src/sse.ts"
     }
   },
   "scripts": {
     "build:types": "tsrs -p tsconfig.build.json"
   },
   "devDependencies": {
+    "@efkit/core": "workspace:*",
     "@efkit/ui": "workspace:*",
     "@efkit/ui-platform-ripple": "workspace:*",
     "effect": "4.2.1",
     "ripple": "0.6.1"
   },
   "peerDependencies": {
+    "@efkit/core": "workspace:^",
     "@efkit/ui": "workspace:^",
     "@efkit/ui-platform-ripple": "workspace:^",
     "effect": "^4.2.0",

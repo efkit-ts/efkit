@@ -36,11 +36,7 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
               outDir: outDirs.client,
               manifest: true,
               rollupOptions: {
-                input: {
-                  client: options.client
-                    ? resolve(root, options.client.slice(1))
-                    : virtualIds.client,
-                },
+                input: { client: virtualIds.client },
               },
             },
           },

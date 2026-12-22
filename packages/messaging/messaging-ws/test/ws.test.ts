@@ -13,11 +13,12 @@ import {
 } from "@efkit/events";
 import { Get, HttpMiddlewareId, HttpPayloadMiddleware, UseHttp } from "@efkit/http";
 import * as UwsHttpServer from "@efkit/http-uws";
+import { UseMessaging } from "@efkit/messaging";
 import { Context, Effect, Layer, References, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
-import type { WsCodec, WsEventContext, WsEventHandler } from "../src/index.js";
-import { JsonCodec, On, UseWS } from "../src/index.js";
+import type { WsAdapter, WsCodec, WsEventContext, WsEventHandler } from "../src/index.js";
+import { JsonCodec, On, UseWS, ws } from "../src/index.js";
 
 /** One CloudEvents frame, as a client sends it: `type` is `com.efkit.ws.<event>`. */
 const frame = (event: string, data: unknown = {}, type = `com.efkit.ws.${event}`) =>
@@ -101,6 +102,17 @@ class AlsoMatches implements WsEventHandler {
     return "second";
   }
 }
+
+class PublishAdapter extends Context.Service<PublishAdapter, WsAdapter>()("test/ws-publish") {}
+const publishAdapter = ws({ server: { url: "/publish" }, codec: JsonCodec }, PublishAdapter);
+
+@On("broadcast")
+class Broadcast implements WsEventHandler {
+  *handle(context: WsEventContext<{ event: string; data: unknown }>) {
+    const adapter = yield* PublishAdapter;
+    yield* adapter.publish(context.message.event, context.message.data);
+  }
+}
 @Get("/health")
 class Health implements HttpEventHandler {
   handle() {
@@ -144,6 +156,7 @@ const failingCodec: WsCodec = {
 @UseWS({ server: { url: "/binary" }, handlers: [Ping], codec: binaryCodec })
 @UseWS({ server: { url: "/encode-error" }, handlers: [Ping], codec: failingCodec })
 @UseWS({ server: { url: "/overlap" }, handlers: [First, AlsoMatches], codec: JsonCodec })
+@UseMessaging({ adapter: publishAdapter, handlers: [Ping, Broadcast] })
 @UseHttp({ handlers: [Health] })
 class App {}
 
@@ -340,6 +353,24 @@ describe("@efkit/messaging-ws", () => {
             const overlapClose = closed(overlapping);
             overlapping.send(frame("ping"));
             expect((await overlapClose).code).toBe(1011);
+
+            const publisher = await connect(`${wsUrl}/publish`);
+            publisher.send(
+              JSON.stringify({
+                efkit: "ws",
+                action: "subscribe",
+                pattern: "product_update:{prodId}",
+              }),
+            );
+            const update = receive(publisher);
+            publisher.send(
+              frame("broadcast", { event: "product_update:42", data: { name: "Widget" } }),
+            );
+            expect(envelopeOf(await update)).toMatchObject({
+              type: "com.efkit.product_update.42",
+              data: { name: "Widget", prodId: "42" },
+            });
+            publisher.close(1000);
 
             const normal = await connect(`${wsUrl}/echo`);
             const done = closed(normal);

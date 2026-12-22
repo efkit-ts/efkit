@@ -54,6 +54,7 @@ export function uiArchitecture(framework, overrides = {}) {
         "app.ts",
         "main.ts",
         "cli.ts",
+        "client.ts",
         "contracts/**",
         "config/**",
         "generated/**",

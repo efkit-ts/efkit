@@ -2,7 +2,7 @@ export {
   DialogHost,
   DialogView,
   DialogService,
-  dialogLayer,
+  DialogStore,
   dialogOf,
   shownDialog,
   useDialog,
@@ -15,8 +15,8 @@ export type {
   DialogHostProps,
   DialogOptions,
   DialogProps,
-  DialogServiceShape,
   DialogState,
+  DialogStoreShape,
   PromptOptions,
   Waiting,
 } from "./dialog.js";

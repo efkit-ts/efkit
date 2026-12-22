@@ -1,9 +1,12 @@
-import type { AuthContext, AuthEffect, AuthState } from "@efkit/ui-ripple/auth";
-import { createStore } from "@efkit/ui/store";
-import { Effect } from "effect";
+import type { Environment } from "@efkit/ui-platform-ripple/environment";
+import type { Auth, AuthEffect, AuthState } from "@efkit/ui-ripple/auth";
+import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
+import { AuthService, AuthStore } from "@efkit/ui-ripple/auth";
+import { createStore, type WritableStore } from "@efkit/ui/store";
+import { Effect, Layer } from "effect";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AuthProbe } from "./fixtures/auth.tsrx";
+import { AuthProbeIn } from "./fixtures/auth.tsrx";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 
@@ -29,9 +32,7 @@ function fakeAuth() {
     renew: vi.fn(),
     accessToken: vi.fn(),
   };
-  const auth: AuthContext = {
-    get: () => store.get(),
-    subscribe: (reader) => store.subscribe(reader),
+  const auth: Auth = {
     start: () => effect(async () => calls.start()),
     discover: () => effect(async () => calls.discover()),
     handleCallback: (url) => effect(async () => calls.handleCallback(url) ?? null),
@@ -39,21 +40,30 @@ function fakeAuth() {
     signOut: (options) => effect(async () => calls.signOut(options)),
     renew: () => effect(async () => calls.renew()),
     accessToken: (options) => effect(async () => calls.accessToken(options) ?? null),
-    dispose: async () => undefined,
   };
   return { auth, store, calls };
 }
 
 let unmount: (() => void) | undefined;
-afterEach(() => {
+let environment: (Environment & { dispose(): Promise<void> }) | undefined;
+afterEach(async () => {
   unmount?.();
   unmount = undefined;
+  await environment?.dispose();
+  environment = undefined;
   document.body.innerHTML = "";
 });
 
-function render(auth: AuthContext): HTMLElement {
+async function page(auth: Auth, store: WritableStore<AuthState>): Promise<Environment> {
+  environment = await createClientEnvironment(
+    Layer.merge(Layer.succeed(AuthStore, store), Layer.succeed(AuthService, auth)),
+  );
+  return environment;
+}
+
+function render(env: Environment): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
-  unmount = mount(AuthProbe, { target, props: { auth } });
+  unmount = mount(AuthProbeIn, { target, props: { environment: env } });
   return target;
 }
 
@@ -65,7 +75,7 @@ const click = (target: HTMLElement, selector: string) =>
 describe("Ripple useAuth", () => {
   it("follows the auth store in a tracked value and starts on mount", async () => {
     const { auth, store, calls } = fakeAuth();
-    const target = render(auth);
+    const target = render(await page(auth, store));
     await settle();
     expect(calls.start).toHaveBeenCalledTimes(1);
     expect(text(target, ".auth-status")).toBe("anonymous");
@@ -83,8 +93,8 @@ describe("Ripple useAuth", () => {
   });
 
   it("returns actions that delegate to the auth context", async () => {
-    const { auth, calls } = fakeAuth();
-    const target = render(auth);
+    const { auth, store, calls } = fakeAuth();
+    const target = render(await page(auth, store));
     await settle();
 
     click(target, ".auth-refetch");

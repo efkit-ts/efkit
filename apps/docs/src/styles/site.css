@@ -57,7 +57,7 @@
   --sl-color-bg-sidebar: var(--sl-color-bg);
   --sl-color-bg-inline-code: var(--sl-color-gray-6);
   --efkit-code-border: #475569;
-  --sl-text-body: 14px;
+  --sl-text-body: 16px;
   --sl-text-h1: calc(var(--sl-text-body) * 2);
   --sl-text-h2: calc(var(--sl-text-body) * 1.5);
   --sl-text-h3: calc(var(--sl-text-body) * 1.25);
@@ -252,6 +252,8 @@ starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code .frame > .header {
 
 starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code pre {
   padding-top: 1.25rem;
+  border: 0;
+  border-radius: 0;
 }
 
 starlight-tabs[data-sync-key^="efkit-code-"] .expressive-code pre::before {

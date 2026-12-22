@@ -1,23 +1,39 @@
 ---
 title: HTTP client
-description: Call an HTTP API with Effect HttpClient, typed ApiRequest descriptors, parsing and generic header providers.
+description: Call an HTTP API with Effect HttpClient through a service layer, typed ApiRequest descriptors, parsing and generic header providers.
 ---
 
-`@efkit/ui/http` exports `createHttpClient`, a browser HTTP client built on Effect's `HttpClient`
-and `FetchHttpClient`. Typed requests use descriptors from `createApi` in `@efkit/utils` and return
-only parsed data as an Effect with `.promise()`. Raw `get` and `request({})` calls return the raw
+`@efkit/ui/http` exports `createHttpClient(config?)`, a browser HTTP client built on Effect's
+`HttpClient` and `FetchHttpClient`. `createHttpClient` returns an `HttpService` token: each call
+creates a distinct service with its own layer and internal state. Provide `HttpService.layer` in the
+browser layer and resolve the `HttpClient` shape with `yield* HttpService` (or `useService` in a
+component); for plain code and tests, `HttpService.create()` returns an unmanaged client with
+`close()`. Typed requests use descriptors from `createApi` in `@efkit/utils` and return only parsed
+data as an Effect with `.promise()`. Raw `get` and `request({})` calls return the raw
 `HttpClientResponse`. The client hides its EventBus handler and middleware, owns the default
-transport, and can be closed to drain work and release resources.
+transport, and the layer finalizer drains work and releases resources.
 
 ```ts
 import { createApi } from "@efkit/utils";
 import { createHttpClient } from "@efkit/ui/http";
+import { Effect } from "effect";
 
 const api = createApi();
-const http = createHttpClient({ baseUrl: "https://api.example.com" });
+const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
 
+// Plain code and tests: create an unmanaged client and close it when done.
+const http = HttpService.create();
 const orders = await http.request(api.get("/orders")).promise();
 const response = await http.get("/health").promise();
+await http.close();
+
+// In the browser page environment, provide HttpService.layer and yield* the service:
+const order = await Effect.runPromise(
+  Effect.gen(function* () {
+    const client = yield* HttpService;
+    return yield* client.request(api.get("/orders"));
+  }).pipe(Effect.provide(HttpService.layer)),
+);
 ```
 
 With an OpenAPI-generated `Paths` interface, `createApi<Paths>()` types paths, query parameters,
@@ -38,9 +54,12 @@ client owns the base URL, headers, transport and parsing.
 - `httpClient`: an already configured Effect `HttpClient` instead of the default
   `FetchHttpClient` transport.
 
-`createHttpClient` does not read browser globals at module evaluation, so importing it on the
-server is safe. `close()` drains in-flight work, closes the internal bus and releases the owned
-transport; later requests fail.
+The token has two ways to build the client: `HttpService.layer` is the page service, owned and
+closed by its layer scope, while `HttpService.create()` returns an unmanaged `HttpClient` for plain
+code and tests. Both are lazy: `createHttpClient` does not read browser globals at module evaluation
+and builds the EventBus and transport only when the layer is built or `create()` is called, so
+importing it on the server is safe. `close()` drains in-flight work, closes the internal bus and
+releases the owned transport; later requests fail. The layer finalizer calls `close()`.
 
 ## Typed requests and parsing
 
@@ -70,20 +89,24 @@ Non-2xx responses fail with an `ApiError` (`_tag: "ApiError"`) carrying `status`
 
 A header provider is any function returning an Effect of headers. `@efkit/ui/auth` exports
 `authHeaders(auth)`, which reads the current access token (renewing it when needed) and sends it as
-a bearer token, or returns no header when no user is signed in. The HTTP client itself has no auth
-or OIDC dependency; provider failures propagate through the request error union.
+a bearer token, or returns no header when no user is signed in. `authHeaders` takes the resolved
+`Auth` service shape, so resolve `AuthService` first or delegate through `AuthService.use`; the HTTP
+client itself has no auth or OIDC dependency, and provider failures propagate through the request
+error union.
 
 ```ts
-import { authHeaders, createAuth } from "@efkit/ui/auth";
+import { AuthService, authHeaders } from "@efkit/ui/auth";
 import { createHttpClient } from "@efkit/ui/http";
 
-const auth = createAuth();
-const http = createHttpClient({
+const HttpService = createHttpClient({
   baseUrl: "https://api.example.com",
-  headers: authHeaders(auth),
+  headers: () => AuthService.use((auth) => authHeaders(auth)()),
 });
 
-const token = await auth.accessToken().promise();
+// Or, where the auth service is already resolved in a generator:
+const auth = yield * AuthService;
+const headers = authHeaders(auth);
+const token = yield * auth.accessToken();
 ```
 
 Use a custom provider for API keys or other credentials:
@@ -91,7 +114,7 @@ Use a custom provider for API keys or other credentials:
 ```ts
 import { Effect } from "effect";
 
-const http = createHttpClient({
+const HttpService = createHttpClient({
   headers: () => Effect.succeed({ "x-api-key": apiKey }),
 });
 ```
@@ -117,17 +140,21 @@ the base URL, headers, header provider and timeout.
 ## Effect usage
 
 Typed and raw requests are Effects with no remaining environment requirement, so they compose with
-`yield*` and other Effect code:
+`yield*` and other Effect code. Provide `HttpService.layer` to resolve the service with
+`yield* HttpService`; `.create()` returns the same `HttpClient` shape for code that manages its own
+lifecycle:
 
 ```ts
 import { Effect } from "effect";
 
 const program = Effect.gen(function* () {
+  const http = yield* HttpService;
   const order = yield* http.request(api.get("/orders/{id}", { id: "1" }));
   return order;
-});
+}).pipe(Effect.provide(HttpService.layer));
 ```
 
 Interrupting a request aborts its fetch. A request timeout fails with an `HttpClientError` and
 aborts the fetch; response body reads happen outside that timeout and can be bounded separately with
-Effect combinators. Call `http.close()` when the client is no longer needed.
+Effect combinators. Call `http.close()` when using an unmanaged `HttpService.create()` client; the
+layer scope closes clients it owns.

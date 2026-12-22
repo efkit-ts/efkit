@@ -9,6 +9,7 @@ import type { UseWSOptions } from "../types/ws.js";
 import { JsonCodec } from "../codecs/json.js";
 import { dispatchConnection } from "../events/dispatch-connection.js";
 import { WsAdapter } from "./ws-adapter.js";
+import { createWsHub } from "./ws-hub.js";
 
 /**
  * A WebSocket adapter served by an HTTP upgrade endpoint. `token` names it for injection; one is
@@ -34,6 +35,7 @@ export function ws(
     throw new TypeError("WebSocket connection must be a Layer providing an HttpServer");
   }
   const codec = options.codec ?? JsonCodec;
+  const hub = createWsHub(codec);
   const definition = {
     token,
     provider: {
@@ -42,6 +44,7 @@ export function ws(
         constructor() {
           super({
             codec,
+            hub,
             ...(options.connection && { connection: options.connection }),
           });
         }
@@ -67,7 +70,7 @@ export function ws(
               method: "GET",
               path: options.server.url,
               errorBoundary: "endpoint",
-              dispatch: dispatchConnection(Object.freeze([...handlers]), codec),
+              dispatch: dispatchConnection(Object.freeze([...handlers]), codec, hub),
             },
           ],
         }),

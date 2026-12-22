@@ -28,16 +28,15 @@ snippet shows `./home.tsrx`.
    current limits of navigation.
 7. Build a [form](/ui/forms/) on Effect Schema with JSON Pointer fields,
    arrays, async checks and Effect parsing.
-8. Collect a [phone number](/ui/phone-number/): local state, as-you-type
-   formatting, validation and a lazily loaded `libphonenumber-js`.
-9. Check a [password](/ui/password-strength/): configurable policy rules and
-   optional lazily loaded zxcvbn strength estimation.
-10. Ask the user with a [dialog](/ui/dialog/): `alert`, `confirm` and `prompt`
-    that every runtime shares.
-11. Sign in with [browser OIDC auth](/ui/auth/): discovery or supplied
-    metadata, a reactive auth store and token-free state.
-12. Call an API with the [HTTP client](/ui/http/): typed requests, raw
+8. Ask the user with a [dialog](/ui/dialog/): `alert`, `confirm` and `prompt`
+   that every runtime shares.
+9. Sign in with [browser OIDC auth](/ui/auth/): discovery or supplied
+   metadata, a reactive auth store and token-free state.
+10. Call an API with the [HTTP client](/ui/http/): typed requests, raw
     responses, parsers and generic header providers.
+11. Subscribe to [WebSocket](/ui/ws/) events from `messaging-ws` with pattern
+    hooks, automatic reconnection, heartbeat and network-aware lifecycle.
+12. Listen for [server-sent events](/ui/sse/) with native browser `EventSource`.
 13. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
     and find a message in [troubleshooting](/ui/troubleshooting/).
 
@@ -46,15 +45,16 @@ where the runtime changes the code. Your selection is remembered across pages.
 
 ## The model
 
-| Concept    | Responsibility                                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------------------------- |
-| Page       | A component and a route. A request to that route renders the page.                                              |
-| Layout     | A component that wraps pages below a static path prefix.                                                        |
-| Slot       | A component hosted by a page or layout, with its own optional server-side `handle()`.                           |
-| UI runtime | Turns the page, its layouts, and its slots into rendered output.                                                |
-| Dialog     | `alert`, `confirm` and `prompt` shared by every runtime, drawn by the runtime's package or by the application.  |
-| Auth       | A browser OIDC context with discovery or supplied metadata, token-free store state and runtime `useAuth` hooks. |
-| HTTP       | A typed and raw browser HTTP client over Effect HttpClient with a hidden EventBus lifecycle.                    |
+| Concept    | Responsibility                                                                                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------- |
+| Page       | A component and a route. A request to that route renders the page.                                                |
+| Layout     | A component that wraps pages below a static path prefix.                                                          |
+| Slot       | A component hosted by a page or layout, with its own optional server-side `handle()`.                             |
+| UI runtime | Turns the page, its layouts, and its slots into rendered output.                                                  |
+| Dialog     | `alert`, `confirm` and `prompt` shared by every runtime, drawn by the runtime's package or by the application.    |
+| Auth       | A browser OIDC service with discovery or supplied metadata, token-free store state and runtime `useAuth` hooks.   |
+| HTTP       | A typed and raw browser HTTP service over Effect HttpClient with a hidden EventBus lifecycle.                     |
+| WebSocket  | A browser WebSocket service for messaging-ws CloudEvents with pattern subscriptions, heartbeat and runtime hooks. |
 
 Pages, layouts and slots are plain handler classes. A module mounts them with
 `@UseUi(prefix, { routes })`, which serves its pages under `prefix`; their paths

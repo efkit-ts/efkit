@@ -1,6 +1,9 @@
-import type { AuthContext, AuthEffect, AuthState } from "@efkit/ui-react/auth";
-import { createStore } from "@efkit/ui/store";
-import { Effect } from "effect";
+import type { Environment } from "@efkit/ui-platform-react/environment";
+import type { Auth, AuthEffect, AuthState } from "@efkit/ui-react/auth";
+import { createClientEnvironment, LevelEnvironment } from "@efkit/ui-platform-react/hydration";
+import { AuthService, AuthStore } from "@efkit/ui-react/auth";
+import { createStore, type WritableStore } from "@efkit/ui/store";
+import { Effect, Layer } from "effect";
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -31,9 +34,7 @@ function fakeAuth() {
     renew: vi.fn(),
     accessToken: vi.fn(),
   };
-  const auth: AuthContext = {
-    get: () => store.get(),
-    subscribe: (reader) => store.subscribe(reader),
+  const auth: Auth = {
     start: () => effect(async () => calls.start()),
     discover: () => effect(async () => calls.discover()),
     handleCallback: (url) => effect(async () => calls.handleCallback(url) ?? null),
@@ -41,22 +42,31 @@ function fakeAuth() {
     signOut: (options) => effect(async () => calls.signOut(options)),
     renew: () => effect(async () => calls.renew()),
     accessToken: (options) => effect(async () => calls.accessToken(options) ?? null),
-    dispose: async () => undefined,
   };
   return { auth, store, calls };
 }
 
 let root: Root | undefined;
-afterEach(() => {
+let environment: (Environment & { dispose(): Promise<void> }) | undefined;
+afterEach(async () => {
   root?.unmount();
   root = undefined;
+  await environment?.dispose();
+  environment = undefined;
   document.body.innerHTML = "";
 });
 
-function render(auth: AuthContext): HTMLElement {
+async function page(auth: Auth, store: WritableStore<AuthState>) {
+  environment = await createClientEnvironment(
+    Layer.merge(Layer.succeed(AuthStore, store), Layer.succeed(AuthService, auth)),
+  );
+  return environment;
+}
+
+function render(env: Environment): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
   root = createRoot(target);
-  root.render(createElement(AuthProbe, { auth }));
+  root.render(createElement(LevelEnvironment, { value: env }, createElement(AuthProbe)));
   return target;
 }
 
@@ -68,7 +78,7 @@ const click = (target: HTMLElement, selector: string) =>
 describe("React useAuth", () => {
   it("follows the auth store and starts the context on mount", async () => {
     const { auth, store, calls } = fakeAuth();
-    const target = render(auth);
+    const target = render(await page(auth, store));
     await settle();
     expect(calls.start).toHaveBeenCalledTimes(1);
     expect(text(target, ".auth-status")).toBe("anonymous");
@@ -86,8 +96,8 @@ describe("React useAuth", () => {
   });
 
   it("returns actions that delegate to the auth context", async () => {
-    const { auth, calls } = fakeAuth();
-    const target = render(auth);
+    const { auth, store, calls } = fakeAuth();
+    const target = render(await page(auth, store));
     await settle();
 
     click(target, ".auth-refetch");

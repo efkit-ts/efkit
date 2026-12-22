@@ -58,6 +58,11 @@ describe("CloudEventCodec structured mode", () => {
   it("keeps an event without data", () => {
     expect(CloudEventCodec.decode(JSON.stringify(base)).data).toBeUndefined();
   });
+
+  it("accepts a numeric event segment", () => {
+    const event = { ...base, type: "com.acme.product_update.42" };
+    expect(CloudEventCodec.decode(JSON.stringify(event)).type).toBe("com.acme.product_update.42");
+  });
 });
 
 describe("CloudEventCodec binary mode", () => {

@@ -1,12 +1,12 @@
-export { DialogService, dialogLayer, dialogOf, shownDialog } from "./dialog.js";
+export { DialogService, DialogStore, dialogOf, shownDialog } from "./dialog.js";
 export type {
   Dialog,
   DialogContext,
   DialogEffect,
   DialogOptions,
   DialogProps,
-  DialogServiceShape,
   DialogState,
+  DialogStoreShape,
   PromptOptions,
   Waiting,
 } from "./dialog.js";
