@@ -85,8 +85,7 @@ when a major is excluded from the site.
 A release can publish only part of its package set. The workflow records the
 packed tarballs and checks npm for existing versions and their integrity before
 publishing or retrying. It refuses to overwrite a conflicting version or move a
-channel backward. Each npm command has five minutes to finish; a stalled command
-fails the run before the release tag is pushed. Automatic
+channel backward. The release tag is pushed once npm accepts every package. Automatic
 releases advance past versions already published on npm, even when a failed run
 did not create their tag. If npm or GitHub fails, inspect the run and its
 release artifact before rerunning it; never delete or overwrite a published
