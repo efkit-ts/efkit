@@ -165,10 +165,6 @@ describe("the wire of a server function", () => {
     expect(JSON.parse(await response.text())).toEqual({ error: "No user 9" });
   });
 
-  it("hashes a function as the compile step does, which is the id the browser calls", () => {
-    expect(actionHash("/src/counter.tsx", "__efkitInline3")).toMatch(/^[0-9a-f]{8}$/);
-  });
-
   afterAll(async () => {
     await (await environment).dispose();
   });

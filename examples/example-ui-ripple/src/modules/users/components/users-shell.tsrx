@@ -1,4 +1,4 @@
-import type { LayoutProps } from "@efkit/ui-platform";
+import type { LayoutProps } from "@efkit/ui-platform"
 
 export function UsersShell({ data, children }: LayoutProps<{ total: number }>) @{
 	<>

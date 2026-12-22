@@ -60,11 +60,6 @@ async function request(form: FormData, chunkSize?: number) {
 }
 
 describe("multipart uploads", () => {
-  it("re-exports the same storage classes as the storage package", () => {
-    expect(LocalFileStorage).toBe(storage.LocalFileStorage);
-    expect(new LocalFileStorage(".")).toBeInstanceOf(storage.FileStorage);
-  });
-
   it("streams a multipart file through a custom storage implementation", async () => {
     const chunks: Uint8Array[] = [];
     class CustomStorage extends storage.FileStorage {

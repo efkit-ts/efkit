@@ -21,7 +21,6 @@
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
     "@efkit/http": "workspace:*",
-    "@efkit/http-uws": "workspace:*",
     "@efkit/messaging": "workspace:*",
     "effect": "4.2.1"
   },

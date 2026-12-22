@@ -1,9 +1,9 @@
-// Test-only replacement for the `@effect/platform-node` entry, used by vitest.bun.config.ts.
+// Test-only replacement for the `@effect/platform-node` entry, used by the Bun projects of vitest.config.ts.
 //
 // Every export of the real adapter is kept, except `NodeServices`, which comes from
-// `@effect/platform-bun`. Suites that take `NodeServices` then run against Bun's FileSystem, Path,
-// Stdio, Terminal and ChildProcessSpawner unedited, so they are proven against the Bun platform
-// and not only against Bun's Node compatibility.
+// `@effect/platform-bun`. Suites written against Effect's FileSystem, Path, Stdio, Terminal and
+// ChildProcessSpawner then run unedited on the Bun platform, not only on Bun's Node compatibility.
+// HTTP hosts come from `#test-host`.
 //
 // The other namespaces are re-exported from their public subpaths because this module replaces
 // the package's main entry: re-exporting from that entry would be a cycle.

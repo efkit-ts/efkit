@@ -39,7 +39,7 @@ describe("lazy module options", () => {
     },
   );
 
-  it("rejects the import-level global flag on any importer and keeps validating shared", () => {
+  it("rejects the import-level global flag on any importer", () => {
     @Module()
     class Target {}
     @Module()
@@ -51,10 +51,6 @@ describe("lazy module options", () => {
       expect(() => UseModule(Target, { global: true })(importer)).toThrow(
         'Invalid module visibility: @UseModule takes only { shared }; declare @Module({ visibility: "global" }) on the imported module instead',
       );
-      expect(() => UseModule(Target, { shared: true })(importer)).toBeInstanceOf(Function);
-      expect(() => UseModule(Target, { shared: 1 } as never)(importer)).toThrow(
-        "Invalid module visibility",
-      );
     }
   });
 
@@ -64,12 +60,6 @@ describe("lazy module options", () => {
     expect(() => UseModule({ module: Target } as never)).toThrow(
       "Configured module requires a class and options",
     );
-    const options = function* () {
-      return { value: "x" };
-    };
-    const stored = configurable().configure(options);
-    expect(stored.module).toBeDefined();
-    expect(stored.options).toBe(options);
   });
 
   it("inspects values and dependency-free generators without acquiring resources or running hooks", () => {

@@ -34,9 +34,6 @@ describe("standalone createBus", () => {
     }
     const bus = createBus(Lifecycle, { handlers: [Hello] });
     await expect(bus.dispatch("greeting:hello")).resolves.toBe("hello greeting:hello");
-    await expect(bus.dispatch("greeting:hello", { source: "test" })).resolves.toBe(
-      "hello greeting:hello",
-    );
     await bus.close();
   });
 

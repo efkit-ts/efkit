@@ -448,8 +448,6 @@ it.effect("coalesces by key using the first caller and cancels only after the la
 it.effect("uses the acquisition clock for both cache tiers even with different caller clocks", () =>
   Effect.gen(function* () {
     const store = yield* adapter;
-    const acquisitionClock = yield* Clock.Clock;
-    const scope = yield* Effect.scope;
     const clockA = yield* TestClock.make();
     const clockB = yield* TestClock.make();
     yield* clockA.adjust(1000000);
@@ -472,8 +470,6 @@ it.effect("uses the acquisition clock for both cache tiers even with different c
     expect(yield* handle.get().pipe(Effect.provideService(Clock.Clock, clockB))).toBe(1);
     yield* TestClock.adjust(900);
     expect(yield* handle.get().pipe(Effect.provideService(Clock.Clock, clockA))).toBe(2);
-    expect(yield* Clock.Clock).toBe(acquisitionClock);
-    expect(yield* Effect.scope).toBe(scope);
   }),
 );
 

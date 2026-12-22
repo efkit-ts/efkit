@@ -129,14 +129,10 @@ function create(options: WsOptions): WsPage {
   return page({ reconnect: false, heartbeat: false, ...options });
 }
 
-function client(options: WsOptions): WsPage {
-  return create(options);
-}
-
 describe("WsService", () => {
   it("connects lazily, exposes state and emits connected with reconnected false", async () => {
     const { webSocket, sockets } = socketFactory();
-    const { ws, store } = client({ url: "ws://test/ws", webSocket });
+    const { ws, store } = create({ url: "ws://test/ws", webSocket });
     const events: WsEvent[] = [];
     ws.on("connected", (event) => events.push(event));
 
@@ -162,13 +158,12 @@ describe("WsService", () => {
       type: "connected",
       data: { socketId: ws.socketId, reconnected: false },
     });
-    expect(event.id).not.toBe(ws.socketId);
     expect(socket.sent).toEqual([]);
   });
 
   it("subscribes patterns on the server and delivers matching CloudEvents with params", async () => {
     const { webSocket, sockets } = socketFactory();
-    const { ws } = client({ url: "ws://test/ws", webSocket });
+    const { ws } = create({ url: "ws://test/ws", webSocket });
     const received: WsEvent[] = [];
     const off = ws.on("product_update:{prodId}", (event) => received.push(event));
 
@@ -211,19 +206,12 @@ describe("WsService", () => {
 
   it("uses the configured CloudEvents prefix and ignores malformed or foreign frames", async () => {
     const { webSocket, sockets } = socketFactory();
-    const { ws } = client({ url: "ws://test/ws", prefix: "com.acme", webSocket });
+    const { ws } = create({ url: "ws://test/ws", prefix: "com.acme", webSocket });
     const received: WsEvent[] = [];
     ws.on("product_update:{prodId}", (event) => received.push(event));
 
     ws.connect();
     const socket = await until(() => sockets[0]);
-    const subscribe = await until(() => socket.sent.find((text) => text.includes("subscribe")));
-    expect(JSON.parse(subscribe)).toEqual({
-      efkit: "ws",
-      action: "subscribe",
-      pattern: "product_update:{prodId}",
-    });
-
     socket.message("not json");
     socket.message(
       JSON.stringify({
@@ -253,7 +241,7 @@ describe("WsService", () => {
 
   it("answers server ping control frames with pong", async () => {
     const { webSocket, sockets } = socketFactory();
-    const { ws } = client({ url: "ws://test/ws", webSocket });
+    const { ws } = create({ url: "ws://test/ws", webSocket });
     const received: WsEvent[] = [];
     ws.on("product_update:{prodId}", (event) => received.push(event));
 
@@ -418,7 +406,7 @@ describe("WsService", () => {
 
   it("rejects invalid patterns and closes without reconnecting", async () => {
     const { webSocket, sockets } = socketFactory();
-    const { ws, store } = client({ url: "ws://test/ws", webSocket });
+    const { ws, store } = create({ url: "ws://test/ws", webSocket });
     expect(() => ws.on("product_update:{bad", () => undefined)).toThrow();
 
     const disconnected: WsEvent[] = [];

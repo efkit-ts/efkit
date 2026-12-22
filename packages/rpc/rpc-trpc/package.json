@@ -19,7 +19,6 @@
     "@trpc/server": "11.37.2"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",

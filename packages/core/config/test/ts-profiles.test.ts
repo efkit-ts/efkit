@@ -74,23 +74,17 @@ describe("published TypeScript profiles", () => {
     },
   );
 
-  it("provides both browser and Node types to Ripple applications", async () => {
-    expect(
-      await diagnostics(
-        "ts-config.ripple.json",
-        "export const title: string = document.title; export const pid: number = process.pid;",
-      ),
-    ).toBe("");
-  });
-
-  it("provides both browser and Node types to React applications", async () => {
-    expect(
-      await diagnostics(
-        "ts-config.react.json",
-        "export const title: string = document.title; export const pid: number = process.pid;",
-      ),
-    ).toBe("");
-  });
+  it.each(["ripple", "react"])(
+    "provides both browser and Node types to %s applications",
+    async (platform) => {
+      expect(
+        await diagnostics(
+          `ts-config.${platform}.json`,
+          "export const title: string = document.title; export const pid: number = process.pid;",
+        ),
+      ).toBe("");
+    },
+  );
 
   it("compiles a React component's JSX with the automatic runtime", async () => {
     expect(

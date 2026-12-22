@@ -1,18 +1,23 @@
-import type { PageProps } from "@efkit/ui-platform";
-import { useDispatcher } from "@efkit/ui-platform-ripple";
-import { track } from "ripple";
-import { Bump } from "../actions/bump.actions";
+import type { PageProps } from "@efkit/ui-platform"
+import { useDispatcher } from "@efkit/ui-platform-ripple"
+import { track } from "ripple"
+import { Bump } from "../actions/bump.actions"
 
 /** The count lives in a service on the server; each click is a server action, answered with the new count. */
 export function Counter({ data }: PageProps<number>) @{
-	const count = track(data);
-	const bump = useDispatcher(Bump);
+	const count = track(data)
+	const bump = useDispatcher(Bump)
 	<>
 		<section class="counter">
 			<h2>Server counter</h2>
 			<p>The count lives in a service on the server; each click is a server action.</p>
 			<div class="counter-actions">
-				<button class="count" onclick={async () => (count.value = await bump(new Bump({ delta: 1 })))}>{count.value}</button>
+				<button
+					class="count"
+					onclick={async () => (count.value = await bump(new Bump({ delta: 1 })))}
+				>
+					{count.value}
+				</button>
 				<button
 					class="double"
 					onclick={async () => (count.value = await bump(new Bump({ delta: count.value })))}

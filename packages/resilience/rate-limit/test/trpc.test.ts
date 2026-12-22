@@ -1,20 +1,20 @@
 import type { EventContext } from "@efkit/events";
-import { NodeHttpServer } from "@effect/platform-node";
 import { createApplication } from "@efkit/app";
 import { Module } from "@efkit/core";
 import { RpcLifecycle } from "@efkit/rpc";
 import { Procedure, UseTrpc } from "@efkit/rpc-trpc";
 import { Payload, Response } from "@efkit/schema/trpc";
 import { createTRPCUntypedClient, httpBatchLink } from "@trpc/client";
-import { Deferred, Effect, Layer, Schema } from "effect";
-import { Server } from "node:http";
+import { Context, Deferred, Effect, Layer, Schema } from "effect";
+import { HttpServer } from "effect/http";
 import { describe, expect, it } from "vitest";
+import { testHost } from "#test-host";
 import { RateLimit, UseRateLimiter } from "../src/index.js";
 import { runBackground } from "./run-background.js";
 
 describe("tRPC rate limiting", () => {
   it("does not charge invalid decoded payloads and reports exhaustion as INTERNAL_SERVER_ERROR", async () => {
-    const server = new Server();
+    let origin = "";
     const input = Schema.Struct({ name: Schema.String });
     let keys = 0;
     let calls = 0;
@@ -44,12 +44,8 @@ describe("tRPC rate limiting", () => {
     class Root {
       onApplicationExecute() {
         return Effect.gen(function* () {
-          const address = server.address();
-          if (!address || typeof address === "string") {
-            throw new Error("Expected TCP address");
-          }
           const client = createTRPCUntypedClient({
-            links: [httpBatchLink({ url: `http://127.0.0.1:${address.port}` })],
+            links: [httpBatchLink({ url: origin })],
           });
           yield* Effect.promise(async () => {
             await expect(client.query("echo", { name: 42 })).rejects.toThrow();
@@ -69,7 +65,8 @@ describe("tRPC rate limiting", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(NodeHttpServer.layer(() => server, { port: 0 }));
+          const services = yield* Layer.build(testHost());
+          origin = HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address);
           yield* runBackground(
             createApplication(Root, { app: { logger: { level: "None" } } }).pipe(
               Effect.provideContext(services),
@@ -79,6 +76,6 @@ describe("tRPC rate limiting", () => {
         }),
       ),
     );
-    expect(server.listening).toBe(false);
+    await expect(fetch(origin)).rejects.toThrow();
   });
 });

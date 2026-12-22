@@ -1,6 +1,6 @@
 import { Context, Effect, Schema, SchemaGetter, Stream } from "effect";
 import { HttpServerResponse } from "effect/http";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { RecordExports } from "../src/index.js";
 
 const Person = Schema.Struct({ name: Schema.String, age: Schema.Number });
@@ -14,9 +14,7 @@ async function body(response: HttpServerResponse.HttpServerResponse) {
 
 describe("record export responses", () => {
   it("streams CSV with a header row and CRLF line breaks", async () => {
-    const response = exports.csv(rows, Person);
-    expectTypeOf(response).toEqualTypeOf<HttpServerResponse.HttpServerResponse>();
-    expect(await body(response)).toEqual({
+    expect(await body(exports.csv(rows, Person))).toEqual({
       text: 'name,age\r\nAda,36\r\n"Smith, Jo",45\r\n',
       contentType: "text/csv; charset=utf-8",
     });

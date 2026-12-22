@@ -9,11 +9,6 @@ import { fileURLToPath } from "node:url";
 import starlightLlmsTxt from "starlight-llms-txt";
 import { createStarlightTypeDocPlugin } from "starlight-typedoc";
 import starlightVersions from "starlight-versions";
-import { promotionIntegration } from "./scripts/promotion-integration.mjs";
-import { requireReleaseReadiness } from "./scripts/require-release-readiness.mjs";
-import { validatePromotion } from "./scripts/validate-promotion.mjs";
-import { validateSnapshots } from "./scripts/validate-snapshots.mjs";
-import { verifyPublication } from "./scripts/verify-publication.mjs";
 import { verifyReleaseSnapshot } from "./scripts/verify-release-snapshot.mjs";
 import { trimBase } from "./src/base-path.mjs";
 import { capabilities } from "./src/capabilities.mjs";
@@ -32,8 +27,11 @@ const base = configuredBase ? `${configuredBase}/` : undefined;
 const site = process.env.EFKIT_DOCS_SITE || "http://localhost:4321";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-requireReleaseReadiness(versions);
-validateSnapshots(versions, root);
+if (versions.length > 0) {
+  throw new Error(
+    "Release snapshots are blocked until release-set filtering and reference provenance are verified.",
+  );
+}
 if (process.env.EFKIT_DOCS_RELEASE) {
   await verifyReleaseSnapshot(
     root,
@@ -41,17 +39,6 @@ if (process.env.EFKIT_DOCS_RELEASE) {
     process.env.EFKIT_DOCS_PACKED_DIR,
     referencePackages,
   );
-}
-await Promise.all(
-  versions
-    .filter((snapshot) => snapshot.status === "stable")
-    .map((snapshot) => verifyPublication(snapshot.packages)),
-);
-if (process.env.EFKIT_DOCS_PROMOTE) {
-  if (!process.env.EFKIT_DOCS_PROMOTION_BASELINE) {
-    throw new Error("A verified pending-site baseline is required for promotion");
-  }
-  await validatePromotion(versions, process.env.EFKIT_DOCS_PROMOTE, root);
 }
 
 const docsRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -465,13 +452,5 @@ export default defineConfig({
         ...[...referenceGroups].map(([label, items]) => ({ label, items })),
       ],
     }),
-    ...(process.env.EFKIT_DOCS_PROMOTE
-      ? [
-          promotionIntegration(
-            process.env.EFKIT_DOCS_PROMOTE,
-            process.env.EFKIT_DOCS_PROMOTION_BASELINE,
-          ),
-        ]
-      : []),
   ],
 });

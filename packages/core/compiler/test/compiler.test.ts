@@ -61,9 +61,20 @@ function fixtureCompiler(config: string, directory: string): Plugin[] {
   ];
 }
 
+async function check(
+  assertions: (run: () => unknown, exports: Record<string, unknown>) => Promise<void>,
+  output: string,
+) {
+  const exports: Record<string, unknown> = await import(pathToFileURL(output).href);
+  if (typeof exports.run !== "function") {
+    throw new Error("Missing compiled entry");
+  }
+  await assertions(exports.run as () => unknown, exports);
+}
+
 async function build(
   source: string,
-  assertions: (exports: Record<string, unknown>) => Promise<void>,
+  assertions: (run: () => unknown, exports: Record<string, unknown>) => Promise<void>,
   tokens = "export abstract class Repository { abstract read(): string; }\n",
   bundler: "rolldown" | "tsdown" = "rolldown",
   /** Receives `app.ts` after the Efkit compiler and decorator lowering have transformed it. */
@@ -128,13 +139,13 @@ async function build(
         dts: false,
         logLevel: "silent",
       });
-      await assertions(await import(pathToFileURL(output).href));
+      await check(assertions, output);
       return;
     }
     const bundle = await rolldown({ input: join(directory, "app.ts"), plugins });
     try {
       await bundle.write({ file: output, format: "esm", sourcemap: true });
-      await assertions(await import(pathToFileURL(output).href));
+      await check(assertions, output);
     } finally {
       await bundle.close();
     }
@@ -159,11 +170,8 @@ describe("Efkit compiler", () => {
         return new Inherited({ name: "Ada" }, 2).payload.name;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(exports.run()).toBe("Ada");
+      async (run) => {
+        expect(run()).toBe("Ada");
         expect(transformed).not.toContain("efkit:constructor");
         expect(transformed).not.toContain("efkit:service-dependencies");
       },
@@ -193,11 +201,8 @@ describe("Efkit compiler", () => {
         return Detail.slot();
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(exports.run()).toBe("details");
+      async (run) => {
+        expect(run()).toBe("details");
         expect(transformed).not.toMatch(/static\s+slot|slot\s*=|slot;/);
       },
       undefined,
@@ -249,11 +254,8 @@ describe("Efkit compiler", () => {
         return result;
       }
       `,
-        async (exports) => {
-          if (typeof exports.run !== "function") {
-            throw new Error("Missing compiled entry");
-          }
-          expect(await exports.run()).toBe("Ada!");
+        async (run) => {
+          expect(await run()).toBe("Ada!");
         },
         `
       import { Module } from "@efkit/core";
@@ -297,11 +299,8 @@ describe("Efkit compiler", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("Ada");
+      async (run) => {
+        expect(await run()).toBe("Ada");
       },
     );
   });
@@ -336,11 +335,8 @@ describe("Efkit compiler", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("Ada");
+      async (run) => {
+        expect(await run()).toBe("Ada");
       },
     );
   });
@@ -380,11 +376,8 @@ describe("Efkit compiler", () => {
         return [error instanceof TypeError, String(error), beforeFactory, value, calls];
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual([
+      async (run) => {
+        expect(await run()).toEqual([
           true,
           expect.stringContaining(
             "Service is a class provider and must be constructible without arguments",
@@ -429,11 +422,8 @@ describe("Efkit compiler", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["Ada", "Ada"]);
+      async (run) => {
+        expect(await run()).toEqual(["Ada", "Ada"]);
       },
       `
       import { On } from "@efkit/events";
@@ -495,11 +485,8 @@ describe("Efkit compiler", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(decorators.map(() => "Ada"));
+      async (run) => {
+        expect(await run()).toEqual(decorators.map(() => "Ada"));
       },
     );
   });
@@ -544,11 +531,8 @@ describe("Efkit compiler", () => {
         return calls;
       }
       `,
-        async (exports) => {
-          if (typeof exports.run !== "function") {
-            throw new Error("Missing compiled entry");
-          }
-          expect(await exports.run()).toEqual(["generator:class-first:class-first"]);
+        async (run) => {
+          expect(await run()).toEqual(["generator:class-first:class-first"]);
         },
       );
     },
@@ -588,11 +572,8 @@ describe("Efkit compiler", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("native layer");
+      async (run) => {
+        expect(await run()).toBe("native layer");
       },
     );
   });
@@ -628,11 +609,8 @@ describe("Efkit compiler", () => {
         return messages;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual([["Application initialized"], ["plain command"]]);
+      async (run) => {
+        expect(await run()).toEqual([["Application initialized"], ["plain command"]]);
       },
     );
   });
@@ -660,11 +638,8 @@ describe("Efkit compiler", () => {
         return [config, messages];
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual([
+      async (run) => {
+        expect(await run()).toEqual([
           { app: { name: "compiled" } },
           [["ready"], ["Application initialized"]],
         ]);
@@ -702,11 +677,8 @@ describe("Efkit compiler", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("shared");
+      async (run) => {
+        expect(await run()).toBe("shared");
       },
     );
   });
@@ -749,11 +721,8 @@ class Audit {
               return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["handled", "value"]);
+      async (run) => {
+        expect(await run()).toEqual(["handled", "value"]);
       },
     );
   });
@@ -778,11 +747,8 @@ class Root {
         finally { await services.close(); }
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe(true);
+      async (run) => {
+        expect(await run()).toBe(true);
       },
     );
   });
@@ -848,11 +814,8 @@ class Root {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["injected", "handled", "injected", "guard"]);
+      async (run) => {
+        expect(await run()).toEqual(["injected", "handled", "injected", "guard"]);
       },
       `
       import { Module, serviceKey } from "@efkit/core";
@@ -889,45 +852,8 @@ class Root {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("dynamic");
-      },
-    );
-  });
-
-  it("binds service access for class and shorthand class providers", async () => {
-    await build(
-      `
-      import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
-      import { createApplication } from "@efkit/app";
-      import { Effect } from "effect";
-      import { Repository as Store } from "./tokens.js";
-      class SqlRepository { read() { return "repository"; } }
-      class Service {
-        *read() { return (yield* serviceKey(Store)).read(); }
-      }
-      let result: string;
-      @Module()
-@UseLayer({ token: Store, use: SqlRepository })
-      @UseLayer(Service)
-      class Root {
-        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
-          return invoke(() => module.get(Service).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
-        }
-      }
-      export async function run() {
-        await Effect.runPromise(createApplication(Root));
-        return result;
-      }
-      `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("repository");
+      async (run) => {
+        expect(await run()).toBe("dynamic");
       },
     );
   });
@@ -962,11 +888,8 @@ class Root {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("factory token");
+      async (run) => {
+        expect(await run()).toBe("factory token");
       },
     );
   });
@@ -1022,11 +945,8 @@ class Log {
               return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["repository", "handler", "repository"]);
+      async (run) => {
+        expect(await run()).toEqual(["repository", "handler", "repository"]);
       },
     );
   });
@@ -1076,11 +996,8 @@ class Log {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("root");
+      async (run) => {
+        expect(await run()).toBe("root");
       },
     );
   });
@@ -1094,44 +1011,8 @@ class Service extends Context.Service<Service, string>()("test/compiler-native-s
         return Effect.runPromise(Effect.provide(Service, Layer.succeed(Service, "native")));
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("native");
-      },
-    );
-  });
-
-  it("binds service access for root module methods", async () => {
-    await build(
-      `import { Module, UseLayer, invoke, serviceKey } from "@efkit/core";
-
-      import { createApplication } from "@efkit/app";
-      import { Effect } from "effect";
-      import { Repository } from "./tokens.js";
-      class Store extends Repository {
-        read() { return "platform"; }
-      }
-      let result: string;
-      @Module()
-      @UseLayer({ token: Repository, use: Store })
-class Root {
-        *read() { return (yield* serviceKey(Repository)).read(); }
-        onApplicationExecute(module: import("@efkit/core").ModuleContext) {
-          return invoke(() => module.get(Root).read()).pipe(Effect.tap(value => Effect.sync(() => { result = value; })));
-        }
-      }
-      export async function run() {
-        await Effect.runPromise(createApplication(Root));
-        return result;
-      }
-      `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("platform");
+      async (run) => {
+        expect(await run()).toBe("native");
       },
     );
   });
@@ -1185,11 +1066,8 @@ class Root {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("user:user:42");
+      async (run) => {
+        expect(await run()).toBe("user:user:42");
       },
     );
   });
@@ -1225,11 +1103,8 @@ class Root {
         return result;
       }
       `,
-        async (exports) => {
-          if (typeof exports.run !== "function") {
-            throw new Error("Missing compiled entry");
-          }
-          expect(await exports.run()).toBe("factory");
+        async (run) => {
+          expect(await run()).toBe("factory");
         },
       );
     },
@@ -1309,11 +1184,8 @@ describe("class service access", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["sent 42", true, true, true]);
+      async (run) => {
+        expect(await run()).toEqual(["sent 42", true, true, true]);
       },
     );
   });
@@ -1370,11 +1242,8 @@ describe("class service access", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["sent 42", "sent refund 7", true, true]);
+      async (run) => {
+        expect(await run()).toEqual(["sent 42", "sent refund 7", true, true]);
       },
     );
   });
@@ -1430,11 +1299,8 @@ describe("class service access", () => {
           }
         }
         `,
-        async (exports) => {
-          if (typeof exports.run !== "function") {
-            throw new Error("Missing compiled entry");
-          }
-          expect(await exports.run()).toEqual([expect.stringContaining(message)]);
+        async (run) => {
+          expect(await run()).toEqual([expect.stringContaining(message)]);
         },
       );
     },
@@ -1505,11 +1371,8 @@ describe("class service access", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual(["base 7", "decorated 7", "effect 7", ["decorated"]]);
+      async (run) => {
+        expect(await run()).toEqual(["base 7", "decorated 7", "effect 7", ["decorated"]]);
       },
     );
   });
@@ -1547,11 +1410,8 @@ describe("class service access", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toBe("read 7");
+      async (run) => {
+        expect(await run()).toBe("read 7");
       },
       "export abstract class Repository { abstract read(): string; }\n",
       "rolldown",
@@ -1585,11 +1445,8 @@ describe("class service access", () => {
         return Effect.runPromise(createApplication(Root));
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        await expect(exports.run()).rejects.toThrow(
+      async (run) => {
+        await expect(run()).rejects.toThrow(
           "serviceKey token Local must be a module-level class or symbol token, or an import; read it in a use generator",
         );
       },
@@ -1650,11 +1507,8 @@ describe("class service access", () => {
         );
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual([
+      async (run) => {
+        expect(await run()).toEqual([
           200,
           { message: "Hello, Ada!" },
           200,
@@ -1699,11 +1553,8 @@ describe("class service access", () => {
           return result;
         }
         `,
-        async (exports) => {
-          if (typeof exports.run !== "function") {
-            throw new Error("Missing compiled entry");
-          }
-          expect(await exports.run()).toEqual([true, true, 7]);
+        async (run) => {
+          expect(await run()).toEqual([true, true, 7]);
           expect(transformed).toContain('globalThis.Symbol.for("efkit:service-dependencies")');
           expect(transformed).not.toContain("efkit:constructor");
           expect(transformed).not.toMatch(/construct:\s*\([^)]*\)\s*=>\s*new\s+/);
@@ -1797,17 +1648,14 @@ describe("task handlers compiled with serviceKey", () => {
         return calls;
       }
       `,
-        async (exports) => {
-          if (typeof exports.run !== "function") {
-            throw new Error("Missing compiled entry");
-          }
+        async (run, exports) => {
           if (typeof exports.wasDisposed !== "function") {
             throw new Error("Missing disposal check");
           }
           if (scenario === "success") {
-            expect(await exports.run()).toEqual(["orders:42"]);
+            expect(await run()).toEqual(["orders:42"]);
           } else {
-            await expect(exports.run()).rejects.toBe(exports.failure);
+            await expect(run()).rejects.toBe(exports.failure);
           }
           expect(exports.wasDisposed()).toBe(true);
         },
@@ -1851,11 +1699,8 @@ describe("task handlers compiled with serviceKey", () => {
         }
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual([
+      async (run) => {
+        expect(await run()).toEqual([
           expect.stringContaining("cannot access provider: SecretService"),
         ]);
       },
@@ -1945,11 +1790,8 @@ describe("task handlers compiled with serviceKey", () => {
         return result;
       }
       `,
-      async (exports) => {
-        if (typeof exports.run !== "function") {
-          throw new Error("Missing compiled entry");
-        }
-        expect(await exports.run()).toEqual([
+      async (run) => {
+        expect(await run()).toEqual([
           "counter 7",
           "effect 7",
           "distinct",

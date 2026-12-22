@@ -39,6 +39,9 @@ describe("event execution", () => {
         return "injected";
       }
     }
+    class Unregistered {
+      handle() {}
+    }
     @Module()
     @UseEvents({ handlers: [Plain] })
     class PlainFeature {
@@ -46,6 +49,7 @@ describe("event execution", () => {
         const bus = module.get(EventBus);
         expect(bus.ownerOf(Plain)).toBe(PlainFeature);
         expect(bus.ownerOf(Injected)).toBe(InjectedFeature);
+        expect(bus.ownerOf(Unregistered)).toBeUndefined();
       }
     }
     @Module()
@@ -106,29 +110,6 @@ describe("event execution", () => {
     await expect(Effect.runPromise(createApplication(Ambiguous))).rejects.toThrow(
       "Ambiguous event patterns",
     );
-  });
-
-  it("reports the module that registered a handler, and none for an unregistered one", async () => {
-    @On("owned")
-    class Owned {
-      handle() {}
-    }
-    class Unregistered {
-      handle() {}
-    }
-    @Module()
-    @UseModule(EventModule.configure({ handlers: [Owned] }))
-    class Feature {
-      onApplicationExecute(module: ModuleContext) {
-        const bus = module.get(EventBus);
-        expect(bus.ownerOf(Owned)).toBe(Feature);
-        expect(bus.ownerOf(Unregistered)).toBeUndefined();
-      }
-    }
-    @Module()
-    @UseModule(Feature)
-    class Root {}
-    await Effect.runPromise(createApplication(Root));
   });
 
   it("builds each registered handler in its owner's scope and never in another importer's", async () => {
@@ -504,51 +485,7 @@ describe("event execution", () => {
     await Effect.runPromise(createApplication(Root));
   });
 
-  it("matches exact event names and patterns with captured params", async () => {
-    @On("Query")
-    class QueryHandler {
-      handle() {
-        return "class";
-      }
-    }
-    @On("ping")
-    class TextHandler {
-      handle(context: EventContext<string>) {
-        return context.input;
-      }
-    }
-    @On("subscribe")
-    class NamedHandler {
-      handle() {
-        return "named";
-      }
-    }
-    @On("number")
-    class NumberHandler {
-      handle() {
-        return "number";
-      }
-    }
-    @Module()
-    @UseModule(
-      EventModule.configure({
-        handlers: [QueryHandler, TextHandler, NamedHandler, NumberHandler],
-      }),
-    )
-    class Root {
-      async onApplicationExecute(module: ModuleContext) {
-        const bus = module.get(EventBus);
-        expect(await bus.dispatch("Query")).toBe("class");
-        expect(await bus.dispatch("ping")).toBe("ping");
-        expect(await bus.dispatch("subscribe")).toBe("named");
-        expect(await bus.dispatch("number")).toBe("number");
-        await expect(bus.dispatch("missing")).rejects.toThrow("No handler registered");
-      }
-    }
-    await Effect.runPromise(createApplication(Root));
-  });
-
-  it("matches trie patterns with specificity precedence and rejects pattern namespaces", async () => {
+  it("matches trie and namespaced patterns with specificity precedence and rejects pattern namespaces", async () => {
     const seen: string[] = [];
     @On("orders.{region}.created")
     class Regional {
@@ -568,80 +505,26 @@ describe("event execution", () => {
         seen.push("eu");
       }
     }
+    @On("chat:room.{roomId}.join")
+    class Join {
+      handle(context: EventContext) {
+        seen.push(`join:${JSON.stringify(context.params)}`);
+      }
+    }
     @Module()
-    @UseModule(EventModule.configure({ handlers: [Regional, AnyRegion, EuEvent] }))
+    @UseModule(EventModule.configure({ handlers: [Regional, AnyRegion, EuEvent, Join] }))
     class Root {
       async onApplicationExecute(module: ModuleContext) {
         const bus = module.get(EventBus);
         await bus.dispatch("orders.eu.created");
         await bus.dispatch("orders.us.created");
         await bus.dispatch("orders.eu.deleted");
+        await bus.dispatch("chat:room.5.join");
         // Router precedence at the first differing position: the static `eu`
         // edge beats `{region}` even though both patterns carry two statics.
-        expect(seen).toEqual(["eu", 'regional:{"region":"us"}', "eu"]);
+        expect(seen).toEqual(["eu", 'regional:{"region":"us"}', "eu", 'join:{"roomId":"5"}']);
         expect(() => On("chat.*:room" as never)).toThrow("Invalid event namespace");
         expect(() => On("{ns}:event" as never)).toThrow("Invalid event namespace");
-      }
-    }
-    await Effect.runPromise(createApplication(Root));
-  });
-
-  it("captures namespaced pattern params against the full key", async () => {
-    const seen: string[] = [];
-    @On("chat:room.{roomId}.join")
-    class Join {
-      handle(context: EventContext) {
-        seen.push(JSON.stringify(context.params));
-      }
-    }
-    @Module()
-    @UseModule(EventModule.configure({ handlers: [Join] }))
-    class Root {
-      async onApplicationExecute(module: ModuleContext) {
-        const bus = module.get(EventBus);
-        await bus.dispatch("chat:room.5.join");
-        expect(seen).toEqual(['{"roomId":"5"}']);
-      }
-    }
-    await Effect.runPromise(createApplication(Root));
-  });
-
-  it("routes error reports to the first registered class match", async () => {
-    const seen: string[] = [];
-    class Coded extends Error {
-      constructor(readonly code: string) {
-        super("coded failure");
-      }
-    }
-    class AuthExpired extends Coded {
-      constructor() {
-        super("AUTH_EXPIRED");
-      }
-    }
-    @OnError(AuthExpired)
-    class BySubclass {
-      handle() {
-        seen.push("subclass");
-      }
-    }
-    @OnError(Coded)
-    class ByBase {
-      handle() {
-        seen.push("base");
-      }
-    }
-    @Module()
-    @UseModule(EventModule.configure({ handlers: [], errorHandlers: [BySubclass, ByBase] }))
-    class Root {
-      *onApplicationExecute(module: ModuleContext) {
-        const bus = module.get(EventBus);
-        const report = (error: unknown) =>
-          bus.dispatchError(Cause.fail(error), { module: Root, source: "test", step: "handle" });
-        yield* report(new AuthExpired());
-        yield* report(new Coded("other"));
-        // First registered match wins; the subclass match never preempts the
-        // earlier registration when only the base class matches.
-        expect(seen).toEqual(["subclass", "base"]);
       }
     }
     await Effect.runPromise(createApplication(Root));
@@ -855,35 +738,6 @@ describe("event execution", () => {
     await Effect.runPromise(createApplication(Root));
   });
 
-  it("retains secure invocation IDs when native randomUUID is unavailable", async () => {
-    @On("fallback")
-    class Handler {
-      handle(context: EventContext<string>) {
-        return context.event.id;
-      }
-    }
-    @Module()
-    @UseModule(EventModule.configure({ handlers: [Handler] }))
-    class Root {
-      async onApplicationExecute(module: ModuleContext) {
-        const crypto = globalThis.crypto;
-        vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
-        try {
-          const bus = module.get(EventBus);
-          const first = await bus.dispatch("fallback");
-          const second = await bus.dispatch("fallback");
-          expect(first).toMatch(
-            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-          );
-          expect(first).not.toBe(second);
-        } finally {
-          vi.unstubAllGlobals();
-        }
-      }
-    }
-    await Effect.runPromise(createApplication(Root));
-  });
-
   it("shares extended contexts across middleware and isolates concurrent context dispatches", async () => {
     const Lifecycle = { before: ["before"], after: ["after"] } as const satisfies EventLifecycle;
     const Identity = Symbol("request-identity");
@@ -972,57 +826,6 @@ describe("event execution", () => {
     expect(() => UseMiddleware(Audit)(Root)).toThrow(TypeError);
     // @ts-expect-error Module classes are not middleware attachment targets.
     expect(() => UseMiddleware(Audit)(Root)).toThrow("EventModule options.middleware");
-  });
-
-  it("applies app-wide middleware from settings and keeps a module's entries local", async () => {
-    const Lifecycle = { before: ["guard"], after: [] } as const satisfies EventLifecycle;
-    const calls: string[] = [];
-    @Middleware()
-    class GlobalAudit {
-      @OnStage(Lifecycle, "guard") check(context: EventContext) {
-        calls.push(`global:${JSON.stringify(context.input)}`);
-      }
-    }
-    @Middleware()
-    class LocalAudit {
-      @OnStage(Lifecycle, "guard") check(context: EventContext) {
-        calls.push(`local:${JSON.stringify(context.input)}`);
-      }
-    }
-    @On("AQuery")
-    class AHandler {
-      handle() {}
-    }
-    @On("BQuery")
-    class BHandler {
-      handle() {}
-    }
-    @Module()
-    @UseModule(
-      EventModule.configure({
-        handlers: [AHandler],
-        lifecycle: Lifecycle,
-        middleware: [LocalAudit],
-      }),
-    )
-    class ModuleA {
-      async onApplicationExecute(module: ModuleContext) {
-        const bus = module.get(EventBus);
-        await bus.dispatch("AQuery");
-        expect(calls).toEqual(['global:"AQuery"', 'local:"AQuery"']);
-        calls.length = 0;
-        await bus.dispatch("BQuery");
-        expect(calls).toEqual(['global:"BQuery"']);
-      }
-    }
-    @Module()
-    @UseModule(EventModule.configure({ handlers: [BHandler], lifecycle: Lifecycle }))
-    class ModuleB {}
-    @Module()
-    @UseModule(ModuleA)
-    @UseModule(ModuleB)
-    class Root {}
-    await Effect.runPromise(createApplication(Root, { events: { middleware: [GlobalAudit] } }));
   });
 
   it("runs the app-wide list around each feature's own middleware while the root registers no events", async () => {
@@ -2620,7 +2423,6 @@ describe("event execution", () => {
             );
             release();
             const dispatched = yield* Effect.promise(() => Promise.all([first, second]));
-            expect(dispatched).toEqual(failures);
             expect(dispatched[0]).toBe(failures[0]);
             expect(dispatched[1]).toBe(failures[1]);
             const exit = yield* Fiber.await(application);

@@ -1,5 +1,5 @@
-import type { DialogProps } from "@efkit/ui/dialog";
-import { track } from "ripple";
+import type { DialogProps } from "@efkit/ui/dialog"
+import { track } from "ripple"
 
 /** The render of `DialogView`, which `dialog.ts` types. */
 export function DialogView({
@@ -12,15 +12,15 @@ export function DialogView({
 	onSubmit,
 	onCancel,
 }: DialogProps) @{
-	const text = track(defaultText ?? "");
-	const submit = () => onSubmit(kind === "prompt" ? text.value : undefined);
+	const text = track(defaultText ?? "")
+	const submit = () => onSubmit(kind === "prompt" ? text.value : undefined)
 	const enter = (event: KeyboardEvent) => {
 		if (event.key === "Enter") {
-			submit();
+			submit()
 		}
-	};
+	}
 	// Ripple does not act on `autofocus` for an element rendered in the browser.
-	const focus = (node: HTMLElement | undefined) => node?.focus();
+	const focus = (node: HTMLElement | undefined) => node?.focus()
 	<>
 		<div class="efkit-dialog-backdrop">
 			<div
@@ -28,7 +28,7 @@ export function DialogView({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="efkit-dialog-title"
-				onkeydown={(event) => event.key === "Escape" && onCancel()}
+				onkeydown={(event: KeyboardEvent) => event.key === "Escape" && onCancel()}
 			>
 				<h2 id="efkit-dialog-title">{title ?? kind}</h2>
 				<p>{message}</p>
@@ -38,8 +38,12 @@ export function DialogView({
 						aria-label={message}
 						ref={focus}
 						value={text.value}
-						oninput={(event) => (text.value = event.currentTarget.value)}
-						onfocus={(event) => event.currentTarget.select()}
+						oninput={(event: Event & { readonly currentTarget: HTMLInputElement }) =>
+							(text.value = event.currentTarget.value)
+						}
+						onfocus={(event: FocusEvent & { readonly currentTarget: HTMLInputElement }) =>
+							event.currentTarget.select()
+						}
 						onkeydown={enter}
 					/>
 				) : null}
@@ -52,7 +56,9 @@ export function DialogView({
 						{submitLabel}
 					</button>
 					{kind === "alert" ? null : (
-						<button class="efkit-dialog-cancel" onclick={onCancel}>{cancelLabel}</button>
+						<button class="efkit-dialog-cancel" onclick={onCancel}>
+							{cancelLabel}
+						</button>
 					)}
 				</div>
 			</div>

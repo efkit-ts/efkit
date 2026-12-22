@@ -34,13 +34,13 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24.17.0
+          bun-version: 1.5.0
       - name: Wait for CI on this commit
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/wait-for-ci.mjs
+        run: bun scripts/wait-for-ci.mjs
 
   plan:
     needs: verify
@@ -84,6 +84,10 @@ jobs:
         with:
           node-version: 24.17.0
           package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        if: github.event_name == 'workflow_run'
+        with:
+          bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile --ignore-scripts
         if: github.event_name == 'workflow_run'
       - name: Classify the triggering push
@@ -98,7 +102,7 @@ jobs:
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
-            node scripts/prepare-release.mjs "$MODE"
+            bun scripts/prepare-release.mjs "$MODE"
           fi
 
   release:
@@ -135,6 +139,9 @@ jobs:
           node-version: 24.17.0
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
       - run: pnpm install --frozen-lockfile
       - run: npm install --global npm@12.2.3
       - name: Preserve release tools
@@ -151,16 +158,18 @@ jobs:
           VERSION: ${{ inputs.version }}
           GITHUB_TOKEN: ${{ github.token }}
           CI_PUSH_RANGE: ${{ github.event_name == 'workflow_run' && format('{0}/ci-push/ci-push-range.txt', runner.temp) || '' }}
-        run: node scripts/prepare-release.mjs "$MODE" "$VERSION"
+        run: bun scripts/prepare-release.mjs "$MODE" "$VERSION"
       - name: Verify the packed release
         if: steps.prepare.outputs.ready == 'true'
-        run: node "$RUNNER_TEMP/smoke-publish.mjs" "$RELEASE_OUTPUT/publish-plan.json"
+        run: bun "$RUNNER_TEMP/smoke-publish.mjs" "$RELEASE_OUTPUT/publish-plan.json"
       - name: Build tagged documentation
         if: steps.prepare.outputs.ready == 'true'
         env:
           VERSION: ${{ steps.prepare.outputs.version }}
           MODE: ${{ env.BRANCH == 'next' && 'alpha' || 'latest' }}
           EFKIT_DOCS_SITE: https://${{ github.repository_owner }}.github.io
+          # The checked-out build selects the runtime, including on retries from a release tag.
+          EFKIT_DOCS_BUILD_WITH_BUN: "1"
           ASTRO_TELEMETRY_DISABLED: "1"
         run: |
           if [[ "$MODE" == alpha ]]; then
@@ -172,9 +181,8 @@ jobs:
           export EFKIT_DOCS_RELEASE="$VERSION"
           export EFKIT_DOCS_PACKED_DIR="$RELEASE_OUTPUT"
           pnpm --filter @efkit/docs build
-          pnpm --filter @efkit/docs check:base
-          pnpm --filter @efkit/docs check:links
-          pnpm --filter @efkit/docs check:llms
+          pnpm --filter @efkit/docs exec bun scripts/check-links.mjs
+          pnpm --filter @efkit/docs exec bun scripts/check-llms.mjs
           tar -C apps/docs/dist -czf "$RELEASE_OUTPUT/docs-v$VERSION.tar.gz" .
       - name: Save the packed release
         if: steps.prepare.outputs.ready == 'true'
@@ -201,7 +209,7 @@ jobs:
         if: steps.prepare.outputs.ready == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: node "$RUNNER_TEMP/publish-release.mjs"
+        run: bun "$RUNNER_TEMP/publish-release.mjs"
       - name: Create the GitHub release
         if: steps.prepare.outputs.ready == 'true'
         uses: softprops/action-gh-release@v3

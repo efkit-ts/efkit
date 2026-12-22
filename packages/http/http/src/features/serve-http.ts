@@ -3,11 +3,13 @@ import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { EventBus } from "@efkit/events";
 import { Effect } from "effect";
 import {
+  HttpEffect,
   HttpMiddleware,
   HttpRouter,
   HttpServer,
   HttpServerRequest,
   HttpServerRespondable,
+  HttpServerResponse,
   HttpStaticServer,
 } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -63,6 +65,19 @@ function mountStatic(
 }
 
 /**
+ * Closes the connection of a response sent without reading its Fetch request's body. Bun keeps
+ * such a connection open, and its graceful shutdown waits for it; Node closes it on its own.
+ */
+const closeUnread: HttpEffect.PreResponseHandler = (request, response) =>
+  Effect.succeed(
+    request.source instanceof globalThis.Request &&
+      request.source.body !== null &&
+      !request.source.bodyUsed
+      ? HttpServerResponse.setHeader(response, "connection", "close")
+      : response,
+  );
+
+/**
  * One wrapper for every way a request enters: rate limiting or CORS, then the readiness gate,
  * then error reporting.
  */
@@ -80,7 +95,9 @@ function requestWrapper(
       } else if (features.cors) {
         limited = HttpMiddleware.cors(features.cors)(app);
       }
-      const gated = Effect.andThen(ready, limited);
+      const gated = Effect.andThen(ready, limited).pipe(
+        HttpEffect.withPreResponseHandler(closeUnread),
+      );
       return errors ? errors.handle(gated) : gated;
     };
   });

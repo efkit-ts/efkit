@@ -1,13 +1,15 @@
-import type { PageProps } from "@efkit/ui-platform";
-import type { UserDto } from "@shared/contracts/dtos/user.dto.js";
-import { useRouter } from "@efkit/ui-platform-ripple/router";
+import type { PageProps } from "@efkit/ui-platform"
+import type { UserDto } from "@shared/contracts/dtos/user.dto.js"
+import { useRouter } from "@efkit/ui-platform-ripple/router"
 
 export function UsersList({ data, slots }: PageProps<readonly UserDto[], "details">) @{
-	const router = useRouter();
+	const router = useRouter()
 	<>
 		<ul class="list">
 			@for (const user of data; key user.id) {
-				<li class={router.isCurrent('/users/:id', { params: { id: user.id } }) ? 'current' : ''}>
+				<li
+					class={router.isCurrent("/users/:id", { params: { id: user.id } }) ? "current" : ""}
+				>
 					<a href={`/users/${user.id}`}>{user.name}</a>
 					<span>{user.role}</span>
 				</li>

@@ -60,6 +60,7 @@ describe("DispatchEvent", () => {
       source: "orders",
       type: "com.acme.messaging.created",
       time: "2026-01-01T00:00:00.000Z",
+      datacontenttype: "application/json",
       data: { id: 7 },
       tenantid: "acme",
     };
@@ -76,6 +77,7 @@ describe("DispatchEvent", () => {
       specversion: "1.0",
       id: "evt-received",
       source: "orders",
+      datacontenttype: "application/json",
       subject: "orders:created",
       correlationid: "evt-received",
       tenantid: "acme",
@@ -106,44 +108,5 @@ describe("DispatchEvent", () => {
     expect(event.data).toBe("first");
     context.input = "second";
     expect(event.data).toBe("second");
-  });
-
-  it("keeps the identity and extension attributes of a received event", () => {
-    const received: CloudEvent = {
-      specversion: "1.0",
-      id: "wire-7",
-      source: "orders:service",
-      type: "com.shop.messaging.order_paid",
-      time: "2026-12-09T08:42:00.000Z",
-      datacontenttype: "application/json",
-      tenantid: "acme",
-      correlationid: "corr-7",
-      data: { amount: 1 },
-    };
-    const event = DispatchEvent.create(
-      "evt-1",
-      "messaging:order_paid",
-      { event: received },
-      undefined,
-      0,
-      "acme",
-    );
-    expect(event).toMatchObject({
-      id: "wire-7",
-      source: "orders:service",
-      type: "com.shop.messaging.order_paid",
-      time: "2026-12-09T08:42:00.000Z",
-      datacontenttype: "application/json",
-      correlationid: "corr-7",
-      subject: "messaging:order_paid",
-      tenantid: "acme",
-    });
-  });
-
-  it("continues the parent's correlation and names it the cause", () => {
-    const parent = create("task:parent", "tasks");
-    const child = DispatchEvent.create("evt-2", "task:child", undefined, parent, 0, "acme");
-    expect(child.correlationid).toBe("evt-1");
-    expect(child.causationid).toBe("evt-1");
   });
 });

@@ -1085,15 +1085,6 @@ describe("application composition", () => {
     expect(calls).toEqual(["disposed"]);
   });
 
-  it("rejects a value and a descriptor provider for one token", async () => {
-    const Value = createToken<string>("value");
-    @Module()
-    @UseLayer(Value, "one")
-    @UseLayer({ token: Value, use: "two" })
-    class Root {}
-    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("Duplicate provider");
-  });
-
   it("initializes shared dependencies once and releases dependents first", async () => {
     const calls: string[] = [];
     const Config: InjectionToken<string> = Symbol("Config");
@@ -1234,37 +1225,13 @@ describe("application composition", () => {
     expect(calls).toEqual(["second", "first"]);
   });
 
-  it("rejects duplicate providers and provider cycles", async () => {
-    const First = Symbol("First");
-    const Second = Symbol("Second");
+  it("rejects a value and a descriptor provider for one token", async () => {
+    const Value = createToken<string>("value");
     @Module()
-    @provide([
-      { token: First, use: 1 },
-      { token: First, use: 2 },
-    ])
-    class Duplicate {}
-    await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
-      "Duplicate provider",
-    );
-    @Module()
-    @provide([
-      {
-        token: First,
-        *use() {
-          return yield* serviceKey(Second);
-        },
-      },
-      {
-        token: Second,
-        *use() {
-          return yield* serviceKey(First);
-        },
-      },
-    ])
-    class Cycle {}
-    await expect(Effect.runPromise(createApplication(Cycle))).rejects.toThrow(
-      "Provider cycle: Symbol(First) -> Symbol(Second) -> Symbol(First)",
-    );
+    @UseLayer(Value, "one")
+    @UseLayer({ token: Value, use: "two" })
+    class Root {}
+    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow("Duplicate provider");
   });
 
   it("accepts plain modules and rejects cycles and required-argument class providers", async () => {

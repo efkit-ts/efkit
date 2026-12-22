@@ -8,7 +8,7 @@
     ".": {
       // Root scripts are run directly, so each one is an entry.
       "entry": [
-        "{tsdown,vitest,vitest.bun,oxlint}.config.ts",
+        "{tsdown,vitest,oxlint}.config.ts",
         "scripts/*.{mjs,js,ts}",
         "scripts/test/*-preload.mjs",
       ],
@@ -24,6 +24,8 @@
         "src/events/*/index.ts",
         "src/email/index.ts",
         "test/**/*.test.{ts,tsx}",
+        // Setup files of the vitest projects that only Bun runs, which knip, on Node, does not load.
+        "test/*.test-setup.ts",
         "{architecture,oxlint,oxlint.app,oxlint.module,oxlint.tooling}.js",
       ],
       "project": [
@@ -49,6 +51,8 @@
         "src/components/*.astro",
         "src/components/ui/*.tsx",
         "src/content/docs/**/*.mdx",
+        // scripts/build.mjs runs it as a child process.
+        "scripts/check-artifacts.mjs",
       ],
       "project": ["src/**/*.{mjs,ts,tsx,astro,mdx,css}", "scripts/**/*.mjs"],
     },

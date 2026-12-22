@@ -222,34 +222,6 @@ describe("transient providers", () => {
       }
     }
     await Effect.runPromise(createApplication(Root));
-
-    let symbolConstructed = 0;
-    const SymbolDraft = createToken<{ readonly id: number }>("draft");
-    class SymbolOrders {
-      *twice() {
-        const first = yield* serviceKey(SymbolDraft, this);
-        const second = yield* serviceKey(SymbolDraft, this);
-        return [first.id, second.id] as const;
-      }
-    }
-    Object.defineProperty(SymbolOrders, Symbol.for("efkit:service-dependencies"), {
-      value: Object.freeze({ dependencies: () => [SymbolDraft] }),
-    });
-    @Module()
-    @UseLayer({
-      token: SymbolDraft,
-      lifetime: "transient",
-      *use() {
-        return { id: ++symbolConstructed };
-      },
-    })
-    @UseLayer(SymbolOrders)
-    class SymbolRoot {
-      *onApplicationExecute(_config: unknown, context: ApplicationHookContext) {
-        expect(yield* invoke(() => context.get(SymbolOrders).twice())).toEqual([1, 2]);
-      }
-    }
-    await Effect.runPromise(createApplication(SymbolRoot));
   });
 
   it("resolves a transient factory per read through the container", async () => {

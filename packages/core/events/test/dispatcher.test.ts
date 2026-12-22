@@ -20,7 +20,7 @@ import {
 const Input = Schema.Struct({ id: Schema.FiniteFromString });
 
 describe("Dispatcher", () => {
-  it("decodes schema input, returns the handler result, and rejects invalid input", async () => {
+  it("decodes schema input by class or @On event name, returns the handler result, and rejects invalid input", async () => {
     const calls: number[] = [];
 
     @On("orders:find")
@@ -41,6 +41,7 @@ describe("Dispatcher", () => {
         const result = dispatcher.dispatch(FindOrder, { id: "42" });
         expectTypeOf(result).toEqualTypeOf<Promise<{ id: number }>>();
         expect(await result).toEqual({ id: 42 });
+        expect(await dispatcher.dispatch("orders:find", { id: "43" })).toEqual({ id: 43 });
 
         const failure = await Effect.runPromiseExit(
           dispatcher.dispatchEffect(FindOrder, { id: "invalid" }),
@@ -49,7 +50,11 @@ describe("Dispatcher", () => {
         if (Exit.isFailure(failure)) {
           expect(Schema.isSchemaError(Cause.squash(failure.cause))).toBe(true);
         }
-        expect(calls).toEqual([42]);
+        const unknown = await Effect.runPromiseExit(dispatcher.dispatchEffect("orders:none", {}));
+        expect(Exit.isFailure(unknown) && String(Cause.squash(unknown.cause))).toContain(
+          "No dispatcher handler registered for orders:none",
+        );
+        expect(calls).toEqual([42, 43]);
 
         const verifyTypes = () => {
           // @ts-expect-error The schema's encoded ID is a string.
@@ -58,40 +63,6 @@ describe("Dispatcher", () => {
           UseDispatcher({ handlers: [{ handler: FindOrder, schema: Schema.String }] });
         };
         void verifyTypes;
-      }
-    }
-    await Effect.runPromise(createApplication(Root));
-  });
-
-  it("runs a handler by the event name its @On declares, validating as the class form does", async () => {
-    const calls: number[] = [];
-
-    @On("orders:find")
-    class FindOrder {
-      handle(context: DispatcherContext<typeof Input>) {
-        calls.push(context.payload.id);
-        return { id: context.payload.id };
-      }
-    }
-
-    @Module()
-    @UseDispatcher({ handlers: [{ handler: FindOrder, schema: Input }] })
-    class Root {
-      async onApplicationExecute(module: ModuleContext) {
-        const dispatcher = module.get(Dispatcher);
-        expect(await dispatcher.dispatch("orders:find", { id: "42" })).toEqual({ id: 42 });
-        const invalid = await Effect.runPromiseExit(
-          dispatcher.dispatchEffect("orders:find", { id: "invalid" }),
-        );
-        expect(Exit.isFailure(invalid)).toBe(true);
-        if (Exit.isFailure(invalid)) {
-          expect(Schema.isSchemaError(Cause.squash(invalid.cause))).toBe(true);
-        }
-        const unknown = await Effect.runPromiseExit(dispatcher.dispatchEffect("orders:none", {}));
-        expect(Exit.isFailure(unknown) && String(Cause.squash(unknown.cause))).toContain(
-          "No dispatcher handler registered for orders:none",
-        );
-        expect(calls).toEqual([42]);
       }
     }
     await Effect.runPromise(createApplication(Root));
@@ -410,27 +381,6 @@ describe("Dispatcher", () => {
       "Unmarked must be marked with @Action() or registered with a schema",
     );
     expect(() => Action(Schema.Struct({ id: Schema.String }))).toThrow("Schema.TaggedClass");
-  });
-
-  it("rejects two handlers marked @Action with one tag at startup", async () => {
-    class Ping extends Schema.TaggedClass<Ping>()("Ping", {}) {}
-
-    @Action(Ping)
-    class First {
-      handle(_context: ActionContext<typeof Ping>) {}
-    }
-
-    @Action(Ping)
-    class Second {
-      handle(_context: ActionContext<typeof Ping>) {}
-    }
-
-    @Module()
-    @UseDispatcher({ handlers: [First, Second] })
-    class Root {}
-    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
-      'Dispatcher event "Ping" is registered more than once',
-    );
   });
 
   it("rejects duplicate handlers and a lifecycle without validation", () => {

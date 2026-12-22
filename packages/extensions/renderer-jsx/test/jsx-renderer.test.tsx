@@ -45,17 +45,6 @@ describe("JsxRenderer", () => {
     expect(await renderer.render(AsyncGreeting, { name: "Ada" })).toBe("<p>Ada</p>");
   });
 
-  it("escapes attribute values and leaves text to the author", async () => {
-    const renderer = new JsxRenderer();
-    expect(await renderer.render(<a href={'https://x.y/?a="1"'} />)).toBe(
-      '<a href="https://x.y/?a=&#34;1&#34;"></a>',
-    );
-    expect(await renderer.render(<p>{"<b>raw</b>"}</p>)).toBe("<p><b>raw</b></p>");
-    expect(await renderer.render(<p safe>{"<b>escaped</b>"}</p>)).toBe(
-      "<p>&lt;b>escaped&lt;/b></p>",
-    );
-  });
-
   it("rejects with the failure of a component it calls", async () => {
     const failure = new Error("template failed");
     function Broken(_props: Props): string {

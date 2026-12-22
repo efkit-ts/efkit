@@ -1,5 +1,5 @@
-import intro from "@assets/img/intro.png";
-import type { LayoutProps } from "@efkit/ui-platform";
+import type { LayoutProps } from "@efkit/ui-platform"
+import intro from "@assets/img/intro.png"
 
 export function HomeHero({ children }: LayoutProps) @{
 	<>

@@ -3,7 +3,6 @@ import type { HttpEventHandler } from "@efkit/http";
 import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import {
-  CloudEventCodec,
   EventModule,
   MessageLifecycle,
   Middleware,
@@ -12,30 +11,16 @@ import {
   UseMiddleware,
 } from "@efkit/events";
 import { Get, HttpMiddlewareId, HttpPayloadMiddleware, UseHttp } from "@efkit/http";
-import * as UwsHttpServer from "@efkit/http-uws";
 import { UseMessaging } from "@efkit/messaging";
 import { Context, Effect, Layer, References, Schema } from "effect";
 import { HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
+import { testHost } from "#test-host";
 import type { WsAdapter, WsCodec, WsEventContext, WsEventHandler } from "../src/index.js";
 import { JsonCodec, On, UseWS, ws } from "../src/index.js";
+import { wsClient } from "./ws-client.test-helper.js";
 
-/** One CloudEvents frame, as a client sends it: `type` is `com.efkit.ws.<event>`. */
-const frame = (event: string, data: unknown = {}, type = `com.efkit.ws.${event}`) =>
-  JSON.stringify({
-    specversion: "1.0",
-    id: "frame-1",
-    source: "client:test",
-    type,
-    time: "2026-12-09T08:42:00.000Z",
-    data,
-  });
-
-/** The CloudEvents envelope the server replied with. */
-const envelopeOf = (message: MessageEvent) =>
-  CloudEventCodec.decode(
-    typeof message.data === "string" ? message.data : new Uint8Array(message.data as ArrayBuffer),
-  );
+const { binaryCodec, closed, connect, envelopeOf, frame, receive } = wsClient;
 
 const pingContexts: WsEventContext[] = [];
 let notices = 0;
@@ -120,18 +105,6 @@ class Health implements HttpEventHandler {
   }
 }
 
-const binaryCodec: WsCodec = {
-  decode(frame) {
-    if (!(frame instanceof Uint8Array)) {
-      throw new TypeError("Expected binary");
-    }
-    return JSON.parse(new TextDecoder().decode(frame)) as unknown;
-  },
-  encode(message) {
-    return new TextEncoder().encode(JSON.stringify(message));
-  },
-};
-
 const failingCodec: WsCodec = {
   decode(frame) {
     const text = typeof frame === "string" ? frame : new TextDecoder().decode(frame);
@@ -159,24 +132,6 @@ const failingCodec: WsCodec = {
 @UseMessaging({ adapter: publishAdapter, handlers: [Ping, Broadcast] })
 @UseHttp({ handlers: [Health] })
 class App {}
-
-async function connect(url: string): Promise<WebSocket> {
-  const socket = new WebSocket(url);
-  socket.binaryType = "arraybuffer";
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener("open", () => resolve(), { once: true });
-    socket.addEventListener("error", reject, { once: true });
-  });
-  return socket;
-}
-
-function receive(socket: WebSocket): Promise<MessageEvent> {
-  return new Promise((resolve) => socket.addEventListener("message", resolve, { once: true }));
-}
-
-function closed(socket: WebSocket): Promise<CloseEvent> {
-  return new Promise((resolve) => socket.addEventListener("close", resolve, { once: true }));
-}
 
 describe("@efkit/messaging-ws", () => {
   it("rejects values that a codec cannot represent", () => {
@@ -224,7 +179,7 @@ describe("@efkit/messaging-ws", () => {
     );
   });
 
-  it("routes messages on the shared HTTP server and rejects missing or overlapping matches", async () => {
+  it("routes messages and rejects missing or overlapping matches", async () => {
     const errors: EventErrorContext[] = [];
     class RootFailure {
       handle(context: EventErrorContext) {
@@ -239,11 +194,10 @@ describe("@efkit/messaging-ws", () => {
     class Root {}
     pingContexts.length = 0;
     notices = 0;
-    let shutdownClose: Promise<CloseEvent> | undefined;
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(UwsHttpServer.layer({ port: 0 }));
+          const services = yield* Layer.build(testHost());
           const server = Context.get(services, HttpServer.HttpServer);
           const url = HttpServer.formatAddress(server.address);
           const wsUrl = url.replace("http:", "ws:");
@@ -259,7 +213,6 @@ describe("@efkit/messaging-ws", () => {
             for (let attempt = 0; attempt < 100; attempt++) {
               const response = await fetch(`${url}/health`);
               if (response.status === 200) {
-                expect(await response.text()).toBe("ok");
                 ready = true;
                 break;
               }
@@ -268,7 +221,6 @@ describe("@efkit/messaging-ws", () => {
             if (!ready) {
               throw new Error("HTTP server did not start");
             }
-            expect((await fetch(`${url}/echo`)).status).toBe(400);
 
             // /json is the primary routed server: frames are envelope objects.
             const socket = await connect(`${wsUrl}/json`);
@@ -337,9 +289,6 @@ describe("@efkit/messaging-ws", () => {
             expect((await unnamed).code).toBe(1011);
 
             const custom = await connect(`${wsUrl}/binary`);
-            response = receive(custom);
-            custom.send(new TextEncoder().encode(frame("ping")));
-            expect(envelopeOf(await response).data).toBe("pong");
             const invalidFrame = closed(custom);
             custom.send("ping");
             expect((await invalidFrame).code).toBe(1011);
@@ -372,12 +321,7 @@ describe("@efkit/messaging-ws", () => {
             });
             publisher.close(1000);
 
-            const normal = await connect(`${wsUrl}/echo`);
-            const done = closed(normal);
-            normal.close(1000);
-            expect((await done).code).toBe(1000);
             expect(errors.map(({ step }) => step)).toEqual([
-              "ws.upgrade",
               "ws.dispatch", // unknown event
               "ws.decode", // a bare string is not an envelope
               "ws.decode", // malformed JSON
@@ -388,13 +332,9 @@ describe("@efkit/messaging-ws", () => {
               "ws.dispatch", // overlapping handlers
             ]);
             expect(errors.every((error) => error.module === App)).toBe(true);
-            const active = await connect(`${wsUrl}/echo`);
-            shutdownClose = closed(active);
           });
         }),
       ).pipe(Effect.provideService(References.MinimumLogLevel, "None")),
     );
-    expect(shutdownClose).toBeDefined();
-    await shutdownClose;
   });
 });

@@ -192,25 +192,7 @@ describe("fetch client typed requests", () => {
     expect(calls).toBeTypeOf("function");
   });
 
-  it("executes descriptors, parses JSON by default and keeps middleware on the call", async () => {
-    const { impl, seen } = fakeFetch(200, {
-      id: "a b/c",
-      item: "tea",
-      quantity: 1,
-    });
-    await Effect.runPromise(
-      clientOf({ baseUrl: "https://api.test/v1", fetch: impl }, (client) =>
-        Effect.gen(function* () {
-          const order = yield* client.request(api.get("/orders/{id}", { id: "a b/c" }));
-          expect(order).toEqual({ id: "a b/c", item: "tea", quantity: 1 });
-        }),
-      ),
-    );
-    expect(seen[0]?.method).toBe("GET");
-    expect(seen[0]?.url).toBe("https://api.test/v1/orders/a%20b%2Fc");
-  });
-
-  it("sends path, query, headers and JSON bodies through the descriptor", async () => {
+  it("sends encoded path, query, headers and JSON bodies through the descriptor and parses JSON", async () => {
     const { impl, seen } = fakeFetch(201, {
       id: "7",
       item: "tea",
@@ -219,6 +201,7 @@ describe("fetch client typed requests", () => {
     await Effect.runPromise(
       clientOf({ baseUrl: "https://api.test/v1", fetch: impl }, (client) =>
         Effect.gen(function* () {
+          yield* client.request(api.get("/orders/{id}", { id: "a b/c" }));
           yield* client.request(
             api.get(
               "/orders",
@@ -233,11 +216,13 @@ describe("fetch client typed requests", () => {
         }),
       ),
     );
-    expect(seen[0]?.url).toBe("https://api.test/v1/orders?status=open&limit=5&tag=x&tag=y");
-    expect(seen[0]?.headers.get("x-request-id")).toBe("r-1");
-    expect(seen[1]?.method).toBe("POST");
-    expect(seen[1]?.headers.get("content-type")).toContain("application/json");
-    expect(JSON.parse(seen[1]?.body ?? "")).toEqual({ item: "tea", quantity: 3 });
+    expect(seen[0]?.method).toBe("GET");
+    expect(seen[0]?.url).toBe("https://api.test/v1/orders/a%20b%2Fc");
+    expect(seen[1]?.url).toBe("https://api.test/v1/orders?status=open&limit=5&tag=x&tag=y");
+    expect(seen[1]?.headers.get("x-request-id")).toBe("r-1");
+    expect(seen[2]?.method).toBe("POST");
+    expect(seen[2]?.headers.get("content-type")).toContain("application/json");
+    expect(JSON.parse(seen[2]?.body ?? "")).toEqual({ item: "tea", quantity: 3 });
   });
 
   it("returns undefined for 204, 205 and content-length: 0 without calling the parser", async () => {

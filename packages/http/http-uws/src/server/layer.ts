@@ -26,6 +26,7 @@ export function layer(
       });
       let handler: UwsHandler | undefined;
       let stopped = false;
+      const sockets = new Set<Uws.WebSocket<{ connection: WebSocketConnection }>>();
       const app = yield* Effect.acquireRelease(
         Effect.try({
           try: () => {
@@ -55,6 +56,10 @@ export function layer(
         }
         stopped = true;
         handler = undefined;
+        // Open WebSockets are told the server is going away, as Node's and Bun's servers do.
+        for (const socket of sockets) {
+          socket.end(1001);
+        }
         app.close();
       }
       app.ws<{ connection: WebSocketConnection }>("/*", {
@@ -65,11 +70,17 @@ export function layer(
             response.writeStatus("503 Service Unavailable").end();
           }
         },
-        open: (socket) => socket.getUserData().connection.open(socket),
+        open: (socket) => {
+          sockets.add(socket);
+          socket.getUserData().connection.open(socket);
+        },
         message: (socket, message, binary) =>
           socket.getUserData().connection.message(message, binary),
         drain: (socket) => socket.getUserData().connection.drain(),
-        close: (socket, code, message) => socket.getUserData().connection.closed(code, message),
+        close: (socket, code, message) => {
+          sockets.delete(socket);
+          socket.getUserData().connection.closed(code, message);
+        },
       });
 
       const socket = yield* Effect.callback<Uws.us_listen_socket, HttpServerError.ServeError>(

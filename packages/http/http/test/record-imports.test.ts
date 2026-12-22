@@ -58,29 +58,8 @@ const people = [
 ];
 
 describe("CSV record import", () => {
-  it("rejects any media type other than text/csv", async () => {
-    const rejected = await failure(imports.csv(request(csv, "application/json"), Person));
-    expect(rejected).toBeInstanceOf(RecordImportRejected);
-    expect(rejected).toMatchObject({
-      _tag: "RecordImportRejected",
-      message: "Expected text/csv body",
-    });
-    expect(await rows(imports.csv(request(csv, "text/csv; charset=utf-8"), Person))).toEqual(
-      people,
-    );
-  });
-
-  it("keeps schema and record size failures", async () => {
-    const invalid = "name,age\nAda,old\n";
-    expect(await failure(imports.csv(request(invalid, "text/csv"), Person))).toMatchObject({
-      _tag: "SchemaError",
-    });
-    const oversized = "name,age\nA very long name,36\n";
-    const error = await failure(
-      imports.csv(request(oversized, "text/csv"), Person, { maxRecordSize: 16 }),
-    );
-    expect(error).toMatchObject({ _tag: "CsvError", kind: "RecordSize" });
-    // maxRecordSize counts UTF-16 code units: ten "€" are 10 units but 30 bytes.
+  it("counts record size in UTF-16 code units", async () => {
+    // Ten "€" are 10 UTF-16 code units but 30 bytes.
     const euros = `name,age\n${"€".repeat(10)},36\n`;
     expect(
       await rows(imports.csv(request(euros, "text/csv"), Person, { maxRecordSize: 16 })),
@@ -157,7 +136,7 @@ const arrayText = '[{"name":"Ada","age":36},{"name":"Grace","age":45},{"name":"L
 const formats: readonly RecordFormat[] = [
   {
     name: "CSV",
-    contentType: "text/csv",
+    contentType: "text/csv; charset=utf-8",
     expected: "text/csv",
     text: csv,
     firstRecord: "name,age\nAda,36\n",

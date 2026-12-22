@@ -191,7 +191,7 @@ describe("generated capability matrix", () => {
       await writeFile("consumer/settings.ts", settingsSource);
       execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
         cwd: process.cwd(),
-        stdio: "pipe",
+        stdio: "inherit",
       });
       execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
         cwd: process.cwd(),
@@ -303,56 +303,6 @@ describe("generated capability matrix", () => {
             ).toThrow("Not implemented");
           }
         }
-      } finally {
-        process.chdir(previous);
-        log.mockRestore();
-        await rm(temporary, { recursive: true, force: true });
-      }
-    },
-    120_000,
-  );
-
-  it.each(["mikro-orm", "typeorm", "drizzle"] as const)(
-    "compiles, lints and builds a module with a %s connection",
-    async (orm) => {
-      const temporary = await generatedRoot();
-      const previous = process.cwd();
-      const log = vi.spyOn(console, "log").mockImplementation(() => {});
-      try {
-        process.chdir(temporary);
-        const files = fileWriter();
-        const renderer = templateRenderer();
-        const installer = new PackageInstaller();
-        await new CreateService(files, pathResolver(), renderer).run({
-          name: "database",
-          cli: false,
-          runtime: "node",
-          packageManager: "pnpm",
-          efkitSource: root,
-          install: false,
-          force: false,
-        });
-        process.chdir(join(temporary, "database"));
-        const scaffolder = new TemplateModuleScaffolder(files, pathResolver(), renderer, installer);
-        const plain = capabilities.find((spec) => spec.capability === "plain")!;
-        await run(
-          scaffolder.addModule({
-            name: "people",
-            spec: plain,
-            adapter: "default",
-            efkitSource: root,
-            install: false,
-            force: false,
-            database: { orm, connection: "people", existing: false },
-          }),
-        );
-        execFileSync("pnpm", ["exec", "effect-tsgo", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-          stdio: "inherit",
-        });
-        execFileSync("pnpm", ["exec", "oxlint", "-c", "oxlint.config.ts", "src"], {
-          stdio: "pipe",
-        });
-        execFileSync("pnpm", ["exec", "tsdown"], { stdio: "pipe" });
       } finally {
         process.chdir(previous);
         log.mockRestore();

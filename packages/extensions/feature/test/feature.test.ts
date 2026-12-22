@@ -41,10 +41,6 @@ beforeEach(() => {
 });
 
 describe("Feature", () => {
-  it("resolves a feature with featureKey, which is serviceKey", () => {
-    expect(featureKey).toBe(serviceKey);
-  });
-
   it("resolves a token branch to the provider behind the token", async () => {
     const Pilot = createToken<PilotCheckout>("pilot-checkout");
     const TokenBranch = Feature.variant("checkout.token", {

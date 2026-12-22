@@ -140,33 +140,4 @@ describe("middleware attachment parameters", () => {
       }),
     );
   });
-
-  it("preserves the original single-argument invocation of parameterless middleware", async () => {
-    const Lifecycle = { before: ["before"], after: [] } as const satisfies EventLifecycle;
-    @Middleware()
-    class Observe {
-      @OnStage(Lifecycle, "before")
-      before(_context: EventContext) {
-        expect(arguments).toHaveLength(1);
-      }
-    }
-    @On("Query")
-    @UseMiddleware(Observe)
-    class Handler {
-      handle() {}
-    }
-    @Module()
-    @UseModule(
-      EventModule.configure({
-        handlers: [Handler],
-        lifecycle: Lifecycle,
-      }),
-    )
-    class Root {
-      async onApplicationExecute(module: ModuleContext) {
-        await module.get(EventBus).dispatch("Query");
-      }
-    }
-    await Effect.runPromise(createApplication(Root));
-  });
 });

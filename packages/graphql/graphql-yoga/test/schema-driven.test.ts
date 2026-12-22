@@ -1,88 +1,81 @@
 import type { GraphqlContext } from "@efkit/graphql";
-import { NodeHttpServer } from "@effect/platform-node";
 import { Module } from "@efkit/core";
 import { EventPriority, Middleware, OnStage } from "@efkit/events";
 import { Payload, Query, UseGraphql } from "@efkit/graphql";
 import { apollo } from "@efkit/graphql-apollo";
-import { layer as uws } from "@efkit/http-uws";
 import { RpcLifecycle } from "@efkit/rpc";
 import { Context, Deferred, Effect, Layer, Schema } from "effect";
 import { HttpServer } from "effect/http";
-import { createServer } from "node:http";
 import { expect, it } from "vitest";
+import { testHost } from "#test-host";
 import { yoga } from "../src/index.js";
 import { runApplication } from "./run-application.js";
 
 it.each([
-  ["Node Yoga", () => NodeHttpServer.layer(createServer, { port: 0 }), yoga],
-  ["Node Apollo", () => NodeHttpServer.layer(createServer, { port: 0 }), apollo],
-  ["uWS Yoga", () => Layer.merge(uws({ port: 0 }), NodeHttpServer.layerHttpServices), yoga],
-  ["uWS Apollo", () => Layer.merge(uws({ port: 0 }), NodeHttpServer.layerHttpServices), apollo],
-] as const)(
-  "%s generates and serves a schema from handlers",
-  async (_name, serverLayer, adapter) => {
-    const input = Schema.Struct({ count: Schema.FiniteFromString }).annotate({
-      identifier: "Count",
-    });
-    const output = Schema.Struct({ count: Schema.FiniteFromString }).annotate({
-      identifier: "Result",
-    });
-    const stages: string[] = [];
-    @Middleware()
-    class Stages {
-      @OnStage(RpcLifecycle, "guard")
-      guard() {
-        stages.push("guard");
-      }
+  ["Yoga", yoga],
+  ["Apollo", apollo],
+] as const)("%s generates and serves a schema from handlers", async (_name, adapter) => {
+  const input = Schema.Struct({ count: Schema.FiniteFromString }).annotate({
+    identifier: "Count",
+  });
+  const output = Schema.Struct({ count: Schema.FiniteFromString }).annotate({
+    identifier: "Result",
+  });
+  const stages: string[] = [];
+  @Middleware()
+  class Stages {
+    @OnStage(RpcLifecycle, "guard")
+    guard() {
+      stages.push("guard");
+    }
 
-      @OnStage(RpcLifecycle, "result", { priority: EventPriority.LAST })
-      result(context: GraphqlContext) {
-        expect(context.result).toEqual({ count: 42 });
-        context.result = { count: 43 };
-        stages.push("result");
-      }
+    @OnStage(RpcLifecycle, "result", { priority: EventPriority.LAST })
+    result(context: GraphqlContext) {
+      expect(context.result).toEqual({ count: 42 });
+      context.result = { count: 43 };
+      stages.push("result");
     }
-    @Query(output)
-    @Payload(input)
-    class GetCountResolver {
-      handle(context: GraphqlContext<{ count: number }>) {
-        stages.push("handle");
-        return context.payload;
-      }
+  }
+  @Query(output)
+  @Payload(input)
+  class GetCountResolver {
+    handle(context: GraphqlContext<{ count: number }>) {
+      stages.push("handle");
+      return context.payload;
     }
-    @Module()
-    @UseGraphql({ adapter: adapter({}), handlers: [GetCountResolver], middleware: [Stages] })
-    class Root {}
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const services = yield* Layer.build(serverLayer());
-          const server = Context.get(services, HttpServer.HttpServer);
-          yield* runApplication(
-            Root,
-            Effect.gen(function* () {
-              const url = `${HttpServer.formatAddress(server.address)}/graphql`;
-              yield* Effect.promise(async () => {
-                const send = async (count: string) =>
-                  fetch(url, {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({
-                      query: `query { GetCount(input: { count: "${count}" }) { count } }`,
-                    }),
-                  }).then((response) => response.json());
-                expect(await send("42")).toEqual({ data: { GetCount: { count: "43" } } });
-                expect(await send("invalid")).toHaveProperty("errors");
-              });
-            }),
-            { app: { logger: { level: "None" } } },
-          ).pipe(Effect.provideContext(services));
-        }),
-      ),
-    );
-    expect(stages).toEqual(["guard", "handle", "result", "guard"]);
-  },
-);
+  }
+  @Module()
+  @UseGraphql({ adapter: adapter({}), handlers: [GetCountResolver], middleware: [Stages] })
+  class Root {}
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const services = yield* Layer.build(testHost());
+        const server = Context.get(services, HttpServer.HttpServer);
+        yield* runApplication(
+          Root,
+          Effect.gen(function* () {
+            const url = `${HttpServer.formatAddress(server.address)}/graphql`;
+            yield* Effect.promise(async () => {
+              const send = async (count: string) =>
+                fetch(url, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    query: `query { GetCount(input: { count: "${count}" }) { count } }`,
+                  }),
+                }).then((response) => response.json());
+              expect(await send("42")).toEqual({ data: { GetCount: { count: "43" } } });
+              expect(await send("invalid")).toHaveProperty("errors");
+            });
+          }),
+          { app: { logger: { level: "None" } } },
+        ).pipe(Effect.provideContext(services));
+      }),
+    ),
+  );
+  expect(stages).toEqual(["guard", "handle", "result", "guard"]);
+});
 
 it.each([
   ["Yoga", yoga],
@@ -115,7 +108,7 @@ it.each([
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const services = yield* Layer.build(NodeHttpServer.layer(createServer, { port: 0 }));
+        const services = yield* Layer.build(testHost());
         const server = Context.get(services, HttpServer.HttpServer);
         yield* runApplication(
           Root,
@@ -148,7 +141,7 @@ it.each([
   ["Yoga", yoga],
   ["Apollo", apollo],
 ] as const)(
-  "%s interrupts a schema-driven request and releases its scope on uWS",
+  "%s interrupts a schema-driven request and releases its scope",
   async (_name, adapter) => {
     const entered = Deferred.makeUnsafe<void>();
     const released = Deferred.makeUnsafe<void>();
@@ -166,9 +159,7 @@ it.each([
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* () {
-          const services = yield* Layer.build(
-            Layer.merge(uws({ port: 0 }), NodeHttpServer.layerHttpServices),
-          );
+          const services = yield* Layer.build(testHost());
           const server = Context.get(services, HttpServer.HttpServer);
           yield* runApplication(
             Root,

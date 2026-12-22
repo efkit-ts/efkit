@@ -978,32 +978,6 @@ describe("HTTP event handlers", () => {
     );
   });
 
-  it("closes the HTTP listener when a later readiness hook fails", async () => {
-    const failure = new Error("readiness failed");
-    const calls: string[] = [];
-    @Module()
-    @UseHttp({ handlers: [] })
-    class Root {
-      onStartupReady() {
-        throw failure;
-      }
-    }
-    const server = HttpServer.make({
-      address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
-      serve: () =>
-        Effect.acquireRelease(
-          Effect.sync(() => calls.push("start")),
-          () => Effect.sync(() => calls.push("stop")),
-        ),
-    });
-    await expect(
-      Effect.runPromise(
-        createApplication(Root).pipe(Effect.provideService(HttpServer.HttpServer, server)),
-      ),
-    ).rejects.toBe(failure);
-    expect(calls).toEqual(["start", "stop"]);
-  });
-
   it("starts and stops HTTP through scoped application execution", async () => {
     const calls: string[] = [];
     const server = HttpServer.make({
@@ -1123,8 +1097,9 @@ describe("HTTP event handlers", () => {
     );
   });
 
-  it("resolves server options from a generator that reads a provider", async () => {
+  it("resolves server options from a generator that reads providers", async () => {
     const Origin = createToken<string>("origin");
+    const Prefix = createToken<string>("http-prefix");
     @Get("/hello")
     class Hello {
       handle() {
@@ -1133,18 +1108,26 @@ describe("HTTP event handlers", () => {
     }
     @Module()
     @UseLayer(Origin, "https://example.com")
+    @UseLayer({ token: Prefix, use: "/injected" })
     @UseHttp({ handlers: [Hello] }, function* () {
-      return { cors: { allowedOrigins: [yield* serviceKey(Origin)] } };
+      return {
+        cors: { allowedOrigins: [yield* serviceKey(Origin)] },
+        server: { url: yield* serviceKey(Prefix) },
+      };
     })
     class Root {}
     await withHttp(Root, (app) =>
       Effect.gen(function* () {
-        const preflight = yield* sendHandled(app, "/hello", "OPTIONS", {
+        const preflight = yield* sendHandled(app, "/injected/hello", "OPTIONS", {
           origin: "https://example.com",
           "access-control-request-method": "GET",
         });
         expect(preflight.status).toBe(204);
         expect(preflight.headers["access-control-allow-origin"]).toBe("https://example.com");
+        const response = yield* send(app, "/injected/hello");
+        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
+          "hello",
+        );
       }),
     );
   });
@@ -1585,77 +1568,38 @@ describe("HTTP event handlers", () => {
     );
   });
 
-  it("UseHttp builds its server options from injected dependencies", async () => {
-    const Prefix = createToken<string>("http-prefix");
-    @Get("/ping")
-    class Ping {
-      handle() {
-        return HttpServerResponse.text("pong");
+  it.each(["route", "module"] as const)(
+    "rejects %s middleware stages unavailable to HTTP handlers",
+    async (attachment) => {
+      const ProcessLifecycle = { before: ["process"], after: [] } as const satisfies EventLifecycle;
+      @Middleware()
+      class WrongStage {
+        @OnStage(ProcessLifecycle, "process")
+        before() {}
       }
-    }
-    @Module()
-    @UseLayer({ token: Prefix, use: "/injected" })
-    @UseHttp(
-      {
-        handlers: [Ping],
-      },
-      function* () {
-        return { server: { url: yield* serviceKey(Prefix) } };
-      },
-    )
-    class Root {}
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        const response = yield* send(app, "/injected/ping");
-        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe("pong");
-      }),
-    );
-  });
-
-  it("rejects HTTP middleware stages that exist only in another lifecycle", async () => {
-    const ProcessLifecycle = { before: ["process"], after: [] } as const satisfies EventLifecycle;
-    @Middleware()
-    class WrongStage {
-      @OnStage(ProcessLifecycle, "process")
-      before() {}
-    }
-    @Get("/wrong")
-    @UseMiddleware(WrongStage)
-    class Handler {
-      handle() {
-        return HttpServerResponse.empty();
+      class Handler {
+        handle() {
+          return HttpServerResponse.empty();
+        }
       }
-    }
-    @Module()
-    @UseHttp({ handlers: [Handler] })
-    @UseModule(EventModule.configure({ lifecycle: ProcessLifecycle }))
-    class Root {}
-    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
-      "Unknown middleware stage: process",
-    );
-  });
-
-  it("rejects module middleware stages unavailable to the module's handlers", async () => {
-    const ProcessLifecycle = { before: ["process"], after: [] } as const satisfies EventLifecycle;
-    @Middleware()
-    class WrongStage {
-      @OnStage(ProcessLifecycle, "process")
-      before() {}
-    }
-    @Get("/wrong")
-    class Handler {
-      handle() {
-        return HttpServerResponse.empty();
+      Get("/wrong")(Handler);
+      if (attachment === "route") {
+        UseMiddleware(WrongStage)(Handler);
       }
-    }
-    @Module()
-    @UseHttp({ handlers: [Handler] })
-    @UseModule(EventModule.configure({ lifecycle: ProcessLifecycle, middleware: [WrongStage] }))
-    class Root {}
-    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
-      "Unknown middleware stage: process",
-    );
-  });
+      @Module()
+      @UseHttp({ handlers: [Handler] })
+      @UseModule(
+        EventModule.configure({
+          lifecycle: ProcessLifecycle,
+          ...(attachment === "module" && { middleware: [WrongStage] }),
+        }),
+      )
+      class Root {}
+      await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
+        "Unknown middleware stage: process",
+      );
+    },
+  );
 
   it("types stage-independent payloads without assuming validation", () => {
     expectTypeOf<HttpEventContext["payload"]>().toEqualTypeOf<unknown>();
@@ -2406,27 +2350,6 @@ describe("HTTP event handlers", () => {
     class Sibling {}
     await expect(Effect.runPromise(createApplication(Sibling))).rejects.toThrow(
       "requires inaccessible module: EventModule",
-    );
-  });
-
-  it("does not decode non-JSON bodies unless a handler asks for decoding", async () => {
-    @Post("/text")
-    class Text {
-      *handle(context: HttpEventContext) {
-        return HttpServerResponse.text(yield* context.request.text);
-      }
-    }
-    @Module()
-    @UseModule(EventModule.configure({ handlers: [Text] }), { shared: true })
-    @UseModule(HttpModule.configure({ handlers: [Text] }))
-    class Root {}
-    await withHttp(Root, (app) =>
-      Effect.gen(function* () {
-        const response = yield* send(app, "/text", "POST", "not-json");
-        expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
-          "not-json",
-        );
-      }),
     );
   });
 

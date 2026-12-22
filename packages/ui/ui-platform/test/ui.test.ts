@@ -340,16 +340,12 @@ describe("UI routes", () => {
     expect(record).toEqual(["root", "users", "page", "counter"]);
   });
 
-  it("wraps only the pages at an exact layout's path, trailing optional params aside", async () => {
+  it("wraps only the pages at an exact layout's path, and matches a page without its optional param", async () => {
     const home = await get(AppModule, "/");
     expect(home.body).toContain('<home title="Home">');
     const users = await get(AppModule, "/users");
     expect(users.body).not.toContain("<home");
-  });
-
-  it("matches the same page without its optional param", async () => {
-    const response = await get(AppModule, "/users");
-    expect(response.body).toContain('params={} data="users:Hello all"');
+    expect(users.body).toContain('params={} data="users:Hello all"');
   });
 
   it("serializes the route, params, data, layouts, context and slots into the hydration payload", async () => {
@@ -436,7 +432,6 @@ describe("UI routes", () => {
       expect(StatsSlot.slot()).toBe("stats");
       expect(DetailPage.slot()).toBe("details");
       expect(Object.hasOwn(PlainPage, "slot")).toBe(false);
-      expect(Object.keys(StatsSlot)).toEqual([]);
     });
 
     it("rejects a class that already has its own static slot", () => {

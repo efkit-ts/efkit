@@ -28,9 +28,29 @@ async function readJson(request: Request): Promise<unknown> {
     return new Response("Request body too large", { status: 413 });
   }
   let body = request.body;
+  // Runtimes report corrupt data with different error codes, so a read failure that did not come
+  // from the request body is a decompression failure.
+  let sourceError: unknown;
   if (encoding !== "identity") {
-    body = request.body.pipeThrough(
-      new DecompressionStream(encoding === "br" ? "brotli" : encoding),
+    const source = request.body.getReader();
+    body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      async pull(controller) {
+        try {
+          const { done, value } = await source.read();
+          if (done) {
+            controller.close();
+          } else {
+            controller.enqueue(value);
+          }
+        } catch (error) {
+          sourceError = error;
+          throw error;
+        }
+      },
+      cancel: (reason) => source.cancel(reason),
+    }).pipeThrough(
+      // Node and Bun accept "brotli", but the DOM CompressionFormat type omits it.
+      new DecompressionStream(encoding === "br" ? ("brotli" as CompressionFormat) : encoding),
     );
   }
   const reader = body.getReader();
@@ -52,13 +72,7 @@ async function readJson(request: Request): Promise<unknown> {
     }
     text += decoder.decode();
   } catch (error) {
-    if (
-      encoding !== "identity" &&
-      error instanceof TypeError &&
-      "code" in error &&
-      typeof error.code === "string" &&
-      /^(?:Z_|ERR__ERROR_)/.test(error.code)
-    ) {
+    if (encoding !== "identity" && error !== sourceError) {
       return new Response("Invalid compressed body", { status: 400 });
     }
     throw error;

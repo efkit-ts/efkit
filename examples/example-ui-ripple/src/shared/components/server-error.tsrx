@@ -1,4 +1,4 @@
-import type { ErrorPageProps } from "@efkit/ui-platform";
+import type { ErrorPageProps } from "@efkit/ui-platform"
 
 export function ServerError({ status }: ErrorPageProps) @{
 	<>

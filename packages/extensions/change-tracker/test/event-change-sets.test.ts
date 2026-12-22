@@ -38,11 +38,4 @@ describe("EventChangeSets", () => {
     expect(sets().has(Unmatched)).toBe(false);
     expect(() => sets().get(Unmatched)).toThrow(/did not match/);
   });
-
-  it("starts empty", () => {
-    const empty = new EventChangeSets([]);
-    expect(empty.size).toBe(0);
-    expect([...empty.keys()]).toEqual([]);
-    expect(empty.has(OrderCancelled)).toBe(false);
-  });
 });

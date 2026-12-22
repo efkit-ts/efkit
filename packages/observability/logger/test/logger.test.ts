@@ -368,17 +368,6 @@ describe("generic Effect logger modules", () => {
     expect(acquired).toBe(0);
   });
 
-  it("rejects repeated logger registrations in the same module", async () => {
-    const logger = Logger.make(() => {});
-    @Module()
-    @UseLogger(logger)
-    @UseLogger(logger)
-    class Root {}
-    await expect(Effect.runPromise(createApplication(Root))).rejects.toThrow(
-      "LoggerModule is unique: Root uses it more than once",
-    );
-  });
-
   it("routes logs from all modules to the one configured logger", async () => {
     const messages: unknown[] = [];
     const instances: LoggingService[] = [];

@@ -48,6 +48,17 @@ function metadata(issuer = origin()) {
   };
 }
 
+const idp = {
+  authority: "https://idp.example.com",
+  clientId: "orders-web",
+  metadata: {
+    issuer: "https://idp.example.com",
+    authorizationEndpoint: "https://idp.example.com/authorize",
+    tokenEndpoint: "https://idp.example.com/token",
+    jwksUri: "https://idp.example.com/jwks",
+  },
+} satisfies AuthOptions;
+
 function jsonResponse(value: unknown, ok = true): Response {
   return {
     ok,
@@ -204,8 +215,8 @@ describe("discovery", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
+      authority: idp.authority,
+      clientId: idp.clientId,
       metadataUrl: "https://app.example.com/oidc/discovery",
     });
     await auth.start().promise();
@@ -216,45 +227,32 @@ describe("discovery", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://app.example.com/oidc/discovery");
   });
 
-  it("rejects an issuer mismatch and missing endpoints as discovery errors", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => jsonResponse(metadata("https://other.example.com"))),
-    );
-    const mismatch = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-    });
-    await expect(mismatch.discover().promise()).rejects.toMatchObject({
-      _tag: "AuthError",
-      code: "discovery",
-    });
-    expect(mismatch.get().error?.code).toBe("discovery");
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
+  it.each([
+    ["an issuer mismatch", async () => jsonResponse(metadata("https://other.example.com"))],
+    [
+      "missing endpoints",
+      async () =>
         jsonResponse({
           issuer: "https://idp.example.com",
           authorization_endpoint: "https://idp.example.com/authorize",
           token_endpoint: "https://idp.example.com/token",
         }),
-      ),
-    );
-    const missing = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
+    ],
+    ["a network failure", async () => Promise.reject(new Error("network down"))],
+  ])("rejects %s as a discovery error", async (_, response) => {
+    vi.stubGlobal("fetch", vi.fn(response));
+    const auth = createAuth({ authority: idp.authority, clientId: idp.clientId });
+    await expect(auth.discover().promise()).rejects.toMatchObject({
+      _tag: "AuthError",
+      code: "discovery",
     });
-    await expect(missing.discover().promise()).rejects.toMatchObject({ code: "discovery" });
+    expect(auth.get().error?.code).toBe("discovery");
   });
 
   it("validates lazy discovery during sign-in and maps it to discovery", async () => {
     const fetchMock = vi.fn(async () => jsonResponse(metadata("https://other.example.com")));
     vi.stubGlobal("fetch", fetchMock);
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-    });
+    const auth = createAuth({ authority: idp.authority, clientId: idp.clientId });
     await auth.start().promise();
     expect(fetchMock).not.toHaveBeenCalled();
     await expect(auth.signIn().promise()).rejects.toMatchObject({ code: "discovery" });
@@ -272,8 +270,8 @@ describe("discovery", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const seeded = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
+      authority: idp.authority,
+      clientId: idp.clientId,
       metadataSeed: {
         jwksUri: "https://idp.example.com/jwks",
         endSessionEndpoint: "https://idp.example.com/logout",
@@ -289,8 +287,7 @@ describe("discovery", () => {
       vi.fn(async () => Promise.reject(new Error("no fetch"))),
     );
     const supplied = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
+      ...idp,
       signingKeys: [{ kty: "RSA", kid: "one" }],
       metadata: {
         issuer: "https://idp.example.com",
@@ -299,19 +296,6 @@ describe("discovery", () => {
       },
     });
     await expect(supplied.discover().promise()).resolves.toBeUndefined();
-  });
-
-  it("maps network failures to discovery errors", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Promise.reject(new Error("network down"))),
-    );
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-    });
-    await expect(auth.discover().promise()).rejects.toMatchObject({ code: "discovery" });
-    expect(auth.get().error?.code).toBe("discovery");
   });
 });
 
@@ -390,16 +374,7 @@ describe("callbacks and URL handling", () => {
       .spyOn(UserManager.prototype, "signinCallback")
       .mockResolvedValue(user({ userState: { returnTo: "/dashboard?tab=2" } }));
     window.history.replaceState(null, "", "/callback?code=abc&state=st&keep=1#section");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await auth.start().promise();
     expect(callback).toHaveBeenCalledTimes(1);
     expect(auth.get()).toMatchObject({
@@ -424,16 +399,7 @@ describe("callbacks and URL handling", () => {
         }),
     );
     window.history.replaceState(null, "", "/callback?code=abc&state=st");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     const started = auth.start().promise();
     const handled = auth.handleCallback().promise();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -452,16 +418,7 @@ describe("callbacks and URL handling", () => {
     );
     vi.spyOn(UserManager.prototype, "getUser").mockResolvedValue(null);
     window.history.replaceState(null, "", "/callback?code=abc&state=st");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     const result = await auth.handleCallback().promise();
     expect(result?.returnTo).toBe("/after");
     await auth.start().promise();
@@ -479,16 +436,7 @@ describe("callbacks and URL handling", () => {
     );
     const url = `${origin()}/callback?code=abc&state=st&keep=1`;
     window.history.replaceState(null, "", "/callback?code=abc&state=st&keep=1");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     const result = await auth.handleCallback(url).promise();
     expect(result).toMatchObject({ user: { sub: "alice" }, returnTo: "/after" });
     expect(window.location.search).toBe("?keep=1");
@@ -503,16 +451,7 @@ describe("callbacks and URL handling", () => {
       }),
     );
     window.history.replaceState(null, "", "/callback?state=st&error=access_denied&keep=1");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await expect(auth.start().promise()).rejects.toBeInstanceOf(AuthError);
     const state = auth.get();
     expect(state.status).toBe("anonymous");
@@ -536,32 +475,14 @@ describe("callbacks and URL handling", () => {
   it("handles sign-out callbacks and clears the user", async () => {
     vi.spyOn(UserManager.prototype, "signoutCallback").mockResolvedValue(undefined);
     window.history.replaceState(null, "", "/callback?state=logout&keep=1");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     expect(await auth.handleCallback().promise()).toBeNull();
     expect(auth.get()).toMatchObject({ status: "anonymous", user: null, error: null });
     expect(window.location.search).toBe("?keep=1");
   });
 
   it("validates returnTo paths and ignores unsafe callback state", async () => {
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await auth.start().promise();
     await expect(auth.signIn({ returnTo: "https://evil.example" }).promise()).rejects.toMatchObject(
       { code: "signin" },
@@ -590,16 +511,7 @@ describe("manager events", () => {
       captureManager(this);
       return null;
     });
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await auth.start().promise();
     expect(manager).toBeDefined();
     const loaded = user();
@@ -631,14 +543,7 @@ describe("sign-in, sign-out and token freshness", () => {
       args = received as Record<string, unknown>;
     });
     const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
+      ...idp,
       extraQueryParams: { audience: "api", tenant: "base" },
       extraTokenParams: { resource: "base" },
     });
@@ -670,16 +575,7 @@ describe("sign-in, sign-out and token freshness", () => {
 
   it("restores the previous status on redirect and popup failures", async () => {
     vi.spyOn(UserManager.prototype, "signinRedirect").mockRejectedValue(new Error("nope"));
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await auth.start().promise();
     await expect(auth.signIn().promise()).rejects.toMatchObject({ code: "signin" });
     expect(auth.get()).toMatchObject({ status: "anonymous", error: { code: "signin" } });
@@ -705,15 +601,8 @@ describe("sign-in, sign-out and token freshness", () => {
       args = received as Record<string, unknown>;
     });
     const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-        endSessionEndpoint: "https://idp.example.com/logout",
-      },
+      ...idp,
+      metadata: { ...idp.metadata, endSessionEndpoint: "https://idp.example.com/logout" },
       extraQueryParams: { tenant: "base" },
     });
     await auth.signOut({ extraQueryParams: { tenant: "call" } }).promise();
@@ -721,19 +610,10 @@ describe("sign-in, sign-out and token freshness", () => {
     expect(auth.get()).toMatchObject({ status: "anonymous", user: null, error: null });
   });
 
-  it("uses local removeUser when metadata has no end_session_endpoint or local is true", async () => {
+  it("uses local removeUser without end_session_endpoint or with local, and fails remote sign-out when discovery fails", async () => {
     const remove = vi.spyOn(UserManager.prototype, "removeUser").mockResolvedValue(undefined);
     const signout = vi.spyOn(UserManager.prototype, "signoutRedirect");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await auth.signOut().promise();
     expect(remove).toHaveBeenCalledTimes(1);
     expect(signout).not.toHaveBeenCalled();
@@ -742,22 +622,13 @@ describe("sign-in, sign-out and token freshness", () => {
       "fetch",
       vi.fn(async () => Promise.reject(new Error("offline"))),
     );
-    const local = createAuth({ authority: "https://idp.example.com", clientId: "orders-web" });
+    const local = createAuth({ authority: idp.authority, clientId: idp.clientId });
+    await expect(local.signOut().promise()).rejects.toMatchObject({ code: "discovery" });
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(local.get().error?.code).toBe("discovery");
     await local.signOut({ local: true }).promise();
     expect(remove).toHaveBeenCalledTimes(2);
     expect(local.get().status).toBe("anonymous");
-  });
-
-  it("fails sign-out with discovery when discovery fails unless local", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Promise.reject(new Error("offline"))),
-    );
-    const remove = vi.spyOn(UserManager.prototype, "removeUser").mockResolvedValue(undefined);
-    const auth = createAuth({ authority: "https://idp.example.com", clientId: "orders-web" });
-    await expect(auth.signOut().promise()).rejects.toMatchObject({ code: "discovery" });
-    expect(remove).not.toHaveBeenCalled();
-    expect(auth.get().error?.code).toBe("discovery");
   });
 
   it("returns raw tokens without renewal and renews expired tokens with single-flight", async () => {
@@ -771,16 +642,7 @@ describe("sign-in, sign-out and token freshness", () => {
           resolveSilent = resolve;
         }),
     );
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await auth.start().promise();
     expect(await auth.accessToken({ renewIfExpired: false }).promise()).toBe("old-token");
     expect(silent).not.toHaveBeenCalled();
@@ -800,16 +662,7 @@ describe("sign-in, sign-out and token freshness", () => {
     const oldUser = user({ expires_at: now - 10, access_token: "old-token" });
     vi.spyOn(UserManager.prototype, "getUser").mockResolvedValue(oldUser);
     vi.spyOn(UserManager.prototype, "signinSilent").mockRejectedValue(new Error("no session"));
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await auth.start().promise();
     await expect(auth.accessToken().promise()).rejects.toMatchObject({ code: "renew" });
     expect(auth.get().error?.code).toBe("renew");
@@ -817,43 +670,24 @@ describe("sign-in, sign-out and token freshness", () => {
     expect(auth.get().user?.sub).toBe("alice");
   });
 
-  it("returns the stored token without renewing when expiry is unknown", async () => {
-    const stored = new User({
-      access_token: "unknown-expiry",
-      token_type: "Bearer",
-      profile: user().profile,
-      scope: "openid profile email",
-    });
-    vi.spyOn(UserManager.prototype, "getUser").mockResolvedValue(stored);
+  it.each([
+    [
+      "the stored token when expiry is unknown",
+      () =>
+        new User({
+          access_token: "unknown-expiry",
+          token_type: "Bearer",
+          profile: user().profile,
+          scope: "openid profile email",
+        }),
+      "unknown-expiry",
+    ],
+    ["null without a user", () => null, null],
+  ])("returns %s without renewing", async (_, stored, expected) => {
+    vi.spyOn(UserManager.prototype, "getUser").mockResolvedValue(stored());
     const silent = vi.spyOn(UserManager.prototype, "signinSilent");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
-    expect(await auth.accessToken().promise()).toBe("unknown-expiry");
-    expect(silent).not.toHaveBeenCalled();
-  });
-
-  it("returns null for accessToken without a user", async () => {
-    vi.spyOn(UserManager.prototype, "getUser").mockResolvedValue(null);
-    const silent = vi.spyOn(UserManager.prototype, "signinSilent");
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
-    expect(await auth.accessToken().promise()).toBeNull();
+    const auth = createAuth(idp);
+    expect(await auth.accessToken().promise()).toBe(expected);
     expect(silent).not.toHaveBeenCalled();
   });
 });
@@ -867,15 +701,8 @@ describe("silent renew and errors", () => {
       .spyOn(UserManager.prototype, "stopSilentRenew")
       .mockImplementation(() => {});
     const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
+      ...idp,
       automaticSilentRenew: true,
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
     });
     await auth.start().promise();
     expect(startSilent).toHaveBeenCalledTimes(1);
@@ -888,15 +715,8 @@ describe("silent renew and errors", () => {
       new Error("logout failed"),
     );
     const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-        endSessionEndpoint: "https://idp.example.com/logout",
-      },
+      ...idp,
+      metadata: { ...idp.metadata, endSessionEndpoint: "https://idp.example.com/logout" },
     });
     await auth.start().promise();
     await expect(auth.signOut().promise()).rejects.toMatchObject({ code: "signout" });
@@ -937,16 +757,7 @@ describe("SSR and disposal", () => {
       return null;
     });
     const stop = vi.spyOn(UserManager.prototype, "stopSilentRenew").mockImplementation(() => {});
-    const auth = createAuth({
-      authority: "https://idp.example.com",
-      clientId: "orders-web",
-      metadata: {
-        issuer: "https://idp.example.com",
-        authorizationEndpoint: "https://idp.example.com/authorize",
-        tokenEndpoint: "https://idp.example.com/token",
-        jwksUri: "https://idp.example.com/jwks",
-      },
-    });
+    const auth = createAuth(idp);
     await auth.start().promise();
     await auth.dispose();
     expect(stop).toHaveBeenCalled();

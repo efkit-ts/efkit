@@ -1,6 +1,6 @@
 import { existsSync, statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { extname, join, relative, resolve } from "node:path";
 import { trimBase } from "../src/base-path.mjs";
 
 const root = resolve("dist");
@@ -41,6 +41,26 @@ for (const [file, html] of pages) {
     }
     return base ? pathname.slice(base.length) || "/" : pathname;
   };
+  for (const [, raw] of html.matchAll(/\b(?:href|src)="(\/(?!\/)[^"]*)"/g)) {
+    const pathname = decodeURIComponent(raw.split(/[?#]/, 1)[0]);
+    if (base && pathname !== base && !pathname.startsWith(`${base}/`)) {
+      errors.push(`${relative(root, file)}: ${raw} is outside ${base}`);
+      continue;
+    }
+    if (!extname(pathname)) {
+      continue;
+    }
+    const asset = base ? pathname.slice(base.length) : pathname;
+    const target = resolve(root, `.${asset}`);
+    if (!target.startsWith(`${root}/`) || !existsSync(target) || !statSync(target).isFile()) {
+      errors.push(`${relative(root, file)}: missing asset ${raw}`);
+    }
+  }
+  if (base) {
+    for (const [, value] of html.matchAll(/["'](\/(?:_astro|pagefind)\/[^"']*)["']/g)) {
+      errors.push(`${relative(root, file)}: script loads from the domain root: ${value}`);
+    }
+  }
   for (const match of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
     const href = match[1].replaceAll("&amp;", "&");
     const target = new URL(href, pageUrl);

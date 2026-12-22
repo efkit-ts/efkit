@@ -1,6 +1,6 @@
 import type { Plugin } from "rolldown";
 import { ScriptTarget } from "tsrs/ast";
-import { API, ModuleKind, formatDiagnostics } from "tsrs/sync";
+import { API, ModuleKind, formatDiagnostics } from "tsrs/async";
 
 export function tsrsTransform(): Plugin & { enforce: "pre" } {
   let api: API | undefined;
@@ -9,9 +9,9 @@ export function tsrsTransform(): Plugin & { enforce: "pre" } {
     enforce: "pre",
     transform: {
       filter: { id: { include: /\.[cm]?tsx?$/, exclude: [/node_modules/, /\.d\.[cm]?ts$/] } },
-      handler(code, id) {
+      async handler(code, id) {
         api ??= new API({ cwd: process.cwd() });
-        const output = api.transpileModule(code, {
+        const output = await api.transpileModule(code, {
           fileName: id,
           reportDiagnostics: true,
           compilerOptions: {
@@ -28,9 +28,10 @@ export function tsrsTransform(): Plugin & { enforce: "pre" } {
         return { code: output.outputText, map: output.sourceMapText ?? null };
       },
     },
-    buildEnd() {
-      api?.close();
+    async buildEnd() {
+      const closing = api;
       api = undefined;
+      await closing?.close();
     },
   };
 }

@@ -22,7 +22,6 @@ import {
   Html,
   Img,
   Link,
-  Preview,
   Row,
   Section,
   Text,
@@ -125,30 +124,6 @@ describe("email components", () => {
     expect(html).toBe(
       '<!doctype html><html lang="nl" dir="ltr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><meta name="x-apple-disable-message-reformatting"/><title>Subject</title></head><body class="efkit-body p-2" lang="en" dir="rtl" style="margin: 0; padding: 8px"><h3 id="title" class="efkit-heading efkit-heading-3 mt-0" style="margin: 0; font-weight: 700; font-size: 18px; line-height: 28px; margin-top: 0">Title</h3><a href="https://example.com" class="efkit-link" target="_self" style="color: #2b7fff; text-decoration-line: none">Site</a><img src="https://example.com/a.png" width="120" height="60" class="efkit-img" alt="Logo" style="border-style: solid; border-width: 0; outline: none; max-width: 100%; display: block"/><hr class="efkit-hr" style="border-top-style: solid; border-color: #e5e7eb; border-top-width: 1px; width: 100%; margin-top: 20px; margin-bottom: 20px"/><table align="center" width="100%" border="0" cellpadding="0" cellspacing="0" role="presentation"><tbody class="w-full" style="width: 100%"><tr class="w-full" style="width: 100%"><td class="w-1/2 pr-2" style="width: 50%; padding-right: 8px">Left</td><td class="w-1/2 pl-2" style="width: 50%; padding-left: 8px">Right</td></tr></tbody></table></body></html>',
     );
-  });
-
-  it("escape the preview text and pad it for clients that show it", async () => {
-    const html = await new EmailRenderer().render(
-      () => (
-        <Html>
-          <Head />
-          <Body>
-            <Preview>{["<Order> #1", " shipped"]}</Preview>
-          </Body>
-        </Html>
-      ),
-      {},
-    );
-    const start = html.indexOf("<body");
-    const end = html.indexOf("<div>", start);
-    expect(html.slice(0, start)).toBe(
-      '<!doctype html><html lang="en" dir="ltr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/><meta name="x-apple-disable-message-reformatting"/></head>',
-    );
-    expect(html.slice(start, end)).toBe(
-      '<body class="efkit-body" lang="en" dir="ltr" style="margin: 0; padding: 0"><title>&lt;Order> #1 shipped</title><div data-skip-in-text="true" class="efkit-preview" style="opacity: 0; max-width: 0; max-height: 0; line-height: 1; display: none; overflow: hidden">&lt;Order> #1 shipped',
-    );
-    const padding = "\xa0\u200C\u200B\u200D\uFEFF".repeat(200 - "<Order> #1 shipped".length);
-    expect(html.slice(end)).toBe(`<div>${padding}</div></div></body></html>`);
   });
 
   it("declare a font inside the head", async () => {

@@ -42,6 +42,12 @@ Release builds and checks the package tarballs and documentation, publishes
 the packages to npm, and creates a Git tag and GitHub Release. The tag points
 to the generated version commit, which records the CI-verified source.
 
+Bun runs CI verification, release orchestration and the Astro build in tagged
+documentation. Release invokes the docs build from the checked-out source,
+so older tags retain their original build commands. Node still runs pnpm,
+the tsrs-dependent package builds, the generated examples' schema CLIs and
+the npm CLI. The workflow publishes the same pnpm-packed tarballs through npm.
+
 ## Documentation
 
 The workflow builds documentation from the release tag and verifies the
@@ -66,7 +72,7 @@ Assembly retains snapshot pages and updates their version menus. It
 writes `versions.json` at the site root, listing each snapshot's slug, version,
 channel and pages; the version selector lists the full latest stable version,
 plus the full newest alpha version when it is later. CI runs the same assembly
-against published releases.
+against published releases. Both the CI and Docs workflows run assembly on Bun.
 
 Paths are relative to the GitHub Pages project base. Historical snapshots stay
 accessible by URL even though they are not listed in the selector. Stable

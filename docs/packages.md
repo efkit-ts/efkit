@@ -1264,11 +1264,11 @@ Entrypoints: none.
 
 Key files:
 
-- `apps/docs/astro.config.mjs` configures Starlight, the TypeDoc reference plugins and the version checks.
+- `apps/docs/astro.config.mjs` configures Starlight, the TypeDoc reference plugins and tagged release verification.
 - `apps/docs/src/content/docs/` holds the site's pages.
 - `apps/docs/examples/` holds the runnable examples the pages include.
-- `apps/docs/scripts/build.mjs` builds the site, `apps/docs/scripts/check-site.mjs` runs the build and every check in order, and the other `check-*.mjs` scripts beside them run one documentation check each.
-- `apps/docs/src/versions.mjs` lists the documented release snapshots.
+- `apps/docs/scripts/build.mjs` builds the site, `apps/docs/scripts/check-site.mjs` runs it and its checks in order, and the other check scripts run individual documentation checks.
+- `apps/docs/src/versions.mjs` lists source-site snapshots; the site build rejects a nonempty list.
 
 Exports: none.
 

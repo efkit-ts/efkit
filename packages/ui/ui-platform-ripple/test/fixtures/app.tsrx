@@ -1,4 +1,4 @@
-import type { LayoutProps, PageProps, SlotProps } from "@efkit/ui-platform";
+import type { LayoutProps, PageProps, SlotProps } from "@efkit/ui-platform"
 
 export function AppLayout({ data, children, slots }: LayoutProps<unknown, "MottoSlot">) @{
 	<div class="app">
@@ -15,7 +15,13 @@ export function UserLayout({ data, children }: LayoutProps) @{
 	</section>
 }
 
-export function UserPage({ params, data, parents, context, slots }: PageProps<unknown, "UserDetailSlot", [unknown, unknown]>) @{
+export function UserPage({
+	params,
+	data,
+	parents,
+	context,
+	slots,
+}: PageProps<unknown, "UserDetailSlot", [unknown, unknown]>) @{
 	<article class="user">
 		<h3>{data}</h3>
 		<p class="section">{parents[1]}</p>

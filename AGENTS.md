@@ -125,8 +125,9 @@ Commands and tooling: see [Development](./docs/development.md).
 - Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. Reuse tsdown,
   tsrs, Rolldown, Oxlint, Oxfmt, Vitest, Knip and dependency-cruiser.
 - Use `@effect/tsgo` for workspace type-checking and the TypeScript language
-  server, and `oxlint-tsgolint` for type-aware linting. Keep tsrs for service-key
-  analysis, decorator lowering and declaration emission.
+  server. Keep tsrs for type-aware linting of `.ts` and `.tsx`, service-key
+  analysis, decorator lowering and declaration emission. `@tsrx/oxc` uses its
+  bundled `oxlint-tsgolint` only to type-check `.tsrx` files.
 - Efkit-built libraries use standard decorators lowered by tsrs and never
   require or use `reflect-metadata` for their own execution, metadata or DI.
   Do not add a legacy-decorator or reflection-based Efkit execution path.
@@ -199,7 +200,11 @@ A runtime performance change: read [Performance](./docs/performance.md) first.
 
 - Unit tests do not bind real sockets. A test that listens on or connects to a
   port is named `*.integration.test.ts`; `pnpm test` skips it and
-  `pnpm test:integration` runs it, as the CI `node` job does.
+  `pnpm test:integration` runs it, as the CI `integration` job does.
+- Behavior a runtime or HTTP host can change belongs in a `*.platform.test.ts` file, which
+  `pnpm test:platform` runs on Bun, Node and Node with uWebSockets.js; every other test runs
+  once. A package source file that calls a runtime-specific API is imported by a platform test of
+  its package, as `pnpm platform:check` enforces. Do not repeat a platform case as a unit test.
 - Preserve behavioral coverage before reducing test size. Passing remaining
   tests does not prove coverage equivalence.
 - Review test files over 400 lines for overlap, but do not remove distinct

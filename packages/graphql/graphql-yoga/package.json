@@ -19,14 +19,12 @@
     "graphql-yoga": "6.2.0"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
     "@efkit/graphql": "workspace:*",
     "@efkit/graphql-apollo": "workspace:*",
     "@efkit/http": "workspace:*",
-    "@efkit/http-uws": "workspace:*",
     "@efkit/rpc": "workspace:*",
     "@efkit/rpc-trpc": "workspace:*",
     "@trpc/client": "11.37.2",
