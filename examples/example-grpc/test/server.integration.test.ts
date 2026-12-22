@@ -22,18 +22,17 @@ function asServiceClientConstructor(value: unknown): ServiceClientConstructor {
 }
 
 const example = fileURLToPath(new URL("../", import.meta.url));
+// Bun applies the workspace root's `paths`, which map `@efkit/*` to source, to built files too;
+// the example's own tsconfig keeps it on the built packages, as an installed application is.
+const runtimeEnv = { BUN_OPTIONS: "--tsconfig-override tsconfig.json" };
 
-describe("Bun gRPC example", () => {
+describe("gRPC example", () => {
   it("starts from its built output and serves a unary call", async () => {
-    const child = spawn(
-      process.execPath,
-      ["--tsconfig-override", "tsconfig.json", "dist/index.js"],
-      {
-        cwd: example,
-        env: { ...process.env, GRPC_PORT: "0", NO_COLOR: "1" },
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
+    const child = spawn(process.execPath, ["dist/index.js"], {
+      cwd: example,
+      env: { ...process.env, ...runtimeEnv, GRPC_PORT: "0", NO_COLOR: "1" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => {
       output += String(chunk);

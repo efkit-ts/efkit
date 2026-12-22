@@ -1,44 +1,34 @@
-// Unit tests run on one runtime, so a package source file that calls a runtime-specific API must
-// be imported, by its relative path, by a `*.platform.test.*` file of its package, which runs on
-// Bun, Node and Node with uWebSockets.
+// A test runs once, on Bun. A package source file whose behavior depends on the runtime or on the
+// HTTP host, because it branches on them, needs a `*.platform.test.*` file in its package that
+// serves through `#test-host`, which runs it on Bun, Node and Node with uWebSockets.js.
 import { globSync, readFileSync } from "node:fs";
 
-// Packages that run only on Node: build tooling, and the uWebSockets adapter.
-const nodeOnly = [
-  "packages/core/compiler/",
-  "packages/core/config/",
-  "packages/core/oxlint-plugin/",
-  "packages/http/http-uws/",
-  "packages/ui/ui-vite/",
-];
-
-const runtimeApis = [
-  /^\s*import\s+(?!type\b)[^;]*?["']node:/m,
-  /\b(?:import|require)\(\s*["']node:/,
-  /\b(?:Compression|Decompression)Stream\b/,
+const branches = [
+  /\bprocess\.versions\.bun\b/,
+  /["']bun["']\s+in\s+process\.versions/,
   /\bBun\./,
-  /\bprocess\.(?:execPath|chdir|stdin|stdout|stderr)\b/,
+  /\btypeof\s+Bun\b/,
+  /\.source\s+instanceof\b/,
 ];
 
 const exclude = (path) => path === "node_modules" || path === "dist";
-const sources = globSync("packages/*/*/src/**/*.{ts,tsx}", { exclude }).filter(
-  (path) =>
-    !nodeOnly.some((prefix) => path.startsWith(prefix)) &&
-    // Vite plugins run in the build, not in the application.
-    !path.includes("/src/vite/") &&
-    runtimeApis.some((pattern) => pattern.test(readFileSync(path, "utf8"))),
+const sources = globSync("packages/*/*/src/**/*.{ts,tsx}", { exclude }).filter((path) =>
+  branches.some((pattern) => pattern.test(readFileSync(path, "utf8"))),
 );
 
 const missing = sources.filter((path) => {
-  const index = path.indexOf("/src/");
-  const imported = `${path.slice(index + 1).replace(/\.tsx?$/, "")}.js`;
-  return !globSync(`${path.slice(0, index)}/test/**/*.platform.test.{ts,tsx}`, { exclude }).some(
-    (test) => readFileSync(test, "utf8").includes(imported),
+  const pkg = path.slice(0, path.indexOf("/src/"));
+  return !globSync(`${pkg}/test/**/*.platform.test.{ts,tsx}`, { exclude }).some((test) =>
+    readFileSync(test, "utf8").includes('"#test-host"'),
   );
 });
 
 for (const path of missing) {
-  console.error(`${path} calls a runtime-specific API but no platform test imports it.`);
+  console.error(
+    `${path} branches on the runtime or host but no platform test of its package serves it.`,
+  );
 }
-console.log(`${sources.length - missing.length}/${sources.length} runtime-specific files covered.`);
+console.log(
+  `${sources.length - missing.length}/${sources.length} runtime-dependent files covered.`,
+);
 process.exitCode = missing.length > 0 ? 1 : 0;

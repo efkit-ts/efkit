@@ -80,8 +80,9 @@ jobs:
       - run: bun test scripts/test/*.test.mjs apps/docs/scripts/*.test.mjs
       - run: bun --bun run docs:check
 
-  # The platform tests, the only suites run on every runtime: what Bun, Node and Node with
-  # uWebSockets do differently, at the HTTP and WebSocket host and at each runtime-specific API.
+  # The platform tests, the only suites run on more than one runtime: what Bun, Node and Node
+  # with uWebSockets.js do differently at the HTTP and WebSocket host, plus suites whose library
+  # runs on one runtime only (uWebSockets.js, tsrs's synchronous API on Node).
   platform:
     name: platform (${{ matrix.name }})
     runs-on: ubuntu-latest
@@ -119,7 +120,7 @@ jobs:
         run: bun --bun x tsdown --config-loader unrun
       - if: matrix.host == 'uws'
         run: pnpm exec tsdown --config-loader unrun
-      # Compiler and scaffolder checks exercise the built declarations and both generated hosts.
+      # Compiler checks exercise the built declarations.
       - if: matrix.name == 'node'
         run: pnpm build
       - name: Run platform tests
@@ -144,7 +145,7 @@ jobs:
       - name: Run unit tests
         run: bun scripts/run-annotated.mjs pnpm test:bun
 
-  # Runtime-neutral integration suites run once; native host and tooling suites run in platform.
+  # Runtime-neutral integration suites run once; native host suites run in platform.
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 40

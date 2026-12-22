@@ -1,7 +1,8 @@
 import { ripple } from "@ripple-ts/vite-plugin";
 import reactPlugin from "@vitejs/plugin-react";
 import { execFileSync } from "node:child_process";
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync, realpathSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { injectionPlugin } from "./packages/core/compiler/src/compiler/injection-plugin.js";
@@ -25,20 +26,29 @@ const platform = process.env.EFKIT_TEST_PLATFORM === "1";
 const uws = process.env.EFKIT_TEST_HOST === "uws";
 const platformTests = "**/*.platform.test.{ts,tsx}";
 
+// tsrs's synchronous API reads Node's private pipe handles, which Bun's `child_process` lacks, so
+// the suites that call it in the test process run on Node.
 const nodePlatformTests = [
-  // The compiler and its profiles exercise the Node toolchain.
   "packages/core/compiler/**/*.test.ts",
-  "packages/core/config/**/*.test.ts",
-  // These CLI tests exercise builds or process-wide cwd changes.
-  "apps/efkit/test/{compile,process,scaffolding,type-generation}.test.ts",
-  // The end-to-end Vite tests exercise the compiler and Vite's Node worker.
-  "packages/ui/ui-vite/**/*.integration.test.ts",
+  "packages/core/config/test/ts-profiles.test.ts",
 ];
 const uwsPlatformTests = [
   "examples/example-uws/test/**/*.test.ts",
   "packages/http/http-uws/test/**/*.test.ts",
 ];
-const cacheRuntimeTest = "packages/resilience/cache/test/runtime.test.ts";
+// These CLI tests change the process-wide cwd, which worker threads refuse.
+const cwdTests = ["apps/efkit/test/{compile,process,scaffolding,type-generation}.test.ts"];
+
+// `bun --bun` puts a `node` that starts Bun first on the path. Child `node`, `pnpm`, `tsdown` and
+// `vite` processes are the Node toolchain or a program declared for Node, so they get Node's;
+// code under test runs on `process.execPath`.
+if (bun) {
+  const self = realpathSync(process.execPath);
+  process.env.PATH = process.env
+    .PATH!.split(delimiter)
+    .filter((dir) => !existsSync(join(dir, "node")) || realpathSync(join(dir, "node")) !== self)
+    .join(delimiter);
+}
 
 const hostPlatformTests = globSync(`packages/${platformTests}`, {
   exclude: (path) => path === "node_modules",
@@ -54,6 +64,9 @@ const bunPlatform = bun
       },
     ]
   : [];
+
+// Bun's `Bun.gc(true)` stands in for the `gc()` that Node exposes with `--expose-gc`.
+const gcSetup = fileURLToPath(new URL("./scripts/bun/gc.ts", import.meta.url));
 
 // The options `@efkit/vite` resolves for the UI example, which its tests run as the build does.
 const uiOptions = resolveOptions({ renderer: rippleRenderer() });
@@ -544,7 +557,7 @@ const uiCompiler = (tsconfig: string) => [
       new Map(
         JSON.parse(
           execFileSync(
-            process.env.EFKIT_TEST_NODE ?? "node",
+            "node",
             [
               "--input-type=module",
               "-e",
@@ -588,12 +601,13 @@ export default defineConfig({
           exclude: platform
             ? configDefaults.exclude
             : integration
-              ? [...configDefaults.exclude, ...uwsPlatformTests, ...nodePlatformTests]
+              ? [...configDefaults.exclude, ...uwsPlatformTests]
               : [
                   ...configDefaults.exclude,
                   platformTests,
                   ...nodePlatformTests,
                   ...uwsPlatformTests,
+                  ...cwdTests,
                   "**/*.integration.test.ts",
                   // The UI proofs compile `.tsrx` and `.tsx` with their renderer's plugins, in the projects below.
                   "packages/ui/ui-platform-ripple/test/{server,client}/**",
@@ -603,17 +617,13 @@ export default defineConfig({
                   "examples/example-ui-ripple/test/**",
                   "examples/example-ui-react/test/**",
                 ],
+          setupFiles: bun ? [gcSetup] : [],
         },
       },
       {
         plugins: [tsrsTransform()],
-        resolve: { alias },
-        test: {
-          name: "platform-gc",
-          include: [cacheRuntimeTest],
-          testNamePattern: /releases (transient caller|caller arguments)/,
-          execArgv: ["--expose-gc"],
-        },
+        resolve: { alias: [...bunPlatform, ...alias] },
+        test: { name: "unit-cwd", include: cwdTests, pool: "forks" },
       },
       {
         plugins: [
@@ -726,10 +736,10 @@ export default defineConfig({
       },
     ].filter(({ test: { name } }) =>
       platform
-        ? name === "platform" || (!bun && !uws && name === "platform-gc")
+        ? name === "platform"
         : integration
           ? name === "integration"
-          : name === "unit" || (bun && name.startsWith("ui-")),
+          : name === "unit" || name === "unit-cwd" || (bun && name.startsWith("ui-")),
     ),
   },
 });

@@ -24,7 +24,7 @@
     "platform:check": "node scripts/check-platform-tests.mjs",
     "prepare": "husky",
     "test": "pnpm test:bun",
-    "test:bun": "EFKIT_TEST_NODE=\"$(node -p 'process.execPath')\" bun --bun x vitest run",
+    "test:bun": "bun --bun x vitest run",
     "test:integration": "pnpm --filter @efkit/example-grpc build && EFKIT_TEST_INTEGRATION=1 pnpm test:bun",
     "test:node": "vitest run",
     "test:platform": "export EFKIT_TEST_PLATFORM=1 && pnpm test:bun && pnpm test:node && EFKIT_TEST_HOST=uws pnpm test:node",

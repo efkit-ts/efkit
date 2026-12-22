@@ -201,10 +201,26 @@ A runtime performance change: read [Performance](./docs/performance.md) first.
 - Unit tests do not bind real sockets. A test that listens on or connects to a
   port is named `*.integration.test.ts`; `pnpm test` skips it and
   `pnpm test:integration` runs it, as the CI `integration` job does.
-- Behavior a runtime or HTTP host can change belongs in a `*.platform.test.ts` file, which
-  `pnpm test:platform` runs on Bun, Node and Node with uWebSockets.js; every other test runs
-  once. A package source file that calls a runtime-specific API is imported by a platform test of
-  its package, as `pnpm platform:check` enforces. Do not repeat a platform case as a unit test.
+- A test runs once, on Bun, the default runtime. It runs on another runtime or
+  host only when the code under test does not behave the same on each:
+  - Its behavior depends on the host or runtime library the application runs
+    on, such as Bun's server, `node:http` or uWebSockets.js, or it branches on
+    the runtime or host. Such a test is a `*.platform.test.ts` file serving
+    through `#test-host`; `pnpm test:platform` runs it on Bun, Node and Node
+    with uWebSockets.js, and `pnpm platform:check` requires one for every
+    package source file that branches on the runtime or host.
+  - A library it depends on runs on only one runtime, such as uWebSockets.js
+    or tsrs's synchronous API on Node. Name the library and the missing
+    runtime capability next to the test's target in `vitest.config.ts`.
+
+  Using a runtime API that both runtimes document the same way, such as
+  `node:*` modules, `Buffer` or `DecompressionStream`, is not a reason. Neither
+  is a failure on Bun: decide first whether the test or the application is
+  wrong, and fix that.
+
+- In a test, build tooling a project declares for Node (`node`, `pnpm`,
+  `tsdown`, `vite`) runs on Node from the path; the application under test
+  runs on `process.execPath`. Do not repeat a platform case as a unit test.
 - Preserve behavioral coverage before reducing test size. Passing remaining
   tests does not prove coverage equivalence.
 - Review test files over 400 lines for overlap, but do not remove distinct

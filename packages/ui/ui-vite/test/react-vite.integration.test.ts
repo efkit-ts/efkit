@@ -110,11 +110,11 @@ afterAll(async () => {
 describe("@efkit/vite on the React UI example", () => {
   it("builds the browser and the server, and the built application serves both", async () => {
     // A build of its own, as `vite build` runs outside a test runner: React's development build would double the entry.
-    await run(process.execPath, [vite, "build"], {
+    await run("node", [vite, "build"], {
       cwd: example,
       env: { ...process.env, NODE_ENV: "production" },
     });
-    await run(process.execPath, [routesCli, "--check"], { cwd: example });
+    await run("node", [routesCli, "--check"], { cwd: example });
     const manifest = JSON.parse(
       readFileSync(join(example, "dist/client/.vite/manifest.json"), "utf8"),
     ) as Record<string, { file: string; css?: string[]; isEntry?: boolean }>;
@@ -189,7 +189,7 @@ describe("@efkit/vite on the React UI example", () => {
 
   it("serves the browser through Vite and the application through the proxy, and restarts on a change", async () => {
     const port = await freePort();
-    start(process.execPath, [vite, "--host", "127.0.0.1", "--port", String(port), "--strictPort"]);
+    start("node", [vite, "--host", "127.0.0.1", "--port", String(port), "--strictPort"]);
     const base = `http://127.0.0.1:${port}`;
     const page = await until(async () => {
       const response = await text(base, "/");
