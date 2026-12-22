@@ -14,14 +14,8 @@ globalThis.fetch = async (input) => {
     ? new Response(JSON.stringify(metadata), { status: 200 })
     : new Response(null, { status: 404 });
 };
-child.execFileSync = (command, args, options) => {
+child.execFileSync = (command, args) => {
   appendFileSync(process.env.MOCK_COMMANDS, `${JSON.stringify([command, ...args])}\n`);
-  if (command === "npm" && !(options?.timeout > 0)) {
-    throw new Error("npm runs without a timeout");
-  }
-  if (command === "npm" && process.env.MOCK_NPM_TIMES_OUT) {
-    throw Object.assign(new Error("spawnSync npm ETIMEDOUT"), { code: "ETIMEDOUT" });
-  }
   if (command === "npm" && args[0] === "publish") {
     const entry = plan.plan.flat().find((item) => item.tarball.path === path.basename(args[1]));
     const metadata = (registry[entry.name] ??= { versions: {}, "dist-tags": {} });

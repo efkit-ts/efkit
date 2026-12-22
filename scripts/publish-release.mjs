@@ -127,37 +127,30 @@ const registry = new Map(
   ),
 );
 
-// A stalled npm command fails the run instead of holding it until the job timeout; a rerun skips
-// versions already published.
-const npmTimeoutMs = 5 * 60_000;
-function npm(entry, args) {
-  try {
-    execFileSync("npm", args, { stdio: "inherit", timeout: npmTimeoutMs }); // NOSONAR: developer toolchain, PATH is trusted
-  } catch (error) {
-    if (error.code === "ETIMEDOUT") {
-      throw new Error(
-        `npm ${args[0]} for ${entry.name}@${entry.version} did not finish within five minutes`,
-        { cause: error },
-      );
-    }
-    throw error;
-  }
-}
-
 for (const entry of ordered) {
   const metadata = registry.get(entry.name);
   if (!metadata?.versions?.[entry.version]) {
-    npm(entry, [
-      "publish",
-      path.join(directory, entry.tarball.path),
-      "--tag",
-      plan.channel,
-      "--access",
-      "public",
-      "--ignore-scripts",
-    ]);
+    execFileSync(
+      "npm", // NOSONAR: developer toolchain, PATH is trusted
+      [
+        "publish",
+        path.join(directory, entry.tarball.path),
+        "--tag",
+        plan.channel,
+        "--access",
+        "public",
+        "--ignore-scripts",
+      ],
+      { stdio: "inherit" },
+    );
   } else if (metadata["dist-tags"]?.[plan.channel] !== entry.version) {
-    npm(entry, ["dist-tag", "add", `${entry.name}@${entry.version}`, plan.channel]);
+    execFileSync(
+      "npm", // NOSONAR: developer toolchain, PATH is trusted
+      ["dist-tag", "add", `${entry.name}@${entry.version}`, plan.channel],
+      {
+        stdio: "inherit",
+      },
+    );
   }
 }
 

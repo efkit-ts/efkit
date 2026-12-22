@@ -34,7 +34,6 @@ async function exercise(
   existingIntegrity,
   githubSha = "a".repeat(40),
   token = "test-token",
-  npmTimesOut = false,
 ) {
   const directory = await mkdtemp(path.join(tmpdir(), "efkit-publish-test-"));
   try {
@@ -81,7 +80,6 @@ async function exercise(
           RELEASE_OUTPUT: directory,
           MOCK_REGISTRY: path.join(directory, "registry.json"),
           MOCK_COMMANDS: log,
-          MOCK_NPM_TIMES_OUT: npmTimesOut ? "1" : "",
         },
       },
     );
@@ -117,25 +115,6 @@ await test("stable publication permits a newer alpha without moving it", async (
   assert.equal(result.status, 0, result.stderr);
   assert.equal(commands[0][1], "publish");
   assert.equal(commands.at(-1)[0], "git");
-});
-
-await test("a stalled npm publish fails without pushing a tag", async () => {
-  const registry = { "@efkit/core": { versions: {}, "dist-tags": {} } };
-  const { result, commands } = await exercise(
-    "latest",
-    "1.1.0",
-    registry,
-    undefined,
-    "a".repeat(40),
-    "test-token",
-    true,
-  );
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /npm publish for @efkit\/core@1\.1\.0 did not finish/);
-  assert.deepEqual(
-    commands.map((command) => command[0]),
-    ["npm"],
-  );
 });
 
 await test("a partial alpha retry reuses the same artifact and repairs its alpha tag", async () => {
