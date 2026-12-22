@@ -1,0 +1,17 @@
+# @efkit/state-machine
+
+## 4.0.0
+
+- feat!: promote next to stable (#153)
+- docs: show the social preview in the README (#138)
+
+## 3.1.0
+
+- feat(rpc-jsonrpc): serve JSON-RPC 2.0 with an OpenRPC document (#115)
+
+## 3.0.0
+
+- fix(ci): unblock stable release checks (#111)
+- feat(release)!: prepare stable v3 (#110)
+- docs: add the MIT license (#108)
+- feat(docs): label the stable version menu by major and channel (#105)

@@ -1,7 +1,12 @@
 {
   "name": "@efkit/http-uws",
-  "version": "1.0.0-alpha.0",
+  "version": "4.0.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/efkit-ts/efkit.git",
+    "directory": "packages/http/http-uws"
+  },
   "files": [
     "dist"
   ],

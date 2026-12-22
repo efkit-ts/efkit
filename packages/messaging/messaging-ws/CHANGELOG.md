@@ -1,5 +1,10 @@
 # @efkit/messaging-ws
 
+## 4.0.0
+
+- feat!: promote next to stable (#153)
+- docs: show the social preview in the README (#138)
+
 ## 1.0.0-alpha.0
 
 ### Patch Changes
