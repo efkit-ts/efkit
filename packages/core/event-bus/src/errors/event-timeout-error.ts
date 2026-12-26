@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 /** A dispatch or handler budget expired: its work was interrupted after its scoped cleanup ran. */
 export class EventTimeoutError extends Schema.TaggedError<EventTimeoutError>()(

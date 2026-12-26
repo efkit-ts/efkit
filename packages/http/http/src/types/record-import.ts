@@ -1,5 +1,5 @@
-import type { Stream } from "effect";
-import type { HttpServerRequest } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as Stream from "effect/Stream";
 
 export type RecordSource<E = never> =
   | HttpServerRequest.HttpServerRequest

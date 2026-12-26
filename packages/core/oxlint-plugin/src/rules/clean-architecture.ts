@@ -7,6 +7,7 @@ import { dirname, resolve } from "node:path";
 import type { Layout, Location } from "../types/architecture.js";
 import { checkDependency } from "../architecture/check-dependency.js";
 import { existingTarget } from "../architecture/existing-target.js";
+import { fileShape } from "../architecture/file-shape.js";
 import { locate } from "../architecture/locate.js";
 
 interface PackageInfo {
@@ -50,76 +51,6 @@ function strings(value: unknown): readonly string[] {
   return value;
 }
 
-function isBarrel(program: ESTree.Program): boolean {
-  return (
-    program.body.length > 0 &&
-    program.body.every(
-      (statement) =>
-        statement.type === "ExportNamedDeclaration" &&
-        (statement.source !== null ||
-          statement.exportKind === "type" ||
-          statement.declaration?.type === "TSInterfaceDeclaration" ||
-          statement.declaration?.type === "TSTypeAliasDeclaration"),
-    )
-  );
-}
-
-function isTypeFile(program: ESTree.Program): boolean {
-  return program.body.every((statement) => {
-    if (statement.type === "ImportDeclaration") {
-      return statement.importKind === "type";
-    }
-    if (
-      statement.type === "TSInterfaceDeclaration" ||
-      statement.type === "TSTypeAliasDeclaration"
-    ) {
-      return true;
-    }
-    if (statement.type === "ExportAllDeclaration") {
-      return statement.exportKind === "type";
-    }
-    if (statement.type === "ExportDefaultDeclaration") {
-      return statement.declaration.type === "TSInterfaceDeclaration";
-    }
-    if (statement.type !== "ExportNamedDeclaration") {
-      return false;
-    }
-    return (
-      statement.exportKind === "type" ||
-      statement.declaration?.type === "TSInterfaceDeclaration" ||
-      statement.declaration?.type === "TSTypeAliasDeclaration"
-    );
-  });
-}
-
-function isData(value: unknown): boolean {
-  if (!value || typeof value !== "object") {
-    return true;
-  }
-  if (Array.isArray(value)) {
-    return value.every(isData);
-  }
-  const type: unknown = Reflect.get(value, "type");
-  if (
-    type === "CallExpression" ||
-    type === "NewExpression" ||
-    type === "ArrowFunctionExpression" ||
-    type === "FunctionExpression" ||
-    type === "FunctionDeclaration" ||
-    type === "AssignmentExpression" ||
-    type === "UpdateExpression" ||
-    type === "AwaitExpression" ||
-    type === "ImportExpression" ||
-    type === "TaggedTemplateExpression" ||
-    type === "Decorator"
-  ) {
-    return false;
-  }
-  return Object.entries(value).every(([key, child]) =>
-    key === "parent" || key === "loc" || key === "range" ? true : isData(child),
-  );
-}
-
 function isContractFile(program: ESTree.Program): boolean {
   return program.body.every((statement) => {
     if (statement.type === "ImportDeclaration") {
@@ -143,15 +74,15 @@ function isContractFile(program: ESTree.Program): boolean {
       declaration.type === "TSTypeAliasDeclaration" ||
       declaration.type === "TSEnumDeclaration"
     ) {
-      return isData(declaration);
+      return fileShape.data(declaration);
     }
     if (declaration.type === "VariableDeclaration") {
-      return declaration.kind === "const" && isData(declaration);
+      return declaration.kind === "const" && fileShape.data(declaration);
     }
     if (declaration.type === "ClassDeclaration" && Reflect.get(declaration, "abstract") === true) {
       return (
         !declaration.superClass &&
-        isData(declaration) &&
+        fileShape.data(declaration) &&
         declaration.body.body.every(
           (member) =>
             member.type === "TSAbstractMethodDefinition" ||
@@ -186,7 +117,7 @@ function validLocation(
     location.module &&
     location.path ===
       `${location.moduleKind === "infrastructure" ? "infrastructure" : "modules"}/${location.module}/index.ts`;
-  return Boolean((rootFile || moduleIndex) && isBarrel(program));
+  return Boolean((rootFile || moduleIndex) && fileShape.barrel(program, true));
 }
 
 export default defineRule({
@@ -319,7 +250,11 @@ export default defineRule({
         if (!validLocation(location, layout, program)) {
           context.report({ node: program, messageId: "layout" });
           active = false;
-        } else if (layout === "module" && location?.layer === "interface" && !isTypeFile(program)) {
+        } else if (
+          layout === "module" &&
+          location?.layer === "interface" &&
+          !fileShape.typeOnly(program)
+        ) {
           context.report({ node: program, messageId: "typesOnly" });
         } else if (location?.shared === "contracts" && !isContractFile(program)) {
           context.report({ node: program, messageId: "contractsOnly" });

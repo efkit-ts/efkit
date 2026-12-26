@@ -1,4 +1,4 @@
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 
 /** The options of `Response(Model, options)` from `@efkit/schema/http`. */
 export interface HttpResponseOptions {

@@ -1,13 +1,18 @@
 import { Middleware, OnStage } from "@efkit/events";
-import { Predicate, Schedule, Stream } from "effect";
-import { Sse } from "effect/encoding";
-import { HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Predicate from "effect/Predicate";
+import * as Schedule from "effect/Schedule";
+import * as Stream from "effect/Stream";
 import type { HttpEventContext } from "../types/context.js";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
 
 export interface SseMiddlewareOptions {
   readonly interval?: number | undefined;
 }
+
+type EncodingModule = typeof import("effect/encoding");
+let loadedEncoding: EncodingModule | undefined;
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   return (
@@ -16,7 +21,7 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   );
 }
 
-function toSseEvent(value: unknown): string {
+function toSseEvent(Sse: typeof import("effect/encoding").Sse, value: unknown): string {
   const record = Predicate.hasProperty(value, "data") ? value : undefined;
   const event = Predicate.hasProperty(record, "event") ? record.event : undefined;
   const id = Predicate.hasProperty(record, "id") ? record.id : undefined;
@@ -55,11 +60,27 @@ export class HttpSseMiddleware {
       options?.interval === undefined
         ? source
         : source.pipe(Stream.schedule(Schedule.spaced(options.interval)));
-    context.result = HttpServerResponse.stream(
-      events.pipe(Stream.map(toSseEvent), Stream.encodeText),
-      {
-        contentType: "text/event-stream",
-        headers: { "cache-control": "no-cache" },
+    const apply = (Sse: EncodingModule["Sse"]) => {
+      context.result = HttpServerResponse.stream(
+        events.pipe(
+          Stream.map((value) => toSseEvent(Sse, value)),
+          Stream.encodeText,
+        ),
+        {
+          contentType: "text/event-stream",
+          headers: { "cache-control": "no-cache" },
+        },
+      );
+    };
+    if (loadedEncoding !== undefined) {
+      apply(loadedEncoding.Sse);
+      return;
+    }
+    return Effect.map(
+      Effect.promise(() => import("effect/encoding")),
+      (encoding) => {
+        loadedEncoding = encoding;
+        apply(encoding.Sse);
       },
     );
   }

@@ -3,7 +3,7 @@ import type { ComposedDecorator } from "@efkit/core/extension";
 import type { HandlerClass } from "@efkit/events";
 import { applyDecorators } from "@efkit/core/extension";
 import { UseMiddleware } from "@efkit/events";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import type { HttpResponseOptions } from "../../types/http-response.js";
 import { BaseResponse } from "../../payload/base-response.js";
 import { HttpResponseSerializationMiddleware } from "./response-serialization-middleware.js";

@@ -1,6 +1,6 @@
 import { Get } from "@efkit/http";
-import { Effect } from "effect";
-import { HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { HealthRegistry } from "./health-registry.js";
 import { healthReport } from "./health-report.js";
 

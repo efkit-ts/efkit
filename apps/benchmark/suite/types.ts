@@ -1,30 +1,42 @@
-export type Transport = "HTTP" | "WebSocket" | "gRPC" | "Messaging";
-export type Stack = "Efkit/uWS" | "Nest/Fastify" | "Nest/Express";
-export type Profile = "Bare" | "Middleware" | "DI";
+export type Runtime = "node" | "bun";
+export type TestSetId = "node" | "bun";
+export type Stack = "Efkit/uWS" | "Nest/Fastify" | "Efkit/Bun" | "Hono/Bun";
+export type Profile = "Bare" | "Middleware";
 export type EventMix = "map" | "pattern";
 export type EventBatch = { readonly count: number; readonly mix: EventMix };
-/** DI-only batch: N singleton + M scoped tokens resolved per operation. */
-export type DiBatch = { readonly singletons: number; readonly scoped: number };
 export type Cell = {
   stack: Stack;
-  transport: Transport;
   profile: Profile;
-  /** Event-count batch: N declared events in one mix. */
+  /** Event-count batch: N declared HTTP routes in one mix. */
   readonly events?: EventBatch;
-  /** DI-only resolution batch: no handlers' hooks, no transport. */
-  readonly di?: DiBatch;
 };
 export type Stage = "guard" | "validate" | "result";
-export type Input = { value: string };
-export type RecordBytes = { destination: string; value: Uint8Array };
+export type TestSet = {
+  readonly id: TestSetId;
+  readonly runtime: Runtime;
+  readonly title: string;
+  readonly stacks: readonly [Stack, Stack];
+};
 export interface Application {
-  port?: number;
-  deliver?: (record: RecordBytes) => Promise<void>;
+  port: number;
   close: () => Promise<void>;
 }
 
 export const dimensions = Object.freeze({
-  stacks: Object.freeze(["Efkit/uWS", "Nest/Fastify", "Nest/Express"] as readonly Stack[]),
-  transports: Object.freeze(["HTTP", "WebSocket", "gRPC", "Messaging"] as readonly Transport[]),
-  profiles: Object.freeze(["Bare", "Middleware", "DI"] as readonly Profile[]),
+  sets: Object.freeze([
+    Object.freeze({
+      id: "node",
+      runtime: "node",
+      title: "Efkit/uWS vs. NestJS/Fastify",
+      stacks: Object.freeze(["Efkit/uWS", "Nest/Fastify"] as [Stack, Stack]),
+    }),
+    Object.freeze({
+      id: "bun",
+      runtime: "bun",
+      title: "Efkit vs. Hono",
+      stacks: Object.freeze(["Efkit/Bun", "Hono/Bun"] as [Stack, Stack]),
+    }),
+  ] satisfies readonly TestSet[]),
+  stacks: Object.freeze(["Efkit/uWS", "Nest/Fastify", "Efkit/Bun", "Hono/Bun"] as Stack[]),
+  profiles: Object.freeze(["Bare", "Middleware"] as Profile[]),
 });

@@ -1,5 +1,6 @@
 import { createToken } from "@efkit/utils";
-import { Context, Layer } from "effect";
+import * as Context from "effect/Context";
+import * as Layer from "effect/Layer";
 import type { Provider, ServiceClass, Token } from "../types/core.js";
 import { classifyInput } from "../runtime/classify-input.js";
 

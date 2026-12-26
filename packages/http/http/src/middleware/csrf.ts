@@ -1,13 +1,14 @@
 import { createToken } from "@efkit/core/extension";
 import { Middleware, OnStage } from "@efkit/events";
-import { Effect, Layer, Result, Schema } from "effect";
-import { Mac, SecureRandom } from "effect/crypto";
-import { Hex } from "effect/encoding";
-import { HttpServerRespondable, HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import type { HttpEventContext } from "../types/context.js";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
 
-const crypto = Layer.provide(Mac.layerWebCrypto, SecureRandom.layerWebCrypto);
 const encoder = new TextEncoder();
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const COOKIE_NAME = "efkit_csrf";
@@ -18,6 +19,29 @@ const IssuedCookie = createToken<{ name: string; value: string; secure: boolean 
   "http/csrf-cookie",
 );
 
+type CryptoRuntime = {
+  readonly Mac: typeof import("effect/crypto").Mac;
+  readonly SecureRandom: typeof import("effect/crypto").SecureRandom;
+  readonly Hex: typeof import("effect/encoding").Hex;
+  readonly layer: Layer.Layer<import("effect/crypto").Mac.Mac>;
+};
+
+let runtimePromise: Promise<CryptoRuntime> | undefined;
+function loadRuntime(): Promise<CryptoRuntime> {
+  return Promise.all([import("effect/crypto"), import("effect/encoding")]).then(
+    ([crypto, encoding]) => ({
+      Mac: crypto.Mac,
+      SecureRandom: crypto.SecureRandom,
+      Hex: encoding.Hex,
+      layer: Layer.provide(crypto.Mac.layerWebCrypto, crypto.SecureRandom.layerWebCrypto),
+    }),
+  );
+}
+function runtime(): Promise<CryptoRuntime> {
+  return (runtimePromise ??= loadRuntime());
+}
+let loadedRuntime: CryptoRuntime | undefined;
+
 class CsrfForbiddenError
   extends Schema.TaggedError<CsrfForbiddenError>()("CsrfForbiddenError", { message: Schema.String })
   implements HttpServerRespondable.Respondable
@@ -27,21 +51,21 @@ class CsrfForbiddenError
 }
 
 // Signs with the secret itself as the HMAC key, matching createHmac("sha256", secret).
-function sign(secret: string, token: string) {
+function sign(rt: CryptoRuntime, secret: string, token: string) {
   return Effect.gen(function* () {
-    const mac = yield* Mac.Mac;
-    const key = yield* Mac.key(Mac.hmacSha256, encoder.encode(secret));
-    return Hex.encode(yield* mac.sign(key, encoder.encode(token)));
+    const mac = yield* rt.Mac.Mac;
+    const key = yield* rt.Mac.key(rt.Mac.hmacSha256, encoder.encode(secret));
+    return rt.Hex.encode(yield* mac.sign(key, encoder.encode(token)));
   });
 }
 
-function safeEqual(a: string, b: string): boolean {
+function safeEqual(rt: CryptoRuntime, a: string, b: string): boolean {
   if (a.length !== b.length) {
     return false;
   }
-  const left = Result.getOrUndefined(Hex.decode(a));
-  const right = Result.getOrUndefined(Hex.decode(b));
-  return left !== undefined && right !== undefined && Mac.timingSafeEqual(left, right);
+  const left = Result.getOrUndefined(rt.Hex.decode(a));
+  const right = Result.getOrUndefined(rt.Hex.decode(b));
+  return left !== undefined && right !== undefined && rt.Mac.timingSafeEqual(left, right);
 }
 
 export interface HttpCsrfOptions {
@@ -66,7 +90,7 @@ function csrfOptions({
   return { secret, cookieName, headerName: headerName.toLowerCase(), secure };
 }
 
-function readToken(cookie: string | undefined, secret: string | undefined) {
+function readToken(rt: CryptoRuntime, cookie: string | undefined, secret: string | undefined) {
   if (cookie === undefined) {
     return Effect.succeed(undefined);
   }
@@ -83,16 +107,34 @@ function readToken(cookie: string | undefined, secret: string | undefined) {
   if (!wellFormed) {
     return Effect.succeed(undefined);
   }
-  return Effect.map(sign(secret, token), (expected) =>
-    safeEqual(expected, signature) ? token : undefined,
+  return Effect.map(sign(rt, secret, token), (expected) =>
+    safeEqual(rt, expected, signature) ? token : undefined,
   );
 }
 
-function accepted(cookieToken: string | undefined, headerToken: string | undefined) {
+function accepted(
+  rt: CryptoRuntime,
+  cookieToken: string | undefined,
+  headerToken: string | undefined,
+) {
   return Effect.suspend(() => {
     const ok =
-      cookieToken !== undefined && headerToken !== undefined && safeEqual(cookieToken, headerToken);
+      cookieToken !== undefined &&
+      headerToken !== undefined &&
+      safeEqual(rt, cookieToken, headerToken);
     return ok ? Effect.void : Effect.fail(new CsrfForbiddenError({ message: "Forbidden" }));
+  });
+}
+
+function withRuntime<A, E, R>(
+  build: (rt: CryptoRuntime) => Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> {
+  if (loadedRuntime !== undefined) {
+    return Effect.provide(build(loadedRuntime), loadedRuntime.layer);
+  }
+  return Effect.flatMap(Effect.promise(runtime), (rt) => {
+    loadedRuntime = rt;
+    return Effect.provide(build(rt), rt.layer);
   });
 }
 
@@ -105,9 +147,11 @@ export class HttpCsrfMiddleware {
       return;
     }
     const { cookieName, headerName, secret } = csrfOptions(options);
-    return Effect.flatMap(readToken(request.cookies[cookieName], secret), (cookieToken) =>
-      accepted(cookieToken, request.headers[headerName]),
-    ).pipe(Effect.provide(crypto));
+    return withRuntime((rt) =>
+      Effect.flatMap(readToken(rt, request.cookies[cookieName], secret), (cookieToken) =>
+        accepted(rt, cookieToken, request.headers[headerName]),
+      ),
+    );
   }
 
   @OnStage(HttpRequestLifecycle, "request")
@@ -117,13 +161,15 @@ export class HttpCsrfMiddleware {
       return;
     }
     const { cookieName, secret, secure } = csrfOptions(options);
-    return Effect.flatMap(readToken(request.cookies[cookieName], secret), (current) =>
-      current !== undefined
-        ? Effect.void
-        : Effect.map(issueToken(secret), (value) => {
-            context.store.set(IssuedCookie, { name: cookieName, value, secure });
-          }),
-    ).pipe(Effect.provide(crypto));
+    return withRuntime((rt) =>
+      Effect.flatMap(readToken(rt, request.cookies[cookieName], secret), (current) =>
+        current !== undefined
+          ? Effect.void
+          : Effect.map(issueToken(rt, secret), (value) => {
+              context.store.set(IssuedCookie, { name: cookieName, value, secure });
+            }),
+      ),
+    );
   }
 
   @OnStage(HttpRequestLifecycle, "response")
@@ -144,9 +190,9 @@ export class HttpCsrfMiddleware {
   }
 }
 
-function issueToken(secret: string | undefined) {
-  const token = Hex.encode(SecureRandom.randomBytesUnsafe(32));
+function issueToken(rt: CryptoRuntime, secret: string | undefined) {
+  const token = rt.Hex.encode(rt.SecureRandom.randomBytesUnsafe(32));
   return secret === undefined
     ? Effect.succeed(token)
-    : Effect.map(sign(secret, token), (signature) => `${token}.${signature}`);
+    : Effect.map(sign(rt, secret, token), (signature) => `${token}.${signature}`);
 }

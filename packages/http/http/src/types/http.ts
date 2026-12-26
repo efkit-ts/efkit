@@ -6,8 +6,11 @@ import type {
   HandlerClass,
   MiddlewareEntry,
 } from "@efkit/events";
-import type { Effect } from "effect";
-import type { HttpMethod, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import type * as Effect from "effect/Effect";
+import type * as HttpMethod from "effect/http/HttpMethod";
+import type * as HttpRouter from "effect/http/HttpRouter";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 import type { HttpEventContext } from "./context.js";
 

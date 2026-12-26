@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 
 export function call(thunk: () => unknown): Effect.Effect<unknown, unknown> {
   return Effect.suspend(() => {

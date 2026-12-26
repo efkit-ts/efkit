@@ -1,4 +1,5 @@
-import type { Context, Effect } from "effect";
+import type * as Context from "effect/Context";
+import type * as Effect from "effect/Effect";
 import type { OwnedProvider } from "../composition/compose.js";
 import type { BootstrapProviderPlanner } from "../providers/bootstrap-provider-planner.js";
 import type { DefaultModuleComposer } from "../services/default-module-composer.js";

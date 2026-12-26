@@ -1,6 +1,7 @@
 import type { NonEmptyReadonlyArray } from "effect/Array";
 import type { WebSocket } from "uWebSockets.js";
-import { Array as Arr, Effect } from "effect";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
 import * as Socket from "effect/socket/Socket";
 
 type Frame = string | Uint8Array;

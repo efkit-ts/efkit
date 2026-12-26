@@ -1,4 +1,8 @@
-import { Cause, Context, Effect, Exit, Result } from "effect";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Result from "effect/Result";
 import type { LazyGenerator, Token } from "../types/core.js";
 import { tokenName } from "../providers/token-name.js";
 import { call } from "./call.js";

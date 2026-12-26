@@ -5,7 +5,8 @@ import type {
   InvocationResult,
   ModuleClass,
 } from "@efkit/core/contracts";
-import type { Cause, Duration } from "effect";
+import type * as Cause from "effect/Cause";
+import type * as Duration from "effect/Duration";
 import type { EventPattern } from "../events/event-pattern.js";
 import type { CloudEvent } from "./cloudevent.js";
 

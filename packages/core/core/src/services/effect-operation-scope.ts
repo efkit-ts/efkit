@@ -1,4 +1,5 @@
-import { Effect, Scope } from "effect";
+import * as Effect from "effect/Effect";
+import * as Scope from "effect/Scope";
 import type { Operation } from "../types/operation.js";
 import { OperationScope } from "../contracts/abstracts/operation-scope.js";
 import { CurrentOperation } from "./current-operation.js";

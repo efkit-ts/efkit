@@ -1,4 +1,4 @@
-import type { Effect } from "effect";
+import type * as Effect from "effect/Effect";
 
 export interface EffectLifecycle<E = never, R = never, EC = never, RC = never> {
   readonly name: string;

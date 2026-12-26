@@ -1,4 +1,5 @@
-import { Context, Layer } from "effect";
+import * as Context from "effect/Context";
+import * as Layer from "effect/Layer";
 import type { Provider } from "../types/core.js";
 import { tokenName } from "./token-name.js";
 

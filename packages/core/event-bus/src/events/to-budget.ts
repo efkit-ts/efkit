@@ -1,4 +1,5 @@
-import { Duration, Option } from "effect";
+import * as Duration from "effect/Duration";
+import * as Option from "effect/Option";
 
 /**
  * Converts a duration input to a budget in milliseconds. An infinite budget

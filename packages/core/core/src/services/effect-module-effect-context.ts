@@ -1,4 +1,4 @@
-import type { Context } from "effect";
+import type * as Context from "effect/Context";
 import type { ModuleClass } from "../types/core.js";
 import { ModuleEffectContext } from "../contracts/abstracts/module-effect-context.js";
 

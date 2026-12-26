@@ -137,6 +137,9 @@ its plan with `planHttp` in `packages/http/http/src/features/plan-http.ts` and s
 `serveHttp` in `packages/http/http/src/features/serve-http.ts`. [AGENTS.md](../AGENTS.md#module-authoring)
 says where a private helper lives.
 
+Done when the hook reads as the order of steps, each feature lives in one small helper, and the
+init-to-start plan stays in a private field.
+
 ## A capability declares handlers and middleware
 
 A capability takes the same options shape on every side. `handlers` lists the classes that receive
@@ -159,9 +162,9 @@ export const MessageLifecycle = Object.freeze({
 ### Declare the handler's event
 
 A handler class implements `handle(context)` and declares its event with `On` from
-`@efkit/event-bus` (re-exported by `@efkit/events`). The name is exact or a pattern. HTTP's `Get(path)` is `On("GET:<path>")`. gRPC's
-`Unary(method)` is `On("<package>:<service>.<rpc>")`, so this handler serves the event
-`greeter.v1:Greeter.SayHello`:
+`@efkit/event-bus` (re-exported by `@efkit/events`). The name is exact or a pattern: HTTP's
+`Get(path)` is `On("GET:<path>")`; gRPC's `Unary(method)` is
+`On("<package>:<service>.<rpc>")`, so this handler serves `greeter.v1:Greeter.SayHello`:
 
 ```ts
 @Unary({ service: "greeter.v1.Greeter", rpc: "SayHello" })
@@ -170,23 +173,23 @@ export class SayHelloHandler {
 }
 ```
 
-Compose the event with more of the capability's metadata using `applyDecorators`. `Stream` in
-`packages/rpc/rpc-grpc/src/decorators/stream.ts` declares the event and that the method streams together:
+Compose the event with more metadata using `applyDecorators`. `Stream` in
+`packages/rpc/rpc-grpc/src/decorators/stream.ts` declares the event and streaming together:
 
 ```ts
 return applyDecorators(declareGrpcMethod(method), SetMetadata(grpcDeclarations.stream, true));
 ```
 
-A declaration the event name already carries is not written a second time: `Procedure` in
-`packages/rpc/rpc-trpc/src/decorators/procedure.ts` declares `trpc:<type>.<name>`, and the tRPC
-methods read the procedure and its type back from that name. `JsonRpcMethod` in
-`packages/rpc/rpc-jsonrpc/src/decorators/json-rpc-method.ts` declares `jsonrpc:<name>` the
-same way.
+Write a declaration the event name already carries once: `Procedure` in
+`packages/rpc/rpc-trpc/src/decorators/procedure.ts` declares `trpc:<type>.<name>`, and tRPC
+methods read the procedure and its type back from that name; `JsonRpcMethod` in
+`packages/rpc/rpc-jsonrpc/src/decorators/json-rpc-method.ts` declares `jsonrpc:<name>` the same
+way.
 
 ### Register the handlers through EventModule
 
 Return `UseModule(EventModule.configure({ handlers, lifecycle }), { shared: true })` from the
-capability's decorator. `EventModuleOptions` also takes `middleware` and `errorHandlers`.
+capability's decorator. `EventModuleOptions` also takes `middleware` and `errorHandlers`;
 `{ shared: true }` keeps `EventModule` visible to every module below the importer. `UseCli` in
 `packages/cli/cli/src/decorators/use-cli.ts` registers its invocation handler this way:
 
@@ -196,10 +199,12 @@ const invocationEvents = { handlers: [Invocation], lifecycle: CliInvocationLifec
 UseModule(EventModule.configure(invocationEvents), { shared: true }),
 ```
 
-`EventModule` collects every registered handler, middleware and error handler with the module that
-registered it. In its init it builds each class in that module's scope with
-`module.useLayer(service, use)`. A handler can then read the providers of the module that
-registered it.
+`EventModule` collects every registered handler, middleware and error handler with its registering
+module. In init it builds each class in that module's scope with `module.useLayer(service, use)`, so
+a handler reads the providers of the module that registered it.
+
+Done when the capability takes `handlers` and `middleware`, declares its lifecycle, and registers
+handlers through `EventModule`.
 
 ## Middleware
 
@@ -219,10 +224,10 @@ class Authorization {
 ```
 
 - `@Middleware()` records the class as middleware.
-- `@OnStage` takes the lifecycle constant and one stage from its `before` or `after` array. Another
+- `@OnStage` takes the lifecycle constant and one stage from its `before` or `after` array; another
   name throws `Unknown middleware stage`. The method is a public instance method, and a class
   registers a method once per lifecycle and stage.
-- The lifecycle is part of the match. A `validate` method on `MessageLifecycle` runs for message
+- The lifecycle is part of the match: a `validate` method on `MessageLifecycle` runs for message
   events and not for a `validate` stage of another lifecycle.
 
 Attach middleware at one of three scopes:
@@ -236,14 +241,16 @@ Attach middleware at one of three scopes:
 [lifecycles.md](./lifecycles.md) has the priority and `prepend` options and the order of each
 scope.
 
+Done when the class carries `@Middleware()`, each hook names one lifecycle and stage, and the
+attachment scope matches its reach.
+
 ## Decorators and metadata
 
-A decorator records a declaration on a class or method definition at import time. Importing a
-class registers nothing globally. Create the capability's metadata keys with
-`createToken<T>(description)` and keep them in its `metadata/` folder, and write each fact once:
-a payload or a response is read back from core's `documentation.payload` and
-`documentation.responses`, and a name the event already carries is read from the event.
-`@efkit/rpc` declares one key for a declaration it appends to:
+A decorator records a declaration on a class or method definition at import time; importing a class
+registers nothing globally. Create capability metadata keys with `createToken<T>(description)`, keep
+them in the capability's `metadata/` folder, and write each fact once: read a payload or response
+from core's `documentation.payload` and `documentation.responses`, and a name the event already
+carries from the event. `@efkit/rpc` declares one key for a declaration it appends to:
 
 ```ts
 export const rpcDeclarations = createToken<readonly RpcDeclaration[]>("rpc/declarations");
@@ -281,15 +288,18 @@ receive that metadata.
 A hook reads declarations through the application's snapshot with `app.metadata.get(key, target)`.
 The snapshot is a `MetadataReader` and does not change after application creation.
 
+Done when each fact is written once with the right helper and read through the application
+snapshot.
+
 ## Module shorthands and LazyOptions
 
-Build a module shorthand with `createDecorator` from `@efkit/core/extension`. It takes two parts.
+Build a module shorthand with `createDecorator` from `@efkit/core/extension`. It takes two parts:
 
 - The static part is read at decoration time: `handlers`, `middleware`, `errorHandlers`, routes, an
-  adapter definition or a name. `decorate` uses it to build the module decorators on the spot.
+  adapter definition or a name; `decorate` builds the module decorators on the spot.
 - The options are `LazyOptions<T>`: the value, or a generator that reads what it needs with
-  `yield* serviceKey(Token)` and returns the value. Supply transport configuration that depends on
-  DI through the generator.
+  `yield* serviceKey(Token)` and returns the value. Supply DI-dependent transport configuration
+  through the generator.
 
 ```ts
 export type LazyOptions<T> = T | LazyGenerator<T> | Lazy<T>;
@@ -350,12 +360,14 @@ A generator resolves where its value is needed, in the declaring module's scope:
 `lazy(input)` wraps any input in the `Lazy` handle. The generator it holds runs where the handle
 is yielded.
 
+Done when decoration-time parts are static, DI-dependent options stay lazy, and `decorate` returns
+the module decorators.
+
 ## RPC servers
 
-`UseGrpc`, `UseTrpc` and `UseJsonRpc` are the RPC server shorthands for `UseRpc`. All are
-`statics-first`: the handlers come first and the server options second, and the options are
-`LazyOptions`. The static part is `RpcShorthandOptions`: `handlers`, with optional `middleware` and
-`errorHandlers`.
+`UseGrpc`, `UseTrpc` and `UseJsonRpc` are `UseRpc` server shorthands. All are `statics-first`:
+handlers first, server options second, with options as `LazyOptions`. The static part is
+`RpcShorthandOptions`: `handlers` with optional `middleware` and `errorHandlers`.
 
 ```ts
 @UseGrpc(
@@ -379,24 +391,26 @@ is yielded.
 
 ### Reading basePath at declaration
 
-`trpcServer` reads `basePath` when it is called, because the route and the generated document are
-described at declaration. Pass it as a value, or return it from a generator that reads nothing.
-The definition then mounts the exact route `<basePath>/:procedure` and records
-`settings.basePath`, which the schema CLI reads for the OpenAPI document.
+`trpcServer` reads `basePath` when called because the route and generated document are described at
+declaration. Pass it as a value, or return it from a generator that reads nothing: the definition
+mounts the exact route `<basePath>/:procedure` and records `settings.basePath` for the schema CLI's
+OpenAPI document.
 
-When the generator reads a provider, `basePath` is known only at bootstrap. The definition then
-mounts the wildcard route `*`. The adapter checks each request path against the resolved base path
-and answers 404 outside it. The OpenAPI document lists the procedures without the prefix.
+When the generator reads a provider, `basePath` is known only at bootstrap. The definition mounts
+wildcard `*`; the adapter checks each request path against the resolved base path, answers 404
+outside it, and leaves the prefix out of the OpenAPI document.
 
-`jsonRpcServer` reads `path` the same way. A path known at declaration mounts the exact route and
-records `settings.path`, which the schema CLI reads for the OpenRPC document; a path read at
-bootstrap mounts the wildcard route and is left out of that document.
+`jsonRpcServer` reads `path` the same way: a declaration-time path mounts the exact route and
+records `settings.path` for the OpenRPC document; a bootstrap path mounts the wildcard route and is
+left out of that document.
+
+Done when each server shorthand resolves to `UseRpc` with its adapter definition and options.
 
 ## Adapters
 
-A module that drives an external client, such as a broker or a server, takes its adapter as a
-token option. Its options extend `Adapter<A>`, which holds one field, `adapter`: the token of an
-adapter `A`. The module that uses it provides the adapter and passes the token.
+A module driving an external client, such as a broker or server, takes its adapter as a token
+option. Its options extend `Adapter<A>`, which holds one field, `adapter`: the token of an adapter
+`A`. The module using it provides the adapter and passes the token.
 
 ```ts
 import type { Adapter } from "@efkit/core/extension";
@@ -409,7 +423,7 @@ interface SomeModuleOptions extends Adapter<ClientDriver> {
 Resolve the token in init with `resolveAdapter(module, use)`. It builds the adapter in the using
 module's scope, hands it to this module under a returned token, and throws a `TypeError` when the
 use selects no adapter. Read that token with `module.get` in start. `MessagingModule` in
-`packages/messaging/messaging/src/messaging.module.ts` keeps the tokens in a private field:
+`packages/messaging/messaging/src/messaging.module.ts` keeps tokens in a private field:
 
 ```ts
 onStartupInit(module: ModuleContext<MessagingModuleOptions>) {
@@ -430,10 +444,10 @@ onStartupStart(module: ModuleContext<MessagingModuleOptions>, app: ApplicationHo
 
 A transport's shorthand returns an `AdapterDefinition`: a `token` plus the `provider` that builds
 the adapter. `kafka()`, `ws()`, `socketio()`, `grpcServer()` and `trpcServer()` each return one.
-Pass the definition to one decorator. It registers the provider on the declaring module and
-selects the token as its `adapter` option. Pass `definition.token` to the other decorator, so the
-provider registers once. `examples/example-kafka/src/modules/orders/orders.module.ts` consumes and
-publishes through one Kafka adapter:
+Pass the definition to one decorator: it registers the provider on the declaring module and selects
+the token as its `adapter` option. Pass `definition.token` to the other decorator so the provider
+registers once. `examples/example-kafka/src/modules/orders/orders.module.ts` consumes and publishes
+through one Kafka adapter:
 
 ```ts
 const adapter = kafka({ connection, groupId, topics });
@@ -462,3 +476,6 @@ export class KafkaAdapter implements MessagingAdapter, ClientAdapter<MessagingCl
 Take the outbound abstractions from `@efkit/client`. `MessagingClient` is what an application holds
 to publish. `MessagingCodec` encodes and decodes records, `JsonMessageCodec` is the JSON codec, and
 `messagingClient(publish, codec)` builds the standard facade over a transport's raw `publish`.
+
+Done when the module takes an adapter token, resolves it in init, reads it in start, and one
+adapter implements both sides it supports.

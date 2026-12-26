@@ -1,5 +1,6 @@
 import { invoke } from "@efkit/core";
-import { Cause, Effect } from "effect";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
 import type { HealthCheckRegistry, HealthProbe } from "../health.module.js";
 import type { HealthReport, HealthStatus, HealthServiceCheck } from "../types/health.js";
 

@@ -1,5 +1,8 @@
 import { FileStorage, LocalFileStorage } from "@efkit/storage";
-import { Effect, FileSystem, Path, Stream } from "effect";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 import type { UploadStorage } from "../types/upload-storage.js";
 import { fileName } from "../lib/file-name.js";
 

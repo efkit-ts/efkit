@@ -1,4 +1,4 @@
-export { createHttpClient } from "./services/http-client.js";
+export { createHttpClient } from "./http/http-client.js";
 export type {
   HttpClient,
   HttpClientConfig,
@@ -8,4 +8,4 @@ export type {
   RawRequestOptions,
   ResponseParser,
   TypedRequestOptions,
-} from "./types/http.js";
+} from "./http/types.js";

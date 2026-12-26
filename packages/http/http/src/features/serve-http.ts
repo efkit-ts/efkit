@@ -1,23 +1,22 @@
 import type { ModuleClass, ModuleContext } from "@efkit/core/contracts";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { EventBus } from "@efkit/events";
-import { Effect } from "effect";
-import {
-  HttpEffect,
-  HttpMiddleware,
-  HttpRouter,
-  HttpServer,
-  HttpServerRequest,
-  HttpServerRespondable,
-  HttpServerResponse,
-  HttpStaticServer,
-} from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpMiddleware from "effect/http/HttpMiddleware";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as NetAddress from "effect/net/NetAddress";
-import { RateLimiter } from "effect/persistence";
+import * as Schema from "effect/Schema";
 import type { HttpApp, HttpPlan } from "../types/http-plan.js";
 import type { HttpModuleOptions } from "../types/http.js";
+import type { HttpPayloadOptions } from "../types/payload.js";
 import type { HttpMount } from "./create-mount.js";
 import { rateLimit } from "../middleware/rate-limit.js";
+import { bodySchema } from "../payload/body-schema.js";
 import { preparePayload } from "../payload/payload-plan.js";
 import { registerHandlers } from "../routing/register-handlers.js";
 import { createMount } from "./create-mount.js";
@@ -51,7 +50,8 @@ function mountStatic(
     return Effect.void;
   }
   return Effect.gen(function* () {
-    const staticApp = yield* HttpStaticServer.make(files);
+    const { make } = yield* Effect.promise(() => import("effect/http/HttpStaticServer"));
+    const staticApp = yield* make(files);
     yield* router.prefixed(files.prefix ?? "/").add("GET", "/*", (incoming) => {
       if (plan.staticOwner) {
         errors?.match(incoming, plan.staticOwner);
@@ -87,7 +87,12 @@ function requestWrapper(
   ready: Effect.Effect<void, unknown>,
 ) {
   return Effect.gen(function* () {
-    const limiter = features.rateLimit ? yield* RateLimiter.RateLimiter : undefined;
+    const limiter = features.rateLimit
+      ? yield* Effect.flatMap(
+          Effect.promise(() => import("effect/persistence")),
+          ({ RateLimiter }) => RateLimiter.RateLimiter,
+        )
+      : undefined;
     return (app: HttpApp): HttpApp => {
       let limited = app;
       if (limiter && features.rateLimit) {
@@ -103,14 +108,33 @@ function requestWrapper(
   });
 }
 
+function needsSchemaCompiler(payload: HttpPayloadOptions): boolean {
+  if (payload.path !== undefined || payload.query !== undefined || payload.header !== undefined) {
+    return true;
+  }
+  if (payload.body === undefined) {
+    return false;
+  }
+  return bodySchema(payload.body).model !== Schema.Unknown;
+}
+
 /** Resolves each routed payload's body parsers and prepares it for dispatch. */
 function preparePayloads(plan: HttpPlan, module: ModuleContext<HttpModuleOptions>) {
   const parsers = new Map(plan.parsers.map(({ handler, token }) => [handler, module.get(token)]));
-  return new Map(
-    [...plan.payloads].map(([handler, payload]) => [
-      handler,
-      preparePayload(payload, parsers.get(handler)),
-    ]),
+  const entries = [...plan.payloads];
+  const build = (enable?: (schema: Schema.Constraint) => void) =>
+    new Map(
+      entries.map(([handler, payload]) => [
+        handler,
+        preparePayload(payload, parsers.get(handler), enable),
+      ]),
+    );
+  if (!entries.some(([, payload]) => needsSchemaCompiler(payload))) {
+    return Effect.succeed(build());
+  }
+  return Effect.map(
+    Effect.promise(() => import("effect/schema/SchemaJITCompiler")),
+    ({ enable }) => build((schema) => enable(schema.ast)),
   );
 }
 
@@ -119,8 +143,8 @@ export function serveHttp(plan: HttpPlan, module: ModuleContext<HttpModuleOption
   const mount = createMount(plan, module.get(EventBus));
   const registrar = plan.manual?.options?.routes;
   const manual = registrar && module.get(registrar);
-  const payloads = preparePayloads(plan, module);
   return Effect.gen(function* () {
+    const payloads = yield* preparePayloads(plan, module);
     const background = yield* BackgroundWork;
     const readiness = yield* ApplicationReadiness;
     yield* background.start(

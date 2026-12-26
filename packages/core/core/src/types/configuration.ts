@@ -1,4 +1,4 @@
-import type { LogLevel } from "effect";
+import type * as LogLevel from "effect/LogLevel";
 
 /** The raw values a configuration adapter loaded, before any schema runs. */
 export type ConfigValues = Readonly<Record<string, unknown>>;

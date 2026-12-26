@@ -3,7 +3,7 @@ import { Context, Effect, Exit, Layer, Scope } from "effect";
 import { ErrorResponse, User, UserManager } from "oidc-client-ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Auth, AuthOptions, AuthState } from "../src/oidc-client.js";
-import { AuthError } from "../src/errors/auth-error.js";
+import { AuthError } from "../src/auth/auth-error.js";
 import { storageStore, type StorageLike } from "../src/index.js";
 import { AuthService, AuthStore } from "../src/oidc-client.js";
 

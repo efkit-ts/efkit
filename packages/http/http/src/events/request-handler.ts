@@ -1,5 +1,5 @@
-import type { Effect } from "effect";
-import type { HttpServerResponse } from "effect/http";
+import type * as Effect from "effect/Effect";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { UseMiddleware } from "@efkit/events";
 import type { RequestContext } from "../types/context.js";
 import { HttpMiddlewareId } from "../middleware/ids.js";

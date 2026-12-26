@@ -1,4 +1,4 @@
-import { Context } from "effect";
+import * as Context from "effect/Context";
 
 /**
  * The deadline a running dispatch inherited or installed, in epoch milliseconds.

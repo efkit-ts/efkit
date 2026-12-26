@@ -1,5 +1,5 @@
-import { Effect } from "effect";
-import { HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 export function requireResponse(result: unknown) {
   return HttpServerResponse.isHttpServerResponse(result)

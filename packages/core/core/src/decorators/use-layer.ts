@@ -1,4 +1,5 @@
-import type { Context, Layer } from "effect";
+import type * as Context from "effect/Context";
+import type * as Layer from "effect/Layer";
 import type { ModuleClass, Provider, ServiceClass, Token } from "../types/core.js";
 import { coreMetadata } from "../metadata/metadata-keys.js";
 import { metadata } from "../metadata/metadata.js";

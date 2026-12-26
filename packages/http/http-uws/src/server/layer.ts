@@ -1,5 +1,7 @@
-import { Effect, Layer } from "effect";
-import { HttpServer, HttpServerError } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerError from "effect/http/HttpServerError";
+import * as Layer from "effect/Layer";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Uws from "uWebSockets.js";
 import type { ServerOptions } from "../types/server-options.js";

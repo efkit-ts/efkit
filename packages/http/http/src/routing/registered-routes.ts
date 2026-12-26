@@ -1,8 +1,8 @@
 import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
 import type { HandlerClass } from "@efkit/events";
-import type { HttpRouter } from "effect/http";
+import type * as HttpRouter from "effect/http/HttpRouter";
 import { EventModule, eventName } from "@efkit/events";
-import { HttpMethod } from "effect/http";
+import * as HttpMethod from "effect/http/HttpMethod";
 import type { HttpUse, RegisteredHttpRoute } from "../types/http.js";
 
 const invalidUrl = (cause?: unknown) =>

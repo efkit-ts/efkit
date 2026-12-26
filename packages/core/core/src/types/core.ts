@@ -1,5 +1,8 @@
 import type { Awaitable, Class, ServiceClass, TypedToken } from "@efkit/utils";
-import type { Context, Effect, Layer, Scope } from "effect";
+import type * as Context from "effect/Context";
+import type * as Effect from "effect/Effect";
+import type * as Layer from "effect/Layer";
+import type * as Scope from "effect/Scope";
 import type { ClassifiedInput } from "../runtime/classify-input.js";
 import type { LifecycleRunner } from "../services/lifecycle-runner.js";
 import type { LifecycleStore } from "../services/lifecycle-store.js";

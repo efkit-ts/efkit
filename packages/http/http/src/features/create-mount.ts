@@ -1,6 +1,6 @@
 import type { EventBus } from "@efkit/events";
-import type { HttpServerRequest } from "effect/http";
-import { Effect } from "effect";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as Effect from "effect/Effect";
 import type { HttpPlan, OwnedEndpoint } from "../types/http-plan.js";
 import { dispatchRequest } from "../events/dispatch-request.js";
 import { RequestErrors } from "../routing/request-errors.js";

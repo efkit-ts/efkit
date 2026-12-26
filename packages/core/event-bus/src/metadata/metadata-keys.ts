@@ -1,4 +1,4 @@
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 import { createToken } from "@efkit/core/contracts";
 import type {
   ErrorMatch,

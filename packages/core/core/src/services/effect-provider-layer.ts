@@ -1,4 +1,6 @@
-import { Context, Effect, Layer } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import type { FactoryHost } from "../runtime/run-factory.js";
 import type { ProviderPlan } from "../types/core.js";
 import type { ReadDependency } from "../types/read-dependency.js";

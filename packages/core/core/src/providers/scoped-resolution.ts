@@ -1,5 +1,11 @@
-import type { Layer } from "effect";
-import { Cause, Context, Deferred, Effect, Exit, Option, Scope } from "effect";
+import type * as Layer from "effect/Layer";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
+import * as Scope from "effect/Scope";
 import type { ModuleClass, ProviderPlan, Token } from "../types/core.js";
 import type { Operation } from "../types/operation.js";
 import type { ReadDependency } from "../types/read-dependency.js";

@@ -70,10 +70,11 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
   `useSse(token)`, `useSseEvent(token, name, handler)`. Users can also resolve `useService(token)`.
 - Keep `AuthService.layer(options?)`, `AuthStore` and bare `useAuth()` compatible for explicit auth layers.
 - Hooks must tolerate `useService` returning `undefined` (SSR or a missing Layer) and no-op.
-- In `@efkit/ui-react` and `@efkit/ui-ripple`, keep each feature in its own folder (`dialog/`,
-  `auth/`, `form/`, `ws/`). Shared runtime hooks
-  (`useService`, `useStore`, `useSubscriptionRef`) stay in `services/`; public entrypoint barrels
-  stay at `src/` root.
+- In `@efkit/ui`, `@efkit/ui-react` and `@efkit/ui-ripple`, keep each feature in its own
+  folder (`dialog/`, `auth/`, `form/`, `http/`, `sse/`, `ws/`; `@efkit/ui` also keeps `store/`
+  and `event-bus/` modules). Shared runtime services (`useService`, `useStore`,
+  `useSubscriptionRef`, `client-services`) stay in `services/`; public entrypoint barrels stay
+  at `src/` root.
 
 ### Environment limits
 

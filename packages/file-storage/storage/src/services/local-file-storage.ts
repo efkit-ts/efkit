@@ -1,4 +1,8 @@
-import { Effect, Exit, FileSystem, Path, Stream } from "effect";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 import { FileStorage } from "../contracts/abstracts/file-storage.js";
 
 export class LocalFileStorage extends FileStorage<FileSystem.FileSystem | Path.Path> {

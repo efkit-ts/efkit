@@ -1,7 +1,7 @@
 import type { ModuleClass, Provider, Token } from "@efkit/core/contracts";
 import { serviceKey } from "@efkit/core";
 import { createToken } from "@efkit/core/contracts";
-import { Context } from "effect";
+import * as Context from "effect/Context";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 import type { HttpUse, RegisteredHttpRoute } from "../types/http.js";
 import type { HttpPayloadOptions } from "../types/payload.js";

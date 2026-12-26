@@ -1,5 +1,7 @@
-import { Effect, Predicate, Schema } from "effect";
-import { Jwk, Jwks } from "effect/jose";
+import type { Jwk, Jwks } from "effect/jose";
+import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import type { HttpJwtBearerOptions } from "../types/jwt-bearer.js";
 
 /** An RSA public key whose `kid` and metadata allow RS256 verification. */
@@ -41,23 +43,23 @@ function isToken(value: unknown): value is HttpJwtBearerOptions["principal"] {
   return Predicate.isSymbol(value) || Predicate.isObjectKeyword(value);
 }
 
-const Policy = Schema.Struct({
-  keys: Schema.NonEmptyArray(
-    Jwk.PublicJwk.pipe(
-      Schema.refine(isSigningKey, { expected: "an RSA public key with a kid usable for RS256" }),
-    ),
-  ).check(Schema.makeFilter(hasUniqueKids, { expected: "keys with unique kids" })),
-  issuer: Schema.NonEmptyString,
-  audience: Schema.NonEmptyString,
-  principal: Schema.declare(isToken, { identifier: "Token" }),
-});
-
 const rejectPolicy = () => Effect.fail(new InvalidJwtBearerPolicyError({}));
 
 /** Validates a trusted policy and resolves each of its keys for RS256 before any token is read. */
 export const prepareJwtBearerPolicy = Effect.fnUntraced(function* (
   options: HttpJwtBearerOptions,
 ): Effect.fn.Return<PreparedJwtBearerPolicy, InvalidJwtBearerPolicyError> {
+  const { Jwk, Jwks } = yield* Effect.promise(() => import("effect/jose"));
+  const Policy = Schema.Struct({
+    keys: Schema.NonEmptyArray(
+      Jwk.PublicJwk.pipe(
+        Schema.refine(isSigningKey, { expected: "an RSA public key with a kid usable for RS256" }),
+      ),
+    ).check(Schema.makeFilter(hasUniqueKids, { expected: "keys with unique kids" })),
+    issuer: Schema.NonEmptyString,
+    audience: Schema.NonEmptyString,
+    principal: Schema.declare(isToken, { identifier: "Token" }),
+  });
   const policy = yield* Schema.decodeUnknownEffect(Policy)(options).pipe(
     Effect.catch(rejectPolicy),
   );

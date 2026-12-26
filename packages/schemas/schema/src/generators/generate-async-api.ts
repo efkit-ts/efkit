@@ -1,4 +1,4 @@
-import { JsonSchema } from "effect";
+import * as JsonSchema from "effect/JsonSchema";
 import type { MessageDeclaration } from "./declarations.js";
 import { toJsonSchemas } from "../schemas/to-json-schemas.js";
 

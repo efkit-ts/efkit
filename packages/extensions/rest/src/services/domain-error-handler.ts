@@ -1,8 +1,8 @@
 import type { EventErrorContext } from "@efkit/events";
 import { SetMetadata } from "@efkit/core/extension";
 import { eventMetadata } from "@efkit/events";
-import { Schema } from "effect";
-import { HttpServerResponse } from "effect/http";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Schema from "effect/Schema";
 import type { DomainError } from "../errors/domain-error.js";
 
 const matches = Schema.is(

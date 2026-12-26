@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { BasePayload } from "../../payload/base-payload.js";
 
 /** `@Payload(Model)` — the JSON-RPC adapter decodes the request `params` with the Effect schema into `context.payload`. */

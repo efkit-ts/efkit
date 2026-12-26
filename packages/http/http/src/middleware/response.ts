@@ -1,6 +1,6 @@
 import type { LifecycleContext } from "@efkit/core/contracts";
 import { EventPriority, Middleware, OnStage } from "@efkit/events";
-import { HttpServerResponse } from "effect/http";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { HttpRequestLifecycle } from "../events/request-lifecycle.js";
 
 @Middleware()

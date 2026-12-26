@@ -1,6 +1,6 @@
-export { createForm } from "./services/form.js";
-export { FormInvalid } from "./errors/form-invalid.js";
-export { FormNotReady } from "./errors/form-not-ready.js";
+export { createForm } from "./form/form.js";
+export { FormInvalid } from "./form/form-invalid.js";
+export { FormNotReady } from "./form/form-not-ready.js";
 export type {
   AsArrayOptions,
   CheckboxFieldProps,
@@ -45,4 +45,4 @@ export type {
   TextInputKind,
   UseFormOptions,
   ValueAt,
-} from "./types/form.js";
+} from "./form/types.js";

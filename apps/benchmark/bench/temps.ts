@@ -3,7 +3,7 @@ import type { EventContext } from "@efkit/events";
 import { createApplication } from "@efkit/app";
 import { Module, UseModule } from "@efkit/core";
 import { EventBus, EventModule, On } from "@efkit/events";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 
 /**
  * Dispatch-temperature benchmark: startup, cold-start

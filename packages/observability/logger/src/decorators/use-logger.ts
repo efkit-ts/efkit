@@ -1,8 +1,9 @@
 import type { Lazy } from "@efkit/core";
-import type { Layer } from "effect";
+import type * as Layer from "effect/Layer";
 import { UseLayer, UseModule } from "@efkit/core";
 import { createDecorator } from "@efkit/core/extension";
-import { Effect, Logger } from "effect";
+import * as Effect from "effect/Effect";
+import * as Logger from "effect/Logger";
 import type {
   LoggerAdapterDefinition,
   LoggerModuleOptions,

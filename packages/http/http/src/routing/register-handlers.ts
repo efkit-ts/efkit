@@ -1,9 +1,11 @@
 import type { Class, LifecycleStore } from "@efkit/core/contracts";
 import type { EventBus } from "@efkit/events";
-import type { Scope } from "effect";
-import type { HttpServerRequest, HttpServerResponse } from "effect/http";
-import { Effect } from "effect";
-import { HttpRouter } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as Scope from "effect/Scope";
 import type { HttpMount } from "../features/create-mount.js";
 import type { preparePayload } from "../payload/payload-plan.js";
 import type { HttpEventContext } from "../types/context.js";
@@ -39,23 +41,28 @@ function prepareRoute(
     "owned",
   );
   const payload = payloads.get(route.handler);
-  const createContext = (request: Request) => (store: LifecycleStore) =>
-    ({
-      input: request,
-      request,
-      store,
-      result: undefined,
-      ...(payload === undefined ? {} : { [httpPayloadPlan]: payload }),
-    }) as HttpEventContext;
   const run = (
     request: Request,
   ): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, Scope.Scope> =>
-    Effect.flatMap(Effect.scope, (scope) =>
-      Effect.flatMap(
-        Effect.provideService(dispatch(createContext(request)), RequestScope, scope),
+    Effect.withFiber((fiber) => {
+      const scope = Context.getUnsafe(fiber.context, Scope.Scope);
+      const context = (store: LifecycleStore) => {
+        const own = {
+          input: request,
+          request,
+          store,
+          result: undefined,
+        } as HttpEventContext & { [httpPayloadPlan]?: ReturnType<typeof preparePayload> };
+        if (payload !== undefined) {
+          own[httpPayloadPlan] = payload;
+        }
+        return own;
+      };
+      return Effect.flatMap(
+        Effect.provideService(dispatch(context), RequestScope, scope),
         requireResponse,
-      ),
-    );
+      );
+    });
   return HttpRouter.route(route.method, route.path, (request) => {
     errors?.match(request, route.owner);
     return run(request);

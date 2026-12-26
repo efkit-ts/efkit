@@ -1,9 +1,11 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventBus, HandlerClass } from "@efkit/events";
-import type { HttpServerRequest } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import { CurrentLifecycleContext } from "@efkit/core/runtime";
 import { eventPrefixFromConfig } from "@efkit/events";
-import { Cause, Effect, Scope } from "effect";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Scope from "effect/Scope";
 import * as Socket from "effect/socket/Socket";
 import type { WsHub } from "../types/ws-hub.js";
 import type { WsCodec, WsFrame } from "../types/ws.js";

@@ -1,5 +1,6 @@
 import type { MessagingAdapter, MessagingConsumeContext } from "@efkit/messaging";
-import { Effect, Layer } from "effect";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as SocketServer from "effect/socket/SocketServer";
 import type { WsHub } from "../types/ws-hub.js";
 import type { WsCodec, WsPublishOptions, WsPublisher } from "../types/ws.js";

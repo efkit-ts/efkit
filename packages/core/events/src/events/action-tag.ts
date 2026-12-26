@@ -1,4 +1,4 @@
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 
 /** The tag of a message class made with `Schema.TaggedClass`: the event name its action is dispatched by. */
 export function actionTag(message: Schema.Constraint): string {

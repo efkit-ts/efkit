@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type { LifecycleContext, LifecycleDefinition, LifecycleExecution } from "../types/core.js";
 import { compileLifecycle } from "../runtime/compile-lifecycle.js";
 import { LifecycleRunner } from "./lifecycle-runner.js";

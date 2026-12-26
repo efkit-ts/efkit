@@ -1,6 +1,8 @@
 import type { HttpPayloadOptions } from "@efkit/http";
-import type { Schema } from "effect";
-import { JsonSchema, Predicate, Schema as S } from "effect";
+import type * as Schema from "effect/Schema";
+import * as JsonSchema from "effect/JsonSchema";
+import * as Predicate from "effect/Predicate";
+import * as S from "effect/Schema";
 import type { HttpDeclaration } from "./declarations.js";
 import { toJsonSchemas } from "../schemas/to-json-schemas.js";
 

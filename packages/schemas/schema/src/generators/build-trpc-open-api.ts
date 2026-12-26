@@ -1,6 +1,6 @@
 import type { HandlerClass } from "@efkit/events";
-import type { Schema } from "effect";
-import { JsonSchema } from "effect";
+import type * as Schema from "effect/Schema";
+import * as JsonSchema from "effect/JsonSchema";
 import { toJsonSchemas } from "../schemas/to-json-schemas.js";
 
 type Operation = { readonly summary?: string } & Record<string, unknown>;

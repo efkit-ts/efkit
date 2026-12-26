@@ -1,8 +1,14 @@
-import type { Scope } from "effect";
-import type { HttpMiddleware } from "effect/http";
+import type * as HttpMiddleware from "effect/http/HttpMiddleware";
+import type * as Scope from "effect/Scope";
 import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
-import { Context, Effect, Exit, Fiber } from "effect";
-import { HttpEffect, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpServerError from "effect/http/HttpServerError";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type { ResponseErrorHandler } from "./recover-response.js";
 import { Exchange } from "./exchange.js";
 import { recoverResponse } from "./recover-response.js";

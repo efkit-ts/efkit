@@ -1,5 +1,10 @@
-import type { Fiber } from "effect";
-import { Clock, Context, Effect, Exit, References, Tracer } from "effect";
+import type * as Fiber from "effect/Fiber";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as References from "effect/References";
+import * as Tracer from "effect/Tracer";
 import { observesEmptyStages } from "../runtime/observes-empty-stages.js";
 
 const noStack = () => undefined;

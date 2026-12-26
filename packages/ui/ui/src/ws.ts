@@ -1,4 +1,4 @@
-export { createWsClient } from "./services/ws-service.js";
+export { createWsClient } from "./ws/ws-service.js";
 export type {
   WsClient,
   WsCloseInfo,
@@ -14,4 +14,4 @@ export type {
   WsState,
   WsStatus,
   WsWebSocketConstructor,
-} from "./types/ws.js";
+} from "./ws/types.js";

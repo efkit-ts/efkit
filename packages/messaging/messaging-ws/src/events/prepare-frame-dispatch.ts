@@ -1,6 +1,6 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { CloudEvent, EventBus, HandlerClass } from "@efkit/events";
-import type { HttpServerRequest } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as Socket from "effect/socket/Socket";
 import { CloudEventCodec, parseEventPattern, parseEventType } from "@efkit/events";
 
@@ -33,7 +33,7 @@ function isControlFrame(value: unknown): value is WsControlFrame {
   return true;
 }
 import { prepareMessageRouting } from "@efkit/messaging";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type { WsCodec, WsEventContext, WsFrame } from "../types/ws.js";
 
 /** Per-frame processing state; `step` names the transport boundary in flight. */

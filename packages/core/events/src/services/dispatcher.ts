@@ -1,5 +1,5 @@
 import { EventBus } from "@efkit/event-bus";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type { DispatcherInput, DispatcherResult } from "../types/dispatcher.js";
 import type { EventDispatchOptions, EventKey, HandlerClass } from "../types/events.js";
 

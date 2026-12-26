@@ -12,14 +12,19 @@ const lanes = Number(process.env.PROFILE_LANES ?? sampling.lanes);
 
 // Drives one benchmark cell under a CPU profiler attached to the worker
 // process, so the profile contains only server work. The handshake replays
-// run.ts: one audited call, then the context-audit pair, then raw load.
+// runner.ts: one audited call, then the context-audit pair, then raw load.
 export async function profile(cell: Cell, label: string, profileDir: string) {
+  const bun = cell.stack === "Efkit/Bun" || cell.stack === "Hono/Bun";
   const child = fork(
     fileURLToPath(new URL("../suite/worker.js", import.meta.url)),
     [JSON.stringify(cell), "--verify"],
     {
+      execPath: bun ? (process.env.BUN_BIN ?? "bun") : process.execPath,
       env: { ...process.env, NODE_ENV: "production" },
       execArgv: [
+        ...(bun
+          ? ["--tsconfig-override", fileURLToPath(new URL("../../tsconfig.json", import.meta.url))]
+          : []),
         "--cpu-prof",
         `--cpu-prof-dir=${profileDir}`,
         `--cpu-prof-name=${label}.cpuprofile`,
@@ -36,13 +41,7 @@ export async function profile(cell: Cell, label: string, profileDir: string) {
   };
   try {
     const ready = await next();
-    if (!("port" in ready)) {
-      // Mock cell (messaging): the worker loops in-process delivery under the
-      // attached profiler and reports its operation count.
-      assert("operations" in ready, "Expected an in-process load result for a mock cell");
-      const seconds = loadMs / 1000;
-      return { operations: ready.operations, seconds };
-    }
+    assert("port" in ready, "Worker returned no port");
     const connections = [await connect(cell, ready.port)];
     try {
       await connections[0]!.call();

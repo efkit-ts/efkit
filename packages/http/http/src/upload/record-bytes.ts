@@ -1,5 +1,5 @@
-import type { HttpServerError } from "effect/http";
-import { Stream } from "effect";
+import type * as HttpServerError from "effect/http/HttpServerError";
+import * as Stream from "effect/Stream";
 import type { RecordSource } from "../types/record-import.js";
 import { RecordImportRejected } from "../errors/record-import-rejected.js";
 

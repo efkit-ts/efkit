@@ -1,4 +1,4 @@
-import { Context } from "effect";
+import * as Context from "effect/Context";
 import type { ModuleClass, ModuleGraph, ProviderPlan, Token } from "../types/core.js";
 import { canAccessProvider } from "./can-access-provider.js";
 

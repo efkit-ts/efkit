@@ -2,7 +2,7 @@ import type { ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
 import { applyDecorators, metadata } from "@efkit/core/extension";
 import { eventMetadata } from "@efkit/event-bus";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import type { DispatcherOptions, DispatcherRegistration } from "../types/dispatcher.js";
 import type { HandlerClass } from "../types/events.js";
 import { DispatcherModule } from "../dispatcher.module.js";

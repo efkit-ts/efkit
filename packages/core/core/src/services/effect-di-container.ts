@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type { Provider, Token } from "../types/core.js";
 import { DIContainer } from "../contracts/abstracts/di-container.js";
 

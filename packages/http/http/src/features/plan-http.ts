@@ -1,6 +1,6 @@
 import type { ApplicationHookContext } from "@efkit/core/contracts";
 import type { HandlerClass } from "@efkit/events";
-import { HttpMethod } from "effect/http";
+import * as HttpMethod from "effect/http/HttpMethod";
 import type { HttpPlan, OwnedEndpoint } from "../types/http-plan.js";
 import type { HttpUse } from "../types/http.js";
 import { HttpRequestHandler } from "../events/request-handler.js";

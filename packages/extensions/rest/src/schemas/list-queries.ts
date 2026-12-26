@@ -1,3 +1,3 @@
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 
 export const listQueries = new WeakSet<Schema.Constraint>();

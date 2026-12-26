@@ -1,5 +1,5 @@
 import type { Class, TypedToken } from "@efkit/utils";
-import { Context } from "effect";
+import * as Context from "effect/Context";
 import type { Token } from "../types/core.js";
 import { serviceBindings } from "./service-bindings.js";
 import { serviceKeys } from "./service-keys.js";

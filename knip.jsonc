@@ -40,7 +40,7 @@
       "ignoreDependencies": ["@effect/platform-browser"],
     },
     "apps/benchmark": {
-      "entry": ["bench/{profile,selector,stage,temps}.ts", "suite/{run,worker}.ts"],
+      "entry": ["bench/{profile,selector,stage,temps}.ts", "suite/{run,runner,worker}.ts"],
       "project": ["{bench,suite}/**/*.ts"],
     },
     "apps/docs": {
@@ -64,7 +64,6 @@
       // generated Bun project resolves `@effect/platform-bun` through this package's `link:`.
       "ignoreDependencies": [
         "@agendajs/mongo-backend",
-        "@effect/platform-bun",
         "@efkit/client-grpc",
         "@efkit/drizzle",
         "@efkit/graphql-apollo",
@@ -76,7 +75,6 @@
         "@efkit/tasks-bullmq",
         "@efkit/typeorm",
         "@electric-sql/pglite",
-        "@grpc/proto-loader",
         "@mikro-orm/core",
         "@mikro-orm/sqlite",
         "agenda",

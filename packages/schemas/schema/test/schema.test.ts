@@ -110,4 +110,29 @@ describe("schema models and documentation", () => {
       "Response already declared",
     );
   });
+
+  it("enables lazy JIT compilation for schemas decoded through the package", () => {
+    const Fresh = Schema.Struct({
+      uniqueJitNumber: Schema.Number,
+      uniqueJitLabel: Schema.String,
+    });
+    const parse = decode(Fresh);
+    const OriginalFunction = globalThis.Function;
+    let constructed = 0;
+    globalThis.Function = new Proxy(OriginalFunction, {
+      apply(target, thisArg, args) {
+        constructed++;
+        return Reflect.apply(target, thisArg, args);
+      },
+    });
+    try {
+      expect(Effect.runSync(parse({ uniqueJitNumber: 1, uniqueJitLabel: "ok" }))).toEqual({
+        uniqueJitNumber: 1,
+        uniqueJitLabel: "ok",
+      });
+    } finally {
+      globalThis.Function = OriginalFunction;
+    }
+    expect(constructed).toBeGreaterThan(0);
+  });
 });

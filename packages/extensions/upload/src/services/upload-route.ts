@@ -1,7 +1,7 @@
 import type { MultipartUpload, RouteContext } from "@efkit/http";
 import { MultipartUploads } from "@efkit/http";
-import { Effect } from "effect";
-import { HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type { UploadDispatcher } from "./upload-dispatcher.js";
 
 type Rejected = { readonly message: string };

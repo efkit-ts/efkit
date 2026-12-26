@@ -1,5 +1,5 @@
 import type { Token } from "@efkit/core/contracts";
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 
 export interface HttpBodySchema {

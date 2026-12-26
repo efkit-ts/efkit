@@ -2,7 +2,11 @@
 
 > For contributors changing core, the application host or the event engine. Kind: reference.
 
-Efkit turns decorators, modules and ordinary TypeScript services into scoped Effect execution. This document describes that mechanism. The [documentation site](https://efkit-ts.github.io/efkit/) describes the public API, [AGENTS.md](../AGENTS.md) holds the rules, [packages.md](./packages.md) maps every package and [lifecycles.md](./lifecycles.md) gives the stage table of each transport. Terms follow [GLOSSARY.md](../GLOSSARY.md).
+Efkit turns decorators, modules and ordinary TypeScript services into scoped Effect execution. This
+document describes that mechanism. The [documentation site](https://efkit-ts.github.io/efkit/)
+describes the public API, [AGENTS.md](../AGENTS.md) holds the rules,
+[packages.md](./packages.md) maps every package and [lifecycles.md](./lifecycles.md) gives each
+transport's stage table. Terms follow [GLOSSARY.md](../GLOSSARY.md).
 
 ## The model in one page
 
@@ -242,48 +246,49 @@ re-exports, and a compiled server function dispatches them manually (see [Manual
 
 ## UI dialogs and page services
 
-`@efkit/ui` provides browser Layer services for dialog, auth, HTTP, WebSocket and SSE.
-Dialog exposes a fixed `Context.Service` token with a static `DialogService.layer()`.
+`@efkit/ui` provides browser Layer services for dialog, auth, HTTP, WebSocket and SSE. Dialog
+exposes a fixed `Context.Service` token with a static `DialogService.layer()`.
 `createOidcClient`, `createHttpClient`, `createWsClient` and `createSseClient` register layer
-definitions and return distinct tokens with `.layer`.
-Browser environment creation snapshots those definitions and builds separate instances per environment.
-Explicit browser services override registered clients, and each environment disposes its own acquisitions.
-A feature's state lives in a store provided
-in the layer. The auth, WebSocket and SSE hooks resolve each store through its service token;
-HTTP keeps its store private with `Layer.provide`. Users resolve services with
-`useService(token)` or `yield* token`. `dialogOf(store)` binds the dialog facade for plain code. The runtime
-packages mirror the core entrypoints (`./dialog`, `./form`, `./store`, `./services`, `./oidc-client` and
-`./ws` and `./sse`), while their root barrels re-export
-the non-optional features. `ReactBrowser.layer` and `RippleBrowser.layer` merge the application's `services`; the
-application provides `DialogService.layer()` there for dialogs, and `DialogHost` renders the first
-waiting dialog in a portal. The same synchronous resolution backs `useService` for any page service.
-`@efkit/ui` also
-owns the headless form: `createForm(schema, options?)` returns a token that keeps one active `Form`
-while each instance takes its own `initialValues`, field validation is composed with Effect
-`Validation`, and `parse()` runs the schema through Standard Schema v1, yielding the decoded output
-or failing with `FormInvalid`; `useForm`, `useFormContext` and `useField` in the runtime packages
-subscribe components without a provider, while `useEffectCallback` runs local Effect work in the
-page environment. The general `@efkit/ui` store modules also export `storageStore` and `StateStore`
-for Web Storage adapters. The optional `@efkit/ui/oidc-client` entrypoint wraps `oidc-client-ts` in
-`createOidcClient(options?)`: it discovers metadata or validates supplied
-configuration, keeps only a token-free projected user in state, renews `accessToken()` on demand,
-validates callback URLs and `returnTo`, and is bridged by `useAuth(token)` in both runtime packages; the
-root UI entrypoints do not load auth. The optional `@efkit/ui/http` entrypoint exposes
-`createHttpClient`, whose `HttpService` layer runs typed and raw requests through Effect
-`HttpClient`/`FetchHttpClient` and a per-client hidden EventBus lifecycle (`auth`, `envelope`,
-`handle`, `response`, `result`) with generic header providers, parser and status ownership, and
-client-owned transport cleanup. The optional `@efkit/ui/ws` entrypoint exposes `createWsClient`;
-each layer provides a `WsClient` that owns one Effect `Socket` connection to a `@efkit/messaging-ws` endpoint:
-it speaks CloudEvents JSON frames, reconnects with a fresh socket and resubscribed patterns,
-maintains its own `WsState`, emits local `connected` and `disconnected` events, uses
-`{ efkit: "ws", action: "ping" | "pong" }` heartbeat control frames and dispatches incoming events
-through event patterns. The runtime packages' `useWs`, `useWsEvent` and `useWsEvents` hooks connect
-lazily and subscribe on mount and run sync, async, generator or Effect handlers in the page
-environment; `@efkit/messaging-ws` keeps each connection's subscription patterns in a shared hub,
-answers control ping frames with pong and `WsAdapter.publish` fans a CloudEvent out to matching
-connections, adding matched pattern parameters to the event payload. `createSseClient` from
-`@efkit/ui/sse` scopes a native `EventSource` per client, with `useSse` and `useSseEvent` selecting it
-by token.
+definitions and return distinct tokens with `.layer`. Browser environment creation snapshots those
+definitions and builds separate instances per environment; explicit browser services override
+registered clients, and each environment disposes its own acquisitions.
+
+- **Stores and resolution.** A feature's state lives in a store provided in the layer. The auth,
+  WebSocket and SSE hooks resolve each store through its service token; HTTP keeps its store
+  private with `Layer.provide`. Users resolve services with `useService(token)` or `yield* token`;
+  `dialogOf(store)` binds the dialog facade for plain code. Runtime packages mirror the core
+  entrypoints (`./dialog`, `./form`, `./store`, `./services`, `./oidc-client`, `./ws`, `./sse`),
+  while their root barrels re-export non-optional features. `ReactBrowser.layer` and
+  `RippleBrowser.layer` merge the application's `services`; the application provides
+  `DialogService.layer()` there for dialogs, and `DialogHost` renders the first waiting dialog in a
+  portal. The same synchronous resolution backs `useService` for any page service.
+- **Forms.** `createForm(schema, options?)` returns a token that keeps one active `Form` while each
+  instance takes its own `initialValues`. Field validation composes with Effect `Validation`, and
+  `parse()` runs the schema through Standard Schema v1, yielding the decoded output or failing with
+  `FormInvalid`. `useForm`, `useFormContext` and `useField` in the runtime packages subscribe
+  components without a provider; `useEffectCallback` runs local Effect work in the page environment.
+  The general `@efkit/ui` store modules also export `storageStore` and `StateStore` for Web Storage
+  adapters.
+- **OIDC.** `@efkit/ui/oidc-client` wraps `oidc-client-ts` in `createOidcClient(options?)`: it
+  discovers metadata or validates supplied configuration, keeps only a token-free projected user in
+  state, renews `accessToken()` on demand, validates callback URLs and `returnTo`, and is bridged by
+  `useAuth(token)` in both runtime packages; root UI entrypoints do not load auth.
+- **HTTP.** `@efkit/ui/http` exposes `createHttpClient`; its `HttpService` layer runs typed and raw
+  requests through Effect `HttpClient`/`FetchHttpClient` and a per-client hidden EventBus lifecycle
+  (`auth`, `envelope`, `handle`, `response`, `result`) with generic header providers, parser and
+  status ownership, and client-owned transport cleanup.
+- **WebSocket.** `@efkit/ui/ws` exposes `createWsClient`; each layer provides a `WsClient` that owns
+  one Effect `Socket` connection to a `@efkit/messaging-ws` endpoint. It speaks CloudEvents JSON
+  frames, reconnects with a fresh socket and resubscribed patterns, maintains its own `WsState`,
+  emits local `connected` and `disconnected` events, uses
+  `{ efkit: "ws", action: "ping" | "pong" }` heartbeat control frames and dispatches incoming events
+  through event patterns. Runtime `useWs`, `useWsEvent` and `useWsEvents` hooks connect lazily,
+  subscribe on mount and run sync, async, generator or Effect handlers in the page environment.
+  `@efkit/messaging-ws` keeps each connection's subscription patterns in a shared hub, answers
+  control ping frames with pong, and `WsAdapter.publish` fans a CloudEvent out to matching
+  connections, adding matched pattern parameters to the event payload.
+- **SSE.** `@efkit/ui/sse` exposes `createSseClient`, scoping a native `EventSource` per client,
+  with `useSse` and `useSseEvent` selecting it by token.
 
 ## Capability pattern
 

@@ -1,4 +1,4 @@
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 import type { ConfigAdapter } from "../contracts/abstracts/config-adapter.js";
 import type { ApplicationSettings } from "../types/configuration.js";
 import type { ConfiguredModule, LazyGenerator, Token } from "../types/core.js";

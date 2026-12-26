@@ -1,4 +1,5 @@
-import type { Context, Effect } from "effect";
+import type * as Context from "effect/Context";
+import type * as Effect from "effect/Effect";
 import type { Provider, Token } from "../../types/core.js";
 
 export abstract class DIContainer {

@@ -1,5 +1,5 @@
 import type { ModuleClass } from "@efkit/core/contracts";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type { ApplicationOptions } from "../types/application.js";
 import { prepareApplication } from "./prepare-application.js";
 

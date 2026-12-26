@@ -1,8 +1,13 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventBus, EventKey, Route } from "@efkit/events";
-import type { HttpServerResponse } from "effect/http";
-import { Cause, Context, Effect, Scope } from "effect";
-import { HttpRouter, HttpServerError, HttpServerRequest } from "effect/http";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerError from "effect/http/HttpServerError";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as Scope from "effect/Scope";
 import type { RequestDispatchContext } from "./request-handler.js";
 import { HttpResponseMiddleware } from "../middleware/response.js";
 import { requireResponse } from "../routing/require-response.js";

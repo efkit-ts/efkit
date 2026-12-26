@@ -7,7 +7,7 @@ import type {
   ServiceClass,
 } from "@efkit/core/contracts";
 import { Module, serviceKey } from "@efkit/core";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type { HealthService } from "./contracts/abstracts/health-service.js";
 import type { HealthServiceCheck } from "./types/health.js";
 import { serviceChecks } from "./planning/service-checks.js";

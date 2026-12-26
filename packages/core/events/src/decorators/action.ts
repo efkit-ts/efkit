@@ -1,4 +1,4 @@
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 import { SetMetadata } from "@efkit/core/extension";
 import { eventMetadata, On } from "@efkit/event-bus";
 import type { HandlerClass } from "../types/events.js";
