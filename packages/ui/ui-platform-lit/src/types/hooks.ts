@@ -1,40 +1,33 @@
 import type { Environment } from "@efkit/ui-platform";
+import type { ReactiveControllerHost } from "lit";
 import type { RouterHost } from "./router-host.js";
 
-/** One effect recorded by a component's hook state. */
-export interface EffectSlot {
-  readonly kind: "effect";
-  deps: readonly unknown[] | undefined;
-  initialized: boolean;
-  pending: (() => void | (() => void)) | undefined;
-  cleanup: (() => void) | undefined;
+/** What a level binds to its components: the module environment, router and render side. */
+export interface ElementLevel {
+  readonly environment: Environment | undefined;
+  readonly routerHost: RouterHost | undefined;
+  readonly server: boolean;
 }
 
-/** One state cell recorded by a component's hook state. */
-export interface StateSlot {
-  readonly kind: "state";
-  value: unknown;
-  setter: ((next: unknown) => void) | undefined;
+/** A Lit reactive controller host, with the connection state controllers use to manage subscriptions. */
+export interface HookHost extends ReactiveControllerHost {
+  readonly isConnected: boolean;
 }
 
-/** One ref recorded by a component's hook state. */
-export interface RefSlot<T = unknown> {
-  readonly kind: "ref";
-  current: T;
-}
-
-export type HookSlot = EffectSlot | StateSlot | RefSlot;
-
-/** The per-component hook state and render scheduler a Lit render uses. */
-export interface HookHost {
+/** The host of a functional Lit template component rendered by the view template. */
+export interface TemplateHost extends HookHost {
   readonly key: string;
   component?: unknown;
   environment: Environment | undefined;
   routerHost: RouterHost | undefined;
-  readonly hooks: HookSlot[];
-  cursor: number;
-  readonly pending: EffectSlot[];
   server: boolean;
   visited: boolean;
-  schedule(): void;
+}
+
+/** The per-render hook state: the host, its controller slots, and the level the component belongs to. */
+export interface HookContext {
+  readonly host: HookHost;
+  readonly slots: unknown[];
+  cursor: number;
+  getLevel(): ElementLevel;
 }

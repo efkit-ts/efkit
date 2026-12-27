@@ -11,15 +11,34 @@ export class LitUiEnvironment {
   static #client:
     | { readonly environment: Environment; readonly routerHost: RouterHost }
     | undefined;
+  static #current:
+    | {
+        readonly environment: () => Environment | undefined;
+        readonly routerHost: () => RouterHost | undefined;
+      }
+    | undefined;
+
+  static setCurrent(
+    current:
+      | {
+          readonly environment: () => Environment | undefined;
+          readonly routerHost: () => RouterHost | undefined;
+        }
+      | undefined,
+  ): void {
+    this.#current = current;
+  }
 
   /** The current environment, or undefined outside a rendered component. */
   static get(): Environment | undefined {
-    return this.#environment;
+    const active = this.#current?.environment();
+    return active !== undefined ? active : this.#environment;
   }
 
   /** The router of the page being rendered. */
   static routerHost(): RouterHost | undefined {
-    return this.#routerHost;
+    const active = this.#current?.routerHost();
+    return active !== undefined ? active : this.#routerHost;
   }
 
   /** The mounted browser environment, used by LitElement updates before their level props arrive. */

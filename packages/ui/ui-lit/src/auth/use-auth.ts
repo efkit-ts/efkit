@@ -12,6 +12,7 @@ import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
 import { AuthError, AuthService, AuthStore } from "@efkit/ui/oidc-client";
 import { createStore } from "@efkit/ui/store";
 import { Effect } from "effect";
+import { ConnectController } from "../services/connect-controller.js";
 import { useService } from "../services/use-service.js";
 import { useStore } from "../services/use-store.js";
 
@@ -48,12 +49,15 @@ export function useAuth(token?: AuthServiceToken): UseAuthResult {
   const service = useService<unknown, Auth>(token ?? AuthService);
   const store = useService<unknown, Store<AuthState>>(token?.store ?? AuthStore);
   const state = useStore(store ?? idleStore);
-  hookRuntime.useEffect(() => {
-    void service
-      ?.start()
-      .promise()
-      .catch(() => undefined);
-  }, [service]);
+  const connect = hookRuntime.controller(() => new ConnectController<Auth | undefined>());
+  connect.configure(service, (active) => {
+    if (active) {
+      void active
+        .start()
+        .promise()
+        .catch(() => undefined);
+    }
+  });
   return {
     state,
     refetch: () => (service ? service.start() : unavailable()),

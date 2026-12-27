@@ -1,6 +1,8 @@
 import type { WsService, WsState } from "@efkit/ui/ws";
+import type { WsClient } from "@efkit/ui/ws";
 import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
 import { createStore } from "@efkit/ui/store";
+import { ConnectController } from "../services/connect-controller.js";
 import { useService } from "../services/use-service.js";
 import { useStore } from "../services/use-store.js";
 
@@ -25,9 +27,10 @@ export function useWs(token: WsService): UseWsResult {
   const service = useService(token);
   const store = useService(token.store);
   const state = useStore(store ?? idleStore);
-  hookRuntime.useEffect(() => {
-    service?.connect();
-  }, [service]);
+  const connect = hookRuntime.controller(() => new ConnectController<WsClient | undefined>());
+  connect.configure(service, (active) => {
+    active?.connect();
+  });
   return {
     state,
     connect: () => service?.connect(),

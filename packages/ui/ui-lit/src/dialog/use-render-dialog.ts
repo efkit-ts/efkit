@@ -2,7 +2,7 @@ import type { DialogOptions } from "@efkit/ui/dialog";
 import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
 import { DialogStore } from "@efkit/ui/dialog";
 import { useService } from "../services/use-service.js";
-import { dialogOptions } from "./dialog-options.js";
+import { RenderDialogController } from "./render-dialog-controller.js";
 
 /**
  * Sets the dialog view while the component is mounted, restoring what was there before on
@@ -10,13 +10,6 @@ import { dialogOptions } from "./dialog-options.js";
  */
 export function useRenderDialog<V>(view: V, options?: DialogOptions): void {
   const service = useService(DialogStore);
-  const title = options?.title;
-  const submitLabel = options?.submitLabel;
-  const cancelLabel = options?.cancelLabel;
-  hookRuntime.useEffect(() => {
-    if (!service) {
-      return;
-    }
-    return service.render(view, dialogOptions(title, submitLabel, cancelLabel));
-  }, [service, view, title, submitLabel, cancelLabel]);
+  const controller = hookRuntime.controller(() => new RenderDialogController());
+  controller.configure(service, view, options);
 }

@@ -5,7 +5,7 @@ import { LitElement, nothing } from "lit";
 import type { DialogHostProps } from "./types.js";
 import { useService } from "../services/use-service.js";
 import { useSubscriptionRef } from "../services/use-subscription-ref.js";
-import { dialogOptions } from "./dialog-options.js";
+import { DialogHostController } from "./dialog-host-controller.js";
 import { NativeDialog } from "./native-dialog.js";
 
 type View = DialogHostProps["view"] & {};
@@ -63,21 +63,8 @@ function renderView(view: NonNullable<View>, props: Readonly<DialogProps>): unkn
 export function DialogHost({ view, options }: DialogHostProps) {
   const service = useService(DialogStore);
   const state = useSubscriptionRef(service?.state);
-  const title = options?.title;
-  const submitLabel = options?.submitLabel;
-  const cancelLabel = options?.cancelLabel;
-  hookRuntime.useEffect(() => {
-    if (!service) {
-      return;
-    }
-    if (view === undefined && service.state.value.context !== undefined) {
-      return;
-    }
-    return service.render(
-      (view ?? NativeDialog) as never,
-      dialogOptions(title, submitLabel, cancelLabel),
-    );
-  }, [service, view, title, submitLabel, cancelLabel]);
+  const controller = hookRuntime.controller(() => new DialogHostController());
+  controller.configure(service, view, options);
   const shown = service && state ? shownDialog(service, state) : undefined;
   if (!shown || typeof document === "undefined") {
     return nothing;
