@@ -21,35 +21,38 @@ The command builds the workspace and benchmark, then runs the self-benchmark on 
 
 ## Results
 
-Measured on 2026-12-26 with Node.js 24.17.0 and Bun 1.5.0 on darwin 27.2.0 (arm64, Apple M5, 10 logical CPUs). Values are warmed median nanoseconds per decode; lower is better. These are synthetic schema-decode measurements, not end-to-end HTTP results.
+Measured on 2026-12-28 with Node.js 24.17.0 and Bun 1.5.0 on darwin 27.2.0 (arm64, Apple M5, 10 logical CPUs). Values are warmed median nanoseconds per decode; lower is better. These are synthetic schema-decode measurements, not end-to-end HTTP results.
 
 ### Node.js
 
 | Mode     | Exported schema (AOT-eligible) | Dynamic schema (runtime-built) |
 | -------- | -----------------------------: | -----------------------------: |
-| baseline |                  145.9 ns (1x) |                  144.6 ns (1x) |
-| jit      |                29.5 ns (4.94x) |                23.7 ns (6.11x) |
-| aot      |                19.8 ns (7.36x) |               134.5 ns (1.08x) |
-| mix      |                21.6 ns (6.76x) |                17.4 ns (8.31x) |
+| baseline |                  144.1 ns (1x) |                  141.5 ns (1x) |
+| jit      |                27.9 ns (5.16x) |                22.5 ns (6.28x) |
+| aot      |                21.4 ns (6.72x) |               139.8 ns (1.01x) |
+| mix      |                36.8 ns (3.92x) |                22.7 ns (6.24x) |
 
 ### Bun
 
 | Mode     | Exported schema (AOT-eligible) | Dynamic schema (runtime-built) |
 | -------- | -----------------------------: | -----------------------------: |
-| baseline |                   71.0 ns (1x) |                   67.5 ns (1x) |
-| jit      |                27.3 ns (2.60x) |                23.4 ns (2.89x) |
-| aot      |                27.9 ns (2.55x) |                64.1 ns (1.05x) |
-| mix      |                28.3 ns (2.51x) |                23.4 ns (2.88x) |
+| baseline |                   71.6 ns (1x) |                   68.3 ns (1x) |
+| jit      |                26.9 ns (2.66x) |                23.2 ns (2.94x) |
+| aot      |                27.2 ns (2.63x) |                61.7 ns (1.11x) |
+| mix      |                26.9 ns (2.66x) |                24.1 ns (2.83x) |
 
 ## Interpretation
 
-- Interpreter decoding is the slow path: JIT brings the representative struct to roughly 5–6× faster on Node.js and 2.6–2.9× faster on Bun; AOT reaches about 7.4× on Node.js and 2.6× on Bun for the exported schema (on Bun, AOT and JIT are close for this small struct).
-- AOT alone does not help schemas that are constructed dynamically or inline and absent from the generated module: those remain on the interpreter (the small 1.05–1.08× difference is measurement noise).
+- Interpreter decoding is the slow path: JIT brings the representative struct to roughly 5–6× faster on Node.js and 2.7–2.9× faster on Bun; AOT reaches about 6.7× on Node.js and 2.6× on Bun for the exported schema (on Bun, AOT and JIT are close for this small struct).
+- AOT alone does not help schemas that are constructed dynamically or inline and absent from the generated module: those remain on the interpreter (the small 1.01–1.11× difference is measurement noise).
 - The mixed configuration uses the static AOT decoder for the exported schema and JIT for the
   dynamic schema, so both get compiled-decoder speed. Import the generated AOT module before
   `@efkit/schema/jit` so its entries are installed before schema parsers are captured; JIT then
   covers schemas not present in the generated module. Unsupported operations and environments that
   block dynamic function construction retain the interpreter fallback.
+- On Node.js, the mixed configuration decodes the exported schema at 36.8 ns, slower than AOT alone
+  (21.4 ns) and JIT alone (27.9 ns); repeated runs measured 35–37 ns. On Bun it matches JIT. The
+  cause is not yet identified.
 - The HTTP benchmark in [baseline.md](./baseline.md) and [analysis.md](./analysis.md) is unchanged by schema compilation because its payload uses `Schema.Unknown` and skips schema decoding.
 
 ## Build integration

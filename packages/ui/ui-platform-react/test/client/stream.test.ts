@@ -5,7 +5,7 @@ import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 import { useDispatcher } from "../../src/client/use-dispatcher.js";
 import { useServerAction } from "../../src/client/use-server-action.js";
 import { live } from "../fixtures/live";
-import { Dispatched, Requested } from "../fixtures/stream.tsx";
+import { Dispatched, Failed, Requested, Restartable } from "../fixtures/stream.tsx";
 import { Ticks } from "../fixtures/ticks.action";
 import { mount, settle, target, until } from "./support";
 
@@ -56,6 +56,19 @@ describe.each([
     await until(() => (live.closes === 1 ? live.closes : undefined));
     expect(live.closes).toBe(1);
   });
+});
+
+it("exposes source failures", async () => {
+  const element = await start(Failed);
+  expect(await until(showing(element, "error: stream failed"))).toBe("error: stream failed");
+});
+
+it("restarts the stream when its dependencies change", async () => {
+  const element = await start(Restartable);
+  await until(showing(element, "generation 0: value 0"));
+  element.querySelector("button")?.click();
+  await until(() => (live.closes === 1 ? live.closes : undefined));
+  expect(await until(showing(element, "generation 1: value 0"))).toBe("generation 1: value 0");
 });
 
 describe("the type of a call that answers a Stream", () => {

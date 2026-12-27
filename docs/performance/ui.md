@@ -2,7 +2,7 @@
 
 > For maintainers comparing Efkit UI with React frameworks. Kind: reference.
 
-This document compares Efkit UI's Ripple and React runtimes with Next.js, React Router, Waku,
+This document compares Efkit UI's Ripple, React and Lit runtimes with Next.js, React Router, Waku,
 TanStack Start and Vike on the same production SSR workload. The executable suite, raw tables and
 per-check details live in [apps/ui-benchmark](../../apps/ui-benchmark/README.md) and its generated
 [REPORT.md](../../apps/ui-benchmark/REPORT.md). The SSR metric hierarchy is in
@@ -11,42 +11,43 @@ per-check details live in [apps/ui-benchmark](../../apps/ui-benchmark/README.md)
 ## Position
 
 Efkit UI (Ripple) is the fastest candidate on every non-streaming route in the comparison (median of
-three 1200 ms rounds at concurrency 8):
+three 1000 ms rounds at concurrency 8):
 
-| Route                        | Efkit Ripple | Efkit React |       Next.js |  React Router |          Waku | TanStack Start |        Vike |
-| ---------------------------- | -----------: | ----------: | ------------: | ------------: | ------------: | -------------: | ----------: |
-| `/` ops/s                    |       15,725 |      11,167 |         1,947 |         5,251 |         3,255 |          9,736 |       4,234 |
-| `/users?filter=London` ops/s |       14,548 |      10,642 |         1,826 |         5,047 |         2,946 |          7,702 |       3,783 |
-| `/users/2` ops/s             |       15,361 |      11,545 |         1,894 |         5,715 |         3,173 |          8,952 |       4,227 |
-| CPU µs/op (home)             |        118.6 |       178.5 |         944.4 |         378.9 |         541.7 |          231.8 |       490.7 |
-| HTML bytes (home, gzip)      |  1,144 (591) | 1,062 (566) | 5,555 (1,687) | 5,213 (1,966) | 5,276 (1,975) |  2,603 (1,304) | 1,624 (676) |
+| Route                        | Efkit Ripple | Efkit React |   Efkit Lit |       Next.js |  React Router |          Waku | TanStack Start |        Vike |
+| ---------------------------- | -----------: | ----------: | ----------: | ------------: | ------------: | ------------: | -------------: | ----------: |
+| `/` ops/s                    |       16,985 |      12,206 |      13,174 |         1,987 |         5,236 |         3,003 |          9,587 |       4,323 |
+| `/users?filter=London` ops/s |       15,736 |      11,276 |      11,421 |         1,852 |         5,062 |         2,824 |          7,937 |       3,934 |
+| `/users/2` ops/s             |       16,171 |      12,217 |      11,951 |         1,935 |         5,610 |         2,959 |          8,806 |       4,028 |
+| CPU µs/op (home)             |        113.6 |       172.1 |       153.9 |         917.8 |         373.9 |         573.8 |          235.6 |       441.1 |
+| HTML bytes (home, gzip)      |  1,144 (589) | 1,062 (566) | 2,052 (789) | 5,555 (1,690) | 5,213 (1,966) | 5,276 (1,977) |  2,603 (1,303) | 1,624 (676) |
 
-Efkit UI (React) is second on all three routes and also uses less CPU per document than every
-non-Efkit candidate. The Ripple runtime removes React's server-render and flight work; the shared
+Efkit UI's Lit and React runtimes follow on all three routes, within 8% of each other: Lit leads
+on `/` and `/users?filter=London`, React on `/users/2`, and Lit uses about 11% less CPU per home
+document. Both use less CPU per document than every non-Efkit candidate. The Ripple runtime removes React's server-render and flight work; the shared
 Efkit platform keeps layout/page loads, payload construction and response writing small.
 
-The browser numbers show the same shape for delivery: Ripple ships 235.7 KB of JavaScript and
-1.1 KB of HTML on `/`, the smallest payload in the set. Time to hydration-driven interaction is
-35.8 ms for Ripple, 35.5 ms for Vike, 40.3 ms for Waku, 40.5 ms for TanStack Start, 41.0 ms for
-React Router, 43.5 ms for Next.js and 47.7 ms for Efkit React. First contentful paint and LCP are
-16–24 ms across candidates and TTFB is 1.1–2.0 ms on loopback. Client-side navigation from `/`
-to `/users` takes 70.4 ms on Ripple (60.0–71.2 ms on TanStack Start, Waku, Efkit React and React
-Router, 87.6–89.9 ms on Vike and Next.js).
+The browser numbers show the same shape for delivery: Lit ships the least JavaScript (222.8 KB,
+with 2.1 KB of HTML on `/`) and Ripple the next least (235.8 KB, with 1.1 KB of HTML). Time to
+hydration-driven interaction is 35.5 ms for Lit, 36.0 ms for Vike, 36.6 ms for Ripple, 39.8 ms for
+React Router, 40.7 ms for Waku, 41.8 ms for TanStack Start, 43.5 ms for Next.js and 46.8 ms for
+Efkit React. First contentful paint and LCP are 16–28 ms across candidates and TTFB is 1.1–2.7 ms
+on loopback. Client-side navigation from `/` to `/users` takes 72.0–76.1 ms on the three Efkit
+runtimes and 88.4–99.4 ms on the others.
 
-Streaming is comparable across candidates: every framework sends the `/stream` shell in 1.5–4.3 ms
-and completes after the fixed 100 ms late region at 102.4–106.5 ms. Ripple's streamed response is
-2,967 bytes (1,413 gzip), down from 6,056 bytes, after minifying the server build and its inline
-stream runtime. The `/stream` load row is latency-bound (74–78 ops/s at 8 lanes), so the probe table
+Streaming is comparable across candidates: every framework sends the `/stream` shell in 1.4–4.3 ms
+and completes after the fixed 100 ms late region at 102.3–106.3 ms. Ripple's streamed response is
+2,962 bytes, down from 6,056 bytes, after minifying the server build and its inline
+stream runtime. The `/stream` load row is latency-bound (74–77 ops/s at 8 lanes), so the probe table
 in `REPORT.md` is the meaningful streaming comparison.
 
-Server-action round trips in the browser are 4.6 ms (Ripple), 4.6 ms (React), 5.9 ms (Next.js),
-6.3 ms (React Router), 5.1 ms (Waku), 2.9 ms (TanStack Start) and 3.2 ms (Vike). Action behavior is
+Server-action round trips in the browser are 4.2 ms (Ripple), 4.5 ms (React), 4.0 ms (Lit),
+5.5 ms (Next.js), 6.2 ms (React Router), 5.4 ms (Waku), 2.9 ms (TanStack Start) and 3.3 ms (Vike). Action behavior is
 verified across all candidates; wire formats and client runtimes differ.
 
-Cold startup is 93.9 ms (Ripple), 99.1 ms (React), 292.7 ms (Next.js), 140.9 ms (React Router),
-160.9 ms (Waku), 410.6 ms (TanStack Start) and 125.6 ms (Vike). Build time is 783 ms for Ripple,
-564 ms for React, 888 ms for Next.js, 424 ms for React Router, 458 ms for Waku, 604 ms for TanStack
-Start and 532 ms for Vike. See [Startup and build](#startup-and-build).
+Cold startup is 88.4 ms (Ripple), 104.1 ms (React), 105.8 ms (Lit), 267.0 ms (Next.js), 159.2 ms
+(React Router), 145.3 ms (Waku), 408.2 ms (TanStack Start) and 148.2 ms (Vike). Build time is
+778 ms for Ripple, 567 ms for React, 560 ms for Lit, 903 ms for Next.js, 397 ms for React Router,
+448 ms for Waku, 596 ms for TanStack Start and 555 ms for Vike. See [Startup and build](#startup-and-build).
 
 ## Feature parity
 
@@ -144,19 +145,19 @@ used. There are no benchmark stylesheets, so CSS bytes are 0 for every candidate
 
 ## Optimization record
 
-The baseline below is the first benchmark pass (1 round, 600 ms window, 200 ms warmup); the current
-numbers are the 3-round run in `REPORT.md` (1200 ms window, 400 ms warmup, 5 browser runs). Settings
+The baseline below is the first benchmark pass (1 round, 600 ms window, 200 ms warmup); the after
+numbers are the 3-round run at the end of that pass (1200 ms window, 400 ms warmup, 5 browser runs). Settings
 differ, so the comparison is directional rather than a paired statistical test; the profile evidence
 and the same-workload 2-round intermediate run showed the same direction.
 
-| Route / runtime                 | Baseline ops/s | Current ops/s | Baseline CPU µs/op | Current CPU µs/op |
-| ------------------------------- | -------------: | ------------: | -----------------: | ----------------: |
-| `/` — Ripple                    |         11,293 |        15,725 |             182.84 |            118.64 |
-| `/` — React                     |          7,979 |        11,167 |             268.75 |            178.53 |
-| `/users?filter=London` — Ripple |         12,877 |        14,548 |             164.25 |            124.25 |
-| `/users?filter=London` — React  |          8,180 |        10,642 |             258.39 |            178.43 |
-| `/users/2` — Ripple             |         13,405 |        15,361 |             134.11 |            117.52 |
-| `/users/2` — React              |          9,673 |        11,545 |             189.33 |            165.22 |
+| Route / runtime                 | Baseline ops/s | After ops/s | Baseline CPU µs/op | After CPU µs/op |
+| ------------------------------- | -------------: | ----------: | -----------------: | --------------: |
+| `/` — Ripple                    |         11,293 |      15,725 |             182.84 |          118.64 |
+| `/` — React                     |          7,979 |      11,167 |             268.75 |          178.53 |
+| `/users?filter=London` — Ripple |         12,877 |      14,548 |             164.25 |          124.25 |
+| `/users?filter=London` — React  |          8,180 |      10,642 |             258.39 |          178.43 |
+| `/users/2` — Ripple             |         13,405 |      15,361 |             134.11 |          117.52 |
+| `/users/2` — React              |          9,673 |      11,545 |             189.33 |          165.22 |
 
 Changes kept, all preserving the UI interfaces and feature behavior:
 
@@ -228,12 +229,11 @@ own properties and parent prototype behavior (event-bus/events tests pass).
   payload rather than a framework flight tree.
 - **Single response path.** Headers, content type and status are set when the response is created,
   and the stream is handed to Effect HTTP without an extra `AbortController` failure allocation.
-- **Small client payload.** Ripple's client bundle is 235.7 KB (versus 280–467 KB for the others) and
-  its HTML is 1.1–1.9 KB (versus 1.1–7.3 KB), so less data crosses the wire and hydration starts
-  earlier.
+- **Small client payload.** Ripple's client bundle is 235.8 KB and Lit's 222.8 KB (versus 280–467 KB
+  for the non-Efkit candidates), so less data crosses the wire and hydration starts earlier.
 - **Bundled, minified server startup.** Inlining Effect and Ripple into the minified server bundle
-  removes most module-resolution work from cold start, making Ripple the fastest starter (93.9 ms)
-  and React second (99.1 ms).
+  removes most module-resolution work from cold start, making Ripple the fastest starter (88.4 ms),
+  followed by React (104.1 ms) and Lit (105.8 ms).
 
 ## Startup and build
 
@@ -243,35 +243,36 @@ sets `EFKIT_UI_BENCH_BUILD_RUNS=3`). The table reports the run in `REPORT.md`.
 
 | Framework         | startup ms | build ms |
 | ----------------- | ---------: | -------: |
-| Efkit UI (Ripple) |       93.9 |      783 |
-| Efkit UI (React)  |       99.1 |      564 |
-| Vike              |      125.6 |      532 |
-| React Router      |      140.9 |      424 |
-| Waku              |      160.9 |      458 |
-| Next.js           |      292.7 |      888 |
-| TanStack Start    |      410.6 |      604 |
+| Efkit UI (Ripple) |       88.4 |      778 |
+| Efkit UI (React)  |      104.1 |      567 |
+| Efkit UI (Lit)    |      105.8 |      560 |
+| Waku              |      145.3 |      448 |
+| Vike              |      148.2 |      555 |
+| React Router      |      159.2 |      397 |
+| Next.js           |      267.0 |      903 |
+| TanStack Start    |      408.2 |      596 |
 
 Two changes produce these numbers. Bundling `effect`, `@effect/*` and `ripple` into the minified
 server output removes the external module-resolution work that previously dominated startup; the
 minified server is 712 KB instead of 2.39 MB. Fixing the Ripple plugin's repeated package-directory
-scan removes roughly a second from the Ripple build. Ripple now has the fastest startup and a
-mid-pack build (faster than Next.js and TanStack Start, slower than React Router, Waku and Vike).
+scan removes roughly a second from the Ripple build. Ripple has the fastest startup; its build
+is faster than Next.js and slower than the other candidates.
 The benchmark apps use the same `@efkit/vite` plugin as user applications, so these numbers include
 the framework defaults rather than benchmark-only configuration.
 
 ## Remaining hypotheses
 
-1. **Client JavaScript floor.** Effect is still 109.5 KB (46%) of Ripple's 235.7 KB initial bundle,
+1. **Client JavaScript floor.** Effect is still 109.5 KB (46%) of Ripple's 235.8 KB initial bundle,
    mostly Schema AST and the Effect runtime used by action classes and page environments. Further
    reduction needs route-level code splitting or a lazy action-class/encoder design so pages without
    actions do not load Schema up front; the size cap is a reference, not a limit.
-2. **Server-action round trip.** Ripple's 4.6 ms browser action RTT is ahead of Next.js, React
-   Router and Waku but trails TanStack Start (2.9 ms) and Vike (3.2 ms). Further wins would come
+2. **Server-action round trip.** Ripple's 4.2 ms browser action RTT is ahead of Next.js, React
+   Router and Waku but trails TanStack Start (2.9 ms) and Vike (3.3 ms). Further wins would come
    from reducing RPC framing work or deferring action-class encoding/setup.
-3. **Hydration interaction.** Ripple's 35.8 ms is essentially tied with Vike's 35.5 ms while shipping
-   235.7 KB versus 306.2 KB. The remaining gap is client runtime boot work; code splitting the
+3. **Hydration interaction.** Ripple's 36.6 ms is within 1.1 ms of Lit (35.5 ms) and Vike (36.0 ms)
+   while shipping 235.8 KB versus Vike's 306.2 KB. The remaining gap is client runtime boot work; code splitting the
    initial entry is the main lever.
-4. **React runtime cost.** Efkit React is second overall; its remaining cost is React DOM server
+4. **React runtime cost.** Efkit React and Lit follow Ripple; React's remaining cost is React DOM server
    rendering (`writeChunk`, element/attribute serialization) rather than the Efkit platform. Ripple
    is the fastest runtime choice for this workload.
 5. **Streaming load row.** `/stream` throughput is bounded by the fixed 100 ms late region; keep

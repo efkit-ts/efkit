@@ -8,20 +8,20 @@ throughput and CPU numbers are synthetic loopback measurements from one machine.
 
 ## Current position
 
-- **Node.js, Bare:** Efkit/uWS leads the median (68,793 vs 65,860 ops/s, +4.5%) with lower server CPU per operation (26.67 vs 29.91 µs), but one Efkit round dropped to 46,759 ops/s and the ranges overlap. Treat the Bare difference as unresolved.
-- **Node.js, Middleware:** Efkit/uWS leads by 16.0% (59,438 vs 51,260 ops/s) and uses 12.4% less server CPU per operation (34.18 vs 39.03 µs). The ranges do not overlap.
-- **Bun, Bare:** Hono leads by 9.3% (134,509 vs 121,981 ops/s) and uses 10.71 vs 13.27 µs server CPU per operation. Efkit improved 19.5% in throughput and 17.8% in server CPU over the baseline, narrowing the gap from -23.0%.
-- **Bun, Middleware:** Efkit now leads by 9.3% (76,233 vs 69,740 ops/s) with lower server CPU per operation (23.09 vs 23.57 µs), improving 56.0% in throughput and 38.3% in server CPU over the baseline.
-- **Route scaling:** Efkit Bare throughput stays flat across 1/32/512 routes on Node.js (68.1k–69.5k ops/s) and Bun (118.9k–122.8k ops/s). Route selection is not the primary gap at these counts.
+- **Node.js, Bare:** a tie. Nest/Fastify's median is 0.5% higher (66,566 vs 66,249 ops/s), but Efkit/uWS uses 8.2% less server CPU per operation (27.12 vs 29.54 µs), and one Efkit round dropped to 56,196 ops/s, so the ranges overlap. Treat the Bare difference as unresolved.
+- **Node.js, Middleware:** Efkit/uWS leads by 18.6% (61,005 vs 51,454 ops/s) and uses 13.8% less server CPU per operation (33.23 vs 38.57 µs). The ranges do not overlap.
+- **Bun, Bare:** Hono leads by 7.6% (127,899 vs 118,169 ops/s) and uses 11.03 vs 13.47 µs server CPU per operation. Efkit improved 15.8% in throughput and 16.6% in server CPU over the baseline, narrowing the gap from -23.0% to -7.6%.
+- **Bun, Middleware:** Efkit leads by 5.5% (73,460 vs 69,655 ops/s) at nearly equal server CPU per operation (23.81 vs 23.70 µs), improving 50.4% in throughput and 36.4% in server CPU over the baseline.
+- **Route scaling:** Efkit Bare throughput stays flat across 1/32/512 routes on Node.js (68.2k–71.4k ops/s) and Bun (113.9k–118.4k ops/s). Route selection is not the primary gap at these counts.
 
 The cost added by the Middleware workload isolates the per-request lifecycle and body path from the bare server path:
 
-| Runtime | Efkit Bare → Middleware CPU | Compared Bare → Middleware CPU | Extra Efkit middleware cost |
-| ------- | --------------------------: | -----------------------------: | --------------------------: |
-| Node.js | 26.67 → 34.18 µs/op (+7.51) |    29.91 → 39.03 µs/op (+9.12) |                 -1.61 µs/op |
-| Bun     | 13.27 → 23.09 µs/op (+9.82) |   10.71 → 23.57 µs/op (+12.86) |                 -3.04 µs/op |
+| Runtime |  Efkit Bare → Middleware CPU | Compared Bare → Middleware CPU | Extra Efkit middleware cost |
+| ------- | ---------------------------: | -----------------------------: | --------------------------: |
+| Node.js |  27.12 → 33.23 µs/op (+6.11) |    29.54 → 38.57 µs/op (+9.03) |                 -2.92 µs/op |
+| Bun     | 13.47 → 23.81 µs/op (+10.34) |   11.03 → 23.70 µs/op (+12.67) |                 -2.33 µs/op |
 
-Both Middleware cells parse the same JSON body, so the shared parser cost is included on both sides. Efkit now adds less incremental lifecycle and body cost than the compared stack on both runtimes (-1.61 µs/op on Node.js, -3.04 µs/op on Bun). The remaining Bun gap is therefore in the shared bare request path rather than the 48 hooks or body parsing.
+Both Middleware cells parse the same JSON body, so the shared parser cost is included on both sides. Efkit now adds less incremental lifecycle and body cost than the compared stack on both runtimes (-2.92 µs/op on Node.js, -2.33 µs/op on Bun). The remaining Bun gap is therefore in the shared bare request path rather than the 48 hooks or body parsing.
 
 ## Profile evidence
 
@@ -89,10 +89,10 @@ The startup pass reduces cold worker startup without trading steady-state reques
 
 | Runtime | Profile    | Before probe ms | Latest report ms |   Compared latest ms |
 | ------- | ---------- | --------------: | ---------------: | -------------------: |
-| Node.js | Bare       |           216.0 |            167.7 | 258.1 (Nest/Fastify) |
-| Node.js | Middleware |           244.6 |            179.1 | 252.4 (Nest/Fastify) |
-| Bun     | Bare       |           123.1 |             91.9 |          24.5 (Hono) |
-| Bun     | Middleware |           118.7 |             95.7 |          24.0 (Hono) |
+| Node.js | Bare       |           216.0 |            176.9 | 268.5 (Nest/Fastify) |
+| Node.js | Middleware |           244.6 |            171.7 | 267.7 (Nest/Fastify) |
+| Bun     | Bare       |           123.1 |             92.4 |          24.0 (Hono) |
+| Bun     | Middleware |           118.7 |             96.6 |          24.0 (Hono) |
 
 Changes kept for startup:
 
@@ -105,7 +105,7 @@ Trade-off: the first request that exercises an optional feature pays that featur
 
 ## Remaining hypotheses
 
-1. **Bun bare request/response conversion (highest remaining Bun gap).** About 2.56 µs of server CPU per operation separates Efkit from Hono in Bare (13.27 vs 10.71 µs), and throughput trails by 9.3%. Profiles put most of the remaining cost in Effect runtime/HTTP and native Bun Web API conversion (`Headers`, `Response`, `addEventListener`, `stringify`, `@effect/platform-bun` response construction and handler). Shared Efkit code is about 12%. Further gains require Effect HTTP/server boundary changes; keep shared code runtime-neutral and do not add Bun-specific shortcuts.
+1. **Bun bare request/response conversion (highest remaining Bun gap).** About 2.44 µs of server CPU per operation separates Efkit from Hono in Bare (13.47 vs 11.03 µs), and throughput trails by 7.6%. Profiles put most of the remaining cost in Effect runtime/HTTP and native Bun Web API conversion (`Headers`, `Response`, `addEventListener`, `stringify`, `@effect/platform-bun` response construction and handler). Shared Efkit code is about 12%. Further gains require Effect HTTP/server boundary changes; keep shared code runtime-neutral and do not add Bun-specific shortcuts.
 2. **Bun Middleware is ahead.** Efkit leads by 9.3% throughput and 0.48 µs/op server CPU, with lower incremental lifecycle/body cost than Hono (-3.04 µs/op). Keep the Web Request body fast path's size limit, content-type checks, JSON parse errors (400), oversized-body errors (413), and body reuse behavior.
 3. **Event context binding and IDs.** In the Bun Bare profile, `bindEvent` (~2.4%) and `randomUUID` (~2.2%) remain visible Efkit-side costs. Any lower-allocation binding must preserve the non-writable `event` descriptor, event metadata and unique invocation IDs.
 4. **Do not start with route selection.** The 1/32/512 event batches are flat within noise for Efkit on both runtimes; router/trie work is lower priority than the shared request path.

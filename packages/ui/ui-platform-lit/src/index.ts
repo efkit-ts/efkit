@@ -7,6 +7,8 @@ export { ServerActionsController } from "./client/server-actions-controller.js";
 export { useDispatcher } from "./client/use-dispatcher.js";
 export { useServerAction } from "./client/use-server-action.js";
 export { useEffectCallback } from "./client/use-effect-callback.js";
+export { useStream } from "./client/use-stream.js";
+export type { StreamState, UseStreamOptions } from "./client/use-stream.js";
 export { stream } from "./services/stream.js";
 export type { LitUiPlatformOptions } from "./services/lit-renderer.js";
 export type { ElementLevel, LevelHost } from "./types/level.js";

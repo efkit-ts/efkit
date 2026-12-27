@@ -5,6 +5,8 @@
 export { useDispatcher } from "./use-dispatcher.js";
 export { useServerAction } from "./use-server-action.js";
 export { useEffectCallback } from "./use-effect-callback.js";
+export { useStream } from "./use-stream.js";
+export type { StreamState, UseStreamOptions } from "./use-stream.js";
 export { rpc } from "./rpc.js";
 export { LevelEnvironment } from "../services/level-environment.js";
 export type { RpcOptions } from "./rpc.js";
