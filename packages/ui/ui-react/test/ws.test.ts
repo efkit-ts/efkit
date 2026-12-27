@@ -71,12 +71,7 @@ async function until<T>(read: () => T | undefined, timeout = 1000): Promise<T> {
   }
 }
 
-function wsEvent(
-  name: string,
-  data: unknown,
-  params: Readonly<Record<string, string>> | undefined,
-  id = "evt-1",
-) {
+function wsEvent(name: string, data: unknown, id = "evt-1") {
   return {
     specversion: "1.0",
     id,
@@ -85,7 +80,6 @@ function wsEvent(
     source: "ws",
     time: "2026-12-22T00:00:00.000Z",
     data,
-    ...(params === undefined ? {} : { params }),
   };
 }
 
@@ -103,14 +97,14 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-function render(token: WsService, onUpdate?: WsHandler): HTMLElement {
+function render(token: WsService, onUpdate?: WsHandler, eventName?: string): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
   root = createRoot(target);
   root.render(
     createElement(
       LevelEnvironment,
       { value: environment! },
-      createElement(WsProbe, { token, onUpdate }),
+      createElement(WsProbe, { token, onUpdate, eventName }),
     ),
   );
   return target;
@@ -135,17 +129,12 @@ describe("React ws hooks", () => {
     expect(JSON.parse(subscribe)).toEqual({
       efkit: "ws",
       action: "subscribe",
-      pattern: "product_update:{prodId}",
+      pattern: "product_update:prod-42",
     });
 
     socket.message(
       JSON.stringify(
-        wsEvent(
-          "product_update:prod-42",
-          { name: "Widget", prodId: "prod-42" },
-          { prodId: "prod-42" },
-          "update-1",
-        ),
+        wsEvent("product_update:prod-42", { name: "Widget", prodId: "prod-42" }, "update-1"),
       ),
     );
     await until(() => text(target, ".ws-update") === "prod-42:Widget");
@@ -158,10 +147,45 @@ describe("React ws hooks", () => {
     expect(JSON.parse(unsubscribe)).toEqual({
       efkit: "ws",
       action: "unsubscribe",
-      pattern: "product_update:{prodId}",
+      pattern: "product_update:prod-42",
     });
     await environment?.dispose();
     expect(socket.readyState).toBe(3);
+  });
+
+  it("resubscribes when a literal event name changes", async () => {
+    const { webSocket, sockets } = socketFactory();
+    const Updates = createWsClient({ url: "ws://test/ws", webSocket, heartbeat: false });
+    environment = await createClientEnvironment();
+    const target = render(Updates, undefined, "product_update:prod-42");
+    const socket = await until(() => sockets[0]);
+    await until(() => text(target, ".ws-status") === "connected");
+    await until(() =>
+      socket.sent.some((frame) => frame.includes('"pattern":"product_update:prod-42"')),
+    );
+
+    root!.render(
+      createElement(
+        LevelEnvironment,
+        { value: environment! },
+        createElement(WsProbe, { token: Updates, eventName: "product_update:prod-43" }),
+      ),
+    );
+    await until(() =>
+      socket.sent.some((frame) => frame.includes('"pattern":"product_update:prod-43"')),
+    );
+    expect(
+      socket.sent.some(
+        (frame) =>
+          frame.includes('"action":"unsubscribe"') &&
+          frame.includes('"pattern":"product_update:prod-42"'),
+      ),
+    ).toBe(true);
+
+    socket.message(
+      JSON.stringify(wsEvent("product_update:prod-43", { name: "Widget", prodId: "prod-43" })),
+    );
+    await until(() => text(target, ".ws-update") === "prod-43:Widget");
   });
 
   it("selects independent connections, event subscriptions and state in one environment", async () => {
@@ -189,17 +213,21 @@ describe("React ws hooks", () => {
         createElement(
           "div",
           { className: "products" },
-          createElement(WsProbe, { token: Products }),
+          createElement(WsProbe, { token: Products, eventName: "product_update:p" }),
         ),
-        createElement("div", { className: "chat" }, createElement(WsProbe, { token: Chat })),
+        createElement(
+          "div",
+          { className: "chat" },
+          createElement(WsProbe, { token: Chat, eventName: "product_update:c" }),
+        ),
       ),
     );
     const products = await until(() => productSocket.sockets[0]);
     const chat = await until(() => chatSocket.sockets[0]);
     await until(() => text(target, ".products .ws-status") === "connected");
     await until(() => text(target, ".chat .ws-status") === "connected");
-    products.message(JSON.stringify(wsEvent("product_update:p", { name: "Product" }, undefined)));
-    chat.message(JSON.stringify(wsEvent("product_update:c", { name: "Chat" }, undefined)));
+    products.message(JSON.stringify(wsEvent("product_update:p", { name: "Product" })));
+    chat.message(JSON.stringify(wsEvent("product_update:c", { name: "Chat" })));
     await until(() => text(target, ".products .ws-update") === "p:Product");
     await until(() => text(target, ".chat .ws-update") === "c:Chat");
     await browser.resolve(Products)?.close();
@@ -218,21 +246,21 @@ describe("React ws hooks", () => {
       [
         "sync",
         (event) => {
-          seen.push(`sync:${String(event.params?.prodId)}`);
+          seen.push(`sync:${String((event.data as { prodId?: string }).prodId)}`);
         },
       ],
       [
         "async",
         async (event) => {
           await Promise.resolve();
-          seen.push(`async:${String(event.params?.prodId)}`);
+          seen.push(`async:${String((event.data as { prodId?: string }).prodId)}`);
         },
       ],
       [
         "generator",
         function* (event) {
           const lookup = yield* Lookup;
-          seen.push(lookup.describe(String(event.params?.prodId)));
+          seen.push(lookup.describe(String((event.data as { prodId?: string }).prodId)));
         },
       ],
       [
@@ -240,7 +268,7 @@ describe("React ws hooks", () => {
         (event) =>
           Effect.gen(function* () {
             const lookup = yield* Lookup;
-            seen.push(lookup.describe(String(event.params?.prodId)));
+            seen.push(lookup.describe(String((event.data as { prodId?: string }).prodId)));
           }),
       ],
     ];
@@ -253,9 +281,7 @@ describe("React ws hooks", () => {
       await until(() => text(target, ".ws-status") === "connected");
       await until(() => socket.sent.filter((frame) => frame.includes("subscribe")).length > before);
       socket.message(
-        JSON.stringify(
-          wsEvent("product_update:prod-42", { name: "Widget" }, { prodId: "prod-42" }),
-        ),
+        JSON.stringify(wsEvent("product_update:prod-42", { name: "Widget", prodId: "prod-42" })),
       );
       await until(() => seen.length > 0);
       const expected = name === "sync" || name === "async" ? `${name}:prod-42` : "product:prod-42";

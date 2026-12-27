@@ -10,6 +10,7 @@ export type { StorageLike, StorageStoreOptions } from "./store/storage-store.js"
 export type {
   Auth,
   AuthCallbackResult,
+  AuthChannelEvents,
   AuthEffect,
   AuthMetadata,
   AuthMetadataInput,

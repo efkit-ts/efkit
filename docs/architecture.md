@@ -279,16 +279,17 @@ registered clients, and each environment disposes its own acquisitions.
   status ownership, and client-owned transport cleanup.
 - **WebSocket.** `@efkit/ui/ws` exposes `createWsClient`; each layer provides a `WsClient` that owns
   one Effect `Socket` connection to a `@efkit/messaging-ws` endpoint. It speaks CloudEvents JSON
-  frames, reconnects with a fresh socket and resubscribed patterns, maintains its own `WsState`,
-  emits local `connected` and `disconnected` events, uses
-  `{ efkit: "ws", action: "ping" | "pong" }` heartbeat control frames and dispatches incoming events
-  through event patterns. Runtime `useWs`, `useWsEvent` and `useWsEvents` hooks connect lazily,
-  subscribe on mount and run sync, async, generator or Effect handlers in the page environment.
-  `@efkit/messaging-ws` keeps each connection's subscription patterns in a shared hub, answers
-  control ping frames with pong, and `WsAdapter.publish` fans a CloudEvent out to matching
-  connections, adding matched pattern parameters to the event payload.
-- **SSE.** `@efkit/ui/sse` exposes `createSseClient`, scoping a native `EventSource` per client,
-  with `useSse` and `useSseEvent` selecting it by token.
+  frames, reconnects with a fresh socket and resubscribed exact event names, maintains its own
+  `WsState`, emits local `connected` and `disconnected` events, uses
+  `{ efkit: "ws", action: "ping" | "pong" }` heartbeat control frames and emits incoming events
+  through its channel. Runtime `useWs` follows state and controls, `createChannelHook(token.channel)`
+  subscribes to events, and `useWsEvent` is a shorthand; hooks run sync, async, generator or Effect
+  handlers in the page environment. `@efkit/messaging-ws` keeps each connection's subscription
+  patterns in a shared hub, answers control ping frames with pong, and `WsAdapter.publish` fans a
+  CloudEvent out to matching connections, adding matched pattern parameters to the event payload.
+- **SSE.** `@efkit/ui/sse` exposes `createSseClient`, scoping a native `EventSource` per client and
+  emitting named events through its channel; `useSse` follows status and controls,
+  `createChannelHook(token.channel)` subscribes to events, and `useSseEvent` is a shorthand.
 
 ## Capability pattern
 

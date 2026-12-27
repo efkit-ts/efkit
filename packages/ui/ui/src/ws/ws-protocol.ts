@@ -1,16 +1,8 @@
-import type { PatternGroup } from "@efkit/event-bus";
-import { parseEventPattern, patternGroup } from "@efkit/event-bus";
 import { Cause, Exit } from "effect";
 import * as Socket from "effect/socket/Socket";
-import type { WsListener, WsOptions } from "./types.js";
+import type { WsOptions } from "./types.js";
 import type { WsHeartbeat } from "./ws-heartbeat.js";
 import { resolveWsUrl } from "./ws-url.js";
-
-export interface Subscription {
-  readonly selector: PatternGroup<string>;
-  readonly listeners: Set<WsListener>;
-  readonly server: boolean;
-}
 
 export interface ActiveSession {
   readonly socketId: string;
@@ -30,10 +22,6 @@ export interface SessionResult {
 }
 
 const heartbeatTimeout = Symbol("efkit.ui.ws.heartbeatTimeout");
-
-function createSelector(pattern: string): PatternGroup<string> {
-  return patternGroup([{ pattern: parseEventPattern(pattern), value: pattern }]);
-}
 
 function messageOf(error: unknown): string {
   if (error instanceof Error) {
@@ -120,7 +108,6 @@ function cleanClose(result: SessionResult): boolean {
 /** Protocol-level helpers shared by the WebSocket session and reconnect loop. */
 export const wsProtocol = {
   heartbeatTimeout,
-  createSelector,
   messageOf,
   defaultWebSocket,
   resolveUrl,

@@ -1,4 +1,4 @@
-import type { WsService, WsState } from "@efkit/ui/ws";
+import type { WsChannelEvents, WsService, WsState } from "@efkit/ui/ws";
 import { createStore } from "@efkit/ui/store";
 import { useEffect } from "react";
 import { useService } from "../services/use-service.js";
@@ -21,7 +21,9 @@ export interface UseWsResult {
 }
 
 /** Follows the selected WebSocket client's state and connects on mount. */
-export function useWs(token: WsService): UseWsResult {
+export function useWs<Events extends WsChannelEvents = WsChannelEvents>(
+  token: WsService<Events>,
+): UseWsResult {
   const service = useService(token);
   const store = useService(token.store);
   const state = useStore(store ?? idleStore);

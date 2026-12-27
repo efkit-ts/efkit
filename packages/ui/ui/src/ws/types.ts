@@ -1,15 +1,28 @@
 import type { CloudEvent } from "@efkit/event-bus";
 import type { Context, Layer } from "effect";
 import type { WebSocketLike } from "effect/socket/Socket";
+import type { ChannelAllEvents, ChannelEvent, ChannelToken } from "../channel/types.js";
 import type { Store } from "../store/types.js";
 
 export type WsStore = { readonly _tag: "WsStore" };
 
+/** The events a ws client emits on its channel. */
+export interface WsChannelEvents {
+  readonly connected: WsEvent<WsConnectedData>;
+  readonly disconnected: WsEvent<WsDisconnectedData>;
+  readonly [name: string]: WsEvent;
+}
+
 /** The WebSocket service token returned by `createWsClient`. */
-export interface WsService extends Context.Key<WsService, WsClient> {
-  readonly layer: Layer.Layer<WsService | WsStore>;
+export interface WsService<Events extends WsChannelEvents = WsChannelEvents> extends Context.Key<
+  WsService<Events>,
+  WsClient<Events>
+> {
+  readonly layer: Layer.Layer<WsService<Events> | WsStore | ChannelToken<Events>>;
   /** @internal Used by renderer hooks to follow this connection. */
   readonly store: Context.Key<WsStore, Store<WsState>>;
+  /** The channel of this client's events. */
+  readonly channel: ChannelToken<Events>;
 }
 
 /** The connection state a ws client reports to its readers. */
@@ -38,13 +51,11 @@ export interface WsState {
 
 /** One event a ws client delivers: a CloudEvent from the server, or a local lifecycle event. */
 export interface WsEvent<T = unknown> extends CloudEvent<T> {
-  /** The internal event name: `<namespace>:<event>` for a server event, or `connected`/`disconnected`. */
+  /** The event name: `<namespace>:<event>` for a server event, or `connected`/`disconnected`. */
   readonly name: string;
-  /** The parameters a pattern matched, when the subscribed pattern captured any. */
-  readonly params?: Readonly<Record<string, string>> | undefined;
 }
 
-/** The listener a ws client calls for each matching event. */
+/** The listener a ws client calls for one event. */
 export type WsListener = (event: WsEvent) => void;
 
 /** A component handler for one event; it may return a value, Promise, generator or Effect. */
@@ -113,8 +124,8 @@ export interface WsOptions {
   readonly webSocket?: WsWebSocketConstructor | undefined;
 }
 
-/** The WebSocket client service: connection control and pattern subscriptions. */
-export interface WsClient {
+/** The WebSocket client service: connection control and exact-name subscriptions. */
+export interface WsClient<Events extends WsChannelEvents = WsChannelEvents> {
   /** The id of the open socket, or null while no socket is open. */
   readonly socketId: string | null;
   readonly status: WsStatus;
@@ -122,6 +133,8 @@ export interface WsClient {
   connect(): void;
   /** Closes the connection and stops reconnecting; connect() can reopen it. */
   close(): Promise<void>;
-  /** Subscribes a listener to events matching `pattern`; returns the unsubscribe function. */
-  on(pattern: string, listener: WsListener): () => void;
+  /** Subscribes to every locally emitted event; returns the unsubscribe function. */
+  on(type: ChannelAllEvents, listener: (event: ChannelEvent<Events>) => void): () => void;
+  /** Subscribes a listener to one exact event name; returns the unsubscribe function. */
+  on<K extends keyof Events & string>(name: K, listener: (event: Events[K]) => void): () => void;
 }

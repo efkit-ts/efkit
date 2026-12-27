@@ -1,0 +1,37 @@
+import { LevelEnvironment } from "@efkit/ui-platform-react/environment";
+import { ALL_EVENTS, type ChannelAllEvents, type ChannelToken } from "@efkit/ui/channel";
+import { useContext, useEffect, useRef } from "react";
+import { runEventHandler } from "../services/run-event-handler.js";
+import { useService } from "../services/use-service.js";
+
+type ChannelEventType<Events> = (keyof Events & string) | ChannelAllEvents;
+type UnknownHandler = (value: never) => unknown;
+
+/** Runs `handler` for one event, or for every event, while the component is mounted. */
+export function useChannelEvents<Events>(
+  token: ChannelToken<Events>,
+  type: ChannelEventType<Events>,
+  handler: UnknownHandler,
+): void {
+  const service = useService(token);
+  const environment = useContext(LevelEnvironment);
+  const latest = useRef(handler);
+  latest.current = handler;
+  useEffect(() => {
+    if (!service) {
+      return;
+    }
+    const controller = new AbortController();
+    const receive = (value: unknown) => {
+      runEventHandler(environment, () => latest.current(value as never), controller.signal);
+    };
+    const off =
+      type === ALL_EVENTS
+        ? service.on(ALL_EVENTS, receive)
+        : service.on(type as keyof Events & string, receive);
+    return () => {
+      controller.abort();
+      off();
+    };
+  }, [service, type, environment]);
+}

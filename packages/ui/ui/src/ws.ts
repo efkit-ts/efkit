@@ -1,5 +1,6 @@
 export { createWsClient } from "./ws/ws-service.js";
 export type {
+  WsChannelEvents,
   WsClient,
   WsCloseInfo,
   WsConnectedData,

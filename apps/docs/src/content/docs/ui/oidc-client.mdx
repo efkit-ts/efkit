@@ -20,6 +20,9 @@ export const AccountAuth = createOidcClient({
 ```
 
 Use `useAuth(AccountAuth)` in a component or `yield* AccountAuth` in browser Effects.
+`AccountAuth.channel` is the token's event channel: bind it with
+`createChannelHook(AccountAuth.channel)` to subscribe to `state` (`AuthState`) and `error`
+(`AuthError`) events; `AuthService.channel` is the fixed layer's channel.
 `AccountAuth.layer` is available for tests and explicitly provided Effects.
 `AuthService.layer(options?)` and `useAuth()` still work for explicitly provided auth.
 

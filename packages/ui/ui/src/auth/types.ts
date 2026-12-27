@@ -1,14 +1,25 @@
 import type { Context, Effect, Layer } from "effect";
+import type { ChannelToken } from "../channel/types.js";
 import type { StateStore, Store } from "../store/types.js";
 import type { AuthError } from "./auth-error.js";
 
 export type AuthServiceStore = { readonly _tag: "AuthServiceStore" };
 
+/** The events an auth service emits on its channel. */
+export type AuthChannelEvents = {
+  readonly state: AuthState;
+  readonly error: AuthError;
+};
+
 /** The OIDC service token returned by `createOidcClient`. */
 export interface AuthServiceToken extends Context.Key<AuthServiceToken, Auth> {
-  readonly layer: Layer.Layer<AuthServiceToken | AuthServiceStore>;
+  readonly layer: Layer.Layer<
+    AuthServiceToken | AuthServiceStore | ChannelToken<AuthChannelEvents>
+  >;
   /** @internal Used by renderer hooks to follow this service's state. */
   readonly store: Context.Key<AuthServiceStore, Store<AuthState>>;
+  /** The channel of auth state and error events. */
+  readonly channel: ChannelToken<AuthChannelEvents>;
 }
 
 /** The projected signed-in user: no tokens, only the identity and expiry a component renders. */

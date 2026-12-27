@@ -1,27 +1,17 @@
-import type { WsHandler, WsService } from "@efkit/ui/ws";
-import { LevelEnvironment } from "@efkit/ui-platform-react/environment";
-import { useContext, useEffect, useRef } from "react";
-import { runEventHandler } from "../services/run-event-handler.js";
+import type { WsChannelEvents, WsHandler, WsService } from "@efkit/ui/ws";
+import { useEffect } from "react";
+import { useChannelEvents } from "../channel/use-channel-events.js";
 import { useService } from "../services/use-service.js";
 
-/** Runs `handler` for events matching `pattern` while the component is mounted. */
-export function useWsSubscription(token: WsService, pattern: string, handler: WsHandler): void {
+/** Runs `handler` for one exact event name while the component is mounted. */
+export function useWsSubscription<Events extends WsChannelEvents = WsChannelEvents>(
+  token: WsService<Events>,
+  name: keyof Events & string,
+  handler: WsHandler,
+): void {
   const service = useService(token);
-  const environment = useContext(LevelEnvironment);
-  const latest = useRef(handler);
-  latest.current = handler;
+  useChannelEvents(token.channel, name as never, handler as never);
   useEffect(() => {
-    if (!service) {
-      return;
-    }
-    const controller = new AbortController();
-    const off = service.on(pattern, (event) => {
-      runEventHandler(environment, () => latest.current(event), controller.signal);
-    });
-    service.connect();
-    return () => {
-      controller.abort();
-      off();
-    };
-  }, [service, pattern, environment]);
+    service?.connect();
+  }, [service]);
 }

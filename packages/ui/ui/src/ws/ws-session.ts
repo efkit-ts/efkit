@@ -5,17 +5,12 @@ import { wsControl } from "./ws-control.js";
 import { startWsHeartbeat } from "./ws-heartbeat.js";
 import { newWsId } from "./ws-id.js";
 import { localWsEvent } from "./ws-local-event.js";
-import {
-  wsProtocol,
-  type ActiveSession,
-  type SessionResult,
-  type Subscription,
-} from "./ws-protocol.js";
+import { wsProtocol, type ActiveSession, type SessionResult } from "./ws-protocol.js";
 
 export interface WsSessionHost {
   readonly options: WsOptions;
   readonly heartbeat: { readonly interval: number; readonly timeout: number } | undefined;
-  readonly subscriptions: ReadonlyMap<string, Subscription>;
+  readonly serverEvents: ReadonlySet<string>;
   readonly update: (patch: Partial<WsState>) => void;
   readonly emit: (event: WsEvent) => void;
   readonly handleFrame: (raw: string | Uint8Array, active: ActiveSession) => void;
@@ -88,10 +83,8 @@ export function createWsSession(host: WsSessionHost) {
               nextRetryAt: null,
               error: null,
             });
-            for (const [pattern, subscription] of host.subscriptions) {
-              if (subscription.server) {
-                active.write(wsControl.subscribe(pattern));
-              }
+            for (const event of host.serverEvents) {
+              active.write(wsControl.subscribe(event));
             }
             host.emit(localWsEvent<WsConnectedData>("connected", { socketId: id, reconnected }));
             if (host.heartbeat !== undefined) {

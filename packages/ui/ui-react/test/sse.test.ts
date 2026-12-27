@@ -1,7 +1,9 @@
 import type { SseClient, SseHandler } from "@efkit/ui-react/sse";
-import type { SseStatus } from "@efkit/ui/sse";
+import type { ChannelClient } from "@efkit/ui/channel";
+import type { SseChannelEvents, SseStatus } from "@efkit/ui/sse";
 import { createClientEnvironment, LevelEnvironment } from "@efkit/ui-platform-react/hydration";
-import { createSseClient, useSse, useSseEvent } from "@efkit/ui-react/sse";
+import { createChannelHook } from "@efkit/ui-react/channel";
+import { createSseClient, useSse } from "@efkit/ui-react/sse";
 import { createStore } from "@efkit/ui/store";
 import { Context, Effect, Layer } from "effect";
 import { act, createElement } from "react";
@@ -12,7 +14,8 @@ const Events = createSseClient({ url: "/events" });
 
 function Probe({ handler }: { readonly handler: SseHandler }) {
   const { status, close } = useSse(Events);
-  useSseEvent(Events, "greeting", handler);
+  const useEvents = createChannelHook(Events.channel);
+  useEvents("greeting", handler);
   return createElement("button", { onClick: close }, status);
 }
 
@@ -21,16 +24,23 @@ class Label extends Context.Service<Label, string>()("test/react/sse/Label") {}
 it("runs the latest React generator in the page layer and interrupts it on unmount", async () => {
   let receive: SseHandler | undefined;
   const off = vi.fn();
-  const on = vi.fn<SseClient["on"]>((_name, handler) => {
+  const onMock = vi.fn((_name: string, handler: SseHandler) => {
     receive = handler;
     return off;
   });
+  const on = onMock as unknown as SseClient["on"];
+  const channel = {
+    name: "test/sse",
+    emit: vi.fn(),
+    on: onMock,
+  } as unknown as ChannelClient<SseChannelEvents>;
   const store = createStore<SseStatus>("idle");
   const close = vi.fn();
   const environment = await createClientEnvironment(
     Layer.mergeAll(
       Layer.succeed(Events, { status: "idle", connect: vi.fn(), close, on }),
       Layer.succeed(Events.store, store),
+      Layer.succeed(Events.channel, channel),
       Layer.succeed(Label, "product"),
     ),
   );
@@ -43,7 +53,7 @@ it("runs the latest React generator in the page layer and interrupts it on unmou
     await act(async () => {
       root.render(createElement(Probe, { handler: first }));
     });
-    expect(on).not.toHaveBeenCalled();
+    expect(onMock).not.toHaveBeenCalled();
     expect(target.textContent).toBe("idle");
     const render = (handler: SseHandler) =>
       act(async () => {
@@ -56,7 +66,7 @@ it("runs the latest React generator in the page layer and interrupts it on unmou
         );
       });
     await render(first);
-    expect(on).toHaveBeenCalledExactlyOnceWith("greeting", expect.any(Function));
+    expect(onMock).toHaveBeenCalledExactlyOnceWith("greeting", expect.any(Function));
     const seen = vi.fn();
     await render(function* (event) {
       const label = yield* Label;
@@ -69,7 +79,7 @@ it("runs the latest React generator in the page layer and interrupts it on unmou
     });
     const event = new MessageEvent("greeting", { data: "123", lastEventId: "one" });
     receive?.(event);
-    expect(on).toHaveBeenCalledOnce();
+    expect(onMock).toHaveBeenCalledOnce();
     expect(off).not.toHaveBeenCalled();
     expect(first).not.toHaveBeenCalled();
     await expect.poll(() => seen.mock.calls).toEqual([["product", event]]);

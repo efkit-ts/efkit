@@ -1,5 +1,7 @@
-import type { WsEvent, WsOptions, WsWebSocketConstructor } from "@efkit/ui/ws";
+import type { ChannelClient, ChannelEvent } from "@efkit/ui/channel";
+import type { WsChannelEvents, WsEvent, WsOptions, WsWebSocketConstructor } from "@efkit/ui/ws";
 import type { WebSocketEvent, WebSocketLike } from "effect/socket/Socket";
+import { ALL_EVENTS } from "@efkit/ui/channel";
 import { createWsClient } from "@efkit/ui/ws";
 import { Context, Effect, Exit, Layer, Scope } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
@@ -99,6 +101,7 @@ async function until<T>(read: () => T | undefined, timeout = 1000): Promise<T> {
 
 interface WsPage {
   readonly ws: WsClient;
+  readonly channel: ChannelClient<WsChannelEvents>;
   readonly store: Store<WsState>;
   dispose(): Promise<void>;
 }
@@ -114,6 +117,7 @@ function page(options: WsOptions): WsPage {
   const context = Effect.runSync(Scope.provide(Layer.build(token.layer), scope));
   const created: WsPage = {
     ws: Context.get(context, token),
+    channel: Context.get(context, token.channel),
     store: Context.get(context, token.store),
     dispose: () =>
       Effect.runPromise(Scope.close(scope, Exit.void)).then(
@@ -130,6 +134,46 @@ function create(options: WsOptions): WsPage {
 }
 
 describe("WsService", () => {
+  it("delivers events through its feature channel and keeps server subscriptions in sync", async () => {
+    const { webSocket, sockets } = socketFactory();
+    const { ws, channel } = create({ url: "ws://test/ws", webSocket });
+    const received: WsEvent[] = [];
+    const all: ChannelEvent<WsChannelEvents>[] = [];
+    const off = channel.on("product_detail:42", (event) => received.push(event));
+    const offAll = channel.on(ALL_EVENTS, (event) => all.push(event));
+
+    ws.connect();
+    const socket = await until(() => sockets[0]);
+    const subscribe = await until(() => socket.sent.find((text) => text.includes("subscribe")));
+    expect(JSON.parse(subscribe)).toEqual({
+      efkit: "ws",
+      action: "subscribe",
+      pattern: "product_detail:42",
+    });
+    socket.message(
+      JSON.stringify({
+        specversion: "1.0",
+        id: "detail-1",
+        source: "ws",
+        type: "com.efkit.product_detail.42",
+        time: "2026-12-22T00:00:00.000Z",
+        data: { id: "42" },
+      }),
+    );
+    const event = await until(() => received[0]);
+    expect(event).toMatchObject({ id: "detail-1", name: "product_detail:42", data: { id: "42" } });
+    expect(all.at(-1)).toEqual({ type: "product_detail:42", payload: event });
+
+    off();
+    const unsubscribe = await until(() => socket.sent.find((text) => text.includes("unsubscribe")));
+    expect(JSON.parse(unsubscribe)).toEqual({
+      efkit: "ws",
+      action: "unsubscribe",
+      pattern: "product_detail:42",
+    });
+    offAll();
+  });
+
   it("connects lazily, exposes state and emits connected with reconnected false", async () => {
     const { webSocket, sockets } = socketFactory();
     const { ws, store } = create({ url: "ws://test/ws", webSocket });
@@ -161,11 +205,11 @@ describe("WsService", () => {
     expect(socket.sent).toEqual([]);
   });
 
-  it("subscribes patterns on the server and delivers matching CloudEvents with params", async () => {
+  it("subscribes an exact event name on the server and delivers its CloudEvents", async () => {
     const { webSocket, sockets } = socketFactory();
     const { ws } = create({ url: "ws://test/ws", webSocket });
     const received: WsEvent[] = [];
-    const off = ws.on("product_update:{prodId}", (event) => received.push(event));
+    const off = ws.on("product_update:42", (event) => received.push(event));
 
     ws.connect();
     const socket = await until(() => sockets[0]);
@@ -173,7 +217,7 @@ describe("WsService", () => {
     expect(JSON.parse(subscribe)).toEqual({
       efkit: "ws",
       action: "subscribe",
-      pattern: "product_update:{prodId}",
+      pattern: "product_update:42",
     });
 
     socket.message(
@@ -191,7 +235,6 @@ describe("WsService", () => {
       id: "evt-1",
       name: "product_update:42",
       type: "com.efkit.product_update.42",
-      params: { prodId: "42" },
       data: { name: "Widget", prodId: "42" },
     });
 
@@ -200,7 +243,7 @@ describe("WsService", () => {
     expect(JSON.parse(unsubscribe)).toEqual({
       efkit: "ws",
       action: "unsubscribe",
-      pattern: "product_update:{prodId}",
+      pattern: "product_update:42",
     });
   });
 
@@ -208,7 +251,7 @@ describe("WsService", () => {
     const { webSocket, sockets } = socketFactory();
     const { ws } = create({ url: "ws://test/ws", prefix: "com.acme", webSocket });
     const received: WsEvent[] = [];
-    ws.on("product_update:{prodId}", (event) => received.push(event));
+    ws.on("product_update:7", (event) => received.push(event));
 
     ws.connect();
     const socket = await until(() => sockets[0]);
@@ -235,7 +278,6 @@ describe("WsService", () => {
     );
     const event = await until(() => received[0]);
     expect(event.id).toBe("ours");
-    expect(event.params).toEqual({ prodId: "7" });
     expect(received).toHaveLength(1);
   });
 
@@ -243,7 +285,7 @@ describe("WsService", () => {
     const { webSocket, sockets } = socketFactory();
     const { ws } = create({ url: "ws://test/ws", webSocket });
     const received: WsEvent[] = [];
-    ws.on("product_update:{prodId}", (event) => received.push(event));
+    ws.on("product_update:42", (event) => received.push(event));
 
     ws.connect();
     const socket = await until(() => sockets[0]);
@@ -266,7 +308,7 @@ describe("WsService", () => {
     const disconnected: WsEvent[] = [];
     ws.on("connected", (event) => connected.push(event));
     ws.on("disconnected", (event) => disconnected.push(event));
-    ws.on("product_update:{prodId}", () => undefined);
+    ws.on("product_update:42", () => undefined);
 
     ws.connect();
     const first = await until(() => sockets[0]);
@@ -294,7 +336,7 @@ describe("WsService", () => {
     expect(JSON.parse(subscribe)).toEqual({
       efkit: "ws",
       action: "subscribe",
-      pattern: "product_update:{prodId}",
+      pattern: "product_update:42",
     });
   });
 
@@ -404,11 +446,9 @@ describe("WsService", () => {
     expect(seen[0]).toMatchObject({ code: 4001, reason: "custom", attempt: 0 });
   });
 
-  it("rejects invalid patterns and closes without reconnecting", async () => {
+  it("closes without reconnecting", async () => {
     const { webSocket, sockets } = socketFactory();
     const { ws, store } = create({ url: "ws://test/ws", webSocket });
-    expect(() => ws.on("product_update:{bad", () => undefined)).toThrow();
-
     const disconnected: WsEvent[] = [];
     ws.on("disconnected", (event) => disconnected.push(event));
     ws.connect();

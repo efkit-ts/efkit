@@ -34,10 +34,11 @@ snippet shows `./home.tsrx`.
    metadata, a reactive auth store and token-free state.
 10. Call an API with the [HTTP client](/ui/http/): typed requests, raw
     responses, parsers and generic header providers.
-11. Subscribe to [WebSocket](/ui/ws/) events from `messaging-ws` with pattern
-    hooks, automatic reconnection, heartbeat and network-aware lifecycle.
-12. Listen for [server-sent events](/ui/sse/) with native browser `EventSource`.
-13. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
+11. Subscribe to [WebSocket](/ui/ws/) events from `messaging-ws` through channels, with
+    automatic reconnection, heartbeat and network-aware lifecycle.
+12. Listen for [server-sent events](/ui/sse/) with native browser `EventSource` and channels.
+13. Send typed [channel](/ui/channel/) events between components and across tabs.
+14. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
     and find a message in [troubleshooting](/ui/troubleshooting/).
 
 The [CLI tutorials](/get-started/installation/) offer Node and Bun examples
@@ -45,16 +46,17 @@ where the runtime changes the code. Your selection is remembered across pages.
 
 ## The model
 
-| Concept    | Responsibility                                                                                                    |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| Page       | A component and a route. A request to that route renders the page.                                                |
-| Layout     | A component that wraps pages below a static path prefix.                                                          |
-| Slot       | A component hosted by a page or layout, with its own optional server-side `handle()`.                             |
-| UI runtime | Turns the page, its layouts, and its slots into rendered output.                                                  |
-| Dialog     | `alert`, `confirm` and `prompt` shared by every runtime, drawn by the runtime's package or by the application.    |
-| Auth       | A browser OIDC service with discovery or supplied metadata, token-free store state and runtime `useAuth` hooks.   |
-| HTTP       | A typed and raw browser HTTP service over Effect HttpClient with a hidden EventBus lifecycle.                     |
-| WebSocket  | A browser WebSocket service for messaging-ws CloudEvents with pattern subscriptions, heartbeat and runtime hooks. |
+| Concept    | Responsibility                                                                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Page       | A component and a route. A request to that route renders the page.                                                           |
+| Layout     | A component that wraps pages below a static path prefix.                                                                     |
+| Slot       | A component hosted by a page or layout, with its own optional server-side `handle()`.                                        |
+| UI runtime | Turns the page, its layouts, and its slots into rendered output.                                                             |
+| Dialog     | `alert`, `confirm` and `prompt` shared by every runtime, drawn by the runtime's package or by the application.               |
+| Auth       | A browser OIDC service with discovery or supplied metadata, token-free store state and runtime `useAuth` hooks.              |
+| HTTP       | A typed and raw browser HTTP service over Effect HttpClient with a hidden EventBus lifecycle.                                |
+| WebSocket  | A browser WebSocket service for messaging-ws CloudEvents with exact-name channel subscriptions, heartbeat and runtime hooks. |
+| Channel    | A browser-only typed event channel between components and across tabs, with named and wildcard hooks.                        |
 
 Pages, layouts and slots are plain handler classes. A module mounts them with
 `@UseUi(prefix, { routes })`, which serves its pages under `prefix`; their paths

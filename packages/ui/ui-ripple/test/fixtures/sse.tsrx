@@ -1,7 +1,8 @@
 import type { Environment } from "@efkit/ui-platform-ripple/hydration"
 import type { SseHandler, SseService } from "@efkit/ui-ripple/sse"
 import { RippleUiEnvironment } from "@efkit/ui-platform-ripple/hydration"
-import { useSse, useSseEvent } from "@efkit/ui-ripple/sse"
+import { createChannelHook } from "@efkit/ui-ripple/channel"
+import { useSse } from "@efkit/ui-ripple/sse"
 
 export function SseProbe({
 	token,
@@ -14,6 +15,7 @@ export function SseProbe({
 }) @{
 	RippleUiEnvironment.set(environment)
 	const { status, connect } = useSse(token)
-	useSseEvent(token, "message", handler)
+	const useEvents = createChannelHook(token.channel)
+	useEvents("message", handler)
 	<button onclick={connect}>{status.value}</button>
 }

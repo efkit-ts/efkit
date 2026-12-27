@@ -2,7 +2,8 @@ import { Context, Effect, Exit, Layer, Scope } from "effect";
 // @vitest-environment jsdom
 import { ErrorResponse, User, UserManager } from "oidc-client-ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Auth, AuthOptions, AuthState } from "../src/oidc-client.js";
+import type { ChannelClient } from "../src/channel.js";
+import type { Auth, AuthChannelEvents, AuthOptions, AuthState } from "../src/oidc-client.js";
 import { AuthError } from "../src/auth/auth-error.js";
 import { storageStore, type StorageLike } from "../src/index.js";
 import { AuthService, AuthStore } from "../src/oidc-client.js";
@@ -10,6 +11,7 @@ import { AuthService, AuthStore } from "../src/oidc-client.js";
 const origin = () => window.location.origin;
 
 interface TestAuth extends Auth {
+  readonly channel: ChannelClient<AuthChannelEvents>;
   get(): AuthState;
   subscribe(reader: (value: AuthState) => void): () => void;
   dispose(): Promise<void>;
@@ -20,9 +22,11 @@ function createAuth(options: AuthOptions = {}): TestAuth {
   const context = Effect.runSync(Scope.provide(Layer.build(AuthService.layer(options)), scope));
   const service = Context.get(context, AuthService);
   const store = Context.get(context as unknown as Context.Context<AuthStore>, AuthStore);
+  const channel = Context.get(context, AuthService.channel);
   let disposed = false;
   return {
     ...service,
+    channel,
     get: () => store.get(),
     subscribe: (reader) => store.subscribe(reader),
     dispose: async () => {
@@ -100,6 +104,17 @@ afterEach(() => {
 });
 
 describe("createAuth options and defaults", () => {
+  it("emits state and error events on the auth channel", async () => {
+    const auth = createAuth({ responseType: "id_token" });
+    const states: AuthState[] = [];
+    const errors: unknown[] = [];
+    auth.channel.on("state", (state) => states.push(state));
+    auth.channel.on("error", (error) => errors.push(error));
+    await expect(auth.start().promise()).rejects.toMatchObject({ code: "config" });
+    expect(states.at(-1)?.error?.code).toBe("config");
+    expect(errors[0]).toMatchObject({ code: "config" });
+  });
+
   it("uses browser defaults for a zero-config context and exposes no tokens in state", async () => {
     let settings: UserManager["settings"] | undefined;
     let args: unknown;

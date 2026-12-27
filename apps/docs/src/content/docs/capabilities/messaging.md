@@ -257,8 +257,8 @@ handles `{ "efkit": "ws", "action": "ping" }` with a
 `{ "efkit": "ws", "action": "pong" }` reply; `pong` frames are ignored. Both
 control handlers are built into `@efkit/messaging-ws`, before CloudEvent
 validation or application routing. The client in [`@efkit/ui/ws`](/ui/ws/) sends
-subscription frames and client-driven heartbeat pings for its `useWs`,
-`useWsEvents` and `useWsEvent` hooks.
+subscription frames and client-driven heartbeat pings for its `useWs` hook and
+channel subscriptions; `useWsEvent` is a shorthand for one exact event.
 
 `WsAdapter` implements `WsPublisher`: `publish(eventName, data, options?)`
 sends one CloudEvent to every open connection whose subscription patterns match

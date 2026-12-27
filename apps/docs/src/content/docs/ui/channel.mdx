@@ -1,0 +1,127 @@
+---
+title: Channel
+description: Send typed UI-only events between components and across browser tabs.
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+`createChannel<Events>(name, options?)` from `@efkit/ui/channel` creates a UI-only message
+channel token. It is a layer service registered for browser startup: components subscribe with a
+hook from `@efkit/ui-react/channel` or `@efkit/ui-ripple/channel`, and emit with the resolved
+client. Events reach listeners in the same tab and in other same-origin tabs. The channel is
+browser-only; it does not replace the backend `@efkit/event-bus` or `@efkit/events` engine.
+
+## Declare and subscribe
+
+Declare a token in a shared module imported before `ReactBrowser.mount` or `RippleBrowser.mount`,
+and bind it once with `createChannelHook`:
+
+```ts
+import { ALL_EVENTS, createChannel, createChannelHook } from "@efkit/ui-react/channel";
+
+export type PaymentEvents = {
+  completed: Payment;
+  failed: PaymentError;
+};
+
+export const PaymentNotification = createChannel<PaymentEvents>("payment");
+export const usePaymentEvents = createChannelHook(PaymentNotification);
+```
+
+Call the hook with a named event to receive that event's payload, or with `ALL_EVENTS` to
+receive the discriminated `ChannelEvent<PaymentEvents>` union:
+
+<Tabs syncKey="efkit-code-renderer">
+<TabItem label="Ripple">
+
+```ts
+import { ALL_EVENTS, createChannel, createChannelHook } from "@efkit/ui-ripple/channel";
+import { useService } from "@efkit/ui-ripple/services";
+
+const PaymentNotification = createChannel<PaymentEvents>("payment");
+const usePaymentEvents = createChannelHook(PaymentNotification);
+
+export function PaymentStatus() @{
+	const payments = useService(PaymentNotification);
+
+	usePaymentEvents("completed", (payment) => {
+		// payment: Payment
+	});
+	usePaymentEvents("failed", (error) => {
+		// error: PaymentError
+	});
+	usePaymentEvents(ALL_EVENTS, (event) => {
+		// event: ChannelEvent<PaymentEvents>
+		if (event.type === "completed") {
+			// event.payload: Payment
+		} else {
+			// event.payload: PaymentError
+		}
+	});
+
+	<button onclick={() => payments?.emit("completed", payment)}>Complete</button>
+}
+```
+
+</TabItem>
+<TabItem label="React">
+
+```tsx
+import { ALL_EVENTS, createChannel, createChannelHook } from "@efkit/ui-react/channel";
+import { useService } from "@efkit/ui-react/services";
+
+const PaymentNotification = createChannel<PaymentEvents>("payment");
+const usePaymentEvents = createChannelHook(PaymentNotification);
+
+export function PaymentStatus() {
+  const payments = useService(PaymentNotification);
+
+  usePaymentEvents("completed", (payment) => {
+    // payment: Payment
+  });
+  usePaymentEvents("failed", (error) => {
+    // error: PaymentError
+  });
+  usePaymentEvents(ALL_EVENTS, (event) => {
+    // event: ChannelEvent<PaymentEvents>
+    if (event.type === "completed") {
+      // event.payload: Payment
+    } else {
+      // event.payload: PaymentError
+    }
+  });
+
+  return <button onClick={() => payments?.emit("completed", payment)}>Complete</button>;
+}
+```
+
+</TabItem>
+</Tabs>
+
+A generator or Effect can emit with `yield* PaymentNotification` and receive the same typed
+client. `client.on(type, listener)` and `client.on(ALL_EVENTS, listener)` are available outside
+components and return an idempotent unsubscribe function. Named and wildcard listeners in the
+same tab run synchronously, and a listener that throws does not stop the others.
+
+The hook follows the component's lifetime: unmount unsubscribes and aborts in-flight generator or
+Effect handlers, and changing only the handler does not resubscribe; changing the event name
+resubscribes. Handlers may be synchronous, async, generators or Effects and run in the page
+environment. During SSR or without the page service the hook no-ops.
+
+Auth, WebSocket and SSE service tokens expose `.channel` with the same channel hook API. The
+feature runtime depends on the channel and emits its events into it: auth emits `state` and
+`error`, WebSocket emits `connected`, `disconnected` and exact-name server events, and SSE emits
+exact-name `MessageEvent<string>` events. Feature channels are local to the tab and use the same
+`createChannelHook(token.channel)` pattern; `createChannel` remains the cross-tab channel factory.
+
+## Transport
+
+Cross-tab delivery uses a lazily created `BroadcastChannel` per channel, named
+`efkit:ui:channel:<name>`. `BroadcastChannel` structured-clones payloads across same-origin tabs;
+the main thread passes the same payload by reference to local listeners. If `BroadcastChannel` is
+unavailable or its construction fails, the channel falls back to local-only delivery. The token
+factory reads no browser global and opens no channel until a listener or emitter uses the channel.
+
+Pass `options.transport` to `createChannel` to replace the wire, for example in tests or a host
+that bridges events another way. Each browser environment owns its channel instances and closes
+them on disposal.
