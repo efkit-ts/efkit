@@ -158,6 +158,7 @@ export type UsersProps = PageProps<readonly UserDto[], "details", readonly [{ to
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import type { PageProps } from "@efkit/ui-platform-lit";
@@ -166,6 +167,7 @@ import type { UserDto } from "./user.dto.js";
 export type UsersProps = PageProps<readonly UserDto[], "details", readonly [{ total: number }]>;
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -205,6 +207,7 @@ export function UsersList({ data, slots }: UsersProps) {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import type { UsersProps } from "./users-props.js";
@@ -224,6 +227,7 @@ export class UsersList extends LitElement {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
