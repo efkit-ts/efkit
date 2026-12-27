@@ -45,7 +45,12 @@ import { LitElement, html } from "lit";
 
 export class Counter extends LitElement {
   static properties = { count: { state: true } };
-  count = 0;
+  declare count: number;
+
+  constructor() {
+    super();
+    this.count = 0;
+  }
 
   render() {
     return html`<button @click=${() => this.count++}>${this.count}</button>`;
@@ -272,8 +277,14 @@ import { Bump } from "../actions/bump.actions";
 export class Counter extends LitElement {
   static properties = { data: {}, count: { state: true }, synced: { state: true } };
   declare data: PageProps<number>["data"];
-  count = 0;
-  synced = false;
+  declare count: number;
+  declare synced: boolean;
+
+  constructor() {
+    super();
+    this.count = 0;
+    this.synced = false;
+  }
 
   willUpdate(changed: Map<PropertyKey, unknown>) {
     if (changed.has("data") && !this.synced) {

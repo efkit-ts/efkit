@@ -117,9 +117,16 @@ export class ProductUpdates extends LitElement {
     eventId: { state: true },
     names: { state: true },
   };
-  socketId: string | null = null;
-  eventId: string | null = null;
-  names: string[] = [];
+  declare socketId: string | null;
+  declare eventId: string | null;
+  declare names: string[];
+
+  constructor() {
+    super();
+    this.socketId = null;
+    this.eventId = null;
+    this.names = [];
+  }
 
   render() {
     const { state } = useWs(Products);

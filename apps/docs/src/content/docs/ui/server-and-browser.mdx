@@ -550,12 +550,18 @@ import { Visits } from "../actions/visits.actions";
 export class Visitors extends LitElement {
   static properties = { data: {}, count: { state: true }, synced: { state: true } };
   declare data: SlotProps<number>["data"];
-  count = 0;
-  synced = false;
+  declare count: number;
+  declare synced: boolean;
   #visits:
     | ((action: Visits, options?: { signal?: AbortSignal }) => Promise<AsyncIterable<number>>)
     | undefined;
   #abort: AbortController | undefined;
+
+  constructor() {
+    super();
+    this.count = 0;
+    this.synced = false;
+  }
 
   willUpdate(changed: Map<PropertyKey, unknown>) {
     if (changed.has("data") && !this.synced) {

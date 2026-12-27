@@ -77,7 +77,12 @@ import { Events } from "./event-clients.js";
 
 export class Updates extends LitElement {
   static properties = { latest: { state: true } };
-  latest = "";
+  declare latest: string;
+
+  constructor() {
+    super();
+    this.latest = "";
+  }
 
   render() {
     const { status, connect, close } = useSse(Events);
