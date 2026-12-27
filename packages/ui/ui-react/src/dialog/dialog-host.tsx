@@ -7,14 +7,14 @@ import type { DialogHostProps } from "./types.js";
 import { useService } from "../services/use-service.js";
 import { useSubscriptionRef } from "../services/use-subscription-ref.js";
 import { dialogOptions } from "./dialog-options.js";
-import { DialogView } from "./dialog.js";
+import { NativeDialog } from "./native-dialog.js";
 
 type View = ComponentType<DialogProps>;
 
 /**
  * The dialogs' host, once in the root layout: for as long as a dialog is shown, it draws it in a
- * portal over the page. It draws the view in the dialog context, or the view it is given, or the
- * package's `DialogView` until the application gives its own.
+ * portal over the page. It draws the view in the dialog context, the view it is given, or the
+ * browser's own dialogs by default.
  */
 export function DialogHost({ view, options }: DialogHostProps) {
   const service = useService(DialogStore);
@@ -29,12 +29,12 @@ export function DialogHost({ view, options }: DialogHostProps) {
     if (view === undefined && service.state.value.context !== undefined) {
       return;
     }
-    return service.render(view ?? DialogView, dialogOptions(title, submitLabel, cancelLabel));
+    return service.render(view ?? NativeDialog, dialogOptions(title, submitLabel, cancelLabel));
   }, [service, view, title, submitLabel, cancelLabel]);
   const shown = service && state ? shownDialog(service, state) : undefined;
   if (!shown || typeof document === "undefined") {
     return null;
   }
-  const View = (state?.context?.view as View | undefined) ?? view ?? DialogView;
+  const View = (state?.context?.view as View | undefined) ?? view ?? NativeDialog;
   return createPortal(<View {...shown} />, document.body);
 }

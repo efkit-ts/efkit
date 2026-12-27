@@ -6,7 +6,7 @@ import type { DialogHostProps } from "./types.js"
 import { useService } from "../services/use-service.js"
 import { useSubscriptionRef } from "../services/use-subscription-ref.js"
 import { dialogOptions } from "./dialog-options.js"
-import { DialogView } from "./dialog.tsrx"
+import { NativeDialog } from "./native-dialog.tsrx"
 
 /** The render of `DialogHost`, which `dialog-host.ts` types. */
 export function DialogHost({ view, options }: DialogHostProps) @{
@@ -22,14 +22,15 @@ export function DialogHost({ view, options }: DialogHostProps) @{
 		if (view === undefined && service.state.value.context !== undefined) {
 			return
 		}
-		return service.render(view ?? DialogView, dialogOptions(title, submitLabel, cancelLabel))
+		return service.render(view ?? NativeDialog, dialogOptions(title, submitLabel, cancelLabel))
 	})
 	const shown = track(() => {
 		const current = state.value
 		return current && service ? shownDialog(service, current) : undefined
 	})
 	const View = track(
-		() => (state.value?.context?.view as Component<DialogProps> | undefined) ?? view ?? DialogView,
+		() =>
+			(state.value?.context?.view as Component<DialogProps> | undefined) ?? view ?? NativeDialog,
 	)
 	const target = typeof document === "undefined" ? undefined : document.body
 	<>

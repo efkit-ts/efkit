@@ -40,8 +40,8 @@ export function DeleteButton({ onDelete }: { readonly onDelete: () => void }) {
 ```
 
 `DialogHost`, once in the root layout, draws each dialog in a portal over the page. It uses the
-view in the dialog context, the `view` it is given, or the package's `DialogView` until the
-application gives its own. The view is a React component: it draws `message`, `title` and
+view in the dialog context, the `view` it is given, or the browser's own dialogs (`NativeDialog`)
+by default; pass `view={DialogView}` for the package's HTML dialog. The view is a React component: it draws `message`, `title` and
 `defaultText`, labels its buttons `submitLabel` and `cancelLabel`, and calls `onSubmit(text?)` or
 `onCancel()` to end the call that asked:
 

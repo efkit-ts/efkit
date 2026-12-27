@@ -9,7 +9,7 @@ runtime shares, in one package. Each feature has its own entrypoint: `./dialog`,
 `./store`, `./event-bus`, and the optional `./oidc-client`, `./http`, `./ws` and `./sse`; the root barrel re-exports
 the non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
 `Layer`, keeps its queue and view context in one `SubscriptionRef`, and renders nothing: the
-runtime's package, `@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog`, draws it with `DialogHost` or a
+runtime's package, `@efkit/ui-ripple/dialog`, `@efkit/ui-react/dialog` or `@efkit/ui-lit/dialog`, draws it with `DialogHost` or a
 component of the application's own.
 
 ## Dialog

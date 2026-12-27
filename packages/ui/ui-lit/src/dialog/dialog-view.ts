@@ -1,6 +1,5 @@
 import type { DialogProps } from "@efkit/ui/dialog";
-import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
 const css = `
 .efkit-dialog-backdrop {
@@ -61,62 +60,96 @@ const css = `
 `;
 
 /** The package's dialog, over the page and styled by itself. */
-export function DialogView({
-  kind,
-  message,
-  title,
-  defaultText,
-  submitLabel,
-  cancelLabel,
-  onSubmit,
-  onCancel,
-}: Readonly<DialogProps>) {
-  const [text, setText] = hookRuntime.useState(defaultText ?? "");
-  const submit = () => onSubmit(kind === "prompt" ? text : undefined);
-  return html`
-    <div class="efkit-dialog-backdrop">
-      <style>${css}</style>
-      <div
-        class="efkit-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="efkit-dialog-title"
-        @keydown=${(event: KeyboardEvent) => {
-          if (event.key === "Escape") {
-            onCancel();
-          }
-        }}
-      >
-        <h2 id="efkit-dialog-title">${title ?? kind}</h2>
-        <p>${message}</p>
-        ${
-          kind === "prompt"
-            ? html`<input
-                class="efkit-dialog-input"
-                aria-label=${message}
-                autofocus
-                .value=${text}
-                @input=${(event: Event) => setText((event.currentTarget as HTMLInputElement).value)}
-                @focus=${(event: Event) => (event.currentTarget as HTMLInputElement).select()}
-                @keydown=${(event: KeyboardEvent) => {
-                  if (event.key === "Enter") {
-                    submit();
-                  }
-                }}
-              />`
-            : null
-        }
-        <div class="efkit-dialog-actions">
-          <button class="efkit-dialog-submit" autofocus=${kind !== "prompt"} @click=${submit}>
-            ${submitLabel}
-          </button>
+export class DialogView extends LitElement {
+  static properties = {
+    kind: {},
+    message: {},
+    title: {},
+    defaultText: {},
+    submitLabel: {},
+    cancelLabel: {},
+    onSubmit: {},
+    onCancel: {},
+    text: { state: true },
+  };
+  declare kind: DialogProps["kind"];
+  declare message: DialogProps["message"];
+  declare title: string;
+  declare defaultText: DialogProps["defaultText"];
+  declare submitLabel: DialogProps["submitLabel"];
+  declare cancelLabel: DialogProps["cancelLabel"];
+  declare onSubmit: DialogProps["onSubmit"];
+  declare onCancel: DialogProps["onCancel"];
+  declare text: string;
+
+  constructor() {
+    super();
+    this.text = "";
+  }
+
+  willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("defaultText") && !this.hasUpdated) {
+      this.text = this.defaultText ?? "";
+    }
+  }
+
+  render() {
+    const submit = () => this.onSubmit(this.kind === "prompt" ? this.text : undefined);
+    return html`
+      <style>
+        ${css}
+      </style>
+      <div class="efkit-dialog-backdrop">
+        <div
+          class="efkit-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="efkit-dialog-title"
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+              this.onCancel();
+            }
+          }}
+        >
+          <h2 id="efkit-dialog-title">${this.title || this.kind}</h2>
+          <p>${this.message}</p>
           ${
-            kind !== "alert"
-              ? html`<button class="efkit-dialog-cancel" @click=${onCancel}>${cancelLabel}</button>`
+            this.kind === "prompt"
+              ? html`<input
+                  class="efkit-dialog-input"
+                  aria-label=${this.message}
+                  autofocus
+                  .value=${this.text}
+                  @input=${(event: Event) => {
+                    this.text = (event.currentTarget as HTMLInputElement).value;
+                  }}
+                  @focus=${(event: Event) => (event.currentTarget as HTMLInputElement).select()}
+                  @keydown=${(event: KeyboardEvent) => {
+                    if (event.key === "Enter") {
+                      submit();
+                    }
+                  }}
+                />`
               : null
           }
+          <div class="efkit-dialog-actions">
+            <button
+              class="efkit-dialog-submit"
+              autofocus=${this.kind !== "prompt"}
+              @click=${submit}
+            >
+              ${this.submitLabel}
+            </button>
+            ${
+              this.kind !== "alert"
+                ? html`<button class="efkit-dialog-cancel" @click=${this.onCancel}>
+                    ${this.cancelLabel}
+                  </button>`
+                : null
+            }
+          </div>
         </div>
       </div>
-    </div>
-  `;
+    `;
+  }
 }

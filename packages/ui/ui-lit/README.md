@@ -9,7 +9,7 @@ auth, WebSocket and SSE hooks.
 ## Entrypoints
 
 - `.`: dialog, store, services and form APIs, plus `useState`.
-- `./dialog`: `DialogHost`, `DialogView`, `useDialog`, `useRenderDialog` and dialog types.
+- `./dialog`: `DialogHost`, `NativeDialog`, `DialogView`, `useDialog`, `useRenderDialog` and dialog types.
 - `./form`: `useForm`, `useFormContext`, `useField` and form APIs/types.
 - `./store`: `useStore`, `createStore`, `storageStore` and store types.
 - `./services`: `useService`, `useSubscriptionRef`.
