@@ -1,6 +1,6 @@
 import type { Environment } from "@efkit/ui-platform-react/hydration";
 import { LevelEnvironment, createClientEnvironment } from "@efkit/ui-platform-react/hydration";
-import { DialogHost, DialogService } from "@efkit/ui-react/dialog";
+import { DialogHost, DialogService, DialogView } from "@efkit/ui-react/dialog";
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,7 +28,7 @@ async function open(): Promise<void> {
     createElement(
       LevelEnvironment,
       { value: created },
-      createElement(DialogHost),
+      createElement(DialogHost, { view: DialogView }),
       createElement(DialogDemo),
     ),
   );

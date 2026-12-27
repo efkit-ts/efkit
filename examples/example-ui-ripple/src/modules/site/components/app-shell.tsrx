@@ -3,7 +3,7 @@ import type { LayoutProps } from "@efkit/ui-platform"
 import Logo from "@assets/logo.svg"
 import { useRouter } from "@efkit/ui-platform-ripple/router"
 import { href } from "@efkit/ui-platform/router"
-import { DialogHost } from "@efkit/ui-ripple/dialog"
+import { DialogHost, DialogView } from "@efkit/ui-ripple/dialog"
 
 /**
  * The shell every page renders inside. Its `<head>` holds the document's own tags; Efkit writes
@@ -52,7 +52,7 @@ export function AppShell({ children, slots }: LayoutProps<unknown, "visitors">) 
 				</nav>
 			</header>
 			<main>{children}</main>
-			<DialogHost />
+			<DialogHost view={DialogView} />
 			<footer>{slots.visitors}</footer>
 		</div>
 		<style>
