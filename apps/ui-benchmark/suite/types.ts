@@ -1,6 +1,7 @@
 export type FrameworkId =
   | "efkit-ripple"
   | "efkit-react"
+  | "efkit-lit"
   | "next"
   | "react-router"
   | "waku"

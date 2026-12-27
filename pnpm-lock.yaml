@@ -655,9 +655,15 @@ importers:
       '@efkit/ui':
         specifier: workspace:*
         version: link:../../packages/ui/ui
+      '@efkit/ui-lit':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-lit
       '@efkit/ui-platform':
         specifier: workspace:*
         version: link:../../packages/ui/ui-platform
+      '@efkit/ui-platform-lit':
+        specifier: workspace:*
+        version: link:../../packages/ui/ui-platform-lit
       '@efkit/ui-platform-react':
         specifier: workspace:*
         version: link:../../packages/ui/ui-platform-react
@@ -712,6 +718,9 @@ importers:
       isbot:
         specifier: 5.2.8
         version: 5.2.8
+      lit:
+        specifier: 3.3.3
+        version: 3.3.3
       next:
         specifier: 16.5.3
         version: 16.5.3(@babel/core@7.29.21(supports-color@7.2.0))(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2356,6 +2365,24 @@ importers:
         specifier: 3.5.0
         version: 3.5.0
 
+  packages/ui/ui-lit:
+    devDependencies:
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@efkit/ui-platform-lit':
+        specifier: workspace:*
+        version: link:../ui-platform-lit
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+      lit:
+        specifier: 3.3.3
+        version: 3.3.3
+
   packages/ui/ui-platform:
     devDependencies:
       '@efkit/app':
@@ -2376,6 +2403,43 @@ importers:
       effect:
         specifier: 4.2.1
         version: 4.2.1
+
+  packages/ui/ui-platform-lit:
+    dependencies:
+      '@lit-labs/ssr':
+        specifier: 4.1.0
+        version: 4.1.0(@types/node@26.6.12)
+      '@lit-labs/ssr-client':
+        specifier: 1.1.8
+        version: 1.1.8
+      devalue:
+        specifier: 6.0.4
+        version: 6.0.4
+    devDependencies:
+      '@efkit/core':
+        specifier: workspace:*
+        version: link:../../core/core
+      '@efkit/events':
+        specifier: workspace:*
+        version: link:../../core/events
+      '@efkit/http':
+        specifier: workspace:*
+        version: link:../../http/http
+      '@efkit/ui-platform':
+        specifier: workspace:*
+        version: link:../ui-platform
+      '@efkit/vite':
+        specifier: workspace:*
+        version: link:../ui-vite
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+      lit:
+        specifier: 3.3.3
+        version: 3.3.3
+      vite:
+        specifier: 8.4.4
+        version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
   packages/ui/ui-platform-react:
     dependencies:
@@ -3807,6 +3871,24 @@ packages:
   '@launchdarkly/node-server-sdk@9.18.1':
     resolution: {integrity: sha512-cmJ67JputOIrUizxq+mKmqmsJlHXumNyGnpwUYH9NdGKbrL5pvSGpdpiC3fjN7t0JC/no2W6IE1N1RBKA8Iu/Q==}
 
+  '@lit-labs/ssr-client@1.1.8':
+    resolution: {integrity: sha512-PjGh81oKsoI64m3IDjTqqjhC7dr2uC/o0jrllUb5gRAyp/RlAHxapgJrjq9kWz97faCHLQ8jUlTi6tGm+8fgyA==}
+
+  '@lit-labs/ssr-dom-shim@1.6.0':
+    resolution: {integrity: sha512-VHb0ALPMTlgKjM6yIxxoQNnpKyUKLD04VzeQdsiXkMqkvYlAHxq9glGLmgbb889/1GsohSOAjvQYoiBppXFqrQ==}
+
+  '@lit-labs/ssr@4.1.0':
+    resolution: {integrity: sha512-m0zymVVlHB1ddJQ1lastsV8ROW3whFOiHJhVPQWd04MnGTkTlUUVLQctux1QlyD9BtLXNN6iASxv388vhgKMFg==}
+    engines: {node: '>=13.9.0'}
+    peerDependencies:
+      '@types/node': '>=20.0.0 <25.0.0'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
+  '@lit/reactive-element@2.1.2':
+    resolution: {integrity: sha512-pbCDiVMnne1lYUIaYNN5wrwQXDtHaYtg7YEFPeW+hws6U47WeFvISGUWekPGKWOP1ygrs0ef0o1VJMk1exos5A==}
+
   '@lukeed/csprng@1.1.0':
     resolution: {integrity: sha512-Z7C/xXCiGWsg0KuKsHTKJxbWhpI3Vs5GwLfOean7MGyVFGqdRgBbAjOCh6u4bbjPc/8MJ2pZmK/0DLdCbivLDA==}
     engines: {node: '>=8'}
@@ -4895,6 +4977,9 @@ packages:
     resolution: {integrity: sha512-cUA2+yXfbymdJllyMjY5YTBwuOgh0/H53Pn5fYKjDnDjk154Ft4U5RVj3TenWySPL/jG6zJfARUWSlyUyXHlZw==}
     cpu: [x64]
     os: [win32]
+
+  '@parse5/tools@0.3.0':
+    resolution: {integrity: sha512-zxRyTHkqb7WQMV8kTNBKWb1BeOFUKXBXTBWuxg9H9hfvQB3IwP6Iw2U75Ia5eyRxPNltmY7E8YAlz6zWwUnjKg==}
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
@@ -7619,6 +7704,10 @@ packages:
     resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
     engines: {node: '>=0.12'}
 
+  entities@6.0.1:
+    resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
+    engines: {node: '>=0.12'}
+
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
@@ -8741,6 +8830,15 @@ packages:
     engines: {node: '>=22.22.1'}
     hasBin: true
 
+  lit-element@4.2.2:
+    resolution: {integrity: sha512-aFKhNToWxoyhkNDmWZwEva2SlQia+jfG0fjIWV//YeTaWrVnOxD89dPKfigCUspXFmjzOEUQpOkejH5Ly6sG0w==}
+
+  lit-html@3.3.3:
+    resolution: {integrity: sha512-el8M6jK2o3RXBnrSHX3ZKrsN8zEV63pSExTO1wYJz7QndGYZ8353e2a5PPX+qHe2aGayfnchQmkAojaWAREOIA==}
+
+  lit@3.3.3:
+    resolution: {integrity: sha512-fycuvZg/hkpozL00lm1pEJH5nN/lr9ZXd6mJI2HSN4+Bzc+LDNdEApJ6HFbPkdFNHLvOplIIuJvxkS4XUxqirw==}
+
   load-esm@1.0.3:
     resolution: {integrity: sha512-v5xlu8eHD1+6r8EHTg6hfmO97LN8ugKtiXcy5e6oN72iD2r6u0RPfLl6fxM+7Wnh2ZRq15o0russMst44WauPA==}
     engines: {node: '>=13.2.0'}
@@ -9556,6 +9654,9 @@ packages:
 
   parse5-parser-stream@8.1.1:
     resolution: {integrity: sha512-hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw==}
+
+  parse5@7.3.0:
+    resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
 
   parse5@8.1.1:
     resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
@@ -13144,6 +13245,33 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@lit-labs/ssr-client@1.1.8':
+    dependencies:
+      '@lit/reactive-element': 2.1.2
+      lit: 3.3.3
+      lit-html: 3.3.3
+
+  '@lit-labs/ssr-dom-shim@1.6.0': {}
+
+  '@lit-labs/ssr@4.1.0(@types/node@26.6.12)':
+    dependencies:
+      '@lit-labs/ssr-client': 1.1.8
+      '@lit-labs/ssr-dom-shim': 1.6.0
+      '@lit/reactive-element': 2.1.2
+      '@parse5/tools': 0.3.0
+      enhanced-resolve: 5.27.3
+      lit: 3.3.3
+      lit-element: 4.2.2
+      lit-html: 3.3.3
+      node-fetch: 3.3.2
+      parse5: 7.3.0
+    optionalDependencies:
+      '@types/node': 26.6.12
+
+  '@lit/reactive-element@2.1.2':
+    dependencies:
+      '@lit-labs/ssr-dom-shim': 1.6.0
+
   '@lukeed/csprng@1.1.0': {}
 
   '@mdx-js/mdx@3.1.1(supports-color@7.2.0)':
@@ -13795,6 +13923,10 @@ snapshots:
 
   '@pagefind/windows-x64@1.6.0':
     optional: true
+
+  '@parse5/tools@0.3.0':
+    dependencies:
+      parse5: 7.3.0
 
   '@pinojs/redact@0.4.0': {}
 
@@ -16493,6 +16625,8 @@ snapshots:
 
   entities@4.5.0: {}
 
+  entities@6.0.1: {}
+
   entities@7.0.1: {}
 
   entities@8.1.0: {}
@@ -17855,6 +17989,22 @@ snapshots:
     optionalDependencies:
       yaml: 2.9.1
 
+  lit-element@4.2.2:
+    dependencies:
+      '@lit-labs/ssr-dom-shim': 1.6.0
+      '@lit/reactive-element': 2.1.2
+      lit-html: 3.3.3
+
+  lit-html@3.3.3:
+    dependencies:
+      '@types/trusted-types': 2.0.7
+
+  lit@3.3.3:
+    dependencies:
+      '@lit/reactive-element': 2.1.2
+      lit-element: 4.2.2
+      lit-html: 3.3.3
+
   load-esm@1.0.3: {}
 
   lodash.camelcase@4.3.0: {}
@@ -19039,6 +19189,10 @@ snapshots:
   parse5-parser-stream@8.1.1:
     dependencies:
       parse5: 8.1.1
+
+  parse5@7.3.0:
+    dependencies:
+      entities: 6.0.1
 
   parse5@8.1.1:
     dependencies:

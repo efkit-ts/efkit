@@ -10,8 +10,10 @@ const check = (name: string, pass: boolean, detail: string): FeatureResult => ({
 });
 
 function htmlCheck(body: string, required: readonly string[], forbidden: readonly string[] = []) {
-  const missing = required.filter((part) => !body.includes(part));
-  const unexpected = forbidden.filter((part) => body.includes(part));
+  // Renderers insert hydration markers between text nodes; compare the visible markup instead.
+  const visible = body.replace(/<!--[\s\S]*?-->/g, "");
+  const missing = required.filter((part) => !visible.includes(part));
+  const unexpected = forbidden.filter((part) => visible.includes(part));
   return { pass: missing.length === 0 && unexpected.length === 0, missing, unexpected };
 }
 

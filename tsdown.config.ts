@@ -258,6 +258,31 @@ const builds: { entry: Record<string, string>; outDir: string; tsconfig?: string
   },
   {
     entry: {
+      index: "packages/ui/ui-platform-lit/src/index.ts",
+      environment: "packages/ui/ui-platform-lit/src/environment.ts",
+      hooks: "packages/ui/ui-platform-lit/src/hooks.ts",
+      client: "packages/ui/ui-platform-lit/src/client/index.ts",
+      router: "packages/ui/ui-platform-lit/src/router/index.ts",
+      vite: "packages/ui/ui-platform-lit/src/vite/index.ts",
+    },
+    outDir: "packages/ui/ui-platform-lit/dist",
+  },
+  {
+    entry: {
+      index: "packages/ui/ui-lit/src/index.ts",
+      dialog: "packages/ui/ui-lit/src/dialog.ts",
+      form: "packages/ui/ui-lit/src/form.ts",
+      store: "packages/ui/ui-lit/src/store.ts",
+      services: "packages/ui/ui-lit/src/services.ts",
+      "oidc-client": "packages/ui/ui-lit/src/oidc-client.ts",
+      ws: "packages/ui/ui-lit/src/ws.ts",
+      sse: "packages/ui/ui-lit/src/sse.ts",
+    },
+    outDir: "packages/ui/ui-lit/dist",
+    tsconfig: "packages/ui/ui-lit/tsconfig.build.json",
+  },
+  {
+    entry: {
       index: "packages/ui/ui-react/src/index.ts",
       dialog: "packages/ui/ui-react/src/dialog.ts",
       form: "packages/ui/ui-react/src/form.ts",

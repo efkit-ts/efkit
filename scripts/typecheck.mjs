@@ -8,6 +8,8 @@ const projects = [
   "packages/ui/ui-react",
   "packages/ui/ui-ripple",
   "packages/ui/ui-platform-react",
+  "packages/ui/ui-platform-lit",
+  "packages/ui/ui-lit",
   "examples/example-ui-react",
 ].map((project) => ["effect-tsgo", ["tsc", "--noEmit", "-p", `${project}/tsconfig.json`]]);
 

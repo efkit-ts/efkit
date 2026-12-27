@@ -1,0 +1,8 @@
+{
+  "extends": "@efkit/config/ts-config.app.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/**/*.ts", "../shared/**/*.ts", "vite.config.ts"]
+}

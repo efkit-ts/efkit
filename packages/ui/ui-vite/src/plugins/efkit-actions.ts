@@ -1,4 +1,5 @@
 import type { Plugin, ResolvedConfig } from "vite";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
 import { listSourceFiles } from "../lib/list-source-files.js";
@@ -15,7 +16,12 @@ const registration = (options: ResolvedEfkitOptions) =>
 
 /** Every component, imported by name: the server functions the project holds now. */
 function actionsModule(options: ResolvedEfkitOptions, root: string): string {
-  const components = listSourceFiles(root, /./, { extensions: [options.renderer.extension] });
+  const components = listSourceFiles(root, /./, {
+    extensions: [options.renderer.extension],
+  }).filter((file) => {
+    const source = readFileSync(join(root, file.replace(/^\//, "")), "utf8");
+    return source.includes("useDispatcher") || source.includes("useServerAction");
+  });
   const imports = components.map(
     (file, index) => `import * as __module${index} from ${JSON.stringify(file)};`,
   );

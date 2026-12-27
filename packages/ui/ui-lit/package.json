@@ -1,0 +1,68 @@
+{
+  "name": "@efkit/ui-lit",
+  "version": "1.0.0-alpha.0",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "import": "./dist/dialog.js"
+    },
+    "./form": {
+      "types": "./dist/form.d.ts",
+      "import": "./dist/form.js"
+    },
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js"
+    },
+    "./services": {
+      "types": "./dist/services.d.ts",
+      "import": "./dist/services.js"
+    },
+    "./oidc-client": {
+      "types": "./dist/oidc-client.d.ts",
+      "import": "./dist/oidc-client.js"
+    },
+    "./auth": {
+      "types": "./dist/oidc-client.d.ts",
+      "import": "./dist/oidc-client.js"
+    },
+    "./ws": {
+      "types": "./dist/ws.d.ts",
+      "import": "./dist/ws.js"
+    },
+    "./sse": {
+      "types": "./dist/sse.d.ts",
+      "import": "./dist/sse.js"
+    }
+  },
+  "scripts": {
+    "build:types": "tsrs -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@efkit/core": "workspace:*",
+    "@efkit/ui": "workspace:*",
+    "@efkit/ui-platform-lit": "workspace:*",
+    "effect": "4.2.1",
+    "lit": "3.3.3"
+  },
+  "peerDependencies": {
+    "@efkit/core": "workspace:^",
+    "@efkit/ui": "workspace:^",
+    "@efkit/ui-platform-lit": "workspace:^",
+    "effect": "^4.2.0",
+    "lit": "^3.3.0"
+  },
+  "efkit": {
+    "browser": true
+  }
+}

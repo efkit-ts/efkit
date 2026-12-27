@@ -1,5 +1,5 @@
 import { SetMetadata } from "@efkit/core";
-import type { LayoutOptions, UiClass, UiComponent } from "../types/ui.js";
+import type { LayoutOptions, UiClass, UiComponent, UiComponentConstructor } from "../types/ui.js";
 import { checkSlotNames } from "../lib/check-slot-names.js";
 import { uiLayoutPath } from "../lib/ui-layout-path.js";
 import { metadataTokens } from "../services/ui-metadata.js";
@@ -10,7 +10,7 @@ import { metadataTokens } from "../services/ui-metadata.js";
  * gives its component its data.
  */
 export function Layout(
-  component: UiComponent,
+  component: UiComponent | UiComponentConstructor,
   path: string | LayoutOptions,
 ): (target: UiClass) => void {
   const options = typeof path === "string" ? { path } : path;
@@ -20,6 +20,10 @@ export function Layout(
   checkSlotNames("@Layout", options.slots);
   return SetMetadata(
     metadataTokens.layout,
-    Object.freeze({ ...options, path: uiLayoutPath(options.path), component }),
+    Object.freeze({
+      ...options,
+      path: uiLayoutPath(options.path),
+      component: component as UiComponent,
+    }),
   );
 }

@@ -50,7 +50,7 @@ Start and 532 ms for Vike. See [Startup and build](#startup-and-build).
 
 ## Feature parity
 
-All seven candidates pass the same 10-check feature audit against their production builds:
+All candidates, including the `efkit-lit` runtime, pass the same 10-check feature audit against their production builds:
 
 1. SSR home: root layout, page data, charset/viewport metadata and title.
 2. SSR users: nested layouts, query filtering and loaded list data.

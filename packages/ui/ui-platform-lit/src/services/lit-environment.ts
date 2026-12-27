@@ -1,0 +1,37 @@
+import type { Environment } from "@efkit/ui-platform";
+import type { RouterHost } from "../types/router-host.js";
+
+/**
+ * The environment and router of the component being rendered. Each level of the tree runs its
+ * component with its own environment and router, so hooks read the module they belong to.
+ */
+export class LitUiEnvironment {
+  static #environment: Environment | undefined;
+  static #routerHost: RouterHost | undefined;
+
+  /** The current environment, or undefined outside a rendered component. */
+  static get(): Environment | undefined {
+    return this.#environment;
+  }
+
+  /** The router of the page being rendered. */
+  static routerHost(): RouterHost | undefined {
+    return this.#routerHost;
+  }
+
+  /** Runs `fn` with `environment` and `routerHost` current; restores the previous pair after. */
+  static run<T>(environment: Environment | undefined, fn: () => T, routerHost?: RouterHost): T {
+    const previousEnvironment = this.#environment;
+    const previousRouter = this.#routerHost;
+    this.#environment = environment;
+    if (routerHost !== undefined) {
+      this.#routerHost = routerHost;
+    }
+    try {
+      return fn();
+    } finally {
+      this.#environment = previousEnvironment;
+      this.#routerHost = previousRouter;
+    }
+  }
+}

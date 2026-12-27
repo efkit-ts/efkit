@@ -32,6 +32,9 @@ export interface Environment {
 /** A component native to the renderer; `@Page`, `@Layout` and `@Slot` pair their module with it. */
 export type UiComponent = (props: never) => unknown;
 
+/** A renderer-native component class, such as a LitElement subclass. */
+export type UiComponentConstructor = abstract new (...args: never[]) => unknown;
+
 /** What the runtime renders a level with: the component and the environment it runs in. */
 export interface UiViewComponent {
   readonly component: UiComponent;

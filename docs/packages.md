@@ -1205,6 +1205,45 @@ Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `
 
 Tests: `packages/ui/ui-ripple/test` mounts `useStore`, `DialogHost`, `useAuth` and the WebSocket hooks in jsdom.
 
+## @efkit/ui-platform-lit
+
+Purpose: the Lit runtime: server rendering of functional Lit templates and `LitElement` custom elements with `@lit-labs/ssr`, streaming boundaries, browser hydration, the router and server-action call hooks.
+
+Band: UI
+
+Entrypoints: `.`, `./environment`, `./hydration`, `./hooks`, `./router`, `./vite`.
+
+Key files:
+
+- `packages/ui/ui-platform-lit/src/services/lit-renderer.ts` is `litUiPlatform`: it renders views with Lit SSR, extracts `<title>`, `<meta>` and `<link>` into the document head, streams the shell before a `stream()` boundary settles, and lazily serves compiled server functions.
+- `packages/ui/ui-platform-lit/src/services/view-template.ts` builds the Lit template for layouts, pages, slots and slot pages; functional components run in a per-component hook host and `LitElement` classes render as custom elements with property bindings and a level context.
+- `packages/ui/ui-platform-lit/src/services/hook-runtime.ts` owns hook state, effects, services and router access for functional components and `LitElement` updates.
+- `packages/ui/ui-platform-lit/src/client/mount-ui.ts` hydrates the server view, follows router cells, retains layout state across navigation and cleans up effects; `lit-browser.ts` provides `LitBrowser.layer`/`mount`.
+- `packages/ui/ui-platform-lit/src/vite/lit.ts` is the `lit()` renderer for `@efkit/vite`, compiling `useDispatcher`/`useServerAction` calls and mounting with `LitBrowser`.
+
+Exports: root exports `LitUiPlatform`, `litUiPlatform`, `registerServerFunctions`, `LitUiEnvironment`, `LevelEnvironment`, `stream`, `useDispatcher`, `useServerAction`, `useEffectCallback` and the Lit prop types; `./hydration` exports `LitBrowser`, `Browser`, `rpc`, the call hooks, `LitUiEnvironment`, `pageHeader`, `createClientEnvironment`, `stream` and hydration types; `./router` exports `useRouter` and router types; `./vite` exports `lit`.
+
+Tests: `packages/ui/ui-platform-lit/test/server` covers Lit SSR rendering, custom elements, head hoisting and streaming.
+
+## @efkit/ui-lit
+
+Purpose: the Lit bindings for Efkit UI features: stores, services, forms, dialogs, auth, WebSocket and SSE hooks.
+
+Band: UI
+
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./oidc-client` (alias `./auth`), `./ws`, `./sse`.
+
+Key files:
+
+- `packages/ui/ui-lit/src/services/` holds `useService`, `useStore`, `useSubscriptionRef`, `useState` and the event-handler runner; hooks use `@efkit/ui-platform-lit/hooks` so they work in Lit functional components and `LitElement` subclasses.
+- `packages/ui/ui-lit/src/form/` holds the form hooks and environment-aware checks.
+- `packages/ui/ui-lit/src/dialog/` holds `DialogView`, `DialogHost`, `useDialog` and `useRenderDialog` as Lit templates.
+- `packages/ui/ui-lit/src/auth/`, `ws/` and `sse/` hold the feature hooks mirroring the React and Ripple packages.
+
+Exports: root exports the dialog, store, services and form APIs plus `useState`; each feature entrypoint exports its hooks and re-exports the core `@efkit/ui` APIs/types.
+
+Tests: `packages/ui/ui-lit/test` and the Lit candidate in `apps/ui-benchmark` exercise the hooks and hydration.
+
 ## @efkit/vite
 
 Purpose: the renderer-neutral Vite plugin of an Efkit UI application: it lowers the decorators, takes its renderer's compiler through the `renderer` option, runs `main` in development behind Vite's dev server, generates the browser entry and `virtual:efkit/assets`, and builds the browser and the server.
