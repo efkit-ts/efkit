@@ -1,6 +1,7 @@
-import type { Multipart } from "effect/http";
-import { Effect, Sink, Stream } from "effect";
-import { fileTypeFromBuffer } from "file-type";
+import type * as Multipart from "effect/http/Multipart";
+import * as Effect from "effect/Effect";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 import type { UploadLimits } from "../types/upload.js";
 import { UploadRejected } from "../errors/upload-rejected.js";
 
@@ -45,7 +46,10 @@ export function prepareFile(file: Multipart.File, limits: UploadLimits) {
     // Keep the detector's original rejection available to the caller.
     // @effect-diagnostics-next-line unknownInEffectCatch:off
     const detected = yield* Effect.tryPromise({
-      try: () => fileTypeFromBuffer(bytes),
+      try: async () => {
+        const { fileTypeFromBuffer } = await import("file-type");
+        return fileTypeFromBuffer(bytes);
+      },
       catch: (error) => error,
     });
     if (!detected || !allowed.includes(detected.mime)) {

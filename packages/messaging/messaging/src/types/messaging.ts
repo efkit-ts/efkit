@@ -8,7 +8,9 @@ import type {
   HandlerClass,
 } from "@efkit/events";
 import type { MessageHeaders, MessagingCodec } from "@efkit/utils";
-import type { Cause, Effect, Scope } from "effect";
+import type * as Cause from "effect/Cause";
+import type * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
 
 export interface MessagingRecord {
   readonly destination: string;

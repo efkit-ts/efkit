@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "bench:profile": "pnpm build && node dist/bench/profile.js",
+    "bench:schema": "pnpm build && node dist/bench/schema.js",
     "bench:selector": "pnpm build && node dist/bench/selector.js",
     "bench:stage": "pnpm build && node dist/bench/stage.js",
     "bench:temps": "pnpm build && node dist/bench/temps.js",
@@ -12,33 +13,21 @@
     "test": "pnpm build && node dist/suite/run.js --verify"
   },
   "devDependencies": {
+    "@effect/platform-bun": "4.2.1",
     "@efkit/app": "workspace:*",
     "@efkit/config": "workspace:*",
     "@efkit/core": "workspace:*",
     "@efkit/events": "workspace:*",
     "@efkit/http": "workspace:*",
     "@efkit/http-uws": "workspace:*",
-    "@efkit/messaging": "workspace:*",
-    "@efkit/messaging-ws": "workspace:*",
-    "@efkit/rpc": "workspace:*",
-    "@efkit/rpc-grpc": "workspace:*",
     "@efkit/schema": "workspace:*",
-    "@grpc/grpc-js": "1.14.7",
-    "@grpc/proto-loader": "0.8.1",
     "@nestjs/common": "12.7.3",
     "@nestjs/core": "12.7.3",
-    "@nestjs/microservices": "12.7.3",
-    "@nestjs/platform-express": "12.7.3",
     "@nestjs/platform-fastify": "12.7.3",
-    "@nestjs/platform-ws": "12.7.3",
-    "@nestjs/websockets": "12.7.3",
-    "@types/express": "5.0.6",
-    "@types/ws": "8.18.2",
     "effect": "4.2.1",
-    "express": "5.3.0",
+    "hono": "5.0.6",
     "nestjs-cls": "7.1.0",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2",
-    "ws": "8.23.4"
+    "rxjs": "7.8.2"
   }
 }

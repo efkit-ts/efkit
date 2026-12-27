@@ -5,7 +5,8 @@ import {
   parseEventPattern,
   patternGroup,
 } from "@efkit/events";
-import { Effect, Schema } from "effect";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import type { WsHub, WsHubConnection } from "../types/ws-hub.js";
 import type { WsCodec } from "../types/ws.js";
 

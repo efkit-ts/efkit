@@ -7,6 +7,7 @@ import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } fr
 import type {
   Environment,
   LayoutInput,
+  PageContext,
   PageInput,
   SlotInput,
   UiClass,
@@ -41,15 +42,17 @@ import { compileUi } from "./compile-ui.js";
 import { decodeRoute } from "./decode-route.js";
 import { PageEnvironment } from "./page-environment.js";
 import { metadataTokens } from "./ui-metadata.js";
-import { pageContext } from "./ui-page-context.js";
 import { UiServer } from "./ui-server.js";
-
-/** A runtime response is the request's own: no cache keeps it for another. */
-const noStore = (response: HttpServerResponse.HttpServerResponse) =>
-  HttpServerResponse.setHeader(response, "cache-control", "private, no-store");
 
 /** Whether a page, layout or slot handler loads anything: it has a `handle()`. */
 const loads = (handler: UiClass) => typeof handler.prototype.handle === "function";
+
+const emptySet: ReadonlySet<string> = new Set();
+const emptySlots: Readonly<Record<string, UiSlotView>> = Object.freeze({});
+const emptyQuery: Readonly<Record<string, string>> = Object.freeze({});
+const emptyRecord: Record<string, unknown> = {};
+const emptyParents: readonly unknown[] = Object.freeze([]);
+const readNames = ["request", "event"] as const;
 
 /** What a render is told about the route it serves. */
 interface RenderRoute {
@@ -62,6 +65,8 @@ interface RenderRoute {
   readonly declaredIndex?: number | undefined;
   /** The browser asks for the payload alone, as `payloadPath` serves it. */
   readonly payload?: boolean | undefined;
+  /** The request URL, already parsed when the caller has it. */
+  readonly url?: URL | undefined;
 }
 
 /** One page rendered: what it reads of the route, and whether the browser holds its data. */
@@ -105,15 +110,26 @@ export function createUiServer(
     return view;
   };
   const compiledUi: CompiledUi = compileUi(plan, viewOf);
+  const dispatches = new Map<UiClass, ReturnType<EventBus["prepareContextDispatch"]>>();
   /** Runs one `handle()` as an event of its own module: its middleware, its scope, its services. */
-  const loadOf = (handler: UiClass, input: unknown): Effect.Effect<unknown, unknown, unknown> =>
-    bus.dispatchContextEffect(EventModule.getEvent(handler, plan.metadata) ?? handler, (store) => ({
-      handler,
-      input,
-      payload: undefined,
-      store,
-      result: undefined,
-    }));
+  const loadOf = (handler: UiClass, input: unknown): Effect.Effect<unknown, unknown, unknown> => {
+    let dispatch = dispatches.get(handler);
+    if (dispatch === undefined) {
+      const event = EventModule.getEvent(handler, plan.metadata) ?? handler;
+      dispatch = bus.prepareContextDispatch(event, undefined, "owned");
+      dispatches.set(handler, dispatch);
+    }
+    return dispatch(
+      (store) =>
+        ({
+          handler,
+          input,
+          payload: undefined,
+          store,
+          result: undefined,
+        }) as never,
+    ) as Effect.Effect<unknown, unknown, unknown>;
+  };
   /**
    * Renders one compiled page, with the layouts above it and the page behind it when it is a slot page: each
    * `handle()`, the slots, the view, the document. `status` is the response's.
@@ -130,26 +146,31 @@ export function createUiServer(
       const projected = yield* Effect.context<never>();
       const environment = (owner: UiClass, view: DIContainer): Environment =>
         PageEnvironment.server({ context: projected, container: view }, operations, owner.name);
-      const queryString = new URL(request.url).search;
+      const parsed = route.url ?? new URL(request.url);
+      const queryString = parsed.search;
       // A browser that renders the page itself says what it holds: those loads may be skipped, and
       // data it already holds is not sent again.
-      const have = payloadOnly ? readHave(request.headers.get(reuseHeader)) : readHave(null);
-      const held = have.skip;
+      const have = payloadOnly ? readHave(request.headers.get(reuseHeader)) : undefined;
+      const held = have?.skip ?? emptySet;
       const parents: unknown[] = [];
+      const prefixes: (readonly unknown[])[] = [];
       // A layout is shared by every page under its path: it learns the request and what the
       // layouts above it loaded, and no page's params.
       for (const layout of compiled.layouts) {
+        const prefix = parents.length === 0 ? emptyParents : Object.freeze(parents.slice());
+        prefixes.push(prefix);
         parents.push(
           loads(layout.module)
             ? yield* loadOf(layout.module, {
                 path: layout.definition.path,
                 request,
                 event: context,
-                parents: Object.freeze([...parents]),
+                parents: prefix,
               } satisfies LayoutInput)
             : undefined,
         );
       }
+      const frozenParents = parents.length === 0 ? emptyParents : Object.freeze(parents);
       // The pages the route renders: the page behind a slot page, then the slot page; else the page alone.
       // Each reads the params of its own route.
       const levels: PageLevel[] = [];
@@ -180,131 +201,212 @@ export function createUiServer(
       levels.push(pageLevel(compiled, params, search, queryString, held));
       // A load that reads the request or the handler's context is not the same load for the next
       // request, so the browser is told not to hold what it returned.
-      const volatile = new Set<string>();
+      let volatile: Set<string> | undefined;
+      const mark = (key: string) => {
+        (volatile ??= new Set()).add(key);
+      };
       const reading = <Input extends object>(input: Input, key: string | undefined): Input =>
-        key === undefined
-          ? input
-          : trackReads(input, ["request", "event"], () => volatile.add(key));
-      const inputOf = ({ level, params, search, key }: PageLevel): PageInput =>
-        reading(
-          {
-            path: level.definition.path,
-            params,
-            ...(search === undefined ? {} : { search }),
-            request,
-            event: context,
-            parents: Object.freeze([...parents]),
-          },
-          key,
-        );
+        key === undefined ? input : trackReads(input, readNames, () => mark(key));
+      const inputOf = ({
+        level,
+        params: levelParams,
+        search: levelSearch,
+        key,
+      }: PageLevel): PageInput => {
+        const input = {
+          path: level.definition.path,
+          params: levelParams,
+          request,
+          event: context,
+          parents: frozenParents,
+        } as PageInput & { search?: Readonly<Record<string, unknown>> | undefined };
+        if (levelSearch !== undefined) {
+          input.search = levelSearch;
+        }
+        return reading(input, key);
+      };
       // Each slot loads with the params of the page that hosts it; a layout's slot has none.
       const slotInput = (params: Readonly<Record<string, string>>, key?: string): SlotInput =>
         reading({ params, request, event: context }, key);
-      const hosts: {
-        readonly host: CompiledPage | CompiledLayout;
-        readonly params: Readonly<Record<string, string>>;
-        readonly key?: string;
-        readonly reused: boolean;
-      }[] = [
-        ...compiled.layouts.map((host) => ({ host, params: {}, reused: false })),
-        ...levels.map(({ level, params, key, reused }) => ({ host: level, params, key, reused })),
-      ];
-      const active = hosts.flatMap((owner) => owner.host.slots.map((slot) => ({ ...owner, slot })));
-      // The pages and their slots do not depend on one another, so they load together.
-      const loaded = yield* Effect.all(
-        [
-          ...levels.map((entry) =>
-            loads(entry.level.module) && !entry.reused
-              ? loadOf(entry.level.module, inputOf(entry))
-              : Effect.succeed(undefined),
-          ),
-          ...active.map(({ params, key, reused, slot }) =>
-            loads(slot.module) && !reused
-              ? loadOf(slot.module, slotInput(params, key))
-              : Effect.succeed(undefined),
-          ),
-        ],
-        { concurrency: "unbounded" },
-      );
-      const data = loaded.slice(0, levels.length);
-      const slotData: Record<string, unknown> = {};
-      const slotViews = new Map<UiClass, UiSlotView>();
-      // What each page or layout's own slots loaded: part of what a validator stands for.
-      const levelSlots = new Map<CompiledPage | CompiledLayout, Record<string, unknown>>();
-      active.forEach(({ host, params, reused, slot }, index) => {
-        const value = loaded[levels.length + index];
-        if (!reused) {
-          slotData[slot.definition.name] = value;
-          levelSlots.set(host, { ...levelSlots.get(host), [slot.definition.name]: value });
+      const hasSlots =
+        compiled.layouts.some((layout) => layout.slots.length > 0) ||
+        levels.some((entry) => entry.level.slots.length > 0);
+      const effects: Effect.Effect<unknown, unknown, unknown>[] = [];
+      const levelEffectIndex: number[] = [];
+      levelEffectIndex.length = levels.length;
+      for (let index = 0; index < levels.length; index += 1) {
+        const entry = levels[index]!;
+        if (loads(entry.level.module) && !entry.reused) {
+          levelEffectIndex[index] = effects.length;
+          effects.push(loadOf(entry.level.module, inputOf(entry)));
+        } else {
+          levelEffectIndex[index] = -1;
         }
-        slotViews.set(slot.module, {
-          component: slot.definition.component,
-          environment: environment(slot.module, slot.view),
-          props: { params, data: value as never },
-        });
-      });
-      const slotsOf = (slots: readonly CompiledSlot[]) =>
-        Object.fromEntries(
-          slots.map((slot) => [slot.definition.name, slotViews.get(slot.module)!]),
-        );
-      const chosen = pageContext(request.url);
-      const viewOf = ({ level, params, search }: PageLevel, index: number): UiPageView => ({
-        component: level.definition.component,
-        environment: environment(level.module, level.view),
-        props: {
-          params,
-          ...(search === undefined ? {} : { search }),
-          data: data[index],
-          parents: Object.freeze([...parents]) as never,
-          context: chosen,
-          slots: slotsOf(level.slots),
-          ...(level === compiled && status !== undefined ? { status } : {}),
-        },
-      });
-      const views = levels.map((level, index) => viewOf(level, index));
-      const matched = views.at(-1)!;
-      const slot = compiled.definition.asSlot;
-      const view: UiView = {
-        ...(declaredIndex === undefined ? { route: compiled.definition.path } : {}),
-        layouts: compiled.layouts.map((layout, index) => ({
-          component: layout.definition.component,
-          environment: environment(layout.module, layout.view),
-          props: {
-            data: parents[index],
-            parents: Object.freeze(parents.slice(0, index)) as never,
-            children: undefined,
-            slots: slotsOf(layout.slots),
-          },
-        })),
-        ...(slot === undefined
-          ? { page: matched }
-          : {
-              ...(compiled.background ? { page: views[0]! } : {}),
-              slotted: {
-                name: slot,
-                page: matched,
-                ...(compiled.ownerLayout
-                  ? { layout: compiled.layouts.indexOf(compiled.ownerLayout) }
-                  : {}),
-              },
-            }),
+      }
+      let active:
+        | {
+            readonly host: CompiledPage | CompiledLayout;
+            readonly params: Readonly<Record<string, string>>;
+            readonly key?: string | undefined;
+            readonly reused: boolean;
+            readonly slot: CompiledSlot;
+          }[]
+        | undefined;
+      const slotEffectIndex: number[] = [];
+      if (hasSlots) {
+        active = [];
+        const addSlots = (
+          host: CompiledPage | CompiledLayout,
+          slotParams: Readonly<Record<string, string>>,
+          key: string | undefined,
+          reused: boolean,
+        ) => {
+          for (const slot of host.slots) {
+            const activeIndex = active!.length;
+            active!.push({ host, params: slotParams, key, reused, slot });
+            if (loads(slot.module) && !reused) {
+              slotEffectIndex[activeIndex] = effects.length;
+              effects.push(loadOf(slot.module, slotInput(slotParams, key)));
+            } else {
+              slotEffectIndex[activeIndex] = -1;
+            }
+          }
+        };
+        for (const layout of compiled.layouts) {
+          addSlots(layout, {}, undefined, false);
+        }
+        for (const entry of levels) {
+          addSlots(entry.level, entry.params, entry.key, entry.reused);
+        }
+      }
+      // The pages and their slots do not depend on one another, so they load together.
+      let loaded: unknown[];
+      if (effects.length === 0) {
+        loaded = [];
+      } else if (effects.length === 1) {
+        loaded = [yield* effects[0]!];
+      } else {
+        loaded = yield* Effect.all(effects, { concurrency: "unbounded" });
+      }
+      const data: unknown[] = [];
+      data.length = levels.length;
+      for (let index = 0; index < levels.length; index += 1) {
+        const effectIndex = levelEffectIndex[index]!;
+        data[index] = effectIndex === -1 ? undefined : loaded[effectIndex];
+      }
+      let slotData: Record<string, unknown> = emptyRecord;
+      let slotViews: Map<UiClass, UiSlotView> | undefined;
+      // What each page or layout's own slots loaded: part of what a validator stands for.
+      let levelSlots: Map<CompiledPage | CompiledLayout, Record<string, unknown>> | undefined;
+      if (active !== undefined) {
+        slotData = {};
+        slotViews = new Map();
+        levelSlots = new Map();
+        for (let index = 0; index < active.length; index += 1) {
+          const { host, params: slotParams, reused, slot } = active[index]!;
+          const effectIndex = slotEffectIndex[index]!;
+          const value = effectIndex === -1 ? undefined : loaded[effectIndex];
+          if (!reused) {
+            slotData[slot.definition.name] = value;
+            levelSlots.set(host, { ...levelSlots.get(host), [slot.definition.name]: value });
+          }
+          slotViews.set(slot.module, {
+            component: slot.definition.component,
+            environment: environment(slot.module, slot.view),
+            props: { params: slotParams, data: value as never },
+          });
+        }
+      }
+      const slotsOf = (slots: readonly CompiledSlot[]) => {
+        if (slotViews === undefined) {
+          return emptySlots;
+        }
+        const result: Record<string, UiSlotView> = {};
+        for (const slot of slots) {
+          result[slot.definition.name] = slotViews.get(slot.module)!;
+        }
+        return result;
       };
-      const [behind] = compiled.background ? levels : [];
+      const chosen: PageContext =
+        queryString === ""
+          ? { url: request.url, query: emptyQuery }
+          : { url: request.url, query: Object.fromEntries(parsed.searchParams) };
+      const views: UiPageView[] = levels.map((entry, index) => {
+        const props = {
+          params: entry.params,
+          data: data[index],
+          parents: frozenParents as never,
+          context: chosen,
+          slots: slotsOf(entry.level.slots),
+        } as UiPageView["props"] & {
+          search?: Readonly<Record<string, unknown>> | undefined;
+          status?: number | undefined;
+        };
+        if (entry.search !== undefined) {
+          props.search = entry.search;
+        }
+        if (entry.level === compiled && status !== undefined) {
+          props.status = status;
+        }
+        return {
+          component: entry.level.definition.component,
+          environment: environment(entry.level.module, entry.level.view),
+          props,
+        };
+      });
+      const matched = views[views.length - 1]!;
+      const slotName = compiled.definition.asSlot;
+      const layoutViews = compiled.layouts.map((layout, index) => ({
+        component: layout.definition.component,
+        environment: environment(layout.module, layout.view),
+        props: {
+          data: parents[index],
+          parents: prefixes[index] as never,
+          children: undefined,
+          slots: slotsOf(layout.slots),
+        },
+      }));
+      const view: {
+        route?: string;
+        layouts: UiView["layouts"];
+        page?: UiPageView;
+        slotted?: NonNullable<UiView["slotted"]>;
+      } = { layouts: layoutViews };
+      if (declaredIndex === undefined) {
+        view.route = compiled.definition.path;
+      }
+      if (slotName === undefined) {
+        view.page = matched;
+      } else {
+        if (compiled.background) {
+          view.page = views[0]!;
+        }
+        view.slotted = {
+          name: slotName,
+          page: matched,
+          ...(compiled.ownerLayout
+            ? { layout: compiled.layouts.indexOf(compiled.ownerLayout) }
+            : {}),
+        };
+      }
+      const behind = compiled.background ? levels[0] : undefined;
       // Data the browser holds under the same validator is not sent again, even when its `handle()`
       // had to run because it reads the request.
-      const sent = [...data];
-      const sentParents = [...parents];
-      const sameKeys: string[] = [];
-      const sameLayouts: string[] = [];
-      if (payloadOnly) {
+      let sent = data;
+      let sentParents: unknown[] = parents;
+      let sameKeys: string[] | undefined;
+      let sameLayouts: string[] | undefined;
+      if (payloadOnly && have !== undefined) {
+        sent = [...data];
+        sentParents = [...parents];
         levels.forEach((entry, index) => {
           const etag = have.etags.get(entry.key);
           if (
             !entry.reused &&
             etag !== undefined &&
-            etag === hashOf([data[index], levelSlots.get(entry.level) ?? {}])
+            etag === hashOf([data[index], levelSlots?.get(entry.level) ?? emptyRecord])
           ) {
-            sameKeys.push(entry.key);
+            (sameKeys ??= []).push(entry.key);
             sent[index] = undefined;
             entry.level.slots.forEach((slot) => delete slotData[slot.definition.name]);
           }
@@ -313,54 +415,79 @@ export function createUiServer(
           const etag = have.etags.get(`layout:${layout.definition.path}`);
           if (
             etag !== undefined &&
-            etag === hashOf([parents[index], levelSlots.get(layout) ?? {}])
+            etag === hashOf([parents[index], levelSlots?.get(layout) ?? emptyRecord])
           ) {
-            sameLayouts.push(layout.definition.path);
+            (sameLayouts ??= []).push(layout.definition.path);
             sentParents[index] = null;
             layout.slots.forEach((slot) => delete slotData[slot.definition.name]);
           }
         });
       }
-      const reusedKeys = [
-        ...levels.filter((entry) => entry.reused).map((entry) => entry.key),
-        ...sameKeys,
-      ];
-      const payload = {
+      let reusedKeys: string[] | undefined;
+      for (const entry of levels) {
+        if (entry.reused) {
+          (reusedKeys ??= []).push(entry.key);
+        }
+      }
+      if (sameKeys !== undefined) {
+        reusedKeys ??= [];
+        reusedKeys.push(...sameKeys);
+      }
+      const payload: Record<string, unknown> = {
         plan: identity,
         path: compiled.definition.path,
         params,
-        ...(search === undefined ? {} : { search }),
-        data: sent.at(-1),
-        parents: sentParents,
-        ...(behind === undefined
-          ? {}
-          : {
-              background: {
-                path: behind.level.definition.path,
-                params: behind.params,
-                ...(behind.search === undefined ? {} : { search: behind.search }),
-                data: sent[0],
-              },
-            }),
-        ...(reusedKeys.length === 0 ? {} : { reused: reusedKeys }),
-        ...(sameLayouts.length === 0 ? {} : { sameLayouts }),
-        ...(volatile.size === 0 ? {} : { volatile: [...volatile] }),
-        context: chosen,
-        slots: slotData,
-        // The browser finds the page again by its place among the declarations.
-        ...(declaredIndex === undefined ? {} : { error: { status, page: declaredIndex } }),
       };
+      if (search !== undefined) {
+        payload.search = search;
+      }
+      payload.data = sent[sent.length - 1];
+      payload.parents = sentParents;
+      if (behind !== undefined) {
+        const background: Record<string, unknown> = {
+          path: behind.level.definition.path,
+          params: behind.params,
+        };
+        if (behind.search !== undefined) {
+          background.search = behind.search;
+        }
+        background.data = sent[0];
+        payload.background = background;
+      }
+      if (reusedKeys !== undefined) {
+        payload.reused = reusedKeys;
+      }
+      if (sameLayouts !== undefined) {
+        payload.sameLayouts = sameLayouts;
+      }
+      if (volatile !== undefined && volatile.size > 0) {
+        payload.volatile = [...volatile];
+      }
+      payload.context = chosen;
+      payload.slots = slotData;
+      // The browser finds the page again by its place among the declarations.
+      if (declaredIndex !== undefined) {
+        payload.error = { status, page: declaredIndex };
+      }
       // A browser that runs the application renders the page itself: it is sent the payload alone.
       if (payloadOnly) {
-        return noStore(HttpServerResponse.jsonUnsafe(payload));
+        return HttpServerResponse.jsonUnsafe(payload, {
+          headers: { "cache-control": "private, no-store" },
+        });
       }
-      const response = renderer.stream
-        ? yield* streamPage(renderer, view, payload)
-        : HttpServerResponse.html(
-            uiDocument(yield* Effect.promise((signal) => renderer.render(view, signal)), payload),
-          );
-      const cached = noStore(response);
-      return status === undefined ? cached : HttpServerResponse.setStatus(cached, status);
+      if (renderer.stream) {
+        const streamed = yield* streamPage(renderer, view, payload);
+        return status === undefined ? streamed : HttpServerResponse.setStatus(streamed, status);
+      }
+      const rendered = yield* Effect.promise((signal) => renderer.render(view, signal));
+      const options = {
+        contentType: "text/html",
+        headers: { "cache-control": "private, no-store" },
+      };
+      return HttpServerResponse.text(
+        uiDocument(rendered, payload),
+        status === undefined ? options : { ...options, status },
+      );
     });
   /** A load that calls `cancel` stops the render: 204, and the browser keeps what it shows. */
   const renderCompiled = (...args: Parameters<typeof renderUncancelled>) =>
@@ -378,15 +505,20 @@ export function createUiServer(
     found: CompiledPage,
     params: Record<string, string>,
     payload: boolean,
-  ) =>
-    Effect.gen(function* () {
-      const schemas = found.definition.route;
-      if (!schemas) {
-        return yield* renderCompiled(context, request, found, { params, raw: params, payload });
-      }
+    parsed?: URL,
+  ): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown> => {
+    const schemas = found.definition.route;
+    if (!schemas) {
+      const route: RenderRoute =
+        parsed === undefined
+          ? { params, raw: params, payload }
+          : { params, raw: params, payload, url: parsed };
+      return renderCompiled(context, request, found, route);
+    }
+    return Effect.gen(function* () {
       // An `effect/ui` Route decodes the params and the query; what it cannot decode is a miss.
-      const { pathname, search } = new URL(request.url);
-      const decoded = decodeRoute(schemas, pathname + search);
+      const url = parsed ?? new URL(request.url);
+      const decoded = decodeRoute(schemas, url.pathname + url.search);
       if (Option.isNone(decoded)) {
         return yield* new HttpServerError.HttpServerError({
           reason: new HttpServerError.RouteNotFound({ request: context.request }),
@@ -397,8 +529,10 @@ export function createUiServer(
         raw: params,
         search: decoded.value.search,
         payload,
+        url,
       });
     });
+  };
   const page = (context: HttpEventContext, route: UiRouteHandler) =>
     Effect.gen(function* () {
       const handler = route.page();
@@ -413,14 +547,15 @@ export function createUiServer(
   /** The payload of the page a request's address names: what the browser renders itself. */
   const serve = (context: HttpEventContext, request: Request) =>
     Effect.gen(function* () {
-      const match = matchRoute(routes, new URL(request.url).pathname);
+      const url = new URL(request.url);
+      const match = matchRoute(routes, url.pathname);
       const found = match && compiledUi.pages.get(match.route.page);
       if (!match || !found) {
         return yield* new HttpServerError.HttpServerError({
           reason: new HttpServerError.RouteNotFound({ request: context.request }),
         });
       }
-      return yield* renderMatched(context, request, found, match.params, true);
+      return yield* renderMatched(context, request, found, match.params, true, url);
     });
   /** The page `@ErrorPage` declares for a failure: inside the layouts above the request's path, or alone when they fail. */
   const error = (root: ModuleClass, failure: unknown) =>

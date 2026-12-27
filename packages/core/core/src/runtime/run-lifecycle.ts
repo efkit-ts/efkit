@@ -1,4 +1,4 @@
-import type { Effect } from "effect";
+import type * as Effect from "effect/Effect";
 import type { CurrentLifecycle } from "../services/current-lifecycle.js";
 import { prepareStage } from "./prepare-stage.js";
 

@@ -1,6 +1,10 @@
-import type { HttpServerRequest } from "effect/http";
-import { Cause, Effect, Option, Scope } from "effect";
-import { HttpServerRequest as Request, HttpServerResponse } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Request from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Option from "effect/Option";
+import * as Scope from "effect/Scope";
 import { RequestScope } from "./request-scope.js";
 
 /** Bridges a scoped Fetch implementation to an HTTP event handler. */

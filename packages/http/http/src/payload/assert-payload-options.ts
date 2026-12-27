@@ -1,4 +1,5 @@
-import { Context, Schema } from "effect";
+import * as Context from "effect/Context";
+import * as Schema from "effect/Schema";
 import type { HttpPayloadOptions } from "../types/payload.js";
 
 function assertBodyOptions(model: unknown): void {

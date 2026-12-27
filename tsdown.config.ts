@@ -131,6 +131,7 @@ const builds: { entry: Record<string, string>; outDir: string; tsconfig?: string
   {
     entry: {
       index: "packages/schemas/schema/src/index.ts",
+      jit: "packages/schemas/schema/src/jit/index.ts",
       http: "packages/schemas/schema/src/events/http/index.ts",
       ws: "packages/schemas/schema/src/events/ws/index.ts",
       messaging: "packages/schemas/schema/src/events/messaging/index.ts",

@@ -9,7 +9,7 @@ import type {
   MetadataReader,
   Class,
 } from "@efkit/core/contracts";
-import type { Duration } from "effect";
+import type * as Duration from "effect/Duration";
 import { Module } from "@efkit/core";
 import { metadata } from "@efkit/core/extension";
 import { EventBus as EventDispatcher, eventMetadata, toBudget } from "@efkit/event-bus";

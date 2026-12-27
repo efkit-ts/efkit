@@ -1,7 +1,8 @@
 import type { HandlerClass } from "@efkit/events";
 import { SetMetadata } from "@efkit/core/extension";
 import { eventMetadata } from "@efkit/events";
-import { HttpClientError, HttpServerError } from "effect/http";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpServerError from "effect/http/HttpServerError";
 import { serverStatus } from "./server-status.js";
 
 function isHttpFailure(input: unknown): boolean {

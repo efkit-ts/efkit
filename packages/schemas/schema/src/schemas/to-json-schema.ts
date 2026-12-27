@@ -1,4 +1,6 @@
-import { Schema, SchemaRepresentation } from "effect";
+import "effect/schema/SchemaJITCompiler/enable";
+import * as Schema from "effect/Schema";
+import * as SchemaRepresentation from "effect/SchemaRepresentation";
 import type { JsonSchemaOptions } from "../types/schema.js";
 
 export function toJsonSchema(schema: Schema.Constraint, options: JsonSchemaOptions = {}) {

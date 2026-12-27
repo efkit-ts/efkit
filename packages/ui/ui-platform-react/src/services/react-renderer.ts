@@ -10,13 +10,12 @@ import { rootId, serverFunctionRegistry } from "@efkit/ui-platform";
 import { serverRouter } from "@efkit/ui-platform/router";
 import { createElement } from "react";
 import { renderToReadableStream } from "react-dom/server";
+import type { Cells } from "./cells.js";
 import { withHeadScript } from "../lib/head-script.js";
-import { createCells } from "./cells.js";
 import { Document } from "./document.js";
 import { reactActions } from "./react-actions.js";
 import { RouterContext } from "./router-context.js";
-import { ViewRoot } from "./view-root.js";
-import { createViewStore } from "./view-store.js";
+import { ServerViewRoot } from "./server-view.js";
 
 /** What the React platform takes, beside the server functions the build registered. */
 export interface ReactUiPlatformOptions {
@@ -29,13 +28,21 @@ export interface ReactUiPlatformOptions {
   readonly serverFunctions?: ServerFunctions;
 }
 
+const serverCells: Cells = {
+  cell: () => {
+    throw new Error("A page rendered on the server has no reactive cells");
+  },
+  subscribe: () => () => {},
+  revision: () => 0,
+};
+
 /** Renders the view as the document, with the router a page reads while the server renders it. */
 function renderView(view: UiView, signal: AbortSignal, onError?: (error: unknown) => void) {
   return renderToReadableStream(
     createElement(
       RouterContext,
-      { value: { router: serverRouter(view), cells: createCells() } },
-      createElement(Document, null, createElement(ViewRoot, { store: createViewStore(view) })),
+      { value: { router: serverRouter(view), cells: serverCells } },
+      createElement(Document, null, createElement(ServerViewRoot, { view })),
     ),
     { signal, ...(onError ? { onError } : {}) },
   );

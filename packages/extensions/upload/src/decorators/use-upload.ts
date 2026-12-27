@@ -1,8 +1,8 @@
 import type { LazyOptions } from "@efkit/core";
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { DeclaredResponse } from "@efkit/schema";
-import type { Schema } from "effect";
-import type { HttpRouter } from "effect/http";
+import type * as HttpRouter from "effect/http/HttpRouter";
+import type * as Schema from "effect/Schema";
 import { UseModule } from "@efkit/core";
 import { createDecorator, metadata } from "@efkit/core/extension";
 import { EventModule } from "@efkit/events";

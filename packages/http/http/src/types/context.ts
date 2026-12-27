@@ -1,5 +1,5 @@
 import type { EventContext } from "@efkit/events";
-import type { HttpServerRequest } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type { HttpPayload, HttpPayloadOptions } from "./payload.js";
 
 export interface RequestContext<P = unknown> extends EventContext<

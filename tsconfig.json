@@ -169,6 +169,7 @@
     "packages/ui/ui-platform-react/**",
     "packages/ui/ui-ripple/**",
     "packages/ui/ui-react/**",
-    "apps/docs/**"
+    "apps/docs/**",
+    "apps/ui-benchmark/**"
   ]
 }

@@ -1,4 +1,5 @@
-import { Effect, Schema } from "effect";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import type { ConfigAdapter } from "../contracts/abstracts/config-adapter.js";
 import type { ConfigModuleOptions } from "../modules/config.module.js";
 import type { ApplicationSettings } from "../types/configuration.js";

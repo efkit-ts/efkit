@@ -1,4 +1,4 @@
-import type { Effect } from "effect";
+import type * as Effect from "effect/Effect";
 
 export abstract class HealthService {
   abstract readonly name: string;

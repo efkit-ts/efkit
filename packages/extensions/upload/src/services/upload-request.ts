@@ -1,8 +1,10 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventBus, HandlerClass } from "@efkit/events";
-import type { Multipart } from "effect/http";
+import type * as Multipart from "effect/http/Multipart";
 import { FileStorage } from "@efkit/storage";
-import { Effect, Scope, Stream } from "effect";
+import * as Effect from "effect/Effect";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import type { SavedUpload, UploadContext, UploadPlan } from "../types/upload.js";
 
 /** What one saved file leaves behind for the route: its selected name, the handler's result and its response entry. */

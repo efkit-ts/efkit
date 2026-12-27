@@ -1,12 +1,12 @@
-export { createOidcClient } from "./services/create-oidc-client.js";
-export { createAuthService } from "./services/create-auth-service.js";
-export { AuthService } from "./services/auth-service.js";
-export { AuthStore } from "./services/auth-store.js";
-export { authHeaders } from "./services/auth-headers.js";
-export { storageStore } from "./services/storage-store.js";
-export { AuthError } from "./errors/auth-error.js";
-export type { AuthErrorCode } from "./errors/auth-error.js";
-export type { StorageLike, StorageStoreOptions } from "./services/storage-store.js";
+export { createOidcClient } from "./auth/create-oidc-client.js";
+export { createAuthService } from "./auth/create-auth-service.js";
+export { AuthService } from "./auth/auth-service.js";
+export { AuthStore } from "./auth/auth-store.js";
+export { authHeaders } from "./auth/auth-headers.js";
+export { storageStore } from "./store/storage-store.js";
+export { AuthError } from "./auth/auth-error.js";
+export type { AuthErrorCode } from "./auth/auth-error.js";
+export type { StorageLike, StorageStoreOptions } from "./store/storage-store.js";
 export type {
   Auth,
   AuthCallbackResult,
@@ -19,5 +19,5 @@ export type {
   AuthUser,
   SignInOptions,
   SignOutOptions,
-} from "./types/auth.js";
-export type { StateStore } from "./types/store.js";
+} from "./auth/types.js";
+export type { StateStore } from "./store/types.js";

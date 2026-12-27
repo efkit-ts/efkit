@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { BaseResponse } from "../../payload/base-response.js";
 
 /** `@Response(Model)` — the JSON-RPC adapter encodes the handler result with the Effect schema. */

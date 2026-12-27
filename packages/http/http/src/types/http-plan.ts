@@ -1,7 +1,9 @@
 import type { Class, ModuleClass, Token } from "@efkit/core/contracts";
 import type { EventKey } from "@efkit/events";
-import type { Effect, Scope } from "effect";
-import type { HttpServerRequest, HttpServerResponse } from "effect/http";
+import type * as Effect from "effect/Effect";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
+import type * as Scope from "effect/Scope";
 import type { httpFeatures } from "../http/options.js";
 import type { BodyParsers } from "../payload/read-body.js";
 import type { HttpEndpoint, HttpUse, RegisteredHttpRoute } from "./http.js";

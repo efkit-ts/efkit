@@ -1,8 +1,9 @@
 import type { HttpEventContext } from "@efkit/http";
 import { Middleware, OnStage } from "@efkit/events";
 import { HttpRequestLifecycle } from "@efkit/http";
-import { Effect, Schema } from "effect";
-import { HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Schema from "effect/Schema";
 import { RestResponseEnvelopeMiddleware } from "./envelope.js";
 
 /** The status a REST response is written with, and the codec of the handler's result. */

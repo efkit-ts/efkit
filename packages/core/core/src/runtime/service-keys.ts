@@ -1,5 +1,5 @@
 import type { Class } from "@efkit/utils";
-import { Context } from "effect";
+import * as Context from "effect/Context";
 import type { Token } from "../types/core.js";
 
 const classes = new WeakMap<Class, Context.Key<never, unknown>>();

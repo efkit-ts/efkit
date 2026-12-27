@@ -1,4 +1,4 @@
-import { Context } from "effect";
+import * as Context from "effect/Context";
 import type { Token } from "../types/core.js";
 
 export function tokenName(token: Token): string {

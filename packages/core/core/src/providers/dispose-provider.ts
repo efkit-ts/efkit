@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type { ProviderPlan } from "../types/core.js";
 import { invoke } from "../runtime/invoke.js";
 import { CurrentLifecycle } from "../services/current-lifecycle.js";

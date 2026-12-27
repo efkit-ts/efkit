@@ -1,5 +1,7 @@
 import type { FileStorage } from "@efkit/storage";
-import type { Effect, Scope, Stream } from "effect";
+import type * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
+import type * as Stream from "effect/Stream";
 
 /**
  * A storage adapter that receives the name the upload selected. `save` stores a

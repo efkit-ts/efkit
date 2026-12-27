@@ -11,7 +11,13 @@ import type { PreparedRuntime, StagedModuleRuntime } from "@efkit/core/runtime";
 import { CurrentLifecycle, OperationScope } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { invoke } from "@efkit/core/runtime";
-import { Cause, Context, Deferred, Duration, Effect, Exit, Scope } from "effect";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
 import { ApplicationBackgroundWork } from "./background-work.js";
 import { shutdownBudget } from "./shutdown-budget.js";
 

@@ -2,7 +2,7 @@ import { applyDecorators } from "@efkit/core/extension";
 import { On, UseMiddleware } from "@efkit/events";
 import { BaseResponse } from "@efkit/schema";
 import { Payload } from "@efkit/schema/http";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import type { ResourceDefinition } from "../schemas/resource.js";
 import { RestResponseEnvelopeMiddleware } from "../middleware/envelope.js";
 import { RestResponseMiddleware } from "../middleware/serialization.js";

@@ -1,5 +1,5 @@
 import type { DeclaredResponse } from "@efkit/core/contracts";
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 import type { OpenAPIV3_1 } from "openapi-types";
 
 export type { DeclaredResponse };

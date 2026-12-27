@@ -1,9 +1,11 @@
 import type { HttpEventContext } from "@efkit/http";
 import { Middleware, OnStage } from "@efkit/events";
 import { HttpRequestLifecycle } from "@efkit/http";
-import { Effect, Schema, Stream } from "effect";
-import { HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Stream from "effect/Stream";
 import type { HttpResponseSettings } from "../../types/http-response.js";
+import { decodeCompiled } from "../../runtime/decode.js";
 
 const json = "application/json";
 
@@ -47,7 +49,7 @@ function writeJson(
   data: unknown,
   options: HttpResponseSettings,
 ): Effect.Effect<Written, unknown, unknown> {
-  const parsed = Schema.decodeUnknownEffect(options.model)(data);
+  const parsed = decodeCompiled(options.model, data);
   return Effect.flatMap(parsed, (value) => {
     const response =
       options.status === 204

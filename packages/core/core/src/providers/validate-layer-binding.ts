@@ -1,4 +1,6 @@
-import { Context, Layer, Scope } from "effect";
+import * as Context from "effect/Context";
+import * as Layer from "effect/Layer";
+import * as Scope from "effect/Scope";
 import type { Token } from "../types/core.js";
 import type { LayerBinding } from "./layer-context.js";
 import { CurrentLifecycle } from "../services/current-lifecycle.js";

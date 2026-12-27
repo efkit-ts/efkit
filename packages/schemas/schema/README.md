@@ -45,6 +45,14 @@ when a string input should decode into a number.
 output, services and original `SchemaError`. Compose it in the current Effect;
 only application/API boundaries should run that Effect.
 
+## Compiled decoders
+
+`@efkit/schema` enables Effect Schema's lazy JIT compiler for its `decode`/`Model` entry. Transport subpaths (`@efkit/schema/http`, `/ws`, `/messaging`) keep the compiler out of module load and enable it only when a non-`Unknown` schema is decoded; `@efkit/schema/jit` is an explicit eager side-effect entry for transport-only apps that decode Effect schemas directly. Supported schemas without an ahead-of-time decoder compile on first decode; unsupported operations and environments that block dynamic function construction fall back to the interpreter.
+
+For ahead-of-time decoding, generate a self-installing module during the app build from exported schema values with Effect's `SchemaAOTCompiler/Build.build`, then import that generated module first in the app entry, before importing `@efkit/schema/jit` for the JIT fallback. Installed AOT entries take precedence; schemas not covered by the generated module (inline or dynamically constructed schemas) still use the JIT fallback, and unsupported operations use the interpreter. The build helper accepts a `modules` map of lazy module loaders (for example Vite's `import.meta.glob`) and needs the host platform's `FileSystem` and `Path` services; rebuild the generated module whenever a schema or the Effect version changes.
+
+The self-comparison benchmark for interpreter, JIT, AOT and mixed configurations is in [docs/performance/schema.md](../../../docs/performance/schema.md).
+
 ## JSON Schema
 
 `toJsonSchema` returns an Effect JSON Schema document with `dialect`, `schema`

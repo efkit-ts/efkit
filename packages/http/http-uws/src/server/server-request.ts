@@ -1,14 +1,15 @@
-import type { Headers } from "effect/http";
-import { Effect, Inspectable, Option, Stream } from "effect";
-import {
-  Cookies,
-  HttpBody,
-  HttpClientRequest,
-  HttpIncomingMessage,
-  HttpServerError,
-  HttpServerRequest,
-  UrlParams,
-} from "effect/http";
+import type * as Headers from "effect/http/Headers";
+import * as Effect from "effect/Effect";
+import * as Cookies from "effect/http/Cookies";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
+import * as HttpServerError from "effect/http/HttpServerError";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as UrlParams from "effect/http/UrlParams";
+import * as Inspectable from "effect/Inspectable";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import type { RequestBody } from "./request-body.js";
 
 type Request = HttpServerRequest.HttpServerRequest;

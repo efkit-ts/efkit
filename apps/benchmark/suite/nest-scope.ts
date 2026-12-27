@@ -1,8 +1,9 @@
 import type { ClsService, ClsStore } from "nestjs-cls";
+import type { Observable } from "rxjs";
 import { CLS_ID } from "nestjs-cls";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Observable, finalize, tap } from "rxjs";
+import { finalize, tap } from "rxjs";
 
 type Operation = {
   id: string;
@@ -40,12 +41,6 @@ export class NestScope {
       query,
     };
     return cls.runWith({ [CLS_ID]: id, operation }, () => work(operation));
-  }
-
-  stream<A>(work: () => Observable<A>) {
-    return new Observable<A>((subscriber) =>
-      this.run(() => this.finish(work).subscribe(subscriber)),
-    );
   }
 
   finish<A>(work: () => Observable<A>) {

@@ -1,5 +1,8 @@
 import { prepareTrace } from "@efkit/core/runtime";
-import { Context, Effect, References, Tracer } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as References from "effect/References";
+import * as Tracer from "effect/Tracer";
 
 /**
  * Lifecycle wrapper microbenchmark. Times one

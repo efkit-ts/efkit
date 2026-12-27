@@ -2,7 +2,7 @@ import type { ServiceClass } from "@efkit/core/contracts";
 import type { InvocationValue } from "@efkit/core/runtime";
 import { methodDependency } from "@efkit/core/extension";
 import { invoke } from "@efkit/core/runtime";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type { EventContext } from "../types/events.js";
 
 type Step = ServiceClass<{ handle(input: never): unknown }>;

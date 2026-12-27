@@ -1,8 +1,9 @@
 import { Module, serviceKey, UseLayer, UseModule } from "@efkit/core";
 import { createDecorator } from "@efkit/core/extension";
 import { Get, UseHttp } from "@efkit/http";
-import { Effect } from "effect";
-import { HttpServerResponse, type HttpRouter } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { HealthModule, type HealthModuleOptions } from "../health.module.js";
 import { HealthController } from "../services/health-controller.js";
 import { HealthRegistry } from "../services/health-registry.js";

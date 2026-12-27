@@ -1,4 +1,4 @@
-import { Context } from "effect";
+import * as Context from "effect/Context";
 import type { ModuleClass, ModuleGraph, ModuleUse } from "../types/core.js";
 import { tokenName } from "../providers/token-name.js";
 import { classifyInput } from "../runtime/classify-input.js";

@@ -1,4 +1,5 @@
-import { Context, Effect } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 import type { InvocationServices, InvocationValue } from "../types/invocation.js";
 import { call } from "./call.js";
 

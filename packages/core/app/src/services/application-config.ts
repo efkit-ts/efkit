@@ -1,4 +1,4 @@
-import type { Duration } from "effect";
+import type * as Duration from "effect/Duration";
 
 export { ApplicationConfig } from "@efkit/core";
 

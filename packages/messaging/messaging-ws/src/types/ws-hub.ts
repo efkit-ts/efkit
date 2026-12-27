@@ -1,4 +1,4 @@
-import type { Effect } from "effect";
+import type * as Effect from "effect/Effect";
 import type { WsFrame, WsPublishOptions } from "./ws.js";
 
 /** One open connection the hub writes to; its subscription patterns are read at publish time. */

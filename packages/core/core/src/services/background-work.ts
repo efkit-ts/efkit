@@ -1,5 +1,6 @@
-import type { Effect, Scope } from "effect";
-import { Context } from "effect";
+import type * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
+import * as Context from "effect/Context";
 
 export class BackgroundWork extends Context.Service<
   BackgroundWork,

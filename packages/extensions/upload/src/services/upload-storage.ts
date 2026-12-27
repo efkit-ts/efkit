@@ -1,4 +1,4 @@
-import type { Stream } from "effect";
+import type * as Stream from "effect/Stream";
 import { FileStorage } from "@efkit/storage";
 import type { UploadStorage } from "../types/upload-storage.js";
 

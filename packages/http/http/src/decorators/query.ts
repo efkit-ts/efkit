@@ -1,4 +1,4 @@
-import type { HttpRouter } from "effect/http";
+import type * as HttpRouter from "effect/http/HttpRouter";
 import { On } from "@efkit/events";
 
 /** Declare the `QUERY:<path>` event; the HTTP adapter derives method and path from it. */

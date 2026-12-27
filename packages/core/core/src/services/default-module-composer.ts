@@ -1,4 +1,6 @@
-import { Context, Effect, References } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as References from "effect/References";
 import type {
   ModuleClass,
   ModuleComposer,

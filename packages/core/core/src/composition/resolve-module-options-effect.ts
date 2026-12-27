@@ -1,4 +1,5 @@
-import { Context, Effect } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 import type { ModuleClass, ModuleGraph, ModuleUse, Token } from "../types/core.js";
 import { classifyInput } from "../runtime/classify-input.js";
 import { lazy } from "../runtime/lazy.js";

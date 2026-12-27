@@ -1,5 +1,5 @@
-import type { HttpServerResponse } from "effect/http";
-import { Cookies } from "effect/http";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Cookies from "effect/http/Cookies";
 
 // RFC 9110 field-name and field-value rules, matching node:http's validators.
 const tokenPattern = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;

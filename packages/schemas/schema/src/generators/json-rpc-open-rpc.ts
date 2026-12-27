@@ -1,7 +1,7 @@
 import type { MetadataReader } from "@efkit/core/contracts";
 import type { HandlerClass } from "@efkit/events";
 import type { RpcRegistration } from "@efkit/rpc";
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 import type { SchemaGenerator } from "./types.js";
 import { rpcOperations } from "./rpc-operations.js";
 import { rpcRegistrations } from "./rpc-registrations.js";

@@ -1,4 +1,5 @@
-import type { Context, Layer } from "effect";
+import type * as Context from "effect/Context";
+import type * as Layer from "effect/Layer";
 import type { ApplicationModuleSettings } from "../types/configuration.js";
 import type {
   ApplicationContext,

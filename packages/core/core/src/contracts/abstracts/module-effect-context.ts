@@ -1,4 +1,4 @@
-import type { Context } from "effect";
+import type * as Context from "effect/Context";
 import type { ModuleClass } from "../../types/core.js";
 
 /** Projects the Effect context a handler owned by a module runs with. */

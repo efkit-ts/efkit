@@ -1,4 +1,5 @@
-import { Schema, SchemaTransformation } from "effect";
+import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import { listQueries } from "./list-queries.js";
 
 const positiveInteger = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThan(0));

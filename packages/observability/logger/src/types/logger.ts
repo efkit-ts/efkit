@@ -1,6 +1,8 @@
 import type { Token } from "@efkit/core/contracts";
 import type { AdapterDefinition } from "@efkit/core/extension";
-import type { Effect, Layer, Logger } from "effect";
+import type * as Effect from "effect/Effect";
+import type * as Layer from "effect/Layer";
+import type * as Logger from "effect/Logger";
 
 export type LoggerAdapter = Logger.Logger<unknown, unknown>;
 

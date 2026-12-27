@@ -5,8 +5,10 @@ import type {
   EventErrorContext,
   EventHandler,
 } from "@efkit/events";
-import type { Effect, Layer } from "effect";
-import type { HttpRouter, HttpServerRequest } from "effect/http";
+import type * as Effect from "effect/Effect";
+import type * as HttpRouter from "effect/http/HttpRouter";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as Layer from "effect/Layer";
 import type { Socket } from "effect/socket/Socket";
 import type { SocketServer } from "effect/socket/SocketServer";
 

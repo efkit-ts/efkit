@@ -1,0 +1,7 @@
+{
+  "tsrx": {
+    "compiler": "ripple/compiler"
+  },
+  "extends": "@efkit/config/ts-config.ripple.json",
+  "include": ["src/**/*.ts", "src/**/*.tsrx", "../shared/**/*.ts", "vite.config.ts"]
+}

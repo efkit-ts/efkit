@@ -1,5 +1,5 @@
 import type { HttpEventContext, HttpEventHandler } from "@efkit/http";
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 import type { MultipleResult, SingleResult } from "../lib/result.js";
 import type { ResourceDefinition } from "../schemas/resource.js";
 

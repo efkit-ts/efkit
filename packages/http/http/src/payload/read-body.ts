@@ -1,5 +1,5 @@
-import type { HttpServerRequest } from "effect/http";
-import { Effect } from "effect";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as Effect from "effect/Effect";
 import type { BodyParser } from "../contracts/abstracts/body-parser.js";
 import type { HttpBodySchema } from "../types/payload.js";
 import { builtInParser } from "./body-parsers.js";

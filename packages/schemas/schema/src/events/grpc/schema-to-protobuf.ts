@@ -1,5 +1,5 @@
 import type { GrpcField, GrpcMessage } from "@efkit/rpc-grpc";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 /**
  * Converts an Effect struct schema to a protobuf message declaration usable

@@ -1644,6 +1644,37 @@ describe("HTTP event handlers", () => {
     );
   });
 
+  it("keeps Schema.Unknown request bodies identical", async () => {
+    const input = { body: Schema.Unknown };
+    @Post("/unknown")
+    @Payload(input)
+    class Handler implements HttpEventHandler<HttpPayloadContext<typeof input>> {
+      handle(context: HttpPayloadContext<typeof input>) {
+        return HttpServerResponse.jsonUnsafe(context.payload);
+      }
+    }
+    @Module()
+    @UseModule(
+      EventModule.configure({
+        handlers: [Handler],
+        lifecycle: HttpRequestLifecycle,
+      }),
+      { shared: true },
+    )
+    @UseModule(HttpModule.configure({ handlers: [Handler] }))
+    class Root {}
+    await withHttp(Root, (app) =>
+      Effect.gen(function* () {
+        for (const body of ['{"nested":[1,true,null]}', "[1,2,3]", "null"]) {
+          const response = yield* send(app, "/unknown", "POST", body, {
+            "content-type": "application/json",
+          });
+          expect(yield* json(response)).toEqual({ body: JSON.parse(body) });
+        }
+      }),
+    );
+  });
+
   it("decodes location-specific models and exposes the declaration through getPayload", async () => {
     const inspected = Deferred.makeUnsafe<void>();
     class Identity extends Schema.Class<Identity>("Identity")({ id: Schema.FiniteFromString }) {}

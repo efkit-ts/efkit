@@ -1,5 +1,5 @@
 import type { HttpPayloadOptions, RegisteredHttpRoute } from "@efkit/http";
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 
 export interface HttpDeclaration {
   readonly handlerName: string;

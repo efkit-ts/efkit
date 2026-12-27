@@ -1,8 +1,8 @@
 import type { HandlerClass } from "@efkit/events";
 import type { HttpEndpoint } from "@efkit/http";
-import type { Effect } from "effect";
-import { Effect as Fx } from "effect";
-import { HttpServerResponse } from "effect/http";
+import type * as Effect from "effect/Effect";
+import * as Fx from "effect/Effect";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type { WsHub } from "../types/ws-hub.js";
 import type { WsCodec } from "../types/ws.js";
 import { createWsHub } from "../services/ws-hub.js";

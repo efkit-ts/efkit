@@ -1,5 +1,7 @@
-import { Effect, Scope, Stream } from "effect";
-import { Multipart } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as Multipart from "effect/http/Multipart";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import type {
   MultipartUpload,
   MultipartUploadOptions,

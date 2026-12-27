@@ -1,7 +1,8 @@
 import type { HandlerClass } from "@efkit/events";
-import type { HttpRouter } from "effect/http";
+import type * as HttpRouter from "effect/http/HttpRouter";
 import { UseMiddleware } from "@efkit/events";
-import { Effect, Predicate } from "effect";
+import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
 import { HttpSseMiddleware, type SseMiddlewareOptions } from "../middleware/sse.js";
 import { Get } from "./get.js";
 

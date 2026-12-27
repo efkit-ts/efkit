@@ -1,4 +1,4 @@
-import { Context } from "effect";
+import * as Context from "effect/Context";
 import type { Token } from "../types/core.js";
 
 export function isReadonlyToken(token: Token, tokens: ReadonlySet<Token> | undefined): boolean {

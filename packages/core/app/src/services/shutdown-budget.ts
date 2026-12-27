@@ -1,5 +1,6 @@
 import type { ApplicationSettings } from "@efkit/core";
-import { Duration, Option } from "effect";
+import * as Duration from "effect/Duration";
+import * as Option from "effect/Option";
 
 /**
  * Converts `app.shutdown.timeout` to a budget in milliseconds. An infinite budget is

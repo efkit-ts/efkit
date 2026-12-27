@@ -1,5 +1,6 @@
 import { ApplicationReadiness } from "@efkit/core/extension";
-import { Cause, Effect } from "effect";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
 import type { HealthReport } from "../types/health.js";
 import type { HealthRegistry } from "./health-registry.js";
 

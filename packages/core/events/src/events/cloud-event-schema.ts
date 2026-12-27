@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 /** A URI-reference per RFC 3986: an absolute URI, or a relative reference. */
 const uriReference = /^(?:[A-Za-z][A-Za-z0-9+.-]*:[^\s]*|\/\/[^\s]*|[^\s?#][^\s]*)$/;

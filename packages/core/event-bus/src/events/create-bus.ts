@@ -5,7 +5,7 @@ import type {
   OperationScope,
   ServiceClass,
 } from "@efkit/core/contracts";
-import type { Duration } from "effect";
+import type * as Duration from "effect/Duration";
 import { metadata } from "@efkit/core/extension";
 import type { EventBus } from "../services/event-bus.js";
 import type {

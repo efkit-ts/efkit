@@ -1,2 +1,2 @@
-export { createSseClient } from "./services/sse-service.js";
-export type { SseClient, SseHandler, SseOptions, SseService, SseStatus } from "./types/sse.js";
+export { createSseClient } from "./sse/sse-service.js";
+export type { SseClient, SseHandler, SseOptions, SseService, SseStatus } from "./sse/types.js";

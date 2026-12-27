@@ -3,7 +3,7 @@ import type { TaskContext } from "@efkit/tasks";
 import { applyDecorators } from "@efkit/core/extension";
 import { UseMiddleware } from "@efkit/events";
 import { TaskPayloadMiddleware } from "@efkit/tasks";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { BasePayload } from "../../payload/base-payload.js";
 
 type NotAny<T> = 0 extends 1 & T ? never : unknown;

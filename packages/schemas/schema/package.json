@@ -11,6 +11,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./jit": {
+      "types": "./dist/jit/index.d.ts",
+      "import": "./dist/jit.js"
+    },
     "./http": {
       "types": "./dist/events/http/index.d.ts",
       "import": "./dist/http.js"

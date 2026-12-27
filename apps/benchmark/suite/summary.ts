@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { availableParallelism, cpus, release } from "node:os";
 import type { Sample } from "./sampling.js";
-import type { EventMix, Stack, Transport } from "./types.js";
+import type { EventMix, Stack, TestSet, TestSetId } from "./types.js";
 import type { Cell } from "./workload.js";
 import { sampling } from "./sampling.js";
 import { dimensions } from "./types.js";
-import { workload } from "./workload.js";
 
-type Result = { cell: Cell; sample: Sample };
+type Result = { cell: Cell; sample: Sample; startupMs: number };
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 function median(values: readonly number[]) {
@@ -16,11 +15,37 @@ function median(values: readonly number[]) {
   return sorted[Math.floor(sorted.length / 2)]!;
 }
 
-function summarize(results: readonly Result[], cell: Cell) {
+function setOf(stack: Stack): TestSet {
+  const set = dimensions.sets.find((candidate) => candidate.stacks.includes(stack));
+  assert(set, `Unknown stack ${stack}`);
+  return set;
+}
+
+function startupSummary(results: readonly Result[], cell: Pick<Cell, "stack" | "profile">) {
   const samples = results
     .filter(
       ({ cell: actual }) =>
-        actual.transport === cell.transport &&
+        actual.events === undefined &&
+        actual.profile === cell.profile &&
+        actual.stack === cell.stack,
+    )
+    .map(({ startupMs }) => startupMs);
+  return {
+    stack: cell.stack,
+    row: [
+      cell.profile,
+      cell.stack,
+      median(samples).toFixed(1),
+      `${Math.min(...samples).toFixed(1)}-${Math.max(...samples).toFixed(1)}`,
+    ].join(" | "),
+  };
+}
+
+function summarize(results: readonly Result[], cell: Pick<Cell, "stack" | "profile">) {
+  const samples = results
+    .filter(
+      ({ cell: actual }) =>
+        actual.events === undefined &&
         actual.profile === cell.profile &&
         actual.stack === cell.stack,
     )
@@ -30,7 +55,6 @@ function summarize(results: readonly Result[], cell: Cell) {
     stack: cell.stack,
     rate: median(rates),
     row: [
-      cell.transport,
       cell.profile,
       cell.stack,
       whole.format(median(rates)),
@@ -58,163 +82,102 @@ function compareRates(rates: readonly number[]) {
     .join(" | ");
 }
 
-export function report(results: readonly Result[]) {
-  const labelled = results.filter(({ cell }) => cell.events === undefined && cell.di === undefined);
-  const batches = results.filter(({ cell }) => cell.events !== undefined);
-  const diResults = results.filter(({ cell }) => cell.di !== undefined);
-  const groups = workload.transports.flatMap((transport) =>
-    workload.profiles.map((profile) => ({
-      transport,
-      profile,
-      summaries: workload.stacks.map((stack) => summarize(labelled, { transport, profile, stack })),
-    })),
-  );
-  assert.equal(labelled.length, groups.length * workload.stacks.length * sampling.rounds);
-  const batchRate = (transport: Transport, count: number, mix: EventMix, stack: Stack) => {
-    const samples = batches
-      .filter(
-        ({ cell: actual }) =>
-          actual.events?.count === count &&
-          actual.events?.mix === mix &&
-          actual.transport === transport &&
-          actual.stack === stack,
-      )
-      .map(({ sample }) => sample.opsPerSecond);
-    return samples.length ? median(samples) : undefined;
-  };
-  const batchRow = (transport: Transport, count: number, mix: EventMix) => {
-    const rates = dimensions.stacks
-      .map((stack) => batchRate(transport, count, mix, stack))
-      .filter((rate): rate is number => rate !== undefined);
-    if (!rates.length) {
-      return undefined;
-    }
-    return [transport, `${count}/${mix}`, compareRates(rates)].join(" | ");
-  };
-  const batchRows = [
-    ...new Set(
-      batches.map(({ cell }) => `${cell.transport}:${cell.events?.count}:${cell.events?.mix}`),
-    ),
-  ]
-    .map((key) => {
-      const [transport, count, mix] = key.split(":");
-      return batchRow(transport as Transport, Number(count), mix as EventMix);
-    })
-    .filter((row): row is string => row !== undefined);
-  const sameDi = (left: Cell, right: Cell) =>
-    left.di?.singletons === right.di?.singletons &&
-    left.di?.scoped === right.di?.scoped &&
-    left.stack === right.stack;
-  const diRow = ({ cell }: Result) => {
-    const samples = diResults
-      .filter((result) => sameDi(result.cell, cell))
-      .map(({ sample }) => sample);
-    const rate = median(samples.map(({ opsPerSecond }) => opsPerSecond));
-    // Efkit resolves its N singletons; Nest also resolves the M REQUEST-scoped
-    // providers, so ns/resolve divides by each stack's actual resolve count.
-    const resolves =
-      cell.stack === "Efkit/uWS" ? cell.di!.singletons : cell.di!.singletons + cell.di!.scoped;
-    return [
-      `di=${cell.di!.singletons}/${cell.di!.scoped}`,
-      cell.stack,
-      whole.format(rate),
-      `${whole.format(Math.min(...samples.map(({ opsPerSecond }) => opsPerSecond)))}-${whole.format(Math.max(...samples.map(({ opsPerSecond }) => opsPerSecond)))}`,
-      median(samples.map(({ medianMs }) => medianMs)).toFixed(3),
-      median(samples.map(({ p99Ms }) => p99Ms)).toFixed(3),
-      median(samples.map(({ cpuPerOpMicros }) => cpuPerOpMicros)).toFixed(2),
-      resolves > 0 ? (1e9 / rate / resolves).toFixed(0) : "scope only",
-      samples.map(({ operations }) => whole.format(operations)).join(" / "),
-    ].join(" | ");
-  };
-  const diRows = diResults
+function batchRate(results: readonly Result[], stack: Stack, count: number, mix: EventMix) {
+  const samples = results
     .filter(
-      (result, index) => diResults.findIndex((other) => sameDi(other.cell, result.cell)) === index,
+      ({ cell: actual }) =>
+        actual.events?.count === count && actual.events?.mix === mix && actual.stack === stack,
     )
-    .map(diRow);
-  return `# Efkit vs. NestJS: transport dispatch benchmark
+    .map(({ sample }) => sample.opsPerSecond);
+  return samples.length ? median(samples) : undefined;
+}
 
-Run on ${new Date().toISOString().slice(0, 10)} with Node ${process.version} on
-${process.platform} ${release()} (${process.arch}, ${cpus()[0]?.model}, ${availableParallelism()} logical CPUs available).
-Versions are pinned in the lockfile. See the [benchmark guide](./README.md) for reproduction.
+export function report(results: readonly Result[], runtimes: Partial<Record<TestSetId, string>>) {
+  const labelled = results.filter(({ cell }) => cell.events === undefined);
+  const batches = results.filter(({ cell }) => cell.events !== undefined);
+  assert(labelled.length > 0, "No labelled benchmark results");
+  assert(batches.length > 0, "No event-count benchmark results");
+  const cellCount = (labelled.length + batches.length) / sampling.rounds;
 
-## What ran
+  const sections = dimensions.sets
+    .map((set, index) => {
+      const groups = dimensions.profiles.map((profile) => ({
+        profile,
+        summaries: set.stacks.map((stack) => summarize(labelled, { stack, profile })),
+      }));
+      const batchKeys = [
+        ...new Set(
+          batches
+            .filter(({ cell }) => setOf(cell.stack).id === set.id)
+            .map(({ cell }) => `${cell.events!.count}:${cell.events!.mix}`),
+        ),
+      ].map((key) => {
+        const [count, mix] = key.split(":");
+        return { count: Number(count), mix: mix as EventMix };
+      });
+      const stackHeaders = set.stacks.map((stack) => `${stack} (ops/s)`).join(" | ");
+      const stackAlign = set.stacks.map(() => "---:").join(" | ");
+      return `## Test set ${index + 1}: ${set.id === "node" ? "Node.js" : "Bun"} — ${set.title}
 
-- **Bare:** no workload middleware and no DI lookups. The parity scopes below stay enabled. HTTP sends no request body; gRPC protobuf and WebSocket/messaging JSON are required wire codecs.
-- **Middleware:** 48 independent no-op handlers across guard/validate/result (16 each) or validate/result for WebSocket and Messaging (24 each).
-- **DI:** 6 no-op handlers across the same stages, plus 128 distinct singleton token lookups in the application handler on every operation. This times runtime lookup, not constructor injection, service construction, or request-scoped providers.
-- Across all transports, Efkit uses native Effect lifecycle scopes and Nest uses \`nestjs-cls\` (\`ClsModule\`), isolated stores, IDs, timestamps, and disposable stacks. HTTP and gRPC use one application scope. WebSocket and Messaging run the flat topology: one admitted operation per frame/record with no enclosing delivery scope — a documented topology change, audited as such. Nest keeps its nested CLS scopes (connection \u2192 message), and its audit still asserts that nesting. On both stacks, two overlapping audit operations verify scope topology, context isolation and propagation across an asynchronous boundary, and handler cleanup before completion. See the [parity guide](./README.md#feature-parity) for remaining differences.
-- HTTP uses the same case-sensitive routing with significant trailing slashes and one parsed query string. Loaded HTTP uses each stack's JSON parser with a 1 MiB limit and no shape constraints. All three send HTTP 200 with a JSON reply. Efkit skips its duplicate response-stage check; native response checks remain. No application logging, validation schemas, auth, compression, or business logic were added.
-- Nest/Fastify and Nest/Express use the same Nest \`ws\` adapter, \`grpc-js\` server, or in-memory custom transport outside HTTP. Those rows are independent repeats with different application configurations, not performance comparisons between Fastify and Express as non-HTTP transports. Efkit uses uWS for HTTP/WebSocket, \`grpc-js\` for gRPC and its in-memory adapter for Messaging.
-- Every sample audits one real operation before warm-up: the input, exact order and number of hooks, token identity, and response or completed mock delivery. The audit is off during measurement. Each of the ${groups.length * workload.stacks.length} cells ran ${sampling.rounds} times in rotating order, one cell at a time, with ${sampling.warmupMs} ms warm-up and ${sampling.measureMs} ms measured per sample.
-- ${sampling.lanes} closed-loop lanes, at most one operation per lane: HTTP/1.1 keep-alive connections, persistent WebSockets, and unary calls on a shared gRPC channel. Network clients and servers run in separate processes on loopback. Messaging measures in-process delivery from raw JSON bytes through dispatch completion; there is no broker, network, reply, retry, or publication.
+### Median throughput at a glance
 
-## Median throughput at a glance
-
-Higher is better. These are synthetic workloads, not estimates of application capacity.
-The highest median throughput in each row is the baseline. Percentages show how
-far each other stack falls below it (\`(stack - baseline) / baseline × 100\`).
-
-| Transport | Profile | Efkit/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
-| --- | --- | ---: | ---: | ---: |
+| Profile | ${stackHeaders} |
+| --- | ${stackAlign} |
 ${groups
   .map(
-    ({ transport, profile, summaries }) =>
-      `| ${transport} | ${profile} | ${compareRates(summaries.map(({ rate }) => rate))} |`,
+    ({ profile, summaries }) =>
+      `| ${profile} | ${compareRates(summaries.map(({ rate }) => rate))} |`,
   )
   .join("\n")}
 
-## Per-cell detail
+### Per-cell detail
 
-Throughput uses each round's actual elapsed time, including in-flight completion.
-p50 and p99 are medians of the per-round latency percentiles, not pooled percentiles.
-Latency includes the client/transport where applicable. Open-loop queueing,
-startup, and dependency acquisition are not measured. Server CPU per operation
-is the worker process's busy CPU (user + system) from the start of warm-up to
-the end of the measured window, divided by the operations completed in the
-measured window; it separates server cost from client and loopback load but
-still includes idle-time bookkeeping between requests.
-The rate range is min-max over three rounds, not a confidence interval. Don't treat small or overlapping differences as wins.
-HTTP Bare omits parsing; subtracting it from a loaded HTTP result does not isolate middleware or DI.
-The middleware and DI profiles also differ in hook count, so they do not isolate the cost of a token lookup.
-
-| Transport | Profile | Stack | Median ops/s | Range ops/s | p50 ms | p99 ms | Server CPU µs/op | Completed operations per round |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Profile | Stack | Median ops/s | Range ops/s | p50 ms | p99 ms | Server CPU µs/op | Completed operations per round |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 ${groups.flatMap(({ summaries }) => summaries.map(({ row }) => `| ${row} |`)).join("\n")}
 
-## Event-count batches (Bare)
+### Cold startup
 
-How dispatch scales with the number of registered handlers (1/32/512), on
-every stack. Each side registers one handler per event: HTTP mixes literal
-and parameterized routes, ws/messaging mix literal events and trie patterns,
-gRPC generates N proto methods. Nest matches ws/messaging events exactly, so
-its pattern rows register the concrete event names; the difference between
-map and pattern dispatch is itself what these rows measure. Efkit selector
-costs: HTTP holds bootstrap-prebound lifecycles; ws/messaging/gRPC dispatch
-through per-adapter, namespace-partitioned tries. Same audits and lanes as
-the published matrix; misses are covered by the selector microbenchmark.
+| Profile | Stack | Median startup ms | Range ms |
+| --- | --- | ---: | ---: |
+${groups
+  .flatMap(({ profile }) => set.stacks.map((stack) => startupSummary(labelled, { stack, profile })))
+  .map(({ row }) => `| ${row} |`)
+  .join("\n")}
 
-| Transport | Count/Mix | Efkit/uWS (ops/s) | Nest/Fastify (ops/s) | Nest/Express (ops/s) |
-| --- | --- | ---: | ---: | ---: |
-${batchRows.map((row) => `| ${row} |`).join("\n")}
+### Event-count batches (Bare)
 
-## DI-only resolution batches
-
-Plan item 1.0: isolated container speed with no handlers' hooks and no
-transport. One operation creates a scope, resolves its tokens through the
-stack's real container surface, and disposes the scope; registration is
-startup-time and excluded. Efkit drives a minimal compiled message lifecycle
-(the container has no bare scoped-resolve API) and resolves the N singletons
-through the handler's factory-injected owner-scoped \`DIContainer\` view.
-Nest resolves the N singletons through \`ModuleRef.get\` and the M providers
-through \`ModuleRef.resolve(token, ContextIdFactory.create())\` in a real
-application context. Efkit registers no request-scoped providers — that
-asymmetry is a recorded plan finding, so \`ns/resolve\` divides by N+M for Nest
-and by N for Efkit (\`scope only\` when an Efkit cell resolves nothing). Same
-audits (token identity, scoped isolation across overlapping operations,
-disposal before completion) and lanes as the matrix.
-
-| Mix | Stack | Median ops/s | Range ops/s | p50 ms | p99 ms | Server CPU µs/op | ns/resolve | Completed operations per round |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-${diRows.map((row) => `| ${row} |`).join("\n")}
+| Count/Mix | ${stackHeaders} |
+| --- | ${stackAlign} |
+${batchKeys
+  .map(({ count, mix }) => {
+    const rates = set.stacks
+      .map((stack) => batchRate(results, stack, count, mix))
+      .filter((rate): rate is number => rate !== undefined);
+    return `| ${count}/${mix} | ${compareRates(rates)} |`;
+  })
+  .join("\n")}
 `;
+    })
+    .join("\n");
+
+  return `# Efkit vs. NestJS/Fastify and Hono: HTTP dispatch benchmark
+
+Run on ${new Date().toISOString().slice(0, 10)} with Node ${runtimes.node ?? process.version} and Bun ${runtimes.bun ?? "unknown"} on
+${process.platform} ${release()} (${process.arch}, ${cpus()[0]?.model}, ${availableParallelism()} logical CPUs available).
+Versions are pinned in the lockfile. See the [benchmark guide](./README.md) for reproduction and the [baseline feature comparison](../../docs/performance/baseline.md) for candidate parity.
+
+## What ran
+
+- **Test sets:** Node.js compares Efkit/uWebSockets.js with NestJS/Fastify; Bun compares Efkit with Hono. Each set runs the same HTTP workload and audits on its runtime.
+- **Bare:** no workload middleware. The parity scopes below stay enabled. HTTP sends no request body.
+- **Middleware:** 48 independent no-op handlers across guard/validate/result (16 each), with a JSON request body up to 1 MiB.
+- **Request scope:** Efkit uses native Effect lifecycle scopes; Nest uses \`nestjs-cls\` (\`ClsModule\`); Hono uses its \`contextStorage()\` AsyncLocalStorage middleware with a per-request context and \`DisposableStack\`. One operation scope per request carries an isolated ID, timestamp, store and disposable resources. Two overlapping audit requests verify distinct IDs and stores, context propagation across an asynchronous boundary, and resource cleanup before completion.
+- **HTTP matching and query parsing:** case-sensitive routing with significant trailing slashes and the query \`trial=benchmark\`. Efkit configures \`HttpRouter.RouterConfig\`; Nest/Fastify and Hono use their framework defaults with strict trailing-slash matching.
+- **HTTP body and response:** Bare sends no body and does not parse one; Middleware parses JSON up to 1 MiB with no shape constraints, returning 400 for invalid JSON and 413 above the limit. Every stack returns HTTP 200 with a JSON reply. No application logging, validation schemas, auth, compression, CORS, or business logic were added.
+- Every sample audits one real operation before warm-up: input, exact order and number of hooks, query, response status and body. The audit is off during measurement. Each of the ${cellCount} cells ran ${sampling.rounds} ${sampling.rounds === 1 ? "time" : "times"} in rotating order, one cell at a time, with ${sampling.warmupMs} ms warm-up and ${sampling.measureMs} ms measured per sample.
+- ${sampling.lanes} closed-loop lanes, at most one operation per lane: HTTP/1.1 keep-alive connections on loopback. Network clients and servers run in separate processes using the runtime under test (Node's \`node:http\` client or Bun's \`fetch\`). Server CPU per operation is the worker process's busy CPU (user + system) from the start of warm-up to the end of the measured window, divided by completed operations; it separates server cost from client and loopback load but still includes idle-time bookkeeping between requests.
+- Throughput uses each round's actual elapsed time, including in-flight completion. p50 and p99 are medians of the per-round latency percentiles, not pooled percentiles. Latency includes the client/transport where applicable. Open-loop queueing and dependency acquisition are not measured. Cold startup is the elapsed time from spawning a worker process to receiving its listening-port message, including runtime startup, module loading, app construction and server bind; it is reported separately from the throughput window. The rate range is min-max over the rounds, not a confidence interval; don't treat small or overlapping differences as wins.
+
+${sections}`;
 }

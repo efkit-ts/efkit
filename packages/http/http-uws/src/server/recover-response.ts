@@ -1,6 +1,8 @@
-import type { HttpServerRequest } from "effect/http";
-import { Cause, Effect, ErrorReporter } from "effect";
-import { HttpServerResponse } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as ErrorReporter from "effect/ErrorReporter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type { Exchange } from "./exchange.js";
 import { writeResponse } from "./write-response.js";
 

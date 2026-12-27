@@ -1,4 +1,6 @@
-import { ConfigProvider, Effect, FileSystem } from "effect";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import type { ConfigValues } from "../types/configuration.js";
 import { ConfigAdapter } from "../contracts/abstracts/config-adapter.js";
 

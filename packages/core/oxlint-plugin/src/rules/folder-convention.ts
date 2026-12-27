@@ -3,46 +3,7 @@ import { defineRule } from "@oxlint/plugins";
 import { createPathsMatcher, getTsconfig } from "get-tsconfig";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { existingTarget } from "../architecture/existing-target.js";
-
-function isBarrel(program: ESTree.Program): boolean {
-  return (
-    program.body.length > 0 &&
-    program.body.every(
-      (statement) => statement.type === "ExportNamedDeclaration" && statement.source !== null,
-    )
-  );
-}
-
-function isTypeFile(program: ESTree.Program): boolean {
-  return program.body.every((statement) => {
-    if (statement.type === "ImportDeclaration") {
-      return statement.importKind === "type";
-    }
-    if (
-      statement.type === "TSInterfaceDeclaration" ||
-      statement.type === "TSTypeAliasDeclaration"
-    ) {
-      return true;
-    }
-    if (statement.type === "VariableDeclaration") {
-      return statement.declare;
-    }
-    if (statement.type === "ExportAllDeclaration") {
-      return statement.exportKind === "type";
-    }
-    if (statement.type === "ExportDefaultDeclaration") {
-      return statement.declaration.type === "TSInterfaceDeclaration";
-    }
-    if (statement.type !== "ExportNamedDeclaration") {
-      return false;
-    }
-    return (
-      statement.exportKind === "type" ||
-      statement.declaration?.type === "TSInterfaceDeclaration" ||
-      statement.declaration?.type === "TSTypeAliasDeclaration"
-    );
-  });
-}
+import { fileShape } from "../architecture/file-shape.js";
 
 function isContractFile(program: ESTree.Program): boolean {
   return program.body.every((statement) => {
@@ -191,7 +152,7 @@ export default defineRule({
       category: string | undefined,
       declarations: ESTree.Node[],
     ) => {
-      if (folders.includes("types") && !isTypeFile(program)) {
+      if (folders.includes("types") && !fileShape.typeOnly(program, true)) {
         context.report({ node: program, messageId: "typesOnly" });
       }
       if (contracts >= 0 && !isContractFile(program)) {
@@ -229,7 +190,7 @@ export default defineRule({
       }
     };
     const checkRootFile = (program: ESTree.Program, file: string) => {
-      if (!(file.endsWith(".module.ts") || isBarrel(program))) {
+      if (!(file.endsWith(".module.ts") || fileShape.barrel(program))) {
         context.report({ node: program, messageId: "layout" });
       }
     };
@@ -246,14 +207,14 @@ export default defineRule({
         !app &&
         parts.length === 2 &&
         parts[0] !== "contracts" &&
-        (file.endsWith(".module.ts") || (file === "index.ts" && isBarrel(program)))
+        (file.endsWith(".module.ts") || (file === "index.ts" && fileShape.barrel(program)))
       ) {
         return;
       }
       const folders = parts.slice(0, -1);
       const stem = file.replace(/\.[cm]?[jt]sx?$/, "");
       const contracts = folders.indexOf("contracts");
-      if (contracts === folders.length - 1 && file === "index.ts" && isBarrel(program)) {
+      if (contracts === folders.length - 1 && file === "index.ts" && fileShape.barrel(program)) {
         return;
       }
       const category = contracts < 0 ? undefined : folders[contracts + 1];

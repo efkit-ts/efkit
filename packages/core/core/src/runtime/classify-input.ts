@@ -1,4 +1,4 @@
-import { Context } from "effect";
+import * as Context from "effect/Context";
 import type { LazyGenerator, ServiceClass } from "../types/core.js";
 import { isLazy } from "./is-lazy.js";
 import { LAZY } from "./lazy-brand.js";

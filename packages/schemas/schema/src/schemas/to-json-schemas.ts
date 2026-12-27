@@ -1,5 +1,6 @@
-import type { JsonSchema, Schema } from "effect";
-import { SchemaRepresentation } from "effect";
+import type * as JsonSchema from "effect/JsonSchema";
+import type * as Schema from "effect/Schema";
+import * as SchemaRepresentation from "effect/SchemaRepresentation";
 
 /** Compile shared/recursive definitions once for multiple declaration roots. */
 export function toJsonSchemas(

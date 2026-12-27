@@ -1,8 +1,12 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import type { EventBus } from "@efkit/events";
 import { CurrentLifecycle } from "@efkit/core";
-import { Cause, Context, Effect } from "effect";
-import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as HttpMiddleware from "effect/http/HttpMiddleware";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 type Request = HttpServerRequest.HttpServerRequest;
 type Response = HttpServerResponse.HttpServerResponse;

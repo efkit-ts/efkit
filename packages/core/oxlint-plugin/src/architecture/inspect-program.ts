@@ -1,5 +1,6 @@
 import type { ESTree } from "@oxlint/plugins";
 import type { DeclarationKind } from "../types/policy.js";
+import { fileShape } from "./file-shape.js";
 
 function executable(value: unknown): boolean {
   if (!value || typeof value !== "object") {
@@ -66,11 +67,7 @@ export function inspectProgram(program: ESTree.Program) {
         : statement;
     return node ? [{ node, kind: kind(node), executable: executable(node) }] : [];
   });
-  const barrel =
-    program.body.length > 0 &&
-    program.body.every(
-      (statement) => statement.type === "ExportNamedDeclaration" && statement.source !== null,
-    );
+  const barrel = fileShape.barrel(program);
   const valueImports = program.body.filter(
     (statement) =>
       (statement.type === "ImportDeclaration" &&

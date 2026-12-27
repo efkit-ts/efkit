@@ -10,7 +10,7 @@ import type {
 import { Module } from "@efkit/core";
 import { ApplicationReadiness, BackgroundWork, resolveAdapter } from "@efkit/core/extension";
 import { EventBus, EventModule, eventPrefix } from "@efkit/events";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import type {
   MessagingAdapter,
   MessagingErrorReporter,

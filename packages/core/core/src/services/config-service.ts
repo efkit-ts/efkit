@@ -1,4 +1,8 @@
-import { Context, Effect, Layer, Logger, References } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
+import * as References from "effect/References";
 import type {
   ApplicationHostConfig,
   ApplicationModuleSettings,

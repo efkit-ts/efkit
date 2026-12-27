@@ -333,6 +333,23 @@ describe("standalone createBus", () => {
     expect(result).toBe("ok");
   });
 
+  it("compiles handler lifecycles during bus construction and reuses them for dispatch", async () => {
+    const runner = createLifecycleRunner();
+    const compile = vi.spyOn(runner, "compile");
+    @On("compiled")
+    class Compiled {
+      handle() {
+        return "ok";
+      }
+    }
+    const bus = createBus(Lifecycle, { handlers: [Compiled], runner });
+    expect(compile).toHaveBeenCalledTimes(1);
+    await expect(bus.dispatch("compiled")).resolves.toBe("ok");
+    await expect(bus.dispatch("compiled")).resolves.toBe("ok");
+    expect(compile).toHaveBeenCalledTimes(1);
+    await bus.close();
+  });
+
   it("rejects malformed lifecycle stages and handler classes", () => {
     expect(() => createBus({ before: ["same"], after: ["same"] } as EventLifecycle)).toThrow(
       "Event lifecycle stages must be nonempty and unique",

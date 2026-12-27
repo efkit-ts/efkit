@@ -2,59 +2,52 @@
 
 > For agents and contributors who install, run, check or build the workspace. Kind: procedure.
 
-This procedure covers the workspace commands and tooling. [AGENTS.md](../AGENTS.md#development-and-validation)
+This procedure covers workspace commands and tooling. [AGENTS.md](../AGENTS.md#development-and-validation)
 says which checks to run for a change. Terms follow [GLOSSARY.md](../GLOSSARY.md).
 
 ## Prerequisites
 
-Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1. `package.json` is the source of truth for both:
-`engines.node` is `^24.11.0 || >=26.0.0` and `packageManager` is `pnpm@12.30.1`. `pnpm-lock.yaml`
-pins the same pnpm version. CI uses Bun 1.5.0 to build the workspace for every
-test target and to run compatible checks, script tests, and documentation assembly.
-It keeps Node.js 24.11.0 for dependency-cruiser and the Node test targets.
+Use Node.js 24.11+ (24.x) or 26+ and pnpm 12.30.1; `package.json` is the source of truth
+(`engines.node`, `packageManager`). CI uses Bun 1.5.0 to build the workspace for every test target
+and run compatible checks, script tests and documentation assembly; it keeps Node.js 24.11.0 for
+dependency-cruiser and the Node test targets.
 
 ## Install
 
-Run `pnpm install` from the repository root. It installs the dependencies of every workspace
-package. CI runs `pnpm install --frozen-lockfile`.
+Run `pnpm install` from the repository root; CI runs `pnpm install --frozen-lockfile`.
 
-The install enables Husky hooks for this checkout. Before a commit, the hooks
-run the type-aware Oxlint fixes and Oxfmt on staged files, then validate the
-commit message with commitlint. Astro and Svelte script blocks are linted, but
-the current Oxfmt configuration skips formatting those files and retains its
-configured ignores. If formatting conflicts with unstaged edits, the hook
-aborts and restores the original changes. CI runs the full workspace checks but
-does not validate commit messages. Releases still depend on Conventional Commits.
+The install enables Husky hooks. Before a commit, hooks run type-aware Oxlint fixes and Oxfmt on
+staged files, then validate the commit message with commitlint. Astro and Svelte script blocks are
+linted; Oxfmt skips formatting them and keeps its configured ignores. If formatting conflicts with
+unstaged edits, the hook aborts and restores the original changes. CI runs full workspace checks but
+not commit messages; releases still depend on Conventional Commits.
 
 ## Copilot cloud agent
 
 The [Copilot setup workflow](../.github/workflows/copilot-setup-steps.yml) prepares GitHub
-Actions-based cloud-agent sessions, not Cloud sandbox sessions. GitHub uses the workflow from
-the default branch, so a change to it must be merged before it prepares agent sessions. The
-workflow can also run on a pull request changing it or by manual dispatch in Actions. It follows
-CI's checkout, pnpm and Node setup and frozen install, verifies the versions and checks that
-`node_modules/effect/AGENTS.md` is readable. Its checkout has read-only contents access.
+Actions-based cloud-agent sessions, not Cloud sandbox sessions. GitHub runs the default-branch
+workflow, so merge a workflow change before it prepares sessions; it also runs on a pull request
+changing it or manual dispatch. It follows CI's checkout, pnpm and Node setup and frozen install,
+verifies versions and checks that `node_modules/effect/AGENTS.md` is readable. Its checkout has
+read-only contents access.
 
-Inspect the setup job and agent session logs: a failed setup step stops the remaining setup steps,
-but the agent can still start. Treat that as incomplete preparation, report the failed step and
-do not claim the environment is ready. Report the exact checks run, their results and any checks
-that could not run. The CI `services` job supplies Redis, MongoDB and Kafka and remains the
-gate for service-dependent tests; those services are not provided by this setup.
+A failed setup step stops the remaining setup steps, but the agent can still start. Treat that as
+incomplete preparation: inspect the setup job and agent session logs, report the failed step, the
+checks run and their results, and any checks that could not run; do not claim the environment is
+ready. The CI `services` job supplies Redis, MongoDB and Kafka and remains the gate for
+service-dependent tests; this setup does not provide them.
 
-Start with the default agent for bounded fixes, regression tests, documentation and work within
-one package. For a measured runtime performance investigation or optimization, select the
-[Performance agent](../.github/agents/performance.agent.md) in the GitHub agent selector or
-when assigning an issue. It uses the session's default model and follows the
-[performance guide](./performance.md); cloud measurements may be inconclusive. The profile
-is available on GitHub after it reaches the default branch. Retain normal CI and human review,
-especially for architecture, lifecycle, concurrency and performance changes. GitHub's
-[custom agent reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration)
-describes supported tool aliases and notes that unrecognized tools are ignored.
+Use the default agent for bounded fixes, regression tests, documentation and work within one
+package. For measured runtime performance work, select the [Performance agent](../.github/agents/performance.agent.md)
+in the GitHub agent selector or when assigning an issue; it uses the session's default model and
+follows the [performance guide](./performance.md). Cloud measurements may be inconclusive. Retain
+normal CI and human review, especially for architecture, lifecycle, concurrency and performance
+changes. GitHub's [custom agent reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration)
+lists supported tool aliases; unrecognized tools are ignored.
 
-After the setup reaches the default branch, use a separate issue with bounded scope and acceptance
-criteria for an Actions-based pilot. Verify setup logs, skill discovery and use, maintainer-owned
-adoption decisions, focused checks and reported limitations; review the output and CI status as a
-human.
+After the setup reaches the default branch, pilot it with a separate bounded issue with acceptance
+criteria. Verify setup logs, skill discovery and use, maintainer-owned adoption decisions, focused
+checks and reported limitations; review the output and CI status as a human.
 
 ## Commands
 
@@ -85,147 +78,120 @@ Run these from the repository root. Each is a script in `package.json`.
 | `pnpm example:grpc:bun`  | Builds the workspace and gRPC example, then starts its built server on Bun.                                                                                                         |
 | `pnpm example:uws`       | Builds the workspace and the uWebSockets.js example, then starts the server.                                                                                                        |
 | `pnpm example:ui-ripple` | Builds the workspace and the UI example, then starts the server-rendered pages.                                                                                                     |
+| `pnpm example:ui-react`  | Builds the workspace and the React UI example, then starts it.                                                                                                                      |
 
-When running dependency-cruiser under Bun, use `bun x depcruise` without `--bun` so its
-Node shebang runs it on Node. Running it with `--bun` scans only part of the workspace and
-reports a missing TypeScript transpiler.
+When running dependency-cruiser under Bun, use `bun x depcruise` without `--bun` so its Node
+shebang runs it on Node; with `--bun` it scans only part of the workspace and reports a missing
+TypeScript transpiler. `.dependency-cruiser.mjs` derives public entrypoints from package manifests
+and checks package layering; application layering stays with the Oxlint preset.
 
 [releasing.md](./releasing.md) has the release procedure. [performance.md](./performance.md)
-describes the two benchmark commands.
+describes the benchmark commands.
 
 ## Example applications
 
-The workspace has five example applications. Each builds with tsdown and starts from its `dist`.
-Run them from the repository root.
+Each example builds with tsdown and starts from its `dist`; run them from the repository root.
+`pnpm test:integration` also builds and runs both UI examples and the built gRPC example.
 
-- **CLI.** `pnpm example:cli Ada` logs `Hello, Ada!` through Pino with pretty output, then shuts
-  down. The [greeting module](../examples/example-cli/src/modules/greeting/greeting.module.ts)
-  constructs its service Layer from the settings the module owns. The
-  [app module](../examples/example-cli/src/app.ts) imports the greeting module, and the
-  [entrypoint](../examples/example-cli/src/main.ts) composes and runs the scoped application.
-- **gRPC.** `pnpm example:grpc` starts the unary gRPC greeter on loopback port 50051. Use
-  `pnpm example:grpc:bun` to run the same built server on Bun. The command applies the example's
-  tsconfig so workspace source aliases cannot split Efkit's module metadata. The
-  [gRPC example README](../examples/example-grpc/README.md) has the `grpcurl` call, `GRPC_PORT` and
-  schema generation.
-- **uWebSockets.js.** `pnpm example:uws` starts an HTTP application with service keys and
-  signal-aware shutdown on `http://127.0.0.1:3000`. The
-  [uWebSockets.js example README](../examples/example-uws/README.md) has its routes, `HOST`, `PORT`,
-  WebSockets and schema generation.
-- **UI.** `pnpm example:ui-ripple` starts Vite on `http://localhost:5173`, serving pages, layouts and
-  slots rendered by Ripple and hydrated in the browser: `/`, `/users`, `/users/2` (the detail as a
-  slot over the list), `/dashboard?range=week` and `/counter` (a server action). The
-  [UI example README](../examples/example-ui-ripple/README.md) has the layout of its modules and what it
-  does not do yet. The same example on React is `pnpm example:ui-react`, which serves
-  `examples/example-ui-react` on the same address; the
-  [React example README](../examples/example-ui-react/README.md) has its layout.
-  `pnpm test:integration` also builds and runs both examples.
-- **Kafka.** The [Kafka example README](../examples/example-kafka/README.md) documents its own
-  commands: create two topics on a local broker, then run `pnpm build`,
-  `pnpm --filter @efkit/example-kafka build` and
-  `KAFKA_BROKERS=127.0.0.1:9092 pnpm --filter @efkit/example-kafka start`.
-- **Protocols.** The [protocols example README](../examples/example-protocols/README.md) documents its
-  own commands: `pnpm build`, `pnpm --filter @efkit/example-protocols build` and
-  `pnpm --filter @efkit/example-protocols start` serve tRPC and JSON-RPC on port 3001 and Socket.IO on port 3003.
+- **CLI:** `pnpm example:cli Ada` logs `Hello, Ada!` through Pino and shuts down. See the
+  [greeting module](../examples/example-cli/src/modules/greeting/greeting.module.ts),
+  [app module](../examples/example-cli/src/app.ts) and
+  [entrypoint](../examples/example-cli/src/main.ts).
+- **gRPC:** `pnpm example:grpc` starts the unary greeter on loopback port 50051;
+  `pnpm example:grpc:bun` runs the built server on Bun. See the
+  [gRPC example README](../examples/example-grpc/README.md).
+- **uWebSockets.js:** `pnpm example:uws` serves on `http://127.0.0.1:3000`. See the
+  [uWebSockets.js example README](../examples/example-uws/README.md).
+- **UI:** `pnpm example:ui-ripple` and `pnpm example:ui-react` serve on `http://localhost:5173`.
+  See the [Ripple README](../examples/example-ui-ripple/README.md) and
+  [React README](../examples/example-ui-react/README.md).
+- **Kafka and protocols:** commands and ports are in the
+  [Kafka README](../examples/example-kafka/README.md) and
+  [protocols README](../examples/example-protocols/README.md).
 
 ## Type-checking and linting
 
-- `pnpm typecheck` runs `scripts/typecheck.mjs`, which starts with the Effect-aware TypeScript
-  7.1 compiler through `effect-tsgo tsc --noEmit` over the root project, then runs it for each
-  project excluded from the root one because it has a profile of its own. It then checks `.tsrx`
-  files with `oxc-tsrx-lint --type-check` and ends with the documentation application's own
-  type-check.
-  TypeScript and Effect errors fail the check. Effect warnings stay visible and advisory:
-  `tsconfig.json` sets `ignoreEffectWarningsInTscExitCode` to `true`. Suggestion-level diagnostics
-  are omitted from the CLI output, because `includeSuggestionsInTsc` is `false`, and remain
-  available in the editor.
-- The last step, `pnpm --filter @efkit/docs typecheck`, runs `astro sync && astro check` over the
-  documentation application's sources, the `.astro` components among them. `apps/docs/tsconfig.json` is that
-  application's source project, on Astro's `strictest` profile. `apps/docs/tsconfig.typedoc.json`
-  is the project of the API reference only: TypeDoc documents the published declarations, which
-  it takes as entry points, and the documentation build type-checks them with the same file.
-  The listings under `apps/docs/examples` are excluded: they are excerpts shown on pages, not
-  modules of the application.
-- `pnpm lint` keeps the Efkit architecture plugin and enables Oxlint's type-aware rules through
-  `--type-aware`. `effect-tsgo --tsrs-lint` selects tsrs explicitly for this lane; the backend
-  runs in tsrs fast mode, and `TSRS_FAST=0` disables it. `oxlint.config.ts` extends
-  `@efkit/config/oxlint/base`, which loads the `efkit` plugin from `@efkit/oxlint-plugin`, so the
-  command builds that package first. A separate `@tsrx/oxc` lane lints `.tsrx` files using
-  `oxlint.tsrx.json`; that native lane does not load the JavaScript Efkit plugin.
+- `pnpm typecheck` runs `scripts/typecheck.mjs`: `effect-tsgo tsc --noEmit` over the root project
+  and each project with its own profile, `oxc-tsrx-lint --type-check` over `.tsrx` files, then
+  `astro check` for `apps/docs`. TypeScript and Effect errors fail the check; Effect warnings stay
+  visible and advisory because `tsconfig.json` sets `ignoreEffectWarningsInTscExitCode: true`.
+  Suggestion diagnostics are omitted from CLI output (`includeSuggestionsInTsc: false`) and remain
+  in the editor.
+- The final `pnpm --filter @efkit/docs typecheck` runs `astro sync && astro check` on the docs app
+  sources, including `.astro` components, under `apps/docs/tsconfig.json` (`strictest`).
+  `apps/docs/tsconfig.typedoc.json` covers the API reference only: TypeDoc documents published
+  declarations from its entry points and the docs build type-checks them with the same file.
+  `apps/docs/examples` listings are excluded as page excerpts.
+- `pnpm lint` loads the Efkit architecture plugin and enables Oxlint type-aware rules with
+  `--type-aware`. `effect-tsgo --tsrs-lint` selects tsrs; the backend runs in tsrs fast mode, and
+  `TSRS_FAST=0` disables it. `oxlint.config.ts` extends `@efkit/config/oxlint/base`, which loads the
+  `efkit` plugin from `@efkit/oxlint-plugin`, so the command builds that package first. A separate
+  `@tsrx/oxc` lane lints `.tsrx` files with `oxlint.tsrx.json` and does not load the JavaScript
+  Efkit plugin.
 - tsrs owns service-key analysis, standard decorator lowering and declaration emission.
-  `tsrsTransform()` in `packages/core/compiler/src/compiler/tsrs-transform.ts` is the plugin that
-  lowers decorators for the tsdown build and for Vitest. tsdown bundles on Rolldown.
-- `@effect/tsgo`, TypeScript, Oxlint and tsrs are pinned to a combination that
-  `@effect/tsgo` supports. The `effect-tsgo` wrappers run the packaged Effect binaries without
-  rewriting `node_modules` or the shared pnpm store. The plugin configuration key is
-  `@effect/language-service`.
-- A `@effect-diagnostics-next-line` directive at an interop boundary keeps an untagged error or an
-  arbitrary thrown value as it is. The failure type and its identity stay unchanged.
+  `tsrsTransform()` in `packages/core/compiler/src/compiler/tsrs-transform.ts` lowers decorators for
+  the tsdown build and Vitest. tsdown bundles on Rolldown.
+- `@effect/tsgo`, TypeScript, Oxlint and tsrs are pinned to a combination `@effect/tsgo` supports.
+  The `effect-tsgo` wrappers run packaged Effect binaries without rewriting `node_modules` or the
+  shared pnpm store. The plugin configuration key is `@effect/language-service`.
+- A `@effect-diagnostics-next-line` directive at an interop boundary keeps an untagged error or
+  arbitrary thrown value as is; failure type and identity stay unchanged.
 
 ### TSRX tooling
 
 The UI example and Ripple fixture projects select `ripple/compiler` and Ripple JSX types in their
-TypeScript configurations. `pnpm typecheck` also runs `oxc-tsrx-lint --type-check` over the
-discovered `.tsrx` files, using the tsconfig that owns each file. This lane uses the
-`oxlint-tsgolint` version bundled by `@tsrx/oxc`; the workspace's `.ts` and `.tsx` type-aware lint
-lane remains on tsrs. `pnpm lint` runs `.tsrx` linting, and `pnpm format` formats `.tsrx` files
-through `@tsrx/oxc` alongside the ordinary Oxfmt run. `.tsrx` formatting uses
-`oxfmt.tsrx.json` to preserve tabs and omit semicolons. The TSRX VS Code extension supplies its
-TypeScript plugin on the classic TypeScript backend.
+TypeScript configs. `pnpm typecheck` runs `oxc-tsrx-lint --type-check` over discovered `.tsrx` files
+using each file's owning tsconfig and the `oxlint-tsgolint` bundled by `@tsrx/oxc`; the `.ts`/`.tsx`
+type-aware lane stays on tsrs. `pnpm lint` lints `.tsrx`; `pnpm format` formats it through
+`@tsrx/oxc` alongside Oxfmt. `.tsrx` formatting uses `oxfmt.tsrx.json` to preserve tabs and omit
+semicolons. The TSRX VS Code extension supplies its TypeScript plugin on the classic TypeScript
+backend.
 
 The installed Ripple compiler can fail to generate editor mappings for a file containing `@try`
-with `No source map entry`. The TypeScript 7 content mapper uses the same transform, so it does not
-resolve that failure.
+with `No source map entry`. TypeScript 7's content mapper uses the same transform and does not
+resolve it.
 
 ### Effect diagnostic severity
 
-The `@effect/language-service` plugin entry in `tsconfig.json` turns the `unstableApiUsage` and
-`experimentalApiUsage` rules off through `diagnosticSeverity`: the workspace relies on unstable
-and experimental Effect APIs and accepts their use everywhere, so the compiler reports neither.
-`apps/efkit/tsconfig.json`, the UI examples' configs and the application templates the scaffolder
-writes set the same option. `node_modules/@effect/tsgo/schema.json` lists every rule with its
-default severity.
-
-- The `reflect-metadata` rule, for Efkit libraries and for third-party ones, is in
-  [AGENTS.md](../AGENTS.md#development-and-validation).
+The `@effect/language-service` plugin entry in `tsconfig.json` disables the `unstableApiUsage` and
+`experimentalApiUsage` rules through `diagnosticSeverity`: the workspace relies on unstable and
+experimental Effect APIs everywhere and accepts their use. `apps/efkit/tsconfig.json`, the UI
+examples' configs and the scaffolder's application templates set the same option.
+`node_modules/@effect/tsgo/schema.json` lists every rule with its default severity. The
+`reflect-metadata` rules are in [AGENTS.md](../AGENTS.md#development-and-validation).
 
 ## Tests
 
-- Every test runs on Bun, Node and Node with uWebSockets.js. CI runs Bun once and splits each Node
-  target into three Vitest shards. `pnpm test` runs the unit suites on all three targets.
-- Application tests use `#test-platform` for the platform services and HTTP host. It selects Bun's
-  server and services, Node's `node:http` and services, or uWebSockets.js with Node services.
-  The uWebSockets.js adapter and example suites run only on that target because Bun cannot load
-  the native Node addon.
-- Tests that bind or connect to a real socket use `*.integration.test.ts`. `pnpm test:integration`
-  sets `EFKIT_TEST_INTEGRATION=1` and runs those suites on all three targets, including the Vite
-  build and dev server on UI examples and the built gRPC example.
+Follow the [test coverage rules](../AGENTS.md#test-coverage). Tooling details:
+
+- CI runs Bun once and splits each Node target into three Vitest shards. `pnpm test` runs the unit
+  suites on all three targets.
+- `#test-platform` selects Bun's server and services, Node's `node:http` and services, or
+  uWebSockets.js with Node services. The uWebSockets.js adapter and example suites run only on that
+  target because Bun cannot load the native Node addon.
+- `pnpm test:integration` sets `EFKIT_TEST_INTEGRATION=1` and runs `*.integration.test.ts` on all
+  three targets, including the Vite build and dev server on UI examples and the built gRPC example.
 - Under `bun --bun`, `vitest.config.ts` removes the `node` Bun puts on the path, so child `node`,
   `pnpm`, `tsdown` and `vite` processes run on Node while the application under test runs on
   `process.execPath`. CLI tests that change the working directory run in forked processes.
-  Memory-retention tests use `collectGarbage()` from `#test-platform` rather than a runtime-specific
-  garbage-collection flag.
-- The live test of `@efkit/feature-launchdarkly` starts `ldcli dev-server`, the local server the
-  LaunchDarkly CLI ships for testing flags. `EFKIT_TEST_LDCLI` names that binary; it is `ldcli`
-  on the path when unset, and the test is skipped when the CLI is absent. CI's `integration` job
+  Memory-retention tests use `collectGarbage()` from `#test-platform` instead of a runtime-specific
+  flag.
+- The live `@efkit/feature-launchdarkly` test starts `ldcli dev-server`. `EFKIT_TEST_LDCLI` names
+  that binary; it defaults to `ldcli` on the path and skips when absent. CI's `integration` job
   installs it from its release.
-- `vitest.config.ts` loads `tsrsTransform()` as a plugin and maps each `@efkit/*` package to its
-  source.
-- `@effect/vitest` provides scoped Effect tests. `it.effect` runs a test with the test clock and
-  test console. `it.live` runs it with the live services. Use `it.live` or an ordinary Vitest test
-  when real time, a host boundary or Promise behavior is part of the test.
-
-[AGENTS.md](../AGENTS.md#test-coverage) has the test coverage rules.
+- `vitest.config.ts` loads `tsrsTransform()` and maps each `@efkit/*` package to its source.
+- `@effect/vitest` provides scoped Effect tests: `it.effect` uses the test clock and test console;
+  `it.live` uses live services. Use `it.live` or an ordinary Vitest test when real time, a host
+  boundary or Promise behavior matters.
 
 ## Effect
 
-Root `effect` is installed at 4.2.0, the pin the runtime packages use, so agents can read
-`node_modules/effect/AGENTS.md` and the matching source. Follow the guidance in
-[AGENTS.md](../AGENTS.md#learning-more-about-effect) before writing Effect code.
+Root `effect` matches the runtime pin, so `node_modules/effect/AGENTS.md` and source match. Read
+[the Effect guidance](../AGENTS.md#learning-more-about-effect) before writing Effect code.
 
-To use the official [Effect skill](https://github.com/Effect-TS/skills) and the other agent skills
-locally, install them from your local `skills-lock.json`. `.gitignore` lists that file, so it
-belongs to one machine.
+To install the official [Effect skill](https://github.com/Effect-TS/skills) and other agent skills
+locally, install them from your local `skills-lock.json` (listed in `.gitignore`, so it is per
+machine):
 
 ```sh
 DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 pnpm dlx skills experimental_install \
@@ -234,17 +200,13 @@ DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 pnpm dlx skills experimental_install \
 
 ## Shared profiles
 
-`@efkit/config` is a development dependency that holds the shared TypeScript and Oxlint profiles.
+`@efkit/config` is a development dependency holding the shared TypeScript and Oxlint profiles.
 In this workspace, the root `tsconfig.json` extends `@efkit/config/ts-config.json`, library builds
 extend `@efkit/config/ts-config.module.json`, compiler and linter packages extend
-`@efkit/config/ts-config.tooling.json`, and `oxlint.config.ts` extends
-`@efkit/config/oxlint/base`.
+`@efkit/config/ts-config.tooling.json`, and `oxlint.config.ts` extends `@efkit/config/oxlint/base`.
 
-TypeScript consumers can extend `@efkit/config/ts-config.json`,
-`@efkit/config/ts-config.module.json`, `@efkit/config/ts-config.app.json`,
-`@efkit/config/ts-config.ripple.json` for Ripple UI applications or
-`@efkit/config/ts-config.react.json` for React UI applications. Compiler and linter packages use
-`@efkit/config/ts-config.tooling.json`. The Oxlint exports are `@efkit/config/oxlint`,
-`@efkit/config/oxlint/base`, `@efkit/config/oxlint/package`, `@efkit/config/oxlint/module`,
-`@efkit/config/oxlint/app` and `@efkit/config/oxlint/tooling`. The JSON and config assets need no
-build. [packages/core/config/README.md](../packages/core/config/README.md) describes each profile.
+Consumers extend `@efkit/config/ts-config.json`, `ts-config.module.json`, `ts-config.app.json`,
+`ts-config.ripple.json` (Ripple UI) or `ts-config.react.json` (React UI); compiler and linter
+packages use `ts-config.tooling.json`. Oxlint exports are `@efkit/config/oxlint`, `oxlint/base`,
+`oxlint/package`, `oxlint/module`, `oxlint/app` and `oxlint/tooling`. JSON and config assets need no
+build; [packages/core/config/README.md](../packages/core/config/README.md) describes each profile.

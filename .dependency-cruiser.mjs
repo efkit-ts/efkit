@@ -194,6 +194,7 @@ const config = {
         String.raw`\.d\.ts$`,
         "^packages/[^/]+/dist/",
         "^(?:packages/[^/]+/[^/]+|apps/[^/]+|examples/[^/]+)/dist/",
+        "^apps/ui-benchmark/frameworks/",
         String.raw`(^|/)\.astro/`,
         "/test/(fixtures|generated)/",
         String.raw`/\.generated-[^/]*/`,

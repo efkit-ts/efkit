@@ -2,8 +2,9 @@ import type { HttpEventContext } from "@efkit/http";
 import { createToken } from "@efkit/core/extension";
 import { EventPriority, Middleware, OnStage } from "@efkit/events";
 import { HttpRequestLifecycle } from "@efkit/http";
-import { Effect } from "effect";
-import { HttpBody, HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 interface ListQuery {
   readonly paging?: { readonly index: number; readonly size: number };

@@ -1,5 +1,7 @@
-import { Effect, Stream } from "effect";
-import { HttpServerError, HttpServerResponse } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpServerError from "effect/http/HttpServerError";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Stream from "effect/Stream";
 import type { Exchange } from "./exchange.js";
 
 export function writeResponse(

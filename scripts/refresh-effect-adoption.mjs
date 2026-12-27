@@ -253,6 +253,12 @@ function statementAt(source, keyword) {
   if (position === whitespace) {
     return undefined;
   }
+  if (source[position] === '"' || source[position] === "'") {
+    const end = closingQuote(source, position + 1);
+    if (end > position + 1) {
+      return { clause: "", specifier: source.slice(position + 1, end), end: end + 1 };
+    }
+  }
   if (source.startsWith("type", position)) {
     const typeStart = position + 4;
     const typed = skipWhitespace(source, typeStart);

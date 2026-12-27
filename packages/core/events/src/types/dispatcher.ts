@@ -1,5 +1,5 @@
 import type { InvocationValue } from "@efkit/core/runtime";
-import type { Schema } from "effect";
+import type * as Schema from "effect/Schema";
 import type {
   ErrorHandlerOptions,
   EventContext,

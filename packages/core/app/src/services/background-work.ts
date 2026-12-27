@@ -1,4 +1,10 @@
-import { Cause, Deferred, Effect, Equal, Exit, Fiber, Scope } from "effect";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Scope from "effect/Scope";
 
 /** The same underlying failure, ignoring the annotations a stage adds as the cause travels. */
 function sameFailure(first: Cause.Reason<unknown>, second: Cause.Reason<unknown> | undefined) {

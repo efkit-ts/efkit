@@ -213,6 +213,91 @@ describe("fused lifecycle execution", () => {
     expect(calls).toEqual([["Lifecycle started"], "cleanup", ["Lifecycle interrupted"]]);
   });
 
+  it("runs mixed synchronous, Effect, Promise and generator hooks in order and captures the final result", async () => {
+    const calls: string[] = [];
+    const execute = createModuleRuntime().lifecycle.compile<LifecycleContext>({
+      name: "mixed",
+      stages: [
+        {
+          name: "before",
+          hooks: [
+            () => calls.push("sync"),
+            () => Effect.sync(() => calls.push("effect")),
+            () => Promise.resolve().then(() => calls.push("promise")),
+            () =>
+              (function* () {
+                yield* Effect.sync(() => calls.push("generator"));
+              })(),
+          ],
+        },
+        {
+          name: "handle",
+          captureResult: true,
+          hooks: [
+            () => calls.push("handle:sync"),
+            () =>
+              Effect.succeed("value").pipe(
+                Effect.tap(() => Effect.sync(() => calls.push("handle:effect"))),
+              ),
+          ],
+        },
+        {
+          name: "after",
+          hooks: [
+            () => calls.push("after:sync"),
+            () => Effect.sync(() => calls.push("after:effect")),
+          ],
+        },
+      ],
+    });
+    expect(await Effect.runPromise(execute((store) => ({ store, result: undefined })))).toBe(
+      "value",
+    );
+    expect(calls).toEqual([
+      "sync",
+      "effect",
+      "promise",
+      "generator",
+      "handle:sync",
+      "handle:effect",
+      "after:sync",
+      "after:effect",
+    ]);
+  });
+
+  it("reads a stage hook thenable accessor once and preserves its failure", async () => {
+    let reads = 0;
+    // oxlint-disable-next-line unicorn/no-thenable -- Exercise supported PromiseLike lifecycle results.
+    const value = Object.defineProperty({}, "then", {
+      get() {
+        reads++;
+        return (resolve: (value: string) => void) => resolve("resolved");
+      },
+    });
+    const execute = createModuleRuntime().lifecycle.compile<LifecycleContext>({
+      name: "thenable",
+      stages: [{ name: "handle", captureResult: true, hooks: [() => value] }],
+    });
+    expect(await Effect.runPromise(execute((store) => ({ store, result: undefined })))).toBe(
+      "resolved",
+    );
+    expect(reads).toBe(1);
+    const failure = new Error("then accessor failed");
+    // oxlint-disable-next-line unicorn/no-thenable -- Preserve errors from a PromiseLike accessor.
+    const broken = Object.defineProperty({}, "then", {
+      get() {
+        throw failure;
+      },
+    });
+    const brokenExecute = createModuleRuntime().lifecycle.compile<LifecycleContext>({
+      name: "broken-thenable",
+      stages: [{ name: "handle", hooks: [() => broken] }],
+    });
+    await expect(
+      Effect.runPromise(brokenExecute((store) => ({ store, result: undefined }))),
+    ).rejects.toBe(failure);
+  });
+
   it("releases its scope and keeps the original failure on the unobserved handler-only path", async () => {
     const failure = new Error("handler failed");
     const releases: string[] = [];

@@ -1,7 +1,10 @@
-import type { HttpServerRequest, HttpServerResponse } from "effect/http";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type { HttpRequest, HttpResponse, us_socket_context_t } from "uWebSockets.js";
-import { Deferred, Effect } from "effect";
-import { Headers, HttpServerError } from "effect/http";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Headers from "effect/http/Headers";
+import * as HttpServerError from "effect/http/HttpServerError";
 import { RequestBody } from "./request-body.js";
 import { responseHead } from "./response-head.js";
 import { ServerRequest } from "./server-request.js";

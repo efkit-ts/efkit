@@ -1,6 +1,6 @@
 import { applyDecorators } from "@efkit/core/extension";
 import { UseMiddleware } from "@efkit/events";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { BasePayload } from "../../payload/base-payload.js";
 import { WsPayloadMiddleware } from "./payload-middleware.js";
 

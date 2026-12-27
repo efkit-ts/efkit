@@ -4,7 +4,7 @@ import { UseModule } from "@efkit/core";
 import { createToken } from "@efkit/core/extension";
 import { EventModule } from "@efkit/events";
 import { HttpModule } from "@efkit/http";
-import { Layer } from "effect";
+import * as Layer from "effect/Layer";
 import type { UseWSOptions } from "../types/ws.js";
 import { JsonCodec } from "../codecs/json.js";
 import { dispatchConnection } from "../events/dispatch-connection.js";

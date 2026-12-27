@@ -1,6 +1,8 @@
 import type { ModuleClass, ModuleConfig, Provider, ServiceClass } from "@efkit/core/contracts";
 import { createToken, invoke, serviceKey } from "@efkit/core";
-import { Context, Effect, Scope } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Scope from "effect/Scope";
 import type { HealthService } from "../contracts/abstracts/health-service.js";
 import type { HealthModuleOptions } from "../health.module.js";
 import type { HealthServiceCheck } from "../types/health.js";

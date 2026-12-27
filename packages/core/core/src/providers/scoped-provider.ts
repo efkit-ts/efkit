@@ -1,4 +1,4 @@
-import type { Effect } from "effect";
+import type * as Effect from "effect/Effect";
 import type { Token } from "../types/core.js";
 
 /** The binding of a request or transient provider: resolved per read, never an Effect context value. */

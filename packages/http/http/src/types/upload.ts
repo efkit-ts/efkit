@@ -1,6 +1,6 @@
 import type { FileStorage } from "@efkit/storage";
-import type { Stream } from "effect";
-import type { Multipart } from "effect/http";
+import type * as Multipart from "effect/http/Multipart";
+import type * as Stream from "effect/Stream";
 
 export interface UploadLimits {
   readonly maxFiles?: number;
