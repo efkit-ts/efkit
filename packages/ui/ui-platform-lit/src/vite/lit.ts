@@ -11,6 +11,7 @@ export function lit(): UiViteRenderer {
     componentFunctions: `(module) => Object.fromEntries(Object.entries(module).filter(([name]) => name.startsWith(${JSON.stringify(inlineActionPrefix)})))`,
     mount: {
       imports: [
+        `import "@efkit/ui-platform-lit/hydrate-support";`,
         `import { LitBrowser } from "@efkit/ui-platform-lit/hydration";`,
         `import { Effect } from "effect";`,
       ],

@@ -139,6 +139,9 @@
       "@efkit/ui-platform-lit/hydration": ["./packages/ui/ui-platform-lit/src/client/index.ts"],
       "@efkit/ui-platform-lit/environment": ["./packages/ui/ui-platform-lit/src/environment.ts"],
       "@efkit/ui-platform-lit/hooks": ["./packages/ui/ui-platform-lit/src/hooks.ts"],
+      "@efkit/ui-platform-lit/hydrate-support": [
+        "./packages/ui/ui-platform-lit/src/client/hydrate-support.ts"
+      ],
       "@efkit/ui-platform-lit/vite": ["./packages/ui/ui-platform-lit/src/vite/index.ts"],
       "@efkit/ui-lit": ["./packages/ui/ui-lit/src/index.ts"],
       "@efkit/ui-lit/dialog": ["./packages/ui/ui-lit/src/dialog.ts"],

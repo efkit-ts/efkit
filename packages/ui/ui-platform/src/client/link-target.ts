@@ -12,6 +12,13 @@ export function linkTarget(event: MouseEvent, location: Location): URL | undefin
   ) {
     return undefined;
   }
+  const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+  for (const node of path) {
+    const element = node as Element | null;
+    if (element && typeof element.matches === "function" && element.matches("a[href]")) {
+      return anchorTarget(element, location);
+    }
+  }
   const anchor = (event.target as Element | null)?.closest?.("a[href]");
   return anchor ? anchorTarget(anchor, location) : undefined;
 }

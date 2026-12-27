@@ -30,6 +30,10 @@
     "./hooks": {
       "types": "./dist/hooks.d.ts",
       "import": "./dist/hooks.js"
+    },
+    "./hydrate-support": {
+      "types": "./dist/hydrate-support.d.ts",
+      "import": "./dist/hydrate-support.js"
     }
   },
   "scripts": {

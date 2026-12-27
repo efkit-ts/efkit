@@ -184,8 +184,9 @@ export const hookRuntime = {
       );
       elementHosts.set(element, host);
     }
-    host.environment = level?.environment;
-    host.routerHost = level?.routerHost;
+    const client = LitUiEnvironment.client();
+    host.environment = level?.environment ?? client?.environment;
+    host.routerHost = level?.routerHost ?? client?.routerHost;
     host.server = server || level?.server === true;
     host.visited = true;
     return this.run(host, work);

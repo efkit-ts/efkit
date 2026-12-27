@@ -62,6 +62,7 @@ yield * alert("Saved");
 const name = yield * prompt("Name?", { defaultText: "Ada" });
 ```
 
+</TabItem>
 </Tabs>
 
 A call's options say what its dialog says: `title`, `submitLabel`, `cancelLabel`
@@ -110,14 +111,20 @@ export function AppShell({ children }: LayoutProps) {
 ```ts
 import type { LayoutProps } from "@efkit/ui-platform-lit";
 import { DialogHost } from "@efkit/ui-lit/dialog";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-export function AppShell({ children }: LayoutProps) {
-  return html`<div class="shell">${children}</div>
-    ${DialogHost({})}`;
+export class AppShell extends LitElement {
+  static properties = { data: {}, parents: {}, children: {}, slots: {} };
+  declare children: LayoutProps["children"];
+
+  render() {
+    return html`<div class="shell">${this.children}</div>
+      ${DialogHost({})}`;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 Until the host is there, the browser's own dialogs answer.
@@ -219,6 +226,7 @@ DialogHost({
 });
 ```
 
+</TabItem>
 </Tabs>
 
 ### What a dialog does

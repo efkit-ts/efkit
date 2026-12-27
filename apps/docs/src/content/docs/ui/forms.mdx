@@ -106,50 +106,53 @@ export function SignupPage() {
 
 ```ts
 import { useForm } from "@efkit/ui-lit/form";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-export function SignupPage() {
-  const form = useForm(SignupForm, {
-    initialValues: { email: "", description: "", role: "member" },
-  });
-  const email = form.field("/email");
-  const description = form.field("/description");
-  const role = form.field("/role");
-  return html`
-    <form
-      novalidate
-      @submit=${(event: Event) => {
-        event.preventDefault();
-        void form.parse().promise();
-      }}
-    >
-      <input
-        name=${email.name}
-        .value=${email.value()}
-        @input=${email.onChange}
-        @blur=${email.onBlur}
-      />
-      <textarea
-        name=${description.name}
-        .value=${description.value()}
-        @input=${description.onChange}
-        @blur=${description.onBlur}
-      ></textarea>
-      <select
-        name=${role.name}
-        .value=${role.value()}
-        @change=${role.onChange}
-        @blur=${role.onBlur}
+export class SignupPage extends LitElement {
+  render() {
+    const form = useForm(SignupForm, {
+      initialValues: { email: "", description: "", role: "member" },
+    });
+    const email = form.field("/email");
+    const description = form.field("/description");
+    const role = form.field("/role");
+    return html`
+      <form
+        novalidate
+        @submit=${(event: Event) => {
+          event.preventDefault();
+          void form.parse().promise();
+        }}
       >
-        <option value="member">Member</option>
-        <option value="admin">Admin</option>
-      </select>
-      <button type="submit">Sign up</button>
-    </form>
-  `;
+        <input
+          name=${email.name}
+          .value=${email.value()}
+          @input=${email.onChange}
+          @blur=${email.onBlur}
+        />
+        <textarea
+          name=${description.name}
+          .value=${description.value()}
+          @input=${description.onChange}
+          @blur=${description.onBlur}
+        ></textarea>
+        <select
+          name=${role.name}
+          .value=${role.value()}
+          @change=${role.onChange}
+          @blur=${role.onBlur}
+        >
+          <option value="member">Member</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button type="submit">Sign up</button>
+      </form>
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 `useForm` subscribes the component so the prop getters read current state. Children resolve the
@@ -269,24 +272,27 @@ function EmailField() {
 
 ```ts
 import { useField, useFormContext } from "@efkit/ui-lit/form";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-function EmailField() {
-  const context = useFormContext(SignupForm);
-  const email = useField(SignupForm, "/email");
-  const field = context.field("/email");
-  return html`
-    <input
-      name=${field.name}
-      .value=${field.value()}
-      @input=${field.onChange}
-      @blur=${field.onBlur}
-    />
-    ${email._tag === "Invalid" ? html`<p role="alert">${email.errors[0]}</p>` : null}
-  `;
+class EmailField extends LitElement {
+  render() {
+    const context = useFormContext(SignupForm);
+    const email = useField(SignupForm, "/email");
+    const field = context.field("/email");
+    return html`
+      <input
+        name=${field.name}
+        .value=${field.value()}
+        @input=${field.onChange}
+        @blur=${field.onBlur}
+      />
+      ${email._tag === "Invalid" ? html`<p role="alert">${email.errors[0]}</p>` : null}
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 In React, `useField(token, path)` returns the field state and follows only that field; in Ripple it
@@ -392,47 +398,58 @@ function AddressStep({ onBack }: { onBack: () => void }) {
 
 ```ts
 import { useFormContext } from "@efkit/ui-lit/form";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-function AccountStep({ onNext }: { onNext: () => void }) {
-  const account = useFormContext(CheckoutForm, { fields: ["/email", "/password"] });
-  return html`
-    <fieldset>
-      <input name=${account.field("/email").name} @input=${account.field("/email").onChange} />
-      <input
-        name=${account.field("/password").name}
-        @input=${account.field("/password").onChange}
-      />
-      <button
-        type="button"
-        @click=${() => {
-          if (account.validate()) onNext();
-        }}
-      >
-        Next
-      </button>
-    </fieldset>
-  `;
+class AccountStep extends LitElement {
+  static properties = { onNext: {} };
+  declare onNext: () => void;
+
+  render() {
+    const account = useFormContext(CheckoutForm, { fields: ["/email", "/password"] });
+    return html`
+      <fieldset>
+        <input name=${account.field("/email").name} @input=${account.field("/email").onChange} />
+        <input
+          name=${account.field("/password").name}
+          @input=${account.field("/password").onChange}
+        />
+        <button
+          type="button"
+          @click=${() => {
+            if (account.validate()) this.onNext();
+          }}
+        >
+          Next
+        </button>
+      </fieldset>
+    `;
+  }
 }
 
-function AddressStep({ onBack }: { onBack: () => void }) {
-  const address = useFormContext(CheckoutForm, { fields: ["/address"] });
-  return html`
-    <fieldset>
-      <input
-        name=${address.field("/address/city").name}
-        @input=${address.field("/address/city").onChange}
-      />
-      <input
-        name=${address.field("/address/zip").name}
-        @input=${address.field("/address/zip").onChange}
-      />
-      <button type="button" @click=${onBack}>Back</button>
-    </fieldset>
-  `;
+class AddressStep extends LitElement {
+  static properties = { onBack: {} };
+  declare onBack: () => void;
+
+  render() {
+    const address = useFormContext(CheckoutForm, { fields: ["/address"] });
+    return html`
+      <fieldset>
+        <input
+          name=${address.field("/address/city").name}
+          @input=${address.field("/address/city").onChange}
+        />
+        <input
+          name=${address.field("/address/zip").name}
+          @input=${address.field("/address/zip").onChange}
+        />
+        <button type="button" @click=${this.onBack}>Back</button>
+      </fieldset>
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 `account.values()` contains only its selected fields, and `account.errors()` only that slice's
@@ -538,36 +555,44 @@ function AddressRow({ index }: { index: number }) {
 
 ```ts
 import { useForm, useFormContext } from "@efkit/ui-lit/form";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-function SignupPage() {
-  const form = useForm(SignupForm, { initialValues: { addresses: [] } });
-  const addresses = form.field("/addresses");
-  return html`
-    <form>
-      ${addresses.items().map((row) => AddressRow({ index: row.index }))}
-      <button type="button" @click=${() => addresses.append({ street: "", zip: "" })}>
-        Add address
-      </button>
-    </form>
-  `;
+class SignupPage extends LitElement {
+  render() {
+    const form = useForm(SignupForm, { initialValues: { addresses: [] } });
+    const addresses = form.field("/addresses");
+    return html`
+      <form>
+        ${addresses.items().map((row) => AddressRow({ index: row.index }))}
+        <button type="button" @click=${() => addresses.append({ street: "", zip: "" })}>
+          Add address
+        </button>
+      </form>
+    `;
+  }
 }
 
-function AddressRow({ index }: { index: number }) {
-  const row = useFormContext(SignupForm, { fields: [`/addresses/${index}`] });
-  return html`
-    <input
-      name=${row.field(`/addresses/${index}/street`).name}
-      @input=${row.field(`/addresses/${index}/street`).onChange}
-    />
-    <input
-      name=${row.field(`/addresses/${index}/zip`).name}
-      @input=${row.field(`/addresses/${index}/zip`).onChange}
-    />
-  `;
+class AddressRow extends LitElement {
+  static properties = { index: {} };
+  declare index: number;
+
+  render() {
+    const row = useFormContext(SignupForm, { fields: [`/addresses/${this.index}`] });
+    return html`
+      <input
+        name=${row.field(`/addresses/${this.index}/street`).name}
+        @input=${row.field(`/addresses/${this.index}/street`).onChange}
+      />
+      <input
+        name=${row.field(`/addresses/${this.index}/zip`).name}
+        @input=${row.field(`/addresses/${this.index}/zip`).onChange}
+      />
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 `parse()` compacts active rows before schema validation and maps schema issue pointers from
@@ -664,6 +689,7 @@ const form = useForm(SignupForm, {
 });
 ```
 
+</TabItem>
 </Tabs>
 
 The form keeps the latest checks map, one `AsyncResult` per checked field and one running fiber per
@@ -736,27 +762,30 @@ function SignupPage() {
 
 ```ts
 import { useEffectCallback } from "@efkit/ui-platform-lit/hydration";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-function SignupPage() {
-  const submit = useEffectCallback(function* () {
-    const data = yield* SignupForm.submitted;
-    yield* save(data);
-  });
-  return html`
-    <form
-      novalidate
-      @submit=${(event: Event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      ...
-    </form>
-  `;
+class SignupPage extends LitElement {
+  render() {
+    const submit = useEffectCallback(function* () {
+      const data = yield* SignupForm.submitted;
+      yield* save(data);
+    });
+    return html`
+      <form
+        novalidate
+        @submit=${(event: Event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        ...
+      </form>
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 `useEffectCallback` from `@efkit/ui-platform-react/hydration` or

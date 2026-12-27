@@ -210,6 +210,7 @@ pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
   @tailwindcss/vite@4.3.5 tailwindcss@4.3.5 vite@8.3.8
 ```
 
+</TabItem>
 </Tabs>
 
 Keep the `@efkit/*` packages on the same release. In `package.json`, set
@@ -302,6 +303,7 @@ dependencies and other fields. Create `tsconfig.json`:
 }
 ```
 
+</TabItem>
 </Tabs>
 
 A React component is a `.tsx` file, which the editor, `typecheck` and Oxfmt
@@ -387,6 +389,7 @@ declare module "virtual:efkit/assets" {
 }
 ```
 
+</TabItem>
 </Tabs>
 
 ### Configure Vite
@@ -435,6 +438,7 @@ export default defineConfig({
 });
 ```
 
+</TabItem>
 </Tabs>
 
 Create `src/assets/styles.css`:
@@ -480,18 +484,21 @@ export function Home() {
 <TabItem label="Lit">
 
 ```ts
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-export function Home() {
-  return html`
-    <main>
-      <h1>Hello from Efkit UI</h1>
-      <p>Your first page is running.</p>
-    </main>
-  `;
+export class Home extends LitElement {
+  render() {
+    return html`
+      <main>
+        <h1>Hello from Efkit UI</h1>
+        <p>Your first page is running.</p>
+      </main>
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 Ripple uses `.tsrx` files and the `@{ ... }` component body. Component markup
@@ -542,17 +549,23 @@ export function Shell({ children }: LayoutProps) {
 
 ```ts
 import type { LayoutProps } from "@efkit/ui-platform-lit";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-export function Shell({ children }: LayoutProps) {
-  return html`
-    <meta charset="utf-8" />
-    <title>My site</title>
-    ${children}
-  `;
+export class Shell extends LitElement {
+  static properties = { data: {}, parents: {}, children: {}, slots: {} };
+  declare children: LayoutProps["children"];
+
+  render() {
+    return html`
+      <meta charset="utf-8" />
+      <title>My site</title>
+      ${this.children}
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 Efkit writes the rest of the document: the tags that load the browser's script
@@ -630,6 +643,7 @@ production.
 
 <Code code={uiHostLit} lang="ts" title="src/main.ts" />
 
+</TabItem>
 </Tabs>
 </div>
 

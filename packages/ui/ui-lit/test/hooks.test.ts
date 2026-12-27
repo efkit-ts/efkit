@@ -4,7 +4,6 @@ import { createStore } from "@efkit/ui/store";
 import { Context } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { useService } from "../src/services/use-service.js";
-import { useState } from "../src/services/use-state.js";
 import { useStore } from "../src/services/use-store.js";
 
 class Label extends Context.Service<Label, string>()("test/lit/Label") {}
@@ -15,14 +14,14 @@ describe("Lit UI hooks", () => {
     const host = hookRuntime.createHost("state", schedule, false);
     let setCount: ((next: number | ((previous: number) => number)) => void) | undefined;
     const first = hookRuntime.run(host, () => {
-      const [count, set] = useState(0);
+      const [count, set] = hookRuntime.useState(0);
       setCount = set;
       return count;
     });
     expect(first).toBe(0);
     setCount?.(1);
     expect(schedule).toHaveBeenCalledOnce();
-    expect(hookRuntime.run(host, () => useState(0)[0])).toBe(1);
+    expect(hookRuntime.run(host, () => hookRuntime.useState(0)[0])).toBe(1);
   });
 
   it("reads a store and follows its changes through an effect", () => {

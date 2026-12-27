@@ -107,38 +107,44 @@ export function ProductUpdates() {
 <TabItem label="Lit">
 
 ```ts
-import { useState } from "@efkit/ui-lit";
 import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-lit/ws";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 import { Products } from "./socket-clients.js";
 
-export function ProductUpdates() {
-  const { state } = useWs(Products);
-  const [socketId, setSocketId] = useState<string | null>(null);
-  const [eventId, setEventId] = useState<string | null>(null);
-  const [names, setNames] = useState<string[]>([]);
+export class ProductUpdates extends LitElement {
+  static properties = {
+    socketId: { state: true },
+    eventId: { state: true },
+    names: { state: true },
+  };
+  socketId: string | null = null;
+  eventId: string | null = null;
+  names: string[] = [];
 
-  useWsEvent(Products, "connected", (event) => {
-    const data = event.data as { readonly socketId: string };
-    setSocketId(data.socketId);
-    setEventId(event.id);
-  });
-  useWsEvents(Products, "product_update:{prodId}", (event) => {
-    const data = event.data as { readonly name?: string };
-    setNames((current) => [...current, data.name ?? ""]);
-  });
-
-  return html`
-    <span>${state.status}</span>
-    <span>${socketId ?? "offline"}</span>
-    <span>${eventId ?? ""}</span>
-    <ul>
-      ${names.map((name) => html`<li>${name}</li>`)}
-    </ul>
-  `;
+  render() {
+    const { state } = useWs(Products);
+    useWsEvent(Products, "connected", (event) => {
+      const data = event.data as { readonly socketId: string };
+      this.socketId = data.socketId;
+      this.eventId = event.id;
+    });
+    useWsEvents(Products, "product_update:{prodId}", (event) => {
+      const data = event.data as { readonly name?: string };
+      this.names = [...this.names, data.name ?? ""];
+    });
+    return html`
+      <span>${state.status}</span>
+      <span>${this.socketId ?? "offline"}</span>
+      <span>${this.eventId ?? ""}</span>
+      <ul>
+        ${this.names.map((name) => html`<li>${name}</li>`)}
+      </ul>
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 ## Service and layer

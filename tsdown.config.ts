@@ -261,6 +261,7 @@ const builds: { entry: Record<string, string>; outDir: string; tsconfig?: string
       index: "packages/ui/ui-platform-lit/src/index.ts",
       environment: "packages/ui/ui-platform-lit/src/environment.ts",
       hooks: "packages/ui/ui-platform-lit/src/hooks.ts",
+      "hydrate-support": "packages/ui/ui-platform-lit/src/client/hydrate-support.ts",
       client: "packages/ui/ui-platform-lit/src/client/index.ts",
       router: "packages/ui/ui-platform-lit/src/router/index.ts",
       vite: "packages/ui/ui-platform-lit/src/vite/index.ts",

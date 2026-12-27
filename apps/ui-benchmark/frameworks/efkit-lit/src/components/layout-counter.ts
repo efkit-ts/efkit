@@ -1,9 +1,19 @@
-import { useState } from "@efkit/ui-lit";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-export function LayoutCounter() {
-  const [count, setCount] = useState(0);
-  return html`<button class="layout-count" @click=${() => setCount((n) => n + 1)}>
-    Layout: ${count}
-  </button>`;
+export class LayoutCounter extends LitElement {
+  static properties = { count: { state: true } };
+  declare count: number;
+
+  constructor() {
+    super();
+    this.count = 0;
+  }
+
+  render() {
+    return html`<button class="layout-count" @click=${() => this.count++}>
+      Layout: ${this.count}
+    </button>`;
+  }
 }
+
+customElements.define("efkit-layout-counter", LayoutCounter);

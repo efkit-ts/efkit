@@ -8,6 +8,9 @@ import type { RouterHost } from "../types/router-host.js";
 export class LitUiEnvironment {
   static #environment: Environment | undefined;
   static #routerHost: RouterHost | undefined;
+  static #client:
+    | { readonly environment: Environment; readonly routerHost: RouterHost }
+    | undefined;
 
   /** The current environment, or undefined outside a rendered component. */
   static get(): Environment | undefined {
@@ -17,6 +20,19 @@ export class LitUiEnvironment {
   /** The router of the page being rendered. */
   static routerHost(): RouterHost | undefined {
     return this.#routerHost;
+  }
+
+  /** The mounted browser environment, used by LitElement updates before their level props arrive. */
+  static client():
+    | { readonly environment: Environment; readonly routerHost: RouterHost }
+    | undefined {
+    return this.#client;
+  }
+
+  static setClient(
+    client: { readonly environment: Environment; readonly routerHost: RouterHost } | undefined,
+  ): void {
+    this.#client = client;
   }
 
   /** Runs `fn` with `environment` and `routerHost` current; restores the previous pair after. */

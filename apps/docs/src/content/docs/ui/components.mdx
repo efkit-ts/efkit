@@ -11,7 +11,7 @@ Ripple components; where React differs, a tab holds its code beside it.
 
 ## Local component state
 
-State is the renderer's own: Ripple's `track`, React's `useState`.
+State is the renderer's own: Ripple's `track`, React's `useState`, LitElement's reactive properties.
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -41,15 +41,19 @@ export function Counter() {
 <TabItem label="Lit">
 
 ```ts
-import { useState } from "@efkit/ui-lit";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-export function Counter() {
-  const [count, setCount] = useState(0);
-  return html`<button @click=${() => setCount((n) => n + 1)}>${count}</button>`;
+export class Counter extends LitElement {
+  static properties = { count: { state: true } };
+  count = 0;
+
+  render() {
+    return html`<button @click=${() => this.count++}>${this.count}</button>`;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 Client events work once the browser has hydrated the page. The plugin's
@@ -100,16 +104,19 @@ export function Counter() {
 ```ts
 import { createStore } from "@efkit/ui/store";
 import { useStore } from "@efkit/ui-lit/store";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
 export const count = createStore(0);
 
-export function Counter() {
-  const value = useStore(count);
-  return html`<button @click=${() => count.set(value + 1)}>${value}</button>`;
+export class Counter extends LitElement {
+  render() {
+    const value = useStore(count);
+    return html`<button @click=${() => count.set(value + 1)}>${value}</button>`;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 ## Render data
@@ -179,22 +186,28 @@ export function Dashboard({ data }: PageProps<Stats>) {
 
 ```ts
 import type { PageProps } from "@efkit/ui-platform-lit";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
 type Stats = { uptimeSeconds: number; nodeVersion: string };
 
-export function Dashboard({ data }: PageProps<Stats>) {
-  return html`
-    <dl>
-      <dt>Uptime</dt>
-      <dd>${`${data.uptimeSeconds}s`}</dd>
-      <dt>Node</dt>
-      <dd>${data.nodeVersion}</dd>
-    </dl>
-  `;
+export class Dashboard extends LitElement {
+  static properties = { data: {} };
+  declare data: Stats;
+
+  render() {
+    return html`
+      <dl>
+        <dt>Uptime</dt>
+        <dd>${`${this.data.uptimeSeconds}s`}</dd>
+        <dt>Node</dt>
+        <dd>${this.data.nodeVersion}</dd>
+      </dl>
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 See [data and services](/ui/data-and-services/) for loading it. The handler
@@ -253,19 +266,38 @@ export function Counter({ data }: PageProps<number>) {
 ```ts
 import { useDispatcher } from "@efkit/ui-platform-lit/hydration";
 import type { PageProps } from "@efkit/ui-platform-lit";
-import { useState } from "@efkit/ui-lit";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 import { Bump } from "../actions/bump.actions";
 
-export function Counter({ data }: PageProps<number>) {
-  const [count, setCount] = useState(data);
-  const bump = useDispatcher(Bump);
-  return html`
-    <button @click=${async () => setCount(await bump(new Bump({ delta: 1 })))}>${count}</button>
-  `;
+export class Counter extends LitElement {
+  static properties = { data: {}, count: { state: true }, synced: { state: true } };
+  declare data: PageProps<number>["data"];
+  count = 0;
+  synced = false;
+
+  willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (changed.has("data") && !this.synced) {
+      this.count = this.data;
+      this.synced = true;
+    }
+  }
+
+  render() {
+    const bump = useDispatcher(Bump);
+    return html`
+      <button
+        @click=${async () => {
+          this.count = await bump(new Bump({ delta: 1 }));
+        }}
+      >
+        ${this.count}
+      </button>
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 Handle a failed call in the handler that awaits it: the Promise rejects with an

@@ -70,14 +70,9 @@ function tagNameOf(ctor: abstract new (...args: never[]) => LitElement): string 
   return name;
 }
 
-function elementTemplate(
-  tag: string,
-  props: Record<string, unknown>,
-  children: unknown,
-  hasChildren: boolean,
-): TemplateResult {
+function elementTemplate(tag: string, props: Record<string, unknown>): TemplateResult {
   const entries = Object.entries(props);
-  const key = `${tag}|${entries.map(([name]) => name).join(",")}|${hasChildren ? "c" : ""}`;
+  const key = `${tag}|${entries.map(([name]) => name).join(",")}`;
   let strings = templateStrings.get(key);
   if (!strings) {
     const chunks: string[] = [`<${tag}`];
@@ -85,19 +80,11 @@ function elementTemplate(
       chunks[chunks.length - 1] += " ." + _entry[0] + "=";
       chunks.push("");
     }
-    if (hasChildren) {
-      chunks[chunks.length - 1] += ">";
-      chunks.push(`</${tag}>`);
-    } else {
-      chunks[chunks.length - 1] += `></${tag}>`;
-    }
+    chunks[chunks.length - 1] += `></${tag}>`;
     strings = Object.assign(chunks, { raw: chunks }) as unknown as TemplateStringsArray;
     templateStrings.set(key, strings);
   }
   const values = entries.map(([, value]) => value);
-  if (hasChildren) {
-    values.push(children);
-  }
   return litHtml(strings, ...values);
 }
 
@@ -155,16 +142,13 @@ export const viewTemplate = {
       const component = source.component;
       if (isLitElement(component)) {
         const tag = tagNameOf(component);
-        const hasChildren = Object.prototype.hasOwnProperty.call(props, "children");
         const elementProps: Record<string, unknown> = { ...props };
         elementProps.__efkitLevel = {
           environment: source.environment,
           routerHost: context.routerHost,
           server: context.server,
         };
-        const children = hasChildren ? props.children : undefined;
-        delete elementProps.children;
-        return elementTemplate(tag, elementProps, children, hasChildren);
+        return elementTemplate(tag, elementProps);
       }
       const host = hostFor(key, component, source.environment);
       return hookRuntime.run(host, () =>

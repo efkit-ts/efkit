@@ -145,7 +145,7 @@ async function streamDocument(
     const context = contextFor(view, true, () => {});
     const root = viewTemplate.build(view, context);
     iterator = runtime
-      .render(root, { elementRenderers: runtime.renderers })
+      .render(root, { elementRenderers: runtime.renderers, deferHydration: true })
       [Symbol.iterator]() as Iterator<string | Promise<unknown>>;
     for (;;) {
       const next = iterator.next();

@@ -42,6 +42,7 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [efkit({ renderer: lit() })] });
 ```
 
+</TabItem>
 </Tabs>
 
 The renderer is the package that compiles your components: `ripple()` from
@@ -153,17 +154,23 @@ export function AppShell({ children }: LayoutProps) {
 
 ```ts
 import type { LayoutProps } from "@efkit/ui-platform-lit";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-export function AppShell({ children }: LayoutProps) {
-  return html`
-    <meta charset="utf-8" />
-    <title>My site</title>
-    <main>${children}</main>
-  `;
+export class AppShell extends LitElement {
+  static properties = { data: {}, parents: {}, children: {}, slots: {} };
+  declare children: LayoutProps["children"];
+
+  render() {
+    return html`
+      <meta charset="utf-8" />
+      <title>My site</title>
+      <main>${this.children}</main>
+    `;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 Efkit puts the tags that load the browser's script and the stylesheets of
@@ -286,6 +293,7 @@ export default defineConfig({
 });
 ```
 
+</TabItem>
 </Tabs>
 
 ```css
@@ -433,6 +441,7 @@ import logo from "@assets/logo.svg?url"; // the path of the file
 import text from "@assets/notes.txt?raw"; // the text
 ```
 
+</TabItem>
 </Tabs>
 
 Efkit adds nothing to Vite's loading, so every other kind of file is a Vite

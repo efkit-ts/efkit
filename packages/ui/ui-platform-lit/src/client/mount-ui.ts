@@ -15,6 +15,7 @@ import { hydrate } from "@lit-labs/ssr-client";
 import { render } from "lit";
 import { createCells } from "../services/cells.js";
 import { hookRuntime } from "../services/hook-runtime.js";
+import { LitUiEnvironment } from "../services/lit-environment.js";
 import { viewTemplate, type ViewRenderContext } from "../services/view-template.js";
 import { installLitHooks } from "./install-hooks.js";
 import { pageRefresh } from "./page-refresh.js";
@@ -122,7 +123,9 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
     fetch: options.fetch,
     fullLoad: options.fullLoad,
   });
-  (context as { routerHost: unknown }).routerHost = { router, cells };
+  const routerHost = { router, cells };
+  (context as { routerHost: unknown }).routerHost = routerHost;
+  LitUiEnvironment.setClient({ environment, routerHost });
   let managedHead: Element[] = Array.from(doc.head.querySelectorAll("title, meta, link")).filter(
     (element) => {
       if (element.tagName.toLowerCase() !== "link") {
@@ -167,6 +170,7 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
       return;
     }
     disposed = true;
+    LitUiEnvironment.setClient(undefined);
     forget();
     stopCells?.();
     router.dispose();

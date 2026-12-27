@@ -43,14 +43,17 @@ export function Counter() {
 <TabItem label="Lit">
 
 ```ts
-import { html } from "lit";
+import { LitElement, html } from "lit";
 
-export function Counter() {
-  return html`<title>Counter</title>
-    <h1>Server counter</h1>`;
+export class Counter extends LitElement {
+  render() {
+    return html`<title>Counter</title>
+      <h1>Server counter</h1>`;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 Keep the title out of the layout's `<head>`: both titles would be written, and
@@ -144,26 +147,30 @@ export function SaveButton() {
 
 ```ts
 import { useDispatcher } from "@efkit/ui-platform-lit/hydration";
-import { useState } from "@efkit/ui-lit";
-import { html } from "lit";
+import { LitElement, html } from "lit";
 import { Save } from "../actions/save.actions";
 
-export function SaveButton() {
-  const [message, setMessage] = useState("");
-  const save = useDispatcher(Save);
-  const run = async () => {
-    try {
-      await save(new Save({ draft: true }));
-      setMessage("Saved");
-    } catch (error) {
-      setMessage(String((error as Error).message));
-    }
-  };
-  return html`<button @click=${run}>Save</button>
-    <p>${message}</p>`;
+export class SaveButton extends LitElement {
+  static properties = { message: { state: true } };
+  message = "";
+
+  render() {
+    const save = useDispatcher(Save);
+    const run = async () => {
+      try {
+        await save(new Save({ draft: true }));
+        this.message = "Saved";
+      } catch (error) {
+        this.message = String((error as Error).message);
+      }
+    };
+    return html`<button @click=${run}>Save</button>
+      <p>${this.message}</p>`;
+  }
 }
 ```
 
+</TabItem>
 </Tabs>
 
 An uncaught failure is an unhandled rejection in the browser. The action's input
