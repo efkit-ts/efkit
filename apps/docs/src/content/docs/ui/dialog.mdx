@@ -47,6 +47,21 @@ const name = yield * prompt("Name?", { defaultText: "Ada" }); // string | null
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { useDialog } from "@efkit/ui-lit/dialog";
+
+const { alert, confirm, prompt } = useDialog();
+
+if (await confirm("Delete this user?", { title: "Users" }).promise()) {
+  await remove();
+}
+
+yield * alert("Saved");
+const name = yield * prompt("Name?", { defaultText: "Ada" });
+```
+
 </Tabs>
 
 A call's options say what its dialog says: `title`, `submitLabel`, `cancelLabel`
@@ -90,6 +105,19 @@ export function AppShell({ children }: LayoutProps) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { LayoutProps } from "@efkit/ui-platform-lit";
+import { DialogHost } from "@efkit/ui-lit/dialog";
+import { html } from "lit";
+
+export function AppShell({ children }: LayoutProps) {
+  return html`<div class="shell">${children}</div>
+    ${DialogHost({})}`;
+}
+```
+
 </Tabs>
 
 Until the host is there, the browser's own dialogs answer.
@@ -159,6 +187,38 @@ function ConfirmDialog({
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { DialogProps } from "@efkit/ui-lit/dialog";
+import { DialogHost } from "@efkit/ui-lit/dialog";
+import { html } from "lit";
+
+function ConfirmDialog({
+  message,
+  title,
+  submitLabel,
+  cancelLabel,
+  onSubmit,
+  onCancel,
+}: DialogProps) {
+  return html`
+    <div class="confirm">
+      <h2>${title}</h2>
+      <p>${message}</p>
+      <button @click=${() => onSubmit()}>${submitLabel}</button>
+      <button @click=${onCancel}>${cancelLabel}</button>
+    </div>
+  `;
+}
+
+// In the root layout:
+DialogHost({
+  view: ConfirmDialog,
+  options: { title: "Confirm", submitLabel: "Yes", cancelLabel: "No" },
+});
+```
+
 </Tabs>
 
 ### What a dialog does

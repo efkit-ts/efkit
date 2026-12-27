@@ -32,6 +32,16 @@ export default defineConfig({ plugins: [efkit({ renderer: react() })] });
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { lit } from "@efkit/ui-platform-lit/vite";
+import { efkit } from "@efkit/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({ plugins: [efkit({ renderer: lit() })] });
+```
+
 </Tabs>
 
 The renderer is the package that compiles your components: `ripple()` from
@@ -139,6 +149,21 @@ export function AppShell({ children }: LayoutProps) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { LayoutProps } from "@efkit/ui-platform-lit";
+import { html } from "lit";
+
+export function AppShell({ children }: LayoutProps) {
+  return html`
+    <meta charset="utf-8" />
+    <title>My site</title>
+    <main>${children}</main>
+  `;
+}
+```
+
 </Tabs>
 
 Efkit puts the tags that load the browser's script and the stylesheets of
@@ -248,6 +273,19 @@ export default defineConfig({
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { lit } from "@efkit/ui-platform-lit/vite";
+import { efkit } from "@efkit/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [efkit({ renderer: lit(), styles: ["src/assets/styles.css"] }), tailwindcss()],
+});
+```
+
 </Tabs>
 
 ```css
@@ -386,6 +424,15 @@ import text from "@assets/notes.txt?raw"; // the text
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import intro from "@assets/img/intro.png"; // the path of the file, copied to the build
+import "@assets/base.css"; // the stylesheet is written to the page's head
+import logo from "@assets/logo.svg?url"; // the path of the file
+import text from "@assets/notes.txt?raw"; // the text
+```
+
 </Tabs>
 
 Efkit adds nothing to Vite's loading, so every other kind of file is a Vite

@@ -22,7 +22,7 @@ export type {
 } from "./dialog.js";
 export { useStore, createStore } from "./store.js";
 export type { Store, WritableStore } from "./store.js";
-export { useService, useSubscriptionRef } from "./services.js";
+export { useService, useSubscriptionRef, useEffect } from "./services.js";
 export {
   useForm,
   useFormContext,

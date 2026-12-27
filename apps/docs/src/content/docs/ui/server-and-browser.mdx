@@ -38,6 +38,12 @@ ReactUiPlatform.layer({ streaming: true });
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+LitUiPlatform.layer({ streaming: true });
+```
+
 </Tabs>
 
 The shell is sent as soon as it is built. A component can wait for a
@@ -91,6 +97,21 @@ export function Owner() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { stream, useDispatcher } from "@efkit/ui-platform-lit";
+import { useState } from "@efkit/ui-lit";
+import { html } from "lit";
+import { WhoAmI } from "../actions/who-am-i.actions";
+
+export function Owner() {
+  const whoAmI = useDispatcher(WhoAmI);
+  const [answer] = useState(() => whoAmI(new WhoAmI({})));
+  return html`<p>${stream(answer, html`<p>waiting</p>`)}</p>`;
+}
+```
+
 </Tabs>
 
 While the server renders, the call runs in process; in the browser it is a
@@ -130,6 +151,16 @@ Effect.runFork(ReactBrowser.mount(AppModule).pipe(Effect.provide(ReactBrowser.la
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { AppModule } from "/src/app.ts";
+import { LitBrowser } from "@efkit/ui-platform-lit/hydration";
+import { Effect } from "effect";
+
+Effect.runFork(LitBrowser.mount(AppModule).pipe(Effect.provide(LitBrowser.layer())));
+```
+
 </Tabs>
 
 The browser host, `RippleBrowser` on Ripple and `ReactBrowser` on React,
@@ -271,6 +302,29 @@ export function UserDetail({ data }: PageProps<UserDto>) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { PageProps } from "@efkit/ui-platform-lit";
+import { useDispatcher } from "@efkit/ui-platform-lit/hydration";
+import { html } from "lit";
+import { FindUser } from "../actions/find-user.actions";
+import type { UserDto } from "./user.dto.js";
+
+export function UserDetail({ data }: PageProps<UserDto>) {
+  const findUser = useDispatcher(FindUser);
+  return html`
+    <button
+      @click=${async () => {
+        await findUser(new FindUser({ id: data.id }));
+      }}
+    >
+      Ask
+    </button>
+  `;
+}
+```
+
 </Tabs>
 
 `useDispatcher(FindUser)` returns a plain function,
@@ -363,6 +417,30 @@ export function BumpTwice() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { serviceKey } from "@efkit/core";
+import { useServerAction } from "@efkit/ui-platform-lit/hydration";
+import { html } from "lit";
+import { CounterService } from "../services/counter.service";
+
+export function BumpTwice() {
+  const bump = useServerAction(function* (step) {
+    "use server";
+    const counter = yield* serviceKey(CounterService);
+    return counter.bump(step);
+  });
+  return html`<button
+    @click=${async () => {
+      await bump(2);
+    }}
+  >
+    Bump
+  </button>`;
+}
+```
+
 </Tabs>
 
 </details>
@@ -446,6 +524,31 @@ export function Visitors({ data }: SlotProps<number>) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { SlotProps } from "@efkit/ui-platform-lit";
+import { useDispatcher } from "@efkit/ui-platform-lit/hydration";
+import { useEffect, useState } from "@efkit/ui-lit";
+import { html } from "lit";
+import { Visits } from "../actions/visits.actions";
+
+export function Visitors({ data }: SlotProps<number>) {
+  const visits = useDispatcher(Visits);
+  const [count, setCount] = useState(data);
+  useEffect(() => {
+    const abort = new AbortController();
+    void (async () => {
+      for await (const next of await visits(new Visits({}), { signal: abort.signal })) {
+        setCount(next);
+      }
+    })().catch(() => {});
+    return () => abort.abort();
+  }, []);
+  return html`<p>${`Visit #${count}, followed live`}</p>`;
+}
+```
+
 </Tabs>
 
 The server renders the count in the page, and the browser then shows each next
@@ -612,6 +715,21 @@ export function Nav() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { href, useRouter } from "@efkit/ui-platform-lit/router";
+import { html } from "lit";
+
+export function Nav() {
+  const router = useRouter();
+  return html`
+    <a href=${href("/users/:id", { id: 7, tab: "posts" })}>Ada</a>
+    <button @click=${() => router.navigate("/users")}>${router.url.pathname}</button>
+  `;
+}
+```
+
 </Tabs>
 
 `href`, `navigate` and `isCurrent` suggest the registered paths. A path's

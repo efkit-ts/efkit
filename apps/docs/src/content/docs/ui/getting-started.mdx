@@ -35,6 +35,21 @@ Effect.provide([NodeHttpServer.layer(createServer, { port }), ReactUiPlatform.la
 ),
 );`;
 
+export const uiHostLit = `import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { createApplication } from "@efkit/app";
+import { LitUiPlatform } from "@efkit/ui-platform-lit";
+import { Effect } from "effect";
+import { createServer } from "node:http";
+import { AppModule } from "./app.js";
+
+const port = Number(process.env.PORT ?? 3000);
+
+NodeRuntime.runMain(
+createApplication(AppModule).pipe(
+Effect.provide([NodeHttpServer.layer(createServer, { port }), LitUiPlatform.layer()]),
+),
+);`;
+
 This guide starts an Efkit UI application with one server-rendered page. It
 uses Ripple; where React's code differs, a React tab holds it beside the
 Ripple code.
@@ -185,6 +200,16 @@ pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```sh
+pnpm add @efkit/app@alpha @efkit/core@alpha @efkit/events@alpha @efkit/http@alpha \
+  @efkit/ui-platform@alpha @efkit/ui-platform-lit@alpha lit@3.3.3 \
+  @effect/platform-browser@4.2.0 @effect/platform-node@4.2.0 effect@4.2.0
+pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
+  @tailwindcss/vite@4.3.5 tailwindcss@4.3.5 vite@8.3.8
+```
+
 </Tabs>
 
 Keep the `@efkit/*` packages on the same release. In `package.json`, set
@@ -260,6 +285,23 @@ dependencies and other fields. Create `tsconfig.json`:
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```json
+{
+  "extends": "@efkit/config/ts-config.app.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@modules/*": ["./src/modules/*"],
+      "@assets/*": ["./src/assets/*"],
+      "@shared/*": ["./src/shared/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "vite.config.ts"]
+}
+```
+
 </Tabs>
 
 A React component is a `.tsx` file, which the editor, `typecheck` and Oxfmt
@@ -329,6 +371,22 @@ declare module "virtual:efkit/assets" {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+declare module "*.css";
+
+// Any other file an import names is the path the page links it by.
+declare module "*.png" {
+  const path: string;
+  export default path;
+}
+
+declare module "virtual:efkit/assets" {
+  export const files: { readonly root: string; readonly prefix: string } | undefined;
+}
+```
+
 </Tabs>
 
 ### Configure Vite
@@ -364,6 +422,19 @@ export default defineConfig({
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { lit } from "@efkit/ui-platform-lit/vite";
+import { efkit } from "@efkit/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [efkit({ renderer: lit(), styles: ["src/assets/styles.css"] }), tailwindcss()],
+});
+```
+
 </Tabs>
 
 Create `src/assets/styles.css`:
@@ -406,6 +477,21 @@ export function Home() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { html } from "lit";
+
+export function Home() {
+  return html`
+    <main>
+      <h1>Hello from Efkit UI</h1>
+      <p>Your first page is running.</p>
+    </main>
+  `;
+}
+```
+
 </Tabs>
 
 Ripple uses `.tsrx` files and the `@{ ... }` component body. Component markup
@@ -452,6 +538,21 @@ export function Shell({ children }: LayoutProps) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { LayoutProps } from "@efkit/ui-platform-lit";
+import { html } from "lit";
+
+export function Shell({ children }: LayoutProps) {
+  return html`
+    <meta charset="utf-8" />
+    <title>My site</title>
+    ${children}
+  `;
+}
+```
+
 </Tabs>
 
 Efkit writes the rest of the document: the tags that load the browser's script
@@ -525,6 +626,10 @@ production.
 <Code code={uiHostReact} lang="ts" title="src/main.ts" />
 
 </TabItem>
+<TabItem label="Lit">
+
+<Code code={uiHostLit} lang="ts" title="src/main.ts" />
+
 </Tabs>
 </div>
 

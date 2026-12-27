@@ -68,6 +68,28 @@ export function Updates() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { useSse, useSseEvent } from "@efkit/ui-lit/sse";
+import { useState } from "@efkit/ui-lit";
+import { html } from "lit";
+import { Events } from "./event-clients.js";
+
+export function Updates() {
+  const { status, connect, close } = useSse(Events);
+  const [latest, setLatest] = useState("");
+  useSseEvent(Events, "greeting", (event) => setLatest(event.data));
+  return html`
+    <div>
+      <p>${status}: ${latest}</p>
+      <button @click=${connect}>Connect</button>
+      <button @click=${close}>Disconnect</button>
+    </div>
+  `;
+}
+```
+
 </Tabs>
 
 The callback receives a native `MessageEvent<string>`: `data` is the wire text, and `lastEventId`

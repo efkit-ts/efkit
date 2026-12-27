@@ -157,6 +157,15 @@ export type UsersProps = PageProps<readonly UserDto[], "details", readonly [{ to
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { PageProps } from "@efkit/ui-platform-lit";
+import type { UserDto } from "./user.dto.js";
+
+export type UsersProps = PageProps<readonly UserDto[], "details", readonly [{ total: number }]>;
+```
+
 </Tabs>
 
 and uses that type on its props:
@@ -204,6 +213,20 @@ export function UsersList({ data, slots }: UsersProps) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { UsersProps } from "./users-props.js";
+import { html } from "lit";
+
+export function UsersList({ data, slots }: UsersProps) {
+  return html`
+    <p>${`${data.length} users`}</p>
+    ${slots.details ? html`<div>${slots.details}</div>` : null}
+  `;
+}
+```
+
 </Tabs>
 
 The type describes the shape you declare; no route-specific parameter types

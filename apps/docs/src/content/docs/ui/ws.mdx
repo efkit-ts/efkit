@@ -104,6 +104,41 @@ export function ProductUpdates() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { useState } from "@efkit/ui-lit";
+import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-lit/ws";
+import { html } from "lit";
+import { Products } from "./socket-clients.js";
+
+export function ProductUpdates() {
+  const { state } = useWs(Products);
+  const [socketId, setSocketId] = useState<string | null>(null);
+  const [eventId, setEventId] = useState<string | null>(null);
+  const [names, setNames] = useState<string[]>([]);
+
+  useWsEvent(Products, "connected", (event) => {
+    const data = event.data as { readonly socketId: string };
+    setSocketId(data.socketId);
+    setEventId(event.id);
+  });
+  useWsEvents(Products, "product_update:{prodId}", (event) => {
+    const data = event.data as { readonly name?: string };
+    setNames((current) => [...current, data.name ?? ""]);
+  });
+
+  return html`
+    <span>${state.status}</span>
+    <span>${socketId ?? "offline"}</span>
+    <span>${eventId ?? ""}</span>
+    <ul>
+      ${names.map((name) => html`<li>${name}</li>`)}
+    </ul>
+  `;
+}
+```
+
 </Tabs>
 
 ## Service and layer
