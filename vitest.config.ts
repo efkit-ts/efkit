@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { injectionPlugin } from "./packages/core/compiler/src/compiler/injection-plugin.js";
 import { tsrsTransform } from "./packages/core/compiler/src/compiler/tsrs-transform.js";
+import { litInlineActions } from "./packages/ui/ui-platform-lit/src/vite/lit-inline-actions.js";
 import { reactInlineActions } from "./packages/ui/ui-platform-react/src/vite/react-inline-actions.js";
 import { react as reactRenderer } from "./packages/ui/ui-platform-react/src/vite/react.js";
 import { lazyPropsPlugin } from "./packages/ui/ui-platform-ripple/src/vite/lazy-props-plugin.js";
@@ -455,6 +456,74 @@ const alias = [
     replacement: fileURLToPath(new URL("./packages/ui/ui-ripple/src/sse.ts", import.meta.url)),
   },
   {
+    find: /^@efkit\/ui-platform-lit\/hydration$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-lit/src/client/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-lit\/environment$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-lit/src/environment.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-lit\/hooks$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-lit/src/hooks.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-lit\/router$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-lit/src/router/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-lit\/vite$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-lit/src/vite/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-platform-lit$/,
+    replacement: fileURLToPath(
+      new URL("./packages/ui/ui-platform-lit/src/index.ts", import.meta.url),
+    ),
+  },
+  {
+    find: /^@efkit\/ui-lit$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-lit/src/index.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-lit\/dialog$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-lit/src/dialog.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-lit\/form$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-lit/src/form.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-lit\/store$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-lit/src/store.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-lit\/services$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-lit/src/services.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-lit\/(?:auth|oidc-client)$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-lit/src/oidc-client.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-lit\/ws$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-lit/src/ws.ts", import.meta.url)),
+  },
+  {
+    find: /^@efkit\/ui-lit\/sse$/,
+    replacement: fileURLToPath(new URL("./packages/ui/ui-lit/src/sse.ts", import.meta.url)),
+  },
+  {
     find: /^@efkit\/ui-platform-react$/,
     replacement: fileURLToPath(
       new URL("./packages/ui/ui-platform-react/src/index.ts", import.meta.url),
@@ -569,7 +638,9 @@ export default defineConfig({
                   // The UI proofs compile `.tsrx` and `.tsx` with their renderer's plugins, in the projects below.
                   "packages/ui/ui-platform-ripple/test/{server,client}/**",
                   "packages/ui/ui-platform-react/test/{server,client}/**",
+                  "packages/ui/ui-platform-lit/test/{server,client}/**",
                   "packages/ui/ui-react/test/**",
+                  "packages/ui/ui-lit/test/**",
                   "packages/ui/ui-ripple/test/**",
                   "examples/example-ui-ripple/test/**",
                   "examples/example-ui-react/test/**",
@@ -689,6 +760,31 @@ export default defineConfig({
           ],
           environment: "jsdom",
           setupFiles: ["packages/ui/ui-platform-ripple/test/jsdom.test-setup.ts"],
+        },
+      },
+      {
+        plugins: [litInlineActions(), tsrsTransform()],
+        resolve: { alias, conditions: ["node"] },
+        test: {
+          name: "ui-lit-server",
+          include: [
+            "packages/ui/ui-platform-lit/test/server/**/*.test.ts",
+            "packages/ui/ui-platform-lit/test/vite/**/*.test.ts",
+          ],
+          environment: "node",
+        },
+      },
+      {
+        plugins: [tsrsTransform()],
+        resolve: { alias },
+        test: {
+          name: "ui-lit-client",
+          include: [
+            "packages/ui/ui-platform-lit/test/client/**/*.test.ts",
+            "packages/ui/ui-lit/test/**/*.test.ts",
+          ],
+          environment: "jsdom",
+          setupFiles: ["packages/ui/ui-platform-lit/test/jsdom.test-setup.ts"],
         },
       },
     ].filter(({ test: { name } }) =>

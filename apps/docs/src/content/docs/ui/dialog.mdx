@@ -1,6 +1,6 @@
 ---
 title: Dialog
-description: Ask `alert`, `confirm` and `prompt` from a component, and show them with the package's dialog or the application's own.
+description: Ask `alert`, `confirm` and `prompt` from a component, using the browser's dialogs by default or the application's own component.
 ---
 
 import { TabItem, Tabs } from "@astrojs/starlight/components";
@@ -8,7 +8,7 @@ import { TabItem, Tabs } from "@astrojs/starlight/components";
 `useDialog()` returns `alert`, `confirm` and `prompt`, named as the browser's
 own are. Each is an Effect that ends with the answer, and has `promise()` for
 an event handler that awaits it. The runtime's package gives the dialog:
-`@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog`.
+`@efkit/ui-ripple/dialog`, `@efkit/ui-react/dialog` or `@efkit/ui-lit/dialog`.
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -47,6 +47,22 @@ const name = yield * prompt("Name?", { defaultText: "Ada" }); // string | null
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { useDialog } from "@efkit/ui-lit/dialog";
+
+const { alert, confirm, prompt } = useDialog();
+
+if (await confirm("Delete this user?", { title: "Users" }).promise()) {
+  await remove();
+}
+
+yield * alert("Saved");
+const name = yield * prompt("Name?", { defaultText: "Ada" });
+```
+
+</TabItem>
 </Tabs>
 
 A call's options say what its dialog says: `title`, `submitLabel`, `cancelLabel`
@@ -54,8 +70,10 @@ and, for a prompt, `defaultText`.
 
 ## Show the dialog
 
-`DialogHost`, once in the root layout, draws each dialog in a portal over the
-page, with the package's own dialog:
+`DialogHost`, once in the root layout, handles each dialog. Without a `view`, it
+uses the browser's own `alert`, `confirm` and `prompt` through `NativeDialog` and
+draws nothing over the page. Pass `view={DialogView}` to use the package's HTML
+dialog, or your own view component:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -90,14 +108,34 @@ export function AppShell({ children }: LayoutProps) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { LayoutProps } from "@efkit/ui-platform-lit";
+import { DialogHost } from "@efkit/ui-lit/dialog";
+import { LitElement, html } from "lit";
+
+export class AppShell extends LitElement {
+  static properties = { data: {}, parents: {}, children: {}, slots: {} };
+  declare children: LayoutProps["children"];
+
+  render() {
+    return html`<div class="shell">${this.children}</div>
+      ${DialogHost({})}`;
+  }
+}
+```
+
+</TabItem>
 </Tabs>
 
-Until the host is there, the browser's own dialogs answer.
+Without a host, the browser's own dialogs answer too.
 
 ### The application's own dialog
 
 `DialogHost` takes a `view` component and the `options` every dialog says; a
-call's options override them. The view is a component: it draws `message`,
+call's options override them. `DialogView` is the optional built-in HTML dialog
+component; `NativeDialog` is the default browser-dialog component. The view is a component: it draws `message`,
 `title` and `defaultText`, labels its buttons `submitLabel` and `cancelLabel`,
 and calls `onSubmit(text?)` or `onCancel()` to end the call that asked.
 `useRenderDialog(view, options)` sets the same view from a component and
@@ -159,6 +197,39 @@ function ConfirmDialog({
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { DialogProps } from "@efkit/ui-lit/dialog";
+import { DialogHost } from "@efkit/ui-lit/dialog";
+import { html } from "lit";
+
+function ConfirmDialog({
+  message,
+  title,
+  submitLabel,
+  cancelLabel,
+  onSubmit,
+  onCancel,
+}: DialogProps) {
+  return html`
+    <div class="confirm">
+      <h2>${title}</h2>
+      <p>${message}</p>
+      <button @click=${() => onSubmit()}>${submitLabel}</button>
+      <button @click=${onCancel}>${cancelLabel}</button>
+    </div>
+  `;
+}
+
+// In the root layout:
+DialogHost({
+  view: ConfirmDialog,
+  options: { title: "Confirm", submitLabel: "Yes", cancelLabel: "No" },
+});
+```
+
+</TabItem>
 </Tabs>
 
 ### What a dialog does
@@ -171,12 +242,12 @@ function ConfirmDialog({
 
 ## Without the package's dialog
 
-Both packages build on `@efkit/ui/dialog`. `DialogService.layer()` provides
+All renderer packages build on `@efkit/ui/dialog`. `DialogService.layer()` provides
 the page's `DialogService`, the `Dialog` facade with `alert`, `confirm` and
 `prompt`, and its `DialogStore`. The store keeps the queue and view context in
 one `SubscriptionRef` and exposes `ask` and `render`. Browser code resolves the
 facade with `yield* DialogService` or `useService(DialogService)`; plain code
 and tests can bind the same facade with `dialogOf(store)`. `useSubscriptionRef`
 follows the store's `SubscriptionRef`; `DialogHost` of
-`@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog` is the built-in host. The
+`@efkit/ui-ripple/dialog`, `@efkit/ui-react/dialog` or `@efkit/ui-lit/dialog` is the built-in host; it defaults to `NativeDialog`. The
 browser host does not include it automatically: provide `DialogService.layer()` in `ReactBrowser.layer({ services })` or `RippleBrowser.layer({ services })`.

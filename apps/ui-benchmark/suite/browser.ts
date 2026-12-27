@@ -94,7 +94,22 @@ async function measureBrowser(browser: Browser, port: number): Promise<BrowserSa
   try {
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load", timeout: 20_000 });
     const interactiveMs = await page.evaluate(async () => {
-      const button = document.querySelector(".layout-count") as HTMLButtonElement | null;
+      const deepQuery = (root: Document | ShadowRoot, query: string): HTMLElement | null => {
+        const direct = root.querySelector(query) as HTMLElement | null;
+        if (direct) {
+          return direct;
+        }
+        for (const element of root.querySelectorAll("*")) {
+          if (element.shadowRoot) {
+            const found = deepQuery(element.shadowRoot, query);
+            if (found) {
+              return found;
+            }
+          }
+        }
+        return null;
+      };
+      const button = deepQuery(document, ".layout-count") as HTMLButtonElement | null;
       if (!button) {
         return -1;
       }
@@ -135,9 +150,24 @@ async function measureBrowser(browser: Browser, port: number): Promise<BrowserSa
     const pageSizes = { ...sizes };
     await page.goto(`http://127.0.0.1:${port}/action`, { waitUntil: "load", timeout: 20_000 });
     const actionMs = await page.evaluate(async () => {
-      const layoutButton = document.querySelector(".layout-count") as HTMLButtonElement | null;
-      const increment = document.querySelector(".increment") as HTMLButtonElement | null;
-      const count = document.querySelector(".count") as HTMLElement | null;
+      const deepQuery = (root: Document | ShadowRoot, query: string): HTMLElement | null => {
+        const direct = root.querySelector(query) as HTMLElement | null;
+        if (direct) {
+          return direct;
+        }
+        for (const element of root.querySelectorAll("*")) {
+          if (element.shadowRoot) {
+            const found = deepQuery(element.shadowRoot, query);
+            if (found) {
+              return found;
+            }
+          }
+        }
+        return null;
+      };
+      const layoutButton = deepQuery(document, ".layout-count") as HTMLButtonElement | null;
+      const increment = deepQuery(document, ".increment") as HTMLButtonElement | null;
+      const count = deepQuery(document, ".count") as HTMLElement | null;
       if (!layoutButton || !increment || !count) {
         return -1;
       }

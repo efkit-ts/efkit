@@ -135,6 +135,24 @@
         "./packages/ui/ui-platform-react/src/environment.ts"
       ],
       "@efkit/ui-platform-react/vite": ["./packages/ui/ui-platform-react/src/vite/index.ts"],
+      "@efkit/ui-platform-lit": ["./packages/ui/ui-platform-lit/src/index.ts"],
+      "@efkit/ui-platform-lit/router": ["./packages/ui/ui-platform-lit/src/router/index.ts"],
+      "@efkit/ui-platform-lit/hydration": ["./packages/ui/ui-platform-lit/src/client/index.ts"],
+      "@efkit/ui-platform-lit/environment": ["./packages/ui/ui-platform-lit/src/environment.ts"],
+      "@efkit/ui-platform-lit/hooks": ["./packages/ui/ui-platform-lit/src/hooks.ts"],
+      "@efkit/ui-platform-lit/hydrate-support": [
+        "./packages/ui/ui-platform-lit/src/client/hydrate-support.ts"
+      ],
+      "@efkit/ui-platform-lit/vite": ["./packages/ui/ui-platform-lit/src/vite/index.ts"],
+      "@efkit/ui-lit": ["./packages/ui/ui-lit/src/index.ts"],
+      "@efkit/ui-lit/dialog": ["./packages/ui/ui-lit/src/dialog.ts"],
+      "@efkit/ui-lit/form": ["./packages/ui/ui-lit/src/form.ts"],
+      "@efkit/ui-lit/store": ["./packages/ui/ui-lit/src/store.ts"],
+      "@efkit/ui-lit/services": ["./packages/ui/ui-lit/src/services.ts"],
+      "@efkit/ui-lit/oidc-client": ["./packages/ui/ui-lit/src/oidc-client.ts"],
+      "@efkit/ui-lit/auth": ["./packages/ui/ui-lit/src/oidc-client.ts"],
+      "@efkit/ui-lit/ws": ["./packages/ui/ui-lit/src/ws.ts"],
+      "@efkit/ui-lit/sse": ["./packages/ui/ui-lit/src/sse.ts"],
       "@efkit/ui-react": ["./packages/ui/ui-react/src/index.ts"],
       "@efkit/ui-react/dialog": ["./packages/ui/ui-react/src/dialog.ts"],
       "@efkit/ui-react/form": ["./packages/ui/ui-react/src/form.ts"],
@@ -170,8 +188,10 @@
     ".agents/**",
     "packages/ui/ui-platform-ripple/**",
     "packages/ui/ui-platform-react/**",
+    "packages/ui/ui-platform-lit/**",
     "packages/ui/ui-ripple/**",
     "packages/ui/ui-react/**",
+    "packages/ui/ui-lit/**",
     "apps/docs/**",
     "apps/ui-benchmark/**"
   ]

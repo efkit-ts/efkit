@@ -1,5 +1,11 @@
 import { SetMetadata } from "@efkit/core";
-import type { PageOptions, RouteDefinition, UiClass, UiComponent } from "../types/ui.js";
+import type {
+  PageOptions,
+  RouteDefinition,
+  UiClass,
+  UiComponent,
+  UiComponentConstructor,
+} from "../types/ui.js";
 import { checkSlotNames } from "../lib/check-slot-names.js";
 import { defineSlotName } from "../lib/define-slot-name.js";
 import { metadataTokens } from "../services/ui-metadata.js";
@@ -17,7 +23,7 @@ const isRoute = (value: unknown): value is RouteDefinition =>
  * returns that name.
  */
 export function Page(
-  component: UiComponent,
+  component: UiComponent | UiComponentConstructor,
   path: string | PageOptions | RouteDefinition,
 ): (target: UiClass) => void {
   let options: PageOptions;
@@ -40,7 +46,7 @@ export function Page(
   }
   const record = SetMetadata(
     metadataTokens.page,
-    Object.freeze({ ...options, path: options.path, component }),
+    Object.freeze({ ...options, path: options.path, component: component as UiComponent }),
   );
   return (target) => {
     if (options.asSlot !== undefined) {

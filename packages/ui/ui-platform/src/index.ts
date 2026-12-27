@@ -50,6 +50,7 @@ export type {
   SlotProps,
   SlotsOf,
   UiComponent,
+  UiComponentConstructor,
   UiDocument,
   UiAssets,
   Environment,

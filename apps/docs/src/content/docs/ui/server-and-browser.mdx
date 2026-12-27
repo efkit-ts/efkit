@@ -38,6 +38,13 @@ ReactUiPlatform.layer({ streaming: true });
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+LitUiPlatform.layer({ streaming: true });
+```
+
+</TabItem>
 </Tabs>
 
 The shell is sent as soon as it is built. A component can wait for a
@@ -91,6 +98,25 @@ export function Owner() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { stream, useDispatcher } from "@efkit/ui-platform-lit";
+import { LitElement, html } from "lit";
+import { WhoAmI } from "../actions/who-am-i.actions";
+
+export class Owner extends LitElement {
+  #answer: Promise<string> | undefined;
+
+  render() {
+    const whoAmI = useDispatcher(WhoAmI);
+    this.#answer ??= whoAmI(new WhoAmI({}));
+    return html`<p>${stream(this.#answer, html`<p>waiting</p>`)}</p>`;
+  }
+}
+```
+
+</TabItem>
 </Tabs>
 
 While the server renders, the call runs in process; in the browser it is a
@@ -127,6 +153,17 @@ import { ReactBrowser } from "@efkit/ui-platform-react/hydration";
 import { Effect } from "effect";
 
 Effect.runFork(ReactBrowser.mount(AppModule).pipe(Effect.provide(ReactBrowser.layer())));
+```
+
+</TabItem>
+<TabItem label="Lit">
+
+```ts
+import { AppModule } from "/src/app.ts";
+import { LitBrowser } from "@efkit/ui-platform-lit/hydration";
+import { Effect } from "effect";
+
+Effect.runFork(LitBrowser.mount(AppModule).pipe(Effect.provide(LitBrowser.layer())));
 ```
 
 </TabItem>
@@ -271,6 +308,35 @@ export function UserDetail({ data }: PageProps<UserDto>) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { PageProps } from "@efkit/ui-platform-lit";
+import { useDispatcher } from "@efkit/ui-platform-lit/hydration";
+import { LitElement, html } from "lit";
+import { FindUser } from "../actions/find-user.actions";
+import type { UserDto } from "./user.dto.js";
+
+export class UserDetail extends LitElement {
+  static properties = { data: {} };
+  declare data: UserDto;
+
+  render() {
+    const findUser = useDispatcher(FindUser);
+    return html`
+      <button
+        @click=${async () => {
+          await findUser(new FindUser({ id: this.data.id }));
+        }}
+      >
+        Ask
+      </button>
+    `;
+  }
+}
+```
+
+</TabItem>
 </Tabs>
 
 `useDispatcher(FindUser)` returns a plain function,
@@ -363,6 +429,33 @@ export function BumpTwice() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { serviceKey } from "@efkit/core";
+import { useServerAction } from "@efkit/ui-platform-lit/hydration";
+import { LitElement, html } from "lit";
+import { CounterService } from "../services/counter.service";
+
+export class BumpTwice extends LitElement {
+  render() {
+    const bump = useServerAction(function* (step) {
+      "use server";
+      const counter = yield* serviceKey(CounterService);
+      return counter.bump(step);
+    });
+    return html`<button
+      @click=${async () => {
+        await bump(2);
+      }}
+    >
+      Bump
+    </button>`;
+  }
+}
+```
+
+</TabItem>
 </Tabs>
 
 </details>
@@ -442,6 +535,53 @@ export function Visitors({ data }: SlotProps<number>) {
     return () => abort.abort();
   }, []);
   return <p>{`Visit #${count}, followed live`}</p>;
+}
+```
+
+</TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { SlotProps } from "@efkit/ui-platform-lit";
+import { useDispatcher } from "@efkit/ui-platform-lit/hydration";
+import { LitElement, html } from "lit";
+import { Visits } from "../actions/visits.actions";
+
+export class Visitors extends LitElement {
+  static properties = { data: {}, count: { state: true }, synced: { state: true } };
+  declare data: SlotProps<number>["data"];
+  count = 0;
+  synced = false;
+  #visits:
+    | ((action: Visits, options?: { signal?: AbortSignal }) => Promise<AsyncIterable<number>>)
+    | undefined;
+  #abort: AbortController | undefined;
+
+  willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (changed.has("data") && !this.synced) {
+      this.count = this.data;
+      this.synced = true;
+    }
+  }
+
+  render() {
+    this.#visits = useDispatcher(Visits);
+    return html`<p>${`Visit #${this.count}, followed live`}</p>`;
+  }
+
+  firstUpdated() {
+    const abort = (this.#abort = new AbortController());
+    void (async () => {
+      for await (const next of await this.#visits!(new Visits({}), { signal: abort.signal })) {
+        this.count = next;
+      }
+    })().catch(() => {});
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#abort?.abort();
+  }
 }
 ```
 
@@ -608,6 +748,24 @@ export function Nav() {
       <button onClick={() => router.navigate("/users")}>{router.url.pathname}</button>
     </>
   );
+}
+```
+
+</TabItem>
+<TabItem label="Lit">
+
+```ts
+import { href, useRouter } from "@efkit/ui-platform-lit/router";
+import { LitElement, html } from "lit";
+
+export class Nav extends LitElement {
+  render() {
+    const router = useRouter();
+    return html`
+      <a href=${href("/users/:id", { id: 7, tab: "posts" })}>Ada</a>
+      <button @click=${() => router.navigate("/users")}>${router.url.pathname}</button>
+    `;
+  }
 }
 ```
 

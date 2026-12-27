@@ -32,6 +32,17 @@ export default defineConfig({ plugins: [efkit({ renderer: react() })] });
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { lit } from "@efkit/ui-platform-lit/vite";
+import { efkit } from "@efkit/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({ plugins: [efkit({ renderer: lit() })] });
+```
+
+</TabItem>
 </Tabs>
 
 The renderer is the package that compiles your components: `ripple()` from
@@ -135,6 +146,27 @@ export function AppShell({ children }: LayoutProps) {
       <main>{children}</main>
     </>
   );
+}
+```
+
+</TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { LayoutProps } from "@efkit/ui-platform-lit";
+import { LitElement, html } from "lit";
+
+export class AppShell extends LitElement {
+  static properties = { data: {}, parents: {}, children: {}, slots: {} };
+  declare children: LayoutProps["children"];
+
+  render() {
+    return html`
+      <meta charset="utf-8" />
+      <title>My site</title>
+      <main>${this.children}</main>
+    `;
+  }
 }
 ```
 
@@ -244,6 +276,20 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [efkit({ renderer: react(), styles: ["src/assets/styles.css"] }), tailwindcss()],
+});
+```
+
+</TabItem>
+<TabItem label="Lit">
+
+```ts
+import { lit } from "@efkit/ui-platform-lit/vite";
+import { efkit } from "@efkit/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [efkit({ renderer: lit(), styles: ["src/assets/styles.css"] }), tailwindcss()],
 });
 ```
 
@@ -377,6 +423,16 @@ import text from "@assets/notes.txt?raw"; // the text
 
 </TabItem>
 <TabItem label="React">
+
+```ts
+import intro from "@assets/img/intro.png"; // the path of the file, copied to the build
+import "@assets/base.css"; // the stylesheet is written to the page's head
+import logo from "@assets/logo.svg?url"; // the path of the file
+import text from "@assets/notes.txt?raw"; // the text
+```
+
+</TabItem>
+<TabItem label="Lit">
 
 ```ts
 import intro from "@assets/img/intro.png"; // the path of the file, copied to the build

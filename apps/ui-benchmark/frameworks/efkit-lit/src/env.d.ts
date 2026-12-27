@@ -1,0 +1,3 @@
+declare module "virtual:efkit/assets" {
+  export const files: { readonly root: string; readonly prefix: string } | undefined;
+}

@@ -190,6 +190,34 @@ export function Account() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { useAuth } from "@efkit/ui-lit/oidc-client";
+import { LitElement, html } from "lit";
+import { AccountAuth } from "./auth.js";
+
+export class Account extends LitElement {
+  render() {
+    const { state, signIn, signOut } = useAuth(AccountAuth);
+    if (state.status === "loading") {
+      return html`<p>Checking session...</p>`;
+    }
+    if (state.status !== "authenticated") {
+      return html`
+        ${state.error ? html`<p role="alert">${state.error.message}</p>` : null}
+        <button @click=${() => void signIn().promise()}>Sign in</button>
+      `;
+    }
+    return html`
+      <span>${String(state.user.profile.name ?? state.user.sub)}</span>
+      <button @click=${() => void signOut().promise()}>Sign out</button>
+    `;
+  }
+}
+```
+
+</TabItem>
 </Tabs>
 
 Both hooks call `start()` on mount, follow the token's state and return `{ state, refetch,

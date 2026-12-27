@@ -1,7 +1,7 @@
 import type { Environment } from "@efkit/ui-platform-ripple/hydration";
 import type { Dialog } from "@efkit/ui-ripple/dialog";
 import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
-import { DialogService, DialogStore, DialogView } from "@efkit/ui-ripple/dialog";
+import { DialogService, DialogStore, DialogView, NativeDialog } from "@efkit/ui-ripple/dialog";
 import { mount } from "ripple";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Ask } from "./fixtures/ask.tsrx";
@@ -46,13 +46,26 @@ const click = (selector: string) =>
   element(selector)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 
 describe("DialogHost", () => {
-  it("shows nothing until a dialog is asked, then the package's dialog over the page", async () => {
+  it("uses the browser's own dialog by default when no view is given", async () => {
     const service = await page();
     mountIn(DialogHostIn, { environment });
     await settle();
+    const own = { alert: vi.fn(), confirm: vi.fn(() => true), prompt: vi.fn(() => "Ada") };
+    vi.stubGlobal("window", own);
     expect(element(".efkit-dialog")).toBeNull();
-    expect(service.state.value.context?.view).toBe(DialogView);
+    expect(service.state.value.context?.view).toBe(NativeDialog);
 
+    const answer = dialogs.confirm("Delete this draft?").promise();
+    expect(await answer).toBe(true);
+    expect(own.confirm).toHaveBeenCalledWith("Delete this draft?");
+    await settle();
+    expect(element(".efkit-dialog")).toBeNull();
+  });
+
+  it("draws the package's DialogView when the application passes it", async () => {
+    await page();
+    mountIn(DialogHostIn, { environment, view: DialogView });
+    await settle();
     const answer = dialogs.confirm("Delete this draft?").promise();
     await settle();
     expect(text(".efkit-dialog p")).toBe("Delete this draft?");
@@ -98,7 +111,7 @@ describe("DialogHost", () => {
 
   it("gives its dialog for as long as it is mounted", async () => {
     const service = await page();
-    mountIn(DialogHostIn, { environment });
+    mountIn(DialogHostIn, { environment, view: DialogView });
     await settle();
     expect(service.state.value.context?.view).toBe(DialogView);
 

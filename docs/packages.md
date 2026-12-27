@@ -1188,7 +1188,7 @@ Key files:
 - `packages/ui/ui-react/src/services/use-store.ts` is `useStore`: a store as a component reads it, through `useSyncExternalStore`, so a change renders the component again; the subscription lives as long as the component.
 - `packages/ui/ui-react/src/services/use-service.ts` is `useService(token)`, which resolves a service synchronously from `LevelEnvironment`; `packages/ui/ui-react/src/services/use-subscription-ref.ts` is `useSubscriptionRef(ref)`, which follows a `SubscriptionRef` through `useSyncExternalStore` and the page environment.
 - `packages/ui/ui-react/src/form/use-form.ts` is `useForm`, which creates and publishes the token's instance once per component, keeps its latest checks wrapped in the page environment and subscribes the component with `useStore`; `use-form-context.ts` resolves the active instance's cached sub-context with `useStore`; `use-field.ts` returns one field's derived state with `useStore`; `form-checks.ts` wraps async checks in the page environment.
-- `packages/ui/ui-react/src/dialog/use-dialog.ts` is `useDialog`, which resolves `DialogService` through `useService` and falls back to `dialogOf()`; `packages/ui/ui-react/src/dialog/use-render-dialog.ts` is `useRenderDialog(view, options)`, which resolves `DialogStore` and sets and restores the dialog view from a component. `packages/ui/ui-react/src/dialog/dialog-host.tsx` is `DialogHost`, which resolves `DialogStore` and draws each dialog in a portal over the page: the view in the dialog context, its `view` prop, or the package's `DialogView`. `packages/ui/ui-react/src/dialog/dialog.tsx` is `DialogView`, the package's dialog, styled by itself; `dialog-options.ts` builds its options and `types.ts` declares `DialogHostProps`. `packages/ui/ui-react/src/form/` holds `use-form.ts`, `use-form-context.ts`, `use-field.ts` and `form-checks.ts`.
+- `packages/ui/ui-react/src/dialog/use-dialog.ts` is `useDialog`, which resolves `DialogService` through `useService` and falls back to `dialogOf()`; `packages/ui/ui-react/src/dialog/use-render-dialog.ts` is `useRenderDialog(view, options)`, which resolves `DialogStore` and sets and restores the dialog view from a component. `packages/ui/ui-react/src/dialog/dialog-host.tsx` is `DialogHost`, which resolves `DialogStore` and draws each dialog in a portal over the page: the view in the dialog context, its `view` prop, or `NativeDialog`, the browser-dialog default; `packages/ui/ui-react/src/dialog/dialog.tsx` is `DialogView`, the optional HTML dialog; `dialog-options.ts` builds its options and `types.ts` declares `DialogHostProps`. `packages/ui/ui-react/src/form/` holds `use-form.ts`, `use-form-context.ts`, `use-field.ts` and `form-checks.ts`.
 - `packages/ui/ui-react/src/auth/use-auth.ts` follows the token's auth store and starts its service on mount.
   The hooks under `packages/ui/ui-react/src/ws/`, `packages/ui/ui-react/src/sse/` and
   `packages/ui/ui-react/src/channel/` resolve the passed client token, follow its connection state
@@ -1211,7 +1211,7 @@ Key files:
 
 - `packages/ui/ui-ripple/src/services/use-store.ts` is `useStore`: a store as a component reads it, the store's value in a tracked value that the store's next write updates; the subscription lives as long as the component.
 - `packages/ui/ui-ripple/src/services/use-service.ts` is `useService(token)`, which resolves a service synchronously from `RippleUiEnvironment`; `packages/ui/ui-ripple/src/services/use-subscription-ref.ts` is `useSubscriptionRef(ref)`, which follows a `SubscriptionRef` into a tracked value through the page environment.
-- `packages/ui/ui-ripple/src/dialog/use-dialog.ts` is `useDialog`, which resolves `DialogService` through `useService` and falls back to `dialogOf()`; `packages/ui/ui-ripple/src/dialog/use-render-dialog.ts` is `useRenderDialog(view, options)`, which resolves `DialogStore` and sets and restores the dialog view from a component. `packages/ui/ui-ripple/src/dialog/dialog-host.tsrx` is the render of `DialogHost`, which resolves `DialogStore` and draws each dialog in a portal over the page: the view in the dialog context, its `view` prop, or the package's `DialogView`. `packages/ui/ui-ripple/src/dialog/dialog.tsrx` is the render of `DialogView`, the package's dialog, styled by itself. `dialog-host.ts` and `dialog.ts` are their typed exports: TypeScript reads a `.tsrx` module as `any`, so the public types are declared there; `dialog-options.ts` builds its options and `types.ts` declares `DialogHostProps`. `packages/ui/ui-ripple/src/form/` holds `use-form.ts`, `use-form-context.ts`, `use-field.ts`, `form-checks.ts` and `reactive-proxy.ts`.
+- `packages/ui/ui-ripple/src/dialog/use-dialog.ts` is `useDialog`, which resolves `DialogService` through `useService` and falls back to `dialogOf()`; `packages/ui/ui-ripple/src/dialog/use-render-dialog.ts` is `useRenderDialog(view, options)`, which resolves `DialogStore` and sets and restores the dialog view from a component. `packages/ui/ui-ripple/src/dialog/dialog-host.tsrx` is the render of `DialogHost`, which resolves `DialogStore` and draws each dialog in a portal over the page: the view in the dialog context, its `view` prop, or `NativeDialog`, the browser-dialog default; `packages/ui/ui-ripple/src/dialog/dialog.tsrx` is the render of `DialogView`, the optional HTML dialog. `dialog-host.ts` and `dialog.ts` are their typed exports: TypeScript reads a `.tsrx` module as `any`, so the public types are declared there; `dialog-options.ts` builds its options and `types.ts` declares `DialogHostProps`. `packages/ui/ui-ripple/src/form/` holds `use-form.ts`, `use-form-context.ts`, `use-field.ts`, `form-checks.ts` and `reactive-proxy.ts`.
 - `packages/ui/ui-ripple/src/auth/use-auth.ts` follows the token's auth store and starts its service in a
   Ripple effect. The hooks under `packages/ui/ui-ripple/src/ws/`, `packages/ui/ui-ripple/src/sse/` and
   `packages/ui/ui-ripple/src/channel/` resolve the passed client token, track its connection state
@@ -1222,6 +1222,45 @@ Key files:
 Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types; `./sse` exports `useSse`, `useSseEvent` and the SSE APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
 
 Tests: `packages/ui/ui-ripple/test` mounts `useStore`, `DialogHost`, `useAuth`, the channel hooks and the WebSocket hooks in jsdom.
+
+## @efkit/ui-platform-lit
+
+Purpose: the Lit runtime: server rendering of functional Lit templates and `LitElement` custom elements with `@lit-labs/ssr`, streaming boundaries, browser hydration, the router and server-action call hooks.
+
+Band: UI
+
+Entrypoints: `.`, `./environment`, `./hydration`, `./hooks`, `./router`, `./vite`.
+
+Key files:
+
+- `packages/ui/ui-platform-lit/src/services/lit-renderer.ts` is `litUiPlatform`: it renders views with Lit SSR, extracts `<title>`, `<meta>` and `<link>` into the document head, streams the shell before a `stream()` boundary settles, and lazily serves compiled server functions.
+- `packages/ui/ui-platform-lit/src/services/view-template.ts` builds the Lit template for layouts, pages, slots and slot pages; functional components run in a per-component hook host and `LitElement` classes render as custom elements with property bindings and a level context.
+- `packages/ui/ui-platform-lit/src/services/hook-runtime.ts` owns hook state, effects, services and router access for functional components and `LitElement` updates.
+- `packages/ui/ui-platform-lit/src/client/mount-ui.ts` hydrates the server view, follows router cells, retains layout state across navigation and cleans up effects; `lit-browser.ts` provides `LitBrowser.layer`/`mount`.
+- `packages/ui/ui-platform-lit/src/vite/lit.ts` is the `lit()` renderer for `@efkit/vite`, compiling `useDispatcher`/`useServerAction` calls and mounting with `LitBrowser`.
+
+Exports: root exports `LitUiPlatform`, `litUiPlatform`, `registerServerFunctions`, `LitUiEnvironment`, `LevelEnvironment`, `stream`, `useDispatcher`, `useServerAction`, `useEffectCallback` and the Lit prop types; `./hydration` exports `LitBrowser`, `Browser`, `rpc`, the call hooks, `LitUiEnvironment`, `pageHeader`, `createClientEnvironment`, `stream` and hydration types; `./router` exports `useRouter` and router types; `./vite` exports `lit`.
+
+Tests: `packages/ui/ui-platform-lit/test/server` covers Lit SSR rendering, custom elements, head hoisting and streaming.
+
+## @efkit/ui-lit
+
+Purpose: the Lit bindings for Efkit UI features: stores, services, forms, dialogs, auth, WebSocket and SSE hooks.
+
+Band: UI
+
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./oidc-client` (alias `./auth`), `./ws`, `./sse`.
+
+Key files:
+
+- `packages/ui/ui-lit/src/services/` holds `useService`, `useStore`, `useSubscriptionRef`, `useState` and the event-handler runner; hooks use `@efkit/ui-platform-lit/hooks` so they work in Lit functional components and `LitElement` subclasses.
+- `packages/ui/ui-lit/src/form/` holds the form hooks and environment-aware checks.
+- `packages/ui/ui-lit/src/dialog/` holds `NativeDialog` (the default browser dialog), `DialogView` (the optional HTML dialog), `DialogHost`, `useDialog` and `useRenderDialog` as LitElement components.
+- `packages/ui/ui-lit/src/auth/`, `ws/` and `sse/` hold the feature hooks mirroring the React and Ripple packages.
+
+Exports: root exports the dialog, store, services and form APIs plus `useState`; each feature entrypoint exports its hooks and re-exports the core `@efkit/ui` APIs/types.
+
+Tests: `packages/ui/ui-lit/test` and the Lit candidate in `apps/ui-benchmark` exercise the hooks and hydration.
 
 ## @efkit/vite
 

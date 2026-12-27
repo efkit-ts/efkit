@@ -144,6 +144,30 @@ export function UsersList({ data, slots }: PageProps<readonly UserDto[], "detail
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { PageProps } from "@efkit/ui-platform-lit";
+import type { UserDto } from "./user.dto.js";
+import { LitElement, html } from "lit";
+
+export class UsersList extends LitElement {
+  static properties = { data: {}, slots: {} };
+  declare data: readonly UserDto[];
+  declare slots: PageProps<readonly UserDto[], "details">["slots"];
+
+  render() {
+    return html`
+      <ul>
+        ${this.data.map((user) => html`<li><a href=${`/users/${user.id}`}>${user.name}</a></li>`)}
+      </ul>
+      ${this.slots.details ? html`<div class="detail">${this.slots.details}</div>` : null}
+    `;
+  }
+}
+```
+
+</TabItem>
 </Tabs>
 
 A layout can own the slot instead, to render it over any page below it. A layout

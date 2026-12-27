@@ -16,13 +16,13 @@ Every framework implements the same observable routes and DOM markers:
 | `/error`     | A server failure answered with status 500 and a custom error page                                   |
 | `/missing`   | An unmatched route answered with status 404 and a custom error page                                 |
 
-The feature audit verifies server HTML, head metadata (charset, viewport, title), nested layouts, query filtering, dynamic params, 404/500 pages, streaming order (shell before the 100 ms late region), hydration, client navigation with layout-state retention, server-action DOM updates without reload, and server-state persistence across reload. All seven candidates currently pass all 10 checks.
+The feature audit verifies server HTML, head metadata (charset, viewport, title), nested layouts, query filtering, dynamic params, 404/500 pages, streaming order (shell before the 100 ms late region), hydration, client navigation with layout-state retention, server-action DOM updates without reload, and server-state persistence across reload. All eight candidates currently pass all 10 checks.
 
 ## Frameworks and versions
 
 Versions are pinned in `apps/ui-benchmark/package.json`:
 
-- Efkit UI (Ripple runtime and React runtime, workspace packages)
+- Efkit UI (Ripple, React and Lit runtimes, workspace packages)
 - Next.js 16.5.3 (App Router, forced dynamic rendering)
 - React Router 8.5.5 (framework mode, route loaders/actions, deferred `Await`)
 - Waku 1.0.0-rc.8 (React Server Components and inline server functions)
@@ -51,7 +51,7 @@ pnpm --filter @efkit/ui-benchmark bench  # feature parity + benchmark, writes RE
 Useful options after building the suite (`node apps/ui-benchmark/dist/suite/run.js`):
 
 - `--verify` or `--bench` (combine both with `--verify --bench`)
-- `--frameworks=efkit-ripple,efkit-react,next,...`
+- `--frameworks=efkit-ripple,efkit-react,efkit-lit,next,...`
 - `--rounds=3`, `--concurrency=8`, `--warmup=400`, `--duration=1200`
 - `--browser-runs=5`, `--stream-runs=5`
 - `--build` builds the framework apps before starting

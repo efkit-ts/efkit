@@ -2,7 +2,7 @@ import type { ModuleClass } from "@efkit/core/contracts";
 import { UseModule } from "@efkit/core";
 import { EventModule } from "@efkit/events";
 import type { ErrorMatcher } from "../lib/error-match.js";
-import type { UiComponent } from "../types/ui.js";
+import type { UiComponent, UiComponentConstructor } from "../types/ui.js";
 import { uiErrorHandler } from "../services/ui-error-handler.js";
 import { UiModule } from "../ui.module.js";
 import { declareErrorPage } from "./declare-error-page.js";
@@ -22,7 +22,7 @@ const registered = new WeakSet<ModuleClass>();
  * response. `status` is the response's; omitted, it is the failure's own, or 500.
  */
 export function ErrorPage(
-  component: UiComponent,
+  component: UiComponent | UiComponentConstructor,
   matcher?: ErrorMatcher,
   options: { readonly status?: number } = {},
 ): (target: ModuleClass) => void {

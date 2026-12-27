@@ -10,8 +10,10 @@ const check = (name: string, pass: boolean, detail: string): FeatureResult => ({
 });
 
 function htmlCheck(body: string, required: readonly string[], forbidden: readonly string[] = []) {
-  const missing = required.filter((part) => !body.includes(part));
-  const unexpected = forbidden.filter((part) => body.includes(part));
+  // Renderers insert hydration markers between text nodes; compare the visible markup instead.
+  const visible = body.replace(/<!--[\s\S]*?-->/g, "");
+  const missing = required.filter((part) => !visible.includes(part));
+  const unexpected = forbidden.filter((part) => visible.includes(part));
   return { pass: missing.length === 0 && unexpected.length === 0, missing, unexpected };
 }
 
@@ -134,7 +136,22 @@ async function pollHydration(
   selector: string,
 ): Promise<number> {
   return await page.evaluate(async (selector) => {
-    const target = document.querySelector(selector) as HTMLElement | null;
+    const deepQuery = (root: Document | ShadowRoot, query: string): HTMLElement | null => {
+      const direct = root.querySelector(query) as HTMLElement | null;
+      if (direct) {
+        return direct;
+      }
+      for (const element of root.querySelectorAll("*")) {
+        if (element.shadowRoot) {
+          const found = deepQuery(element.shadowRoot, query);
+          if (found) {
+            return found;
+          }
+        }
+      }
+      return null;
+    };
+    const target = deepQuery(document, selector);
     if (!target) {
       return -1;
     }
@@ -169,7 +186,24 @@ export async function verifyBrowser(
       });
       await page.locator(".increment").click();
       await page.waitForFunction(
-        () => (document.querySelector(".count")?.textContent ?? "").trim() === "1",
+        () => {
+          const deepQuery = (root: Document | ShadowRoot): Element | null => {
+            const direct = root.querySelector(".count");
+            if (direct) {
+              return direct;
+            }
+            for (const element of root.querySelectorAll("*")) {
+              if (element.shadowRoot) {
+                const found = deepQuery(element.shadowRoot);
+                if (found) {
+                  return found;
+                }
+              }
+            }
+            return null;
+          };
+          return (deepQuery(document)?.textContent ?? "").trim() === "1";
+        },
         undefined,
         { timeout: 5000 },
       );

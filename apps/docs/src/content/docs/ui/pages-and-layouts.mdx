@@ -155,6 +155,28 @@ export function AppShell({ children }: LayoutProps) {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { LayoutProps } from "@efkit/ui-platform-lit";
+import { LitElement, html } from "lit";
+
+export class AppShell extends LitElement {
+  static properties = { data: {}, parents: {}, children: {}, slots: {} };
+  declare children: LayoutProps["children"];
+
+  render() {
+    return html`
+      <div>
+        <header><a href="/">My application</a></header>
+        <main>${this.children}</main>
+      </div>
+    `;
+  }
+}
+```
+
+</TabItem>
 </Tabs>
 
 Declare the layout and list it in a module's `@UseUi`. A layout's path is relative

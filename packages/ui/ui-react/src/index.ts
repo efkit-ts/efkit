@@ -1,6 +1,7 @@
 export {
   DialogHost,
   DialogView,
+  NativeDialog,
   DialogService,
   DialogStore,
   dialogOf,

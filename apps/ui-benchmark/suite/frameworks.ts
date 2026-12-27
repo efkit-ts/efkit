@@ -36,6 +36,19 @@ const frameworks: readonly FrameworkSpec[] = [
     }),
   },
   {
+    id: "efkit-lit",
+    label: "Efkit UI (Lit)",
+    version: "workspace",
+    dir: frameworkDir("efkit-lit"),
+    readyPath: "/",
+    build: { command: join(bin, "vite"), args: ["build"], env: noColor },
+    start: (port) => ({
+      command: node,
+      args: ["dist/server/main.js"],
+      env: { ...noColor, PORT: String(port) },
+    }),
+  },
+  {
     id: "next",
     label: "Next.js",
     version: "16.5.3",

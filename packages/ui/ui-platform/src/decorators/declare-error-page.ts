@@ -1,7 +1,7 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { metadata } from "@efkit/core/extension";
 import type { ErrorMatcher } from "../lib/error-match.js";
-import type { UiComponent } from "../types/ui.js";
+import type { UiComponent, UiComponentConstructor } from "../types/ui.js";
 import { parseErrorMatcher } from "../lib/error-match.js";
 import { metadataTokens } from "../services/ui-metadata.js";
 
@@ -17,7 +17,7 @@ import { metadataTokens } from "../services/ui-metadata.js";
  * response. `status` is the response's; omitted, it is the failure's own, or 500.
  */
 export function declareErrorPage(
-  component: UiComponent,
+  component: UiComponent | UiComponentConstructor,
   matcher?: ErrorMatcher,
   options: { readonly status?: number } = {},
 ): (target: ModuleClass) => void {
@@ -33,7 +33,11 @@ export function declareErrorPage(
     metadata.add(
       metadataTokens.errorPages,
       target,
-      Object.freeze({ component, match, status: options.status ?? undefined }),
+      Object.freeze({
+        component: component as UiComponent,
+        match,
+        status: options.status ?? undefined,
+      }),
       true,
     );
   };

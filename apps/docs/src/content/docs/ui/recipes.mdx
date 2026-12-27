@@ -40,6 +40,20 @@ export function Counter() {
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import { LitElement, html } from "lit";
+
+export class Counter extends LitElement {
+  render() {
+    return html`<title>Counter</title>
+      <h1>Server counter</h1>`;
+  }
+}
+```
+
+</TabItem>
 </Tabs>
 
 Keep the title out of the layout's `<head>`: both titles would be written, and
@@ -125,6 +139,34 @@ export function SaveButton() {
       <p>{message}</p>
     </>
   );
+}
+```
+
+</TabItem>
+<TabItem label="Lit">
+
+```ts
+import { useDispatcher } from "@efkit/ui-platform-lit/hydration";
+import { LitElement, html } from "lit";
+import { Save } from "../actions/save.actions";
+
+export class SaveButton extends LitElement {
+  static properties = { message: { state: true } };
+  message = "";
+
+  render() {
+    const save = useDispatcher(Save);
+    const run = async () => {
+      try {
+        await save(new Save({ draft: true }));
+        this.message = "Saved";
+      } catch (error) {
+        this.message = String((error as Error).message);
+      }
+    };
+    return html`<button @click=${run}>Save</button>
+      <p>${this.message}</p>`;
+  }
 }
 ```
 

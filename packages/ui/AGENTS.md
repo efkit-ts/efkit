@@ -78,6 +78,7 @@ HTTP, WebSocket, server-sent events and channels. Forms are per-instance, token-
   core never imports a feature. WS and SSE observe channel subscribe/unsubscribe lifecycle for
   server or native EventSource subscriptions; event names are literal (no client patterns).
 - Keep `AuthService.layer(options?)`, `AuthStore` and bare `useAuth()` compatible for explicit auth layers.
+- `@efkit/ui-lit` mirrors the React/Ripple hook surface on the Lit hook runtime; `@efkit/ui-platform-lit` renders functional Lit templates and `LitElement` classes and owns the hook runtime, hydration and Vite renderer.
 - Hooks must tolerate `useService` returning `undefined` (SSR or a missing Layer) and no-op.
 - In `@efkit/ui`, `@efkit/ui-react` and `@efkit/ui-ripple`, keep each feature in its own
   folder (`channel/`, `dialog/`, `auth/`, `form/`, `http/`, `sse/`, `ws/`; `@efkit/ui` also keeps `store/`

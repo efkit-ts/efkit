@@ -157,6 +157,16 @@ export type UsersProps = PageProps<readonly UserDto[], "details", readonly [{ to
 ```
 
 </TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { PageProps } from "@efkit/ui-platform-lit";
+import type { UserDto } from "./user.dto.js";
+
+export type UsersProps = PageProps<readonly UserDto[], "details", readonly [{ total: number }]>;
+```
+
+</TabItem>
 </Tabs>
 
 and uses that type on its props:
@@ -200,6 +210,27 @@ export function UsersList({ data, slots }: UsersProps) {
       {slots.details ? <div>{slots.details}</div> : null}
     </>
   );
+}
+```
+
+</TabItem>
+<TabItem label="Lit">
+
+```ts
+import type { UsersProps } from "./users-props.js";
+import { LitElement, html } from "lit";
+
+export class UsersList extends LitElement {
+  static properties = { data: {}, slots: {} };
+  declare data: UsersProps["data"];
+  declare slots: UsersProps["slots"];
+
+  render() {
+    return html`
+      <p>${`${this.data.length} users`}</p>
+      ${this.slots.details ? html`<div>${this.slots.details}</div>` : null}
+    `;
+  }
 }
 ```
 

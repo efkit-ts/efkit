@@ -17,7 +17,10 @@ export function Slot(component: UiComponent, name: string): (target: UiClass) =>
   return (target) => {
     defineSlotName(target, name);
     applyDecorators(
-      SetMetadata(metadataTokens.slot, Object.freeze({ module: target, name, component })),
+      SetMetadata(
+        metadataTokens.slot,
+        Object.freeze({ module: target, name, component: component as UiComponent }),
+      ),
     )(target);
   };
 }
