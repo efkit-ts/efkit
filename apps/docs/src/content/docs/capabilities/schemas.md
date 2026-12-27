@@ -41,6 +41,23 @@ See the [`@efkit/schema` reference](/api/schema/), the
 [`@efkit/schema/jsonrpc` reference](/api/schema--jsonrpc/), and
 [schema generation extension](/extensions/schema-generation/).
 
+## Compiled decoders
+
+`@efkit/schema` enables Effect Schema's lazy JIT compiler for `decode` and `Model`.
+Transport subpaths (`@efkit/schema/http`, `/ws`, `/messaging`) keep the compiler out
+of module load and enable it only when a non-`Unknown` schema is decoded.
+`@efkit/schema/jit` is an explicit eager side-effect entry for transport-only apps
+that decode Effect schemas directly. Supported schemas without an ahead-of-time
+decoder compile on first decode; unsupported operations and environments that block
+dynamic function construction fall back to the interpreter.
+
+For ahead-of-time decoding, generate a self-installing module during the app build
+from exported schema values with Effect's `SchemaAOTCompiler/Build.build`, then
+import it before `@efkit/schema/jit` for the JIT fallback. The build helper accepts
+a `modules` map of lazy module loaders, such as Vite's `import.meta.glob`, and needs
+the host platform's `FileSystem` and `Path` services. Rebuild the generated module
+whenever a schema or the Effect version changes.
+
 ## Serve API documents
 
 Install `@efkit/apidocs` and add the decorators to your application root:
