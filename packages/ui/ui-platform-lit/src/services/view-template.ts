@@ -6,7 +6,7 @@ import type {
   UiViewComponent,
 } from "@efkit/ui-platform";
 import { html as litHtml, LitElement, type TemplateResult } from "lit";
-import type { HookHost } from "../types/hooks.js";
+import type { ElementLevel, TemplateHost } from "../types/hooks.js";
 import type { RouterHost } from "../types/router-host.js";
 import { hookRuntime } from "./hook-runtime.js";
 
@@ -18,11 +18,19 @@ export interface ViewRenderContext {
   readonly server: boolean;
   readonly schedule: () => void;
   readonly routerHost: RouterHost;
-  readonly hosts: Map<string, HookHost>;
+  readonly hosts: Map<string, TemplateHost>;
 }
 
 const templateStrings = new Map<string, TemplateStringsArray>();
 const generatedTags = new WeakMap<object, string>();
+const levelStrings = Object.assign(
+  ['<efkit-level style="display: contents" .level=', ">", "</efkit-level>"],
+  { raw: ['<efkit-level style="display: contents" .level=', ">", "</efkit-level>"] },
+) as unknown as TemplateStringsArray;
+
+function levelTemplate(level: ElementLevel, child: unknown): TemplateResult {
+  return litHtml(levelStrings, level, child);
+}
 
 function isLitElement(
   component: unknown,
@@ -117,7 +125,7 @@ export const viewTemplate = {
       host.visited = false;
     }
 
-    const hostFor = (key: string, component: unknown, environment: Environment): HookHost => {
+    const hostFor = (key: string, component: unknown, environment: Environment): TemplateHost => {
       let host = context.hosts.get(key);
       if (!host || host.component !== component) {
         if (host) {
@@ -142,13 +150,13 @@ export const viewTemplate = {
       const component = source.component;
       if (isLitElement(component)) {
         const tag = tagNameOf(component);
-        const elementProps: Record<string, unknown> = { ...props };
-        elementProps.__efkitLevel = {
+        const level: ElementLevel = {
           environment: source.environment,
           routerHost: context.routerHost,
           server: context.server,
         };
-        return elementTemplate(tag, elementProps);
+        const elementProps: Record<string, unknown> = { ...props, __efkitLevel: level };
+        return levelTemplate(level, elementTemplate(tag, elementProps));
       }
       const host = hostFor(key, component, source.environment);
       return hookRuntime.run(host, () =>

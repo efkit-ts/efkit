@@ -1,30 +1,19 @@
 import type { Environment } from "@efkit/ui-platform-lit/environment";
 import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
 import { createStore } from "@efkit/ui/store";
-import { Context } from "effect";
+import { Context, Schema } from "effect";
 import { describe, expect, it, vi } from "vitest";
+import { createForm, type Form } from "../src/form.js";
+import { useField } from "../src/form/use-field.js";
+import { useFormContext } from "../src/form/use-form-context.js";
+import { useForm } from "../src/form/use-form.js";
 import { useService } from "../src/services/use-service.js";
 import { useStore } from "../src/services/use-store.js";
 
 class Label extends Context.Service<Label, string>()("test/lit/Label") {}
 
 describe("Lit UI hooks", () => {
-  it("keeps component state and schedules the host when it changes", () => {
-    const schedule = vi.fn();
-    const host = hookRuntime.createHost("state", schedule, false);
-    let setCount: ((next: number | ((previous: number) => number)) => void) | undefined;
-    const first = hookRuntime.run(host, () => {
-      const [count, set] = hookRuntime.useState(0);
-      setCount = set;
-      return count;
-    });
-    expect(first).toBe(0);
-    setCount?.(1);
-    expect(schedule).toHaveBeenCalledOnce();
-    expect(hookRuntime.run(host, () => hookRuntime.useState(0)[0])).toBe(1);
-  });
-
-  it("reads a store and follows its changes through an effect", () => {
+  it("reads a store and follows its changes through a Lit controller", () => {
     const store = createStore(0);
     const schedule = vi.fn();
     const host = hookRuntime.createHost("store", schedule, false);
@@ -34,6 +23,8 @@ describe("Lit UI hooks", () => {
     expect(schedule).toHaveBeenCalledOnce();
     expect(hookRuntime.run(host, () => useStore(store))).toBe(2);
     hookRuntime.cleanup(host);
+    store.set(3);
+    expect(schedule).toHaveBeenCalledOnce();
   });
 
   it("resolves a service from the page environment", () => {
@@ -44,5 +35,39 @@ describe("Lit UI hooks", () => {
     const host = hookRuntime.createHost("service", () => {}, false);
     host.environment = environment;
     expect(hookRuntime.run(host, () => useService(Label))).toBe("product");
+  });
+});
+
+const SignupSchema = Schema.Struct({
+  email: Schema.String,
+  name: Schema.String,
+});
+const SignupForm = createForm(SignupSchema, { mode: "onChange" });
+
+describe("Lit form hooks", () => {
+  it("creates one form, follows its store and resolves fields from the active form", () => {
+    const schedule = vi.fn();
+    const host = hookRuntime.createHost("form", schedule, false);
+    let form: Form<typeof SignupSchema> | undefined;
+    const render = () => {
+      form = hookRuntime.run(host, () => {
+        const created = useForm(SignupForm, { initialValues: { email: "", name: "" } });
+        useFormContext(SignupForm);
+        useField(SignupForm, "/email");
+        return created;
+      });
+      return form;
+    };
+    const first = render();
+    expect(first).toBeDefined();
+    hookRuntime.commit(host);
+    expect(render()).toBe(first);
+    first!.setValue("/email", "ada@example.com");
+    expect(schedule).toHaveBeenCalled();
+    expect(render()!.values()).toMatchObject({ email: "ada@example.com" });
+    hookRuntime.cleanup(host);
+    schedule.mockClear();
+    first!.setValue("/email", "grace@example.com");
+    expect(schedule).not.toHaveBeenCalled();
   });
 });

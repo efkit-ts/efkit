@@ -12,7 +12,7 @@ router, page environment and server-action call hooks for Lit applications.
 - `./hydration`: browser host (`LitBrowser`), `rpc`, call hooks, `LitUiEnvironment` and shared
   hydration types.
 - `./environment`: `LitUiEnvironment` (also exported as `LevelEnvironment`) and `Environment`.
-- `./hooks`: the hook runtime shared with `@efkit/ui-lit`.
+- `./hooks`: the controller and context hook runtime shared with `@efkit/ui-lit`.
 - `./router`: `useRouter` and the router types.
 - `./vite`: `lit()` renderer for `@efkit/vite`.
 
@@ -25,3 +25,8 @@ import { createWsClient } from "@efkit/ui/ws";
 receive `PageProps`, `LayoutProps` and `SlotProps`; slots and `children` are Lit renderables.
 `stream(promise, fallback)` renders the fallback in the streamed shell and replaces it when the
 promise settles.
+
+Each rendered level is wrapped in an `efkit-level` provider that supplies the level's environment
+and router through `@lit/context`. Hooks inside a `LitElement` attach Lit reactive controllers to
+the element, so subscriptions and cleanup follow Lit's own connect, disconnect and update
+lifecycle.

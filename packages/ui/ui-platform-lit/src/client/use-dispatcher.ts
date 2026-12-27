@@ -1,7 +1,7 @@
 import type { Answered, Work } from "@efkit/ui-platform";
 import { runAnswered } from "@efkit/ui-platform";
 import { Schema } from "effect";
-import { LitUiEnvironment } from "../services/lit-environment.js";
+import { hookRuntime } from "../services/hook-runtime.js";
 
 type ActionClass = Schema.Constraint &
   (abstract new (...args: never[]) => { readonly _tag: string });
@@ -18,7 +18,7 @@ export function useDispatcher<A extends ActionClass>(
   action: A,
   send?: Send,
 ): (input: InputOf<A>, options?: CallOptions) => Promise<ResultOf<A>> {
-  const environment = LitUiEnvironment.get();
+  const environment = hookRuntime.environment();
   if (!environment) {
     throw new Error(
       "useDispatcher reads the environment of its page's module: render the component through Efkit",

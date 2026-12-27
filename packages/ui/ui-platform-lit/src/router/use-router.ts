@@ -1,6 +1,7 @@
 import type { Route, Router } from "@efkit/ui-platform/router";
 import type { Any as AnyRoute } from "effect/ui/Route";
 import { hookRuntime } from "../hooks.js";
+import { RouterController } from "../services/router-controller.js";
 
 /**
  * The router of the page a component is rendered in. On the server it reports the request and
@@ -10,5 +11,6 @@ import { hookRuntime } from "../hooks.js";
 export function useRouter(): Router;
 export function useRouter<R extends AnyRoute | string>(): Router<Route<R>>;
 export function useRouter(): Router<Route> {
-  return hookRuntime.router();
+  const controller = hookRuntime.controller((host, context) => new RouterController(host, context));
+  return controller.configure();
 }

@@ -10,6 +10,7 @@ import { serverFunctionRegistry } from "@efkit/ui-platform";
 import { serverRouter } from "@efkit/ui-platform/router";
 import { createCells } from "./cells.js";
 import { hookRuntime } from "./hook-runtime.js";
+import { defineLevelElement } from "./level-element.js";
 import { viewTemplate, type ViewRenderContext } from "./view-template.js";
 
 /** What the Lit platform takes, beside the server functions the build registered. */
@@ -43,6 +44,7 @@ function loadSsr(): Promise<SsrRuntime> {
     const ssr = await import("@lit-labs/ssr");
     const { renderValue } = await import("@lit-labs/ssr/lib/render-value.js");
     ensureStreamElement();
+    defineLevelElement();
     const { ElementRenderer, LitElementRenderer, render } = ssr;
     class StreamRenderer extends ElementRenderer {
       promise: Promise<unknown> | undefined;
