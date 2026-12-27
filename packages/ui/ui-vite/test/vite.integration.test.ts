@@ -41,8 +41,11 @@ async function until<T>(read: () => Promise<T | undefined>, seconds = 60): Promi
   }
 }
 
-/** The entry script of the example, in bytes, with room for Effect's core, the router, the reader of live streams and the dialog service's `SubscriptionRef` state (`@efkit/ui`). */
-const SIZE_CAP = 295_000;
+/**
+ * The entry script of the example, in bytes, with room for Effect's core, the router, live streams
+ * and `@efkit/ui` form/auth code.
+ */
+const SIZE_CAP = 315_000;
 
 const children: ChildProcess[] = [];
 const start = (command: string, args: string[], env: Record<string, string> = {}) => {
