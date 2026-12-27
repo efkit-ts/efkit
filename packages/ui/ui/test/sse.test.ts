@@ -1,3 +1,4 @@
+import { ALL_EVENTS } from "@efkit/ui/channel";
 import { createSseClient } from "@efkit/ui/sse";
 import { Layer, ManagedRuntime } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -199,6 +200,28 @@ it("closes a live connection and does not reopen on subscribe until explicitly r
     stop();
     expect(second.close).toHaveBeenCalledOnce();
     expect(sse.status).toBe("idle");
+  } finally {
+    await runtime.dispose();
+  }
+});
+
+it("delivers server-sent events through its channel and follows channel subscriptions", async () => {
+  const Events = createSseClient({ url: "/events" });
+  const runtime = ManagedRuntime.make(Events.layer);
+  try {
+    const channel = await runtime.runPromise(Events.channel);
+    const greeting = vi.fn();
+    const all = vi.fn();
+    const stopGreeting = channel.on("greeting", greeting);
+    expect(TestSource.instances).toHaveLength(1);
+    const source = TestSource.instances[0]!;
+    const stopAll = channel.on(ALL_EVENTS, all);
+    const event = source.emit("greeting", '{"count":1}', "one");
+    expect(greeting.mock.calls).toEqual([[event]]);
+    expect(all.mock.calls).toEqual([[{ type: "greeting", payload: event }]]);
+    stopGreeting();
+    expect(source.close).toHaveBeenCalledOnce();
+    stopAll();
   } finally {
     await runtime.dispose();
   }

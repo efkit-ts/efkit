@@ -1,8 +1,8 @@
-import type { ChannelAllEvents, ChannelHook, ChannelService } from "@efkit/ui/channel";
+import type { ChannelAllEvents, ChannelHook, ChannelToken } from "@efkit/ui/channel";
 import { useChannelEvents } from "./use-channel-events.js";
 
 /** Binds a channel token to a React hook that subscribes handlers to its events. */
-export function createChannelHook<Events>(token: ChannelService<Events>): ChannelHook<Events> {
+export function createChannelHook<Events>(token: ChannelToken<Events>): ChannelHook<Events> {
   function useChannelEventsForToken(
     type: (keyof Events & string) | ChannelAllEvents,
     handler: (value: never) => unknown,

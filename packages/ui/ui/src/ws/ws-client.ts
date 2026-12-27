@@ -1,29 +1,38 @@
 import type { CloudEvent } from "@efkit/event-bus";
 import { CloudEventCodec, parseEventType } from "@efkit/events";
 import { Effect, Fiber } from "effect";
+import type { ChannelClient, ChannelEvent } from "../channel/types.js";
 import type { WritableStore } from "../store/types.js";
 import type {
+  WsChannelEvents,
   WsClient,
   WsCloseInfo,
   WsDisconnectedData,
   WsEvent,
-  WsListener,
   WsOptions,
   WsState,
   WsStatus,
 } from "./types.js";
+import { ALL_EVENTS } from "../channel/all-events.js";
+import { createChannelRuntime } from "../channel/channel-runtime.js";
+import { localChannelTransport } from "../channel/local-transport.js";
 import { wsControl } from "./ws-control.js";
 import { localWsEvent } from "./ws-local-event.js";
 import { wsNetwork } from "./ws-network.js";
-import { wsProtocol, type ActiveSession, type Subscription } from "./ws-protocol.js";
+import { wsProtocol, type ActiveSession } from "./ws-protocol.js";
 import { createWsReconnectLoop } from "./ws-reconnect.js";
 import { createWsSession } from "./ws-session.js";
 
-/** Creates one browser WebSocket client over its layer-owned state store. */
-export function createWsRuntime(
+/** Creates one browser WebSocket client over its layer-owned state store and event channel. */
+export function createWsRuntime<Events extends WsChannelEvents = WsChannelEvents>(
   store: WritableStore<WsState>,
   options: WsOptions = {},
-): { readonly client: WsClient; readonly dispose: () => Promise<void> } {
+  channelName = "efkit:ui/ws",
+): {
+  readonly client: WsClient<Events>;
+  readonly channel: ChannelClient<Events>;
+  readonly dispose: () => Promise<void>;
+} {
   const prefix = options.prefix ?? "com.efkit";
   const reconnect = options.reconnect ?? true;
   const reconnectDelay = options.reconnectDelay ?? 500;
@@ -39,7 +48,10 @@ export function createWsRuntime(
             typeof options.heartbeat === "object" ? (options.heartbeat.timeout ?? 10_000) : 10_000,
         };
 
-  const subscriptions = new Map<string, Subscription>();
+  const channel = createChannelRuntime<Events>(channelName, {
+    transport: localChannelTransport,
+  });
+  const serverEvents = new Set<string>();
   let session: ActiveSession | undefined;
   let loopFiber: Fiber.Fiber<void, never> | undefined;
   let cleanupObserver: (() => void) | undefined;
@@ -55,26 +67,32 @@ export function createWsRuntime(
   };
 
   const emit = (event: WsEvent): void => {
-    for (const subscription of subscriptions.values()) {
-      const hit = subscription.selector.select(event.name);
-      if (!hit) {
-        continue;
-      }
-      const delivered =
-        Object.keys(hit.params).length === 0 ? event : { ...event, params: hit.params };
-      for (const listener of subscription.listeners) {
-        try {
-          listener(delivered);
-        } catch {
-          // One listener must not stop the others.
-        }
-      }
-    }
+    channel.client.emit(
+      event.name as keyof Events & string,
+      event as Events[keyof Events & string],
+    );
   };
 
   const sendControl = (frame: string): void => {
     session?.write(frame);
   };
+
+  const stopSubscribe = channel.onSubscribe((name) => {
+    if (name === ALL_EVENTS || !name.includes(":")) {
+      return;
+    }
+    serverEvents.add(name);
+    sendControl(wsControl.subscribe(name));
+  });
+
+  const stopUnsubscribe = channel.onUnsubscribe((name) => {
+    if (name === ALL_EVENTS || !name.includes(":")) {
+      return;
+    }
+    if (serverEvents.delete(name)) {
+      sendControl(wsControl.unsubscribe(name));
+    }
+  });
 
   const handleFrame = (raw: string | Uint8Array, active: ActiveSession): void => {
     active.heartbeat?.onFrame();
@@ -107,7 +125,7 @@ export function createWsRuntime(
   const sessionRunner = createWsSession({
     options,
     heartbeat,
-    subscriptions,
+    serverEvents,
     update,
     emit,
     handleFrame,
@@ -287,7 +305,7 @@ export function createWsRuntime(
     if (terminal) {
       cleanupObserver?.();
       cleanupObserver = undefined;
-      subscriptions.clear();
+      serverEvents.clear();
     }
     return previous ?? Promise.resolve();
   };
@@ -308,6 +326,9 @@ export function createWsRuntime(
       return closing ?? Promise.resolve();
     }
     disposed = true;
+    stopSubscribe();
+    stopUnsubscribe();
+    channel.dispose();
     const promise = stop("disposed", true).then(
       () => undefined,
       () => undefined,
@@ -404,36 +425,17 @@ export function createWsRuntime(
     });
   };
 
-  const on = (pattern: string, listener: WsListener): (() => void) => {
-    let subscription = subscriptions.get(pattern);
-    if (subscription === undefined) {
-      subscription = {
-        selector: wsProtocol.createSelector(pattern),
-        listeners: new Set(),
-        server: pattern.includes(":"),
-      };
-      subscriptions.set(pattern, subscription);
-      if (subscription.server) {
-        sendControl(wsControl.subscribe(pattern));
-      }
+  const on = (name: string, listener: (event: never) => void): (() => void) => {
+    if (name === ALL_EVENTS) {
+      return channel.client.on(ALL_EVENTS, listener as (event: ChannelEvent<Events>) => void);
     }
-    subscription.listeners.add(listener);
-    return () => {
-      const current = subscriptions.get(pattern);
-      if (current === undefined) {
-        return;
-      }
-      current.listeners.delete(listener);
-      if (current.listeners.size === 0) {
-        subscriptions.delete(pattern);
-        if (current.server) {
-          sendControl(wsControl.unsubscribe(pattern));
-        }
-      }
-    };
+    return channel.client.on(
+      name as keyof Events & string,
+      listener as (event: Events[keyof Events & string]) => void,
+    );
   };
 
-  const client: WsClient = {
+  const client = {
     get socketId() {
       return store.get().socketId;
     },
@@ -443,7 +445,7 @@ export function createWsRuntime(
     connect,
     close,
     on,
-  };
+  } as unknown as WsClient<Events>;
 
-  return { client, dispose };
+  return { client, channel: channel.client, dispose };
 }

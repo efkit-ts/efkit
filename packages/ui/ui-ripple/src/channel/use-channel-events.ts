@@ -1,6 +1,6 @@
 import type { Environment } from "@efkit/ui-platform-ripple/environment";
 import { RippleUiEnvironment } from "@efkit/ui-platform-ripple/environment";
-import { ALL_EVENTS, type ChannelAllEvents, type ChannelService } from "@efkit/ui/channel";
+import { ALL_EVENTS, type ChannelAllEvents, type ChannelToken } from "@efkit/ui/channel";
 import { effect, track, untrack } from "ripple";
 import { runEventHandler } from "../services/run-event-handler.js";
 import { useService } from "../services/use-service.js";
@@ -10,7 +10,7 @@ type UnknownHandler = (value: never) => unknown;
 
 /** Runs `handler` for one event, or for every event, while the component is mounted. */
 export function useChannelEvents<Events>(
-  token: ChannelService<Events>,
+  token: ChannelToken<Events>,
   type: ChannelEventType<Events>,
   handler: UnknownHandler,
 ): void {

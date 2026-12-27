@@ -18,8 +18,9 @@ export const Events = createSseClient({ url: "/events" });
 
 Each browser environment builds its own client instances and closes them on disposal.
 To listen to multiple endpoints, create a token for each. The token's `.layer` remains available
-for explicitly provided Effects and tests.
-In a component, pass the token and the exact `event` name to `useSseEvent`. Use `"message"` for unnamed events:
+for explicitly provided Effects and tests. In a component, pass the token and the exact `event`
+name to `useSseEvent`, or bind `createChannelHook(Events.channel)` once and subscribe with the same
+hook API as any other channel. Use `"message"` for unnamed events:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -75,7 +76,9 @@ is the browser's last event ID. Parse JSON in the callback if the endpoint sends
 callbacks can be synchronous, async, generators, or Effects. A generator callback can
 `yield*` services provided in the browser layer, and unmount interrupts Effects still running.
 Browser generators and Effects can also resolve `yield* Events` and call
-`sse.on(name, listener)` to register a plain listener and get an unsubscribe function.
+`sse.on(name, listener)` to register a plain listener and get an unsubscribe function. The token's
+`.channel` emits each exact event name with its `MessageEvent<string>` payload; subscribing through
+the channel opens the source and the last unsubscribe closes it.
 
 ## Connection lifecycle
 

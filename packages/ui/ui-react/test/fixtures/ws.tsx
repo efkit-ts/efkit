@@ -1,30 +1,33 @@
 import type { WsHandler, WsService } from "@efkit/ui-react/ws";
-import { useWs, useWsEvent, useWsEvents } from "@efkit/ui-react/ws";
+import { createChannelHook } from "@efkit/ui-react/channel";
+import { useWs } from "@efkit/ui-react/ws";
 import { useState } from "react";
 
 export interface WsProbeProps {
   readonly token: WsService;
+  readonly eventName?: string | undefined;
   readonly onUpdate?: WsHandler | undefined;
 }
 
-export function WsProbe({ token, onUpdate }: WsProbeProps) {
+export function WsProbe({ token, eventName = "product_update:prod-42", onUpdate }: WsProbeProps) {
   const { state } = useWs(token);
+  const useEvents = createChannelHook(token.channel);
   const [socketId, setSocketId] = useState<string | null>(null);
   const [eventId, setEventId] = useState<string | null>(null);
   const [update, setUpdate] = useState("");
 
-  useWsEvent(token, "connected", (event) => {
+  useEvents("connected", (event) => {
     const data = event.data as { readonly socketId: string };
     setSocketId(data.socketId);
     setEventId(event.id);
   });
-  useWsEvents(
-    token,
-    "product_update:{prodId}",
+  useEvents(
+    eventName,
     onUpdate ??
       ((event) => {
         const data = event.data as { readonly name?: string };
-        setUpdate(`${event.params?.prodId ?? ""}:${data.name ?? ""}`);
+        const id = event.name.split(":")[1] ?? "";
+        setUpdate(`${id}:${data.name ?? ""}`);
       }),
   );
 

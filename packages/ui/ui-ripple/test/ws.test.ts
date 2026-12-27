@@ -70,12 +70,7 @@ async function until<T>(read: () => T | undefined, timeout = 1000): Promise<T> {
   }
 }
 
-function wsEvent(
-  name: string,
-  data: unknown,
-  params: Readonly<Record<string, string>> | undefined,
-  id = "evt-1",
-) {
+function wsEvent(name: string, data: unknown, id = "evt-1") {
   return {
     specversion: "1.0",
     id,
@@ -84,7 +79,6 @@ function wsEvent(
     source: "ws",
     time: "2026-12-22T00:00:00.000Z",
     data,
-    ...(params === undefined ? {} : { params }),
   };
 }
 
@@ -127,17 +121,12 @@ describe("Ripple ws hooks", () => {
     expect(JSON.parse(subscribe)).toEqual({
       efkit: "ws",
       action: "subscribe",
-      pattern: "product_update:{prodId}",
+      pattern: "product_update:prod-42",
     });
 
     socket.message(
       JSON.stringify(
-        wsEvent(
-          "product_update:prod-42",
-          { name: "Widget", prodId: "prod-42" },
-          { prodId: "prod-42" },
-          "update-1",
-        ),
+        wsEvent("product_update:prod-42", { name: "Widget", prodId: "prod-42" }, "update-1"),
       ),
     );
     await until(() => text(target, ".ws-update") === "prod-42:Widget");
@@ -150,7 +139,7 @@ describe("Ripple ws hooks", () => {
     expect(JSON.parse(unsubscribe)).toEqual({
       efkit: "ws",
       action: "unsubscribe",
-      pattern: "product_update:{prodId}",
+      pattern: "product_update:prod-42",
     });
     await environment?.dispose();
     expect(socket.readyState).toBe(3);
@@ -167,21 +156,21 @@ describe("Ripple ws hooks", () => {
       [
         "sync",
         (event) => {
-          seen.push(`sync:${String(event.params?.prodId)}`);
+          seen.push(`sync:${String((event.data as { prodId?: string }).prodId)}`);
         },
       ],
       [
         "async",
         async (event) => {
           await Promise.resolve();
-          seen.push(`async:${String(event.params?.prodId)}`);
+          seen.push(`async:${String((event.data as { prodId?: string }).prodId)}`);
         },
       ],
       [
         "generator",
         function* (event) {
           const lookup = yield* Lookup;
-          seen.push(lookup.describe(String(event.params?.prodId)));
+          seen.push(lookup.describe(String((event.data as { prodId?: string }).prodId)));
         },
       ],
       [
@@ -189,7 +178,7 @@ describe("Ripple ws hooks", () => {
         (event) =>
           Effect.gen(function* () {
             const lookup = yield* Lookup;
-            seen.push(lookup.describe(String(event.params?.prodId)));
+            seen.push(lookup.describe(String((event.data as { prodId?: string }).prodId)));
           }),
       ],
     ];
@@ -202,9 +191,7 @@ describe("Ripple ws hooks", () => {
       await until(() => text(target, ".ws-status") === "connected");
       await until(() => socket.sent.filter((frame) => frame.includes("subscribe")).length > before);
       socket.message(
-        JSON.stringify(
-          wsEvent("product_update:prod-42", { name: "Widget" }, { prodId: "prod-42" }),
-        ),
+        JSON.stringify(wsEvent("product_update:prod-42", { name: "Widget", prodId: "prod-42" })),
       );
       await until(() => seen.length > 0);
       const expected = name === "sync" || name === "async" ? `${name}:prod-42` : "product:prod-42";

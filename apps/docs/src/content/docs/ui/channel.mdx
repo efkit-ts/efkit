@@ -104,9 +104,15 @@ components and return an idempotent unsubscribe function. Named and wildcard lis
 same tab run synchronously, and a listener that throws does not stop the others.
 
 The hook follows the component's lifetime: unmount unsubscribes and aborts in-flight generator or
-Effect handlers, and changing only the handler does not resubscribe. Handlers may be synchronous,
-async, generators or Effects and run in the page environment. During SSR or without the page
-service the hook no-ops.
+Effect handlers, and changing only the handler does not resubscribe; changing the event name
+resubscribes. Handlers may be synchronous, async, generators or Effects and run in the page
+environment. During SSR or without the page service the hook no-ops.
+
+Auth, WebSocket and SSE service tokens expose `.channel` with the same channel hook API. The
+feature runtime depends on the channel and emits its events into it: auth emits `state` and
+`error`, WebSocket emits `connected`, `disconnected` and exact-name server events, and SSE emits
+exact-name `MessageEvent<string>` events. Feature channels are local to the tab and use the same
+`createChannelHook(token.channel)` pattern; `createChannel` remains the cross-tab channel factory.
 
 ## Transport
 

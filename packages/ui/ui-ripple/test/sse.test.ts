@@ -1,5 +1,6 @@
 import type { SseClient, SseHandler } from "@efkit/ui-ripple/sse";
-import type { SseStatus } from "@efkit/ui/sse";
+import type { ChannelClient } from "@efkit/ui/channel";
+import type { SseChannelEvents, SseStatus } from "@efkit/ui/sse";
 import { createClientEnvironment } from "@efkit/ui-platform-ripple/hydration";
 import { createSseClient } from "@efkit/ui-ripple/sse";
 import { createStore } from "@efkit/ui/store";
@@ -13,10 +14,16 @@ class Label extends Context.Service<Label, string>()("test/ripple/sse/Label") {}
 it("runs a Ripple generator with page services until unmount", async () => {
   let receive: SseHandler | undefined;
   const off = vi.fn();
-  const on = vi.fn<SseClient["on"]>((_name, handler) => {
+  const onMock = vi.fn((_name: string, handler: SseHandler) => {
     receive = handler;
     return off;
   });
+  const on = onMock as unknown as SseClient["on"];
+  const channel = {
+    name: "test/sse",
+    emit: vi.fn(),
+    on: onMock,
+  } as unknown as ChannelClient<SseChannelEvents>;
   const store = createStore<SseStatus>("idle");
   const connect = vi.fn();
   const Events = createSseClient({ url: "/events" });
@@ -24,6 +31,7 @@ it("runs a Ripple generator with page services until unmount", async () => {
     Layer.mergeAll(
       Layer.succeed(Events, { status: "idle", connect, close: vi.fn(), on }),
       Layer.succeed(Events.store, store),
+      Layer.succeed(Events.channel, channel),
       Layer.succeed(Label, "product"),
     ),
   );
@@ -35,8 +43,8 @@ it("runs a Ripple generator with page services until unmount", async () => {
   }
   const unmount = mount(SseProbe, { target, props: { token: Events, environment, handler } });
   try {
-    await expect.poll(() => on.mock.calls.length).toBe(1);
-    expect(on).toHaveBeenCalledExactlyOnceWith("message", expect.any(Function));
+    await expect.poll(() => onMock.mock.calls.length).toBe(1);
+    expect(onMock).toHaveBeenCalledExactlyOnceWith("message", expect.any(Function));
     const event = new MessageEvent("message", { data: "123", lastEventId: "one" });
     receive?.(event);
     await expect.poll(() => seen.mock.calls).toEqual([["product", event]]);

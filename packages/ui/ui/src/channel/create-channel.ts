@@ -1,5 +1,5 @@
 import { Context, Effect, Layer } from "effect";
-import type { ChannelClient, ChannelOptions, ChannelService } from "./types.js";
+import type { ChannelClient, ChannelOptions, ChannelService, ChannelToken } from "./types.js";
 import { clientServices } from "../services/client-services.js";
 import { createChannelRuntime } from "./channel-runtime.js";
 
@@ -11,7 +11,7 @@ export function createChannel<Events>(
   options: ChannelOptions = {},
 ): ChannelService<Events> {
   const id = ++sequence;
-  const token = Context.Service<ChannelService<Events>, ChannelClient<Events>>(
+  const token = Context.Service<ChannelToken<Events>, ChannelClient<Events>>(
     `efkit/ui/ChannelService#${id}`,
   );
   const layer = Layer.effect(

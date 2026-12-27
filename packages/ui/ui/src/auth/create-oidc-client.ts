@@ -1,6 +1,14 @@
 import { Context } from "effect";
+import type { ChannelClient, ChannelToken } from "../channel/types.js";
 import type { WritableStore } from "../store/types.js";
-import type { Auth, AuthOptions, AuthServiceStore, AuthServiceToken, AuthState } from "./types.js";
+import type {
+  Auth,
+  AuthChannelEvents,
+  AuthOptions,
+  AuthServiceStore,
+  AuthServiceToken,
+  AuthState,
+} from "./types.js";
 import { clientServices } from "../services/client-services.js";
 import { authLayer } from "./auth-layer.js";
 
@@ -13,7 +21,11 @@ export function createOidcClient(options: AuthOptions = {}): AuthServiceToken {
   const store = Context.Service<AuthServiceStore, WritableStore<AuthState>>(
     `efkit/ui/OidcClientStore#${id}`,
   );
-  const layer = authLayer(token, store, options);
+  const channel = Context.Service<
+    ChannelToken<AuthChannelEvents>,
+    ChannelClient<AuthChannelEvents>
+  >(`efkit/ui/OidcClientChannel#${id}`);
+  const layer = authLayer(token, store, channel, options);
   clientServices.register(layer);
-  return Object.assign(token, { layer, store });
+  return Object.assign(token, { layer, store, channel });
 }

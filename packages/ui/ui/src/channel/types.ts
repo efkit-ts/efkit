@@ -28,10 +28,10 @@ export interface ChannelClient<Events> {
   readonly name: string;
   /** Delivers an event to local listeners and sends it to other same-origin tabs. */
   emit<K extends keyof Events & string>(type: K, payload: Events[K]): void;
-  /** Subscribes to one event and returns the function that stops the subscription. */
-  on<K extends keyof Events & string>(type: K, listener: ChannelListener<Events[K]>): () => void;
   /** Subscribes to every event and returns the function that stops the subscription. */
   on(type: ChannelAllEvents, listener: ChannelAllListener<Events>): () => void;
+  /** Subscribes to one event and returns the function that stops the subscription. */
+  on<K extends keyof Events & string>(type: K, listener: ChannelListener<Events[K]>): () => void;
 }
 
 /** The cross-tab wire a channel runtime uses; the default uses BroadcastChannel. */
@@ -53,16 +53,19 @@ export interface ChannelOptions {
   readonly transport?: ChannelTransportFactory | undefined;
 }
 
-/** The channel service token returned by `createChannel`. */
-export interface ChannelService<Events> extends Context.Key<
-  ChannelService<Events>,
+/** A channel token: a service key that resolves to its channel client. */
+export interface ChannelToken<Events> extends Context.Key<
+  ChannelToken<Events>,
   ChannelClient<Events>
-> {
-  readonly layer: Layer.Layer<ChannelService<Events>>;
-}
+> {}
+
+/** The channel service token returned by `createChannel`. */
+export type ChannelService<Events> = ChannelToken<Events> & {
+  readonly layer: Layer.Layer<ChannelToken<Events>>;
+};
 
 /** The hook `createChannelHook` returns for one channel token. */
 export interface ChannelHook<Events> {
-  <K extends keyof Events & string>(type: K, handler: ChannelHandler<Events[K]>): void;
   (type: ChannelAllEvents, handler: ChannelAllHandler<Events>): void;
+  <K extends keyof Events & string>(type: K, handler: ChannelHandler<Events[K]>): void;
 }

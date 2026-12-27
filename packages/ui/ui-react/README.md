@@ -7,7 +7,7 @@
 `useStore`, resolves a page service with `useService`, follows a `SubscriptionRef` with
 `useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, follows a browser OIDC
 auth service with `useAuth` from `@efkit/ui-react/oidc-client`, and follows and subscribes to a WebSocket
-service with `useWs`, `useWsEvent` and `useWsEvents` from `@efkit/ui-react/ws`.
+service with `useWs` and `useWsEvent` or `createChannelHook(token.channel)` from `@efkit/ui-react/ws`.
 
 ## Dialog
 
@@ -109,7 +109,9 @@ export function Account() {
 ```
 
 The hook returns `{ state, refetch, signIn, signOut, renew, handleCallback, accessToken }`;
-`refetch` delegates to `auth.start()`. `state` is reactive and never contains tokens. The entrypoint
+`refetch` delegates to `auth.start()`. `state` is reactive and never contains tokens. The token's
+`.channel` emits `state` (`AuthState`) and `error` (`AuthError`) events for
+`createChannelHook(AccountAuth.channel)`. The entrypoint
 re-exports the core auth APIs and types, including `createOidcClient`, `authHeaders`,
 `storageStore` and `AuthError`. `@efkit/ui/oidc-client` is an optional peer entrypoint of `@efkit/ui`
 backed by `oidc-client-ts`; `authHeaders(auth)` from that entrypoint adapts the resolved `Auth`
@@ -117,8 +119,11 @@ service to the header provider accepted by `@efkit/ui/http`.
 
 ## WebSocket
 
-`@efkit/ui-react/ws` exports `createWsClient` and the hooks `useWs(token)`,
-`useWsEvent(token, name, handler)` and `useWsEvents(token, pattern, handler)`.
+`@efkit/ui-react/ws` exports `createWsClient` and the hooks `useWs(token)` and
+`useWsEvent(token, name, handler)`. The token's `.channel` emits every event by its exact name, so
+`createChannelHook(Products.channel)` is the same channel API used by standalone channels. Event
+names are literal; keep a changing id in state and build the name (for example
+`` `product_detail:${id}` ``) so the channel hook resubscribes when it changes.
 Declare clients before browser mount; the factory registers each layer automatically.
 Each browser environment owns its instances and cleanup. The layer opens nothing until a hook mounts or `connect()` is called.
 The subscription hooks register the listener before
@@ -126,29 +131,29 @@ connecting, connect on mount, unsubscribe on unmount and run each handler in the
 the handler may be synchronous, async, a generator yielding page services or an Effect.
 
 ```tsx
-import { createWsClient, useWs, useWsEvent, useWsEvents } from "@efkit/ui-react/ws";
+import { createChannelHook } from "@efkit/ui-react/channel";
+import { createWsClient, useWs } from "@efkit/ui-react/ws";
 import { useState } from "react";
 
 export const Products = createWsClient({ url: "/products/ws" });
+const useProductEvents = createChannelHook(Products.channel);
 
-export function ProductUpdates() {
+export function ProductUpdates({ id }: { readonly id: string }) {
   const { state } = useWs(Products);
   const [socketId, setSocketId] = useState<string | null>(null);
-  const [eventId, setEventId] = useState<string | null>(null);
   const [name, setName] = useState("");
 
-  useWsEvent(Products, "connected", (event) => {
+  useProductEvents("connected", (event) => {
     const data = event.data as { readonly socketId: string };
     setSocketId(data.socketId);
-    setEventId(event.id);
   });
-  useWsEvents(Products, "product_update:{prodId}", (event) => {
+  useProductEvents(`product_detail:${id}`, (event) => {
     setName((event.data as { name?: string }).name ?? "");
   });
 
   return (
     <p>
-      {state.status} {socketId ?? "offline"} {eventId ?? ""} {name}
+      {state.status} {socketId ?? "offline"} {name}
     </p>
   );
 }
@@ -156,7 +161,7 @@ export function ProductUpdates() {
 
 `useWs(token)` returns `{ state, connect, close }`; `state` follows `WsState` (`status`, `socketId`,
 `retryAttempt`, `nextRetryAt`, `lastClose`, `error`). The client reconnects with a fresh socket and
-resubscribes patterns, uses `{ efkit: "ws", action: "ping" | "pong" }` control frames for heartbeat,
+resubscribes exact event names, uses `{ efkit: "ws", action: "ping" | "pong" }` control frames for heartbeat,
 and emits local `connected` (`{ socketId, reconnected }`) and `disconnected` (`{ socketId, code?,
 reason?, willRetry }`) events. The layer's finalizer disposes the client; `close()` is
 reversible and `connect()` reopens it.
@@ -165,7 +170,8 @@ reversible and `connect()` reopens it.
 
 Create `const Events = createSseClient({ url: "/events" })` from `@efkit/ui-react/sse` before browser
 mount; the factory registers its layer automatically. In a component, call
-`useSseEvent(Events, name, handler)` with an exact name or `"message"`.
+`useSseEvent(Events, name, handler)` with an exact name or `"message"`, or use
+`createChannelHook(Events.channel)` to subscribe to the same exact event names through the channel.
 The callback receives a native `MessageEvent<string>`; the hook unsubscribes on unmount.
 Generator callbacks can `yield*` services from the browser layer.
 `useSse(Events)` returns the current `status` and the `connect()` and `close()` actions.

@@ -12,6 +12,7 @@ export {
 export type {
   Auth,
   AuthCallbackResult,
+  AuthChannelEvents,
   AuthEffect,
   AuthErrorCode,
   AuthMetadata,

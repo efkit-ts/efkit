@@ -137,6 +137,12 @@ type PaymentEvents = {
 export const PaymentNotification = createChannel<PaymentEvents>("payment");
 ```
 
+Auth, WebSocket and SSE service tokens also expose a `.channel` with the same `ChannelClient` and
+`createChannelHook` API. The feature runtime depends on the channel: it emits its events into the
+channel and, for WebSocket and SSE, manages its server or native subscriptions from the channel's
+subscribe/unsubscribe lifecycle. Feature channels are local to the tab; use `createChannel` when
+cross-tab delivery is needed.
+
 ## Auth
 
 The optional `@efkit/ui/oidc-client` entrypoint wraps `oidc-client-ts` in a renderer-neutral service.
@@ -181,8 +187,11 @@ public `dispose()` on the service.
 
 `stateStore` defaults to `localStorage` with the `efkit.auth.` prefix and `userStore` to
 `sessionStorage` with the same prefix, both through `storageStore` from `@efkit/ui/store`. Components use
-`useAuth(AccountAuth)` from `@efkit/ui-react/oidc-client` or `@efkit/ui-ripple/oidc-client`; `authHeaders(auth)` adapts the
-resolved `Auth` service to the generic header provider accepted by `@efkit/ui/http`.
+`useAuth(AccountAuth)` from `@efkit/ui-react/oidc-client` or `@efkit/ui-ripple/oidc-client` follows the store and returns the actions; `authHeaders(auth)` adapts the
+resolved `Auth` service to the generic header provider accepted by `@efkit/ui/http`. The token's
+`.channel` emits `state` (`AuthState`) and `error` (`AuthError`) events, so components can also use
+`createChannelHook(AccountAuth.channel)`; `AuthService.channel` is the channel for the fixed
+`AuthService` layer.
 
 ## HTTP
 
@@ -228,9 +237,12 @@ loading is safe.
 The optional `@efkit/ui/ws` entrypoint exports `createWsClient(options?)`. Each call creates a
 distinct token and registers its `.layer` for browser startup, providing a client for one
 `@efkit/messaging-ws` endpoint. The
-`WsClient` shape has `socketId`, `status`, `connect()`, `close()` and `on(pattern, listener)`. It
-speaks the endpoint's CloudEvents JSON frames over Effect `Socket`, reads no browser globals and
-opens nothing until the first hook or `connect()` call, so importing it on the server is safe.
+`WsClient` shape has `socketId`, `status`, `connect()`, `close()` and `on(name, listener)`, where
+`name` is an exact event name. It speaks the endpoint's CloudEvents JSON frames over Effect
+`Socket`, reads no browser globals and opens nothing until the first hook or `connect()` call, so
+importing it on the server is safe. The token's `.channel` emits `connected`, `disconnected` and
+every subscribed server event by its exact name (`WsEvent` payload); `createChannelHook(token.channel)`
+can subscribe to them and changing the literal name, such as `` `product_detail:${id}` ``, resubscribes.
 
 ```ts
 import { createWsClient } from "@efkit/ui/ws";
@@ -240,8 +252,8 @@ const Products = createWsClient({ url: "/products/ws", prefix: "com.acme" });
 const Chat = createWsClient({ url: "/chat/ws", prefix: "com.acme" });
 const program = Effect.gen(function* () {
   const ws = yield* Products;
-  ws.on("product_update:{prodId}", (event) => {
-    console.log(event.name, event.params?.prodId, event.data);
+  ws.on("product_detail:42", (event) => {
+    console.log(event.name, event.data);
   });
   ws.connect();
 });
@@ -263,7 +275,7 @@ Each connection gets a new `socketId`.
 `idle`, `connecting`, `connected`, `reconnecting`, `offline` or `closed`. The client emits only two
 local events: `connected` (`data: { socketId, reconnected }`) and `disconnected` (`data: { socketId,
 code?, reason?, willRetry }`). Reconnect is always a fresh WebSocket with a new `socketId` and
-resubscribed patterns; events published during the gap are not replayed. The default retryable
+resubscribed exact event names; events published during the gap are not replayed. The default retryable
 close codes are `1000`, `1001`, `1006`, `1011`, `1012`, `1013` and `1014`, plus connection failures
 before open; backoff starts at `reconnectDelay`, doubles, is capped at `reconnectMaxDelay` and adds
 jitter. `close()` stops auto-retry but can be reopened with `connect()`; `dispose()` is terminal
@@ -271,14 +283,14 @@ layer cleanup. Heartbeat uses application control frames `{ efkit: "ws", action:
 and the `@efkit/messaging-ws` server answers pings with pongs. The client also observes
 `online`/`offline`, `visibilitychange`, `pagehide` and `pageshow`.
 
-Pattern subscriptions send `{ efkit: "ws", action: "subscribe", pattern }` control frames (and
-`unsubscribe` when the last listener leaves); patterns without a colon, such as `connected`, are
-local. Every delivered `WsEvent` carries the CloudEvent attributes plus `name` (`<namespace>:<event>`)
-and the pattern's captured `params`. The runtime packages' `@efkit/ui-react/ws` and
-`@efkit/ui-ripple/ws` hooks (`useWs`, `useWsEvent`, `useWsEvents`) subscribe components and run
-handlers in the page environment; see the [WebSocket docs](https://efkit-ts.github.io/efkit/ui/ws/)
-and the [messaging-ws](../../messaging/messaging-ws/README.md) package for publishing and
-subscription matching.
+Exact-name subscriptions send `{ efkit: "ws", action: "subscribe", pattern: name }` control frames
+(and `unsubscribe` when the last listener leaves); names without a colon, such as `connected`, are
+local. Every delivered `WsEvent` carries the CloudEvent attributes plus `name` (`<namespace>:<event>`).
+The runtime packages' `@efkit/ui-react/ws` and `@efkit/ui-ripple/ws` hooks (`useWs`, `useWsEvent`)
+and `createChannelHook(token.channel)` subscribe components and run handlers in the page
+environment; see the [WebSocket docs](https://efkit-ts.github.io/efkit/ui/ws/) and the
+[messaging-ws](../../messaging/messaging-ws/README.md) package for publishing and server-side
+pattern matching.
 
 ## Server-sent events
 
@@ -288,8 +300,10 @@ Resolve `yield* Events` in the browser
 environment and call `sse.on("message", handler)` for default events or pass an exact event name.
 The callback receives a `MessageEvent<string>` with `data` and `lastEventId`. `on` returns the
 unsubscribe function. Listeners using the same token share its connection. The client exposes `status`,
-`connect()` and `close()`; page layer disposal releases the source. Components use `useSse`
-and `useSseEvent` from `@efkit/ui-react/sse` or `@efkit/ui-ripple/sse`. See the
+`connect()` and `close()`; page layer disposal releases the source. The token's `.channel` emits
+each exact event name as a `MessageEvent<string>`; `createChannelHook(Events.channel)` subscribes
+through the channel and opens or closes the native source with its listener lifecycle. Components
+use `useSse` and `useSseEvent` from `@efkit/ui-react/sse` or `@efkit/ui-ripple/sse`. See the
 [SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).
 
 ## Forms

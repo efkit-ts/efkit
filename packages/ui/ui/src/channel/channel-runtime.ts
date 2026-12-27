@@ -8,6 +8,18 @@ type UnknownAllListener = (event: ChannelEvent<Record<string, unknown>>) => void
 export interface ChannelRuntime<Events> {
   readonly client: ChannelClient<Events>;
   readonly dispose: () => void;
+  readonly onSubscribe: (listener: (type: string) => void) => () => void;
+  readonly onUnsubscribe: (listener: (type: string) => void) => () => void;
+}
+
+function notify(listeners: ReadonlySet<(type: string) => void>, type: string): void {
+  for (const listener of listeners) {
+    try {
+      listener(type);
+    } catch {
+      // One observer must not stop the others.
+    }
+  }
 }
 
 function deliver(
@@ -45,6 +57,8 @@ export function createChannelRuntime<Events>(
 ): ChannelRuntime<Events> {
   const specific = new Map<string, Set<UnknownListener>>();
   const all = new Set<UnknownAllListener>();
+  const subscribeListeners = new Set<(type: string) => void>();
+  const unsubscribeListeners = new Set<(type: string) => void>();
   const factory = options.transport ?? createChannelTransport;
   let transport: ChannelTransport | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -87,9 +101,19 @@ export function createChannelRuntime<Events>(
     ensureTransport();
     if (type === ALL_EVENTS) {
       const wildcard = listener as UnknownAllListener;
-      all.add(wildcard);
+      const entry: UnknownAllListener = (event) => wildcard(event);
+      const wasEmpty = all.size === 0;
+      all.add(entry);
+      if (wasEmpty) {
+        notify(subscribeListeners, ALL_EVENTS);
+      }
       return () => {
-        all.delete(wildcard);
+        if (!all.delete(entry)) {
+          return;
+        }
+        if (all.size === 0) {
+          notify(unsubscribeListeners, ALL_EVENTS);
+        }
       };
     }
     let listeners = specific.get(type);
@@ -97,15 +121,20 @@ export function createChannelRuntime<Events>(
       listeners = new Set();
       specific.set(type, listeners);
     }
-    listeners.add(listener);
+    const entry: UnknownListener = (payload) => listener(payload);
+    const wasEmpty = listeners.size === 0;
+    listeners.add(entry);
+    if (wasEmpty) {
+      notify(subscribeListeners, type);
+    }
     return () => {
       const current = specific.get(type);
-      if (current === undefined) {
+      if (current === undefined || !current.delete(entry)) {
         return;
       }
-      current.delete(listener);
       if (current.size === 0) {
         specific.delete(type);
+        notify(unsubscribeListeners, type);
       }
     };
   };
@@ -129,5 +158,19 @@ export function createChannelRuntime<Events>(
     on: on as ChannelClient<Events>["on"],
   };
 
-  return { client, dispose };
+  const onSubscribe = (listener: (type: string) => void): (() => void) => {
+    subscribeListeners.add(listener);
+    return () => {
+      subscribeListeners.delete(listener);
+    };
+  };
+
+  const onUnsubscribe = (listener: (type: string) => void): (() => void) => {
+    unsubscribeListeners.add(listener);
+    return () => {
+      unsubscribeListeners.delete(listener);
+    };
+  };
+
+  return { client, dispose, onSubscribe, onUnsubscribe };
 }

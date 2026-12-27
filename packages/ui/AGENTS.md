@@ -69,10 +69,13 @@ HTTP, WebSocket, server-sent events and channels. Forms are per-instance, token-
   with `useService` and return reactive state/actions. They must not expose a store as the
   user API.
 - Fixed services use bare hooks such as `useDialog()`.
-- Configured service hooks take the token first: `useAuth(token)`, `useWs(token)`, `useWsEvents(token, pattern, handler)`,
-  `useSse(token)`, `useSseEvent(token, name, handler)`. A channel token is bound once with
-  `createChannelHook(token)`; the returned hook takes the event name or `ALL_EVENTS` and a handler.
-  Users can also resolve `useService(token)`.
+- Configured service hooks take the token first: `useAuth(token)`, `useWs(token)`, `useWsEvent(token, name, handler)`,
+  `useSse(token)`, `useSseEvent(token, name, handler)`. Feature tokens also expose `.channel`; a
+  channel token is bound once with `createChannelHook(token.channel)`; the returned hook takes the
+  exact event name or `ALL_EVENTS` and a handler. Users can also resolve `useService(token)`.
+- Auth, WebSocket and SSE depend on the channel runtime and emit their events into it; the channel
+  core never imports a feature. WS and SSE observe channel subscribe/unsubscribe lifecycle for
+  server or native EventSource subscriptions; event names are literal (no client patterns).
 - Keep `AuthService.layer(options?)`, `AuthStore` and bare `useAuth()` compatible for explicit auth layers.
 - Hooks must tolerate `useService` returning `undefined` (SSR or a missing Layer) and no-op.
 - In `@efkit/ui`, `@efkit/ui-react` and `@efkit/ui-ripple`, keep each feature in its own

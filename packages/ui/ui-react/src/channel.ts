@@ -11,6 +11,7 @@ export type {
   ChannelListener,
   ChannelOptions,
   ChannelService,
+  ChannelToken,
   ChannelTransport,
   ChannelTransportFactory,
 } from "@efkit/ui/channel";
