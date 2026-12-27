@@ -18,22 +18,25 @@ export const Events = createSseClient({ url: "/events" });
 
 Each browser environment builds its own client instances and closes them on disposal.
 To listen to multiple endpoints, create a token for each. The token's `.layer` remains available
-for explicitly provided Effects and tests. In a component, pass the token and the exact `event`
-name to `useSseEvent`, or bind `createChannelHook(Events.channel)` once and subscribe with the same
-hook API as any other channel. Use `"message"` for unnamed events:
+for explicitly provided Effects and tests. In a component, bind `createChannelHook(Events.channel)` once and subscribe with the same hook API
+as any other channel. Use `"message"` for unnamed events; `useSseEvent(Events, name, handler)`
+remains a shorthand for one exact event:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
 
 ```ts
-import { useSse, useSseEvent } from "@efkit/ui-ripple/sse";
+import { createChannelHook } from "@efkit/ui-ripple/channel";
+import { useSse } from "@efkit/ui-ripple/sse";
 import { track } from "ripple";
 import { Events } from "./event-clients.js";
+
+const useEventSourceEvents = createChannelHook(Events.channel);
 
 export function Updates() @{
   const { status, connect, close } = useSse(Events);
   const latest = track("");
-  useSseEvent(Events, "greeting", (event) => {
+  useEventSourceEvents("greeting", (event) => {
     latest.value = event.data;
   });
   <div>
@@ -48,14 +51,17 @@ export function Updates() @{
 <TabItem label="React">
 
 ```tsx
-import { useSse, useSseEvent } from "@efkit/ui-react/sse";
+import { createChannelHook } from "@efkit/ui-react/channel";
+import { useSse } from "@efkit/ui-react/sse";
 import { useState } from "react";
 import { Events } from "./event-clients.js";
+
+const useEventSourceEvents = createChannelHook(Events.channel);
 
 export function Updates() {
   const { status, connect, close } = useSse(Events);
   const [latest, setLatest] = useState("");
-  useSseEvent(Events, "greeting", (event) => setLatest(event.data));
+  useEventSourceEvents("greeting", (event) => setLatest(event.data));
   return (
     <div>
       <p>

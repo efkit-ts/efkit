@@ -2,7 +2,8 @@ import type { SseClient, SseHandler } from "@efkit/ui-react/sse";
 import type { ChannelClient } from "@efkit/ui/channel";
 import type { SseChannelEvents, SseStatus } from "@efkit/ui/sse";
 import { createClientEnvironment, LevelEnvironment } from "@efkit/ui-platform-react/hydration";
-import { createSseClient, useSse, useSseEvent } from "@efkit/ui-react/sse";
+import { createChannelHook } from "@efkit/ui-react/channel";
+import { createSseClient, useSse } from "@efkit/ui-react/sse";
 import { createStore } from "@efkit/ui/store";
 import { Context, Effect, Layer } from "effect";
 import { act, createElement } from "react";
@@ -13,7 +14,8 @@ const Events = createSseClient({ url: "/events" });
 
 function Probe({ handler }: { readonly handler: SseHandler }) {
   const { status, close } = useSse(Events);
-  useSseEvent(Events, "greeting", handler);
+  const useEvents = createChannelHook(Events.channel);
+  useEvents("greeting", handler);
   return createElement("button", { onClick: close }, status);
 }
 

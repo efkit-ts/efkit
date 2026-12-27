@@ -286,9 +286,10 @@ and the `@efkit/messaging-ws` server answers pings with pongs. The client also o
 Exact-name subscriptions send `{ efkit: "ws", action: "subscribe", pattern: name }` control frames
 (and `unsubscribe` when the last listener leaves); names without a colon, such as `connected`, are
 local. Every delivered `WsEvent` carries the CloudEvent attributes plus `name` (`<namespace>:<event>`).
-The runtime packages' `@efkit/ui-react/ws` and `@efkit/ui-ripple/ws` hooks (`useWs`, `useWsEvent`)
-and `createChannelHook(token.channel)` subscribe components and run handlers in the page
-environment; see the [WebSocket docs](https://efkit-ts.github.io/efkit/ui/ws/) and the
+In components, `useWs(token)` follows state and controls, `createChannelHook(token.channel)` from
+the channel entrypoint subscribes to events, and `useWsEvent(token, name, handler)` is a shorthand
+for one exact event. Hooks run handlers in the page environment; see the
+[WebSocket docs](https://efkit-ts.github.io/efkit/ui/ws/) and the
 [messaging-ws](../../messaging/messaging-ws/README.md) package for publishing and server-side
 pattern matching.
 
@@ -303,8 +304,9 @@ unsubscribe function. Listeners using the same token share its connection. The c
 `connect()` and `close()`; page layer disposal releases the source. The token's `.channel` emits
 each exact event name as a `MessageEvent<string>`; `createChannelHook(Events.channel)` subscribes
 through the channel and opens or closes the native source with its listener lifecycle. Components
-use `useSse` and `useSseEvent` from `@efkit/ui-react/sse` or `@efkit/ui-ripple/sse`. See the
-[SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).
+use `useSse` from `@efkit/ui-react/sse` or `@efkit/ui-ripple/sse` for status and controls and
+`createChannelHook(Events.channel)` for events; `useSseEvent(Events, name, handler)` is a shorthand
+for one exact event. See the [SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).
 
 ## Forms
 

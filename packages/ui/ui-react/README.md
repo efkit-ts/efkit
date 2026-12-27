@@ -169,12 +169,28 @@ reversible and `connect()` reopens it.
 ## Server-sent events
 
 Create `const Events = createSseClient({ url: "/events" })` from `@efkit/ui-react/sse` before browser
-mount; the factory registers its layer automatically. In a component, call
-`useSseEvent(Events, name, handler)` with an exact name or `"message"`, or use
-`createChannelHook(Events.channel)` to subscribe to the same exact event names through the channel.
-The callback receives a native `MessageEvent<string>`; the hook unsubscribes on unmount.
-Generator callbacks can `yield*` services from the browser layer.
-`useSse(Events)` returns the current `status` and the `connect()` and `close()` actions.
+mount; the factory registers its layer automatically. In a component, follow status and controls with
+`useSse(Events)` and subscribe to events through `createChannelHook(Events.channel)` from
+`@efkit/ui-react/channel`, using an exact name or `"message"`; `useSseEvent(Events, name, handler)` is
+a shorthand for one exact event. The callback receives a native `MessageEvent<string>`; the hook
+unsubscribes on unmount. Generator callbacks can `yield*` services from the browser layer.
+
+```tsx
+import { createChannelHook } from "@efkit/ui-react/channel";
+import { createSseClient, useSse } from "@efkit/ui-react/sse";
+
+const Events = createSseClient({ url: "/events" });
+const useEventSourceEvents = createChannelHook(Events.channel);
+
+export function Updates() {
+  const { status } = useSse(Events);
+  useEventSourceEvents("greeting", (event) => {
+    // event: MessageEvent<string>
+  });
+  return <span>{status}</span>;
+}
+```
+
 See the [SSE guide](https://efkit-ts.github.io/efkit/ui/sse/).
 
 ## Form

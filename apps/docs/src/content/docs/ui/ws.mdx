@@ -120,8 +120,9 @@ A token's `.layer` provides a `WsClient` with the following interface:
   subscription control frames to the server; `connected` and `disconnected` are local and never
   sent. The token's `.channel` exposes the same subscriptions through `createChannelHook`.
 
-The layer opens nothing when it is built. `useWs`, a channel subscription or `connect()` starts
-the connection; once started it stays open until `close()` or the layer scope ends.
+The layer opens nothing when it is built. `useWs`, `useWsEvent` or `connect()` starts the
+connection; a raw channel subscription only registers the exact event name and sends subscribe frames
+once connected. Once started it stays open until `close()` or the layer scope ends.
 
 `close()` is public and reversible: it stops auto-reconnecting, keeps subscriptions and
 configuration, and emits `disconnected` if a socket was open. `connect()` starts a fresh cycle and
@@ -208,10 +209,11 @@ browser globals exist. Offline pauses retries and moves to `offline`; online rec
 ## Hooks and handlers
 
 `useWs(token)` follows `WsState` and returns `{ state, connect, close }` (Ripple exposes `state` as a
-tracked value). `useWsEvent(token, name, handler)` and `createChannelHook(Products.channel)`
-subscribe to one exact event name. The hooks register the listener before connecting, connect the
-client on mount, unsubscribe and abort pending handlers on unmount, and keep the latest handler
-without resubscribing. Hooks tolerate a missing service (SSR or a missing layer) and no-op.
+tracked value). Bind `createChannelHook(Products.channel)` from the channel entrypoint to subscribe
+to exact event names; `useWsEvent(token, name, handler)` is a shorthand for one exact event and
+connects on mount. The hooks register the listener before connecting, unsubscribe and abort pending
+handlers on unmount, and keep the latest handler without resubscribing. Hooks tolerate a missing
+service (SSR or a missing layer) and no-op.
 Changing a literal event name, such as `` `product_detail:${id}` `` when `id` changes in state,
 resubscribes and sends the new server subscription.
 

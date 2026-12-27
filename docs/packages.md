@@ -1181,7 +1181,7 @@ Purpose: the React variant of Efkit's UI features: `useStore`, `useService` and 
 
 Band: UI
 
-Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./channel`, `./oidc-client` (also exported as the deprecated `./auth` alias), `./ws`, `./sse`. The root barrel re-exports the dialog, form, store and services APIs; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types.
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./channel`, `./oidc-client` (also exported as the deprecated `./auth` alias), `./ws`, `./sse`. The root barrel re-exports the dialog, form, store and services APIs; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types; `./sse` exports `useSse`, `useSseEvent` and the SSE APIs/types.
 
 Key files:
 
@@ -1195,7 +1195,7 @@ Key files:
   and execute handlers in the page environment; `channel/create-channel-hook.ts` binds a channel
   token to a hook with named-event and `ALL_EVENTS` overloads.
 
-Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
+Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types; `./sse` exports `useSse`, `useSseEvent` and the SSE APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
 
 Tests: `packages/ui/ui-react/test` mounts `useStore`, `DialogHost`, `useAuth`, the channel hooks and the WebSocket hooks in jsdom.
 
@@ -1205,7 +1205,7 @@ Purpose: the Ripple variant of Efkit's UI features: `useStore`, `useService` and
 
 Band: UI
 
-Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./channel`, `./oidc-client` (also exported as the deprecated `./auth` alias), `./ws`, `./sse`. The root barrel re-exports the dialog, form, store and services APIs; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types.
+Entrypoints: `.`, `./dialog`, `./form`, `./store`, `./services`, `./channel`, `./oidc-client` (also exported as the deprecated `./auth` alias), `./ws`, `./sse`. The root barrel re-exports the dialog, form, store and services APIs; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types; `./sse` exports `useSse`, `useSseEvent` and the SSE APIs/types.
 
 Key files:
 
@@ -1219,7 +1219,7 @@ Key files:
   token to a hook with named-event and `ALL_EVENTS` overloads.
 - Ripple compiles a component for the server and for the browser, so the package is published as its sources: the application's Vite compiles `src` as it does the application's own components, and `dist` holds the declarations.
 
-Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
+Exports: `./dialog` exports the dialog hooks/components and dialog APIs/types; `./form` exports the form hooks and form APIs/types; `./store` exports `useStore`, `createStore`, `storageStore` and store types; `./services` exports `useService` and `useSubscriptionRef`; `./oidc-client` exports `useAuth` and the auth APIs/types; `./channel` exports `createChannelHook`, `createChannel`, `ALL_EVENTS` and the channel APIs/types; `./ws` exports `useWs`, `useWsEvent` and the WebSocket APIs/types; `./sse` exports `useSse`, `useSseEvent` and the SSE APIs/types. The root barrel exports the dialog, form, store and services APIs/types.
 
 Tests: `packages/ui/ui-ripple/test` mounts `useStore`, `DialogHost`, `useAuth`, the channel hooks and the WebSocket hooks in jsdom.
 

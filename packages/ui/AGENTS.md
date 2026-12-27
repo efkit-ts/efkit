@@ -70,9 +70,10 @@ HTTP, WebSocket, server-sent events and channels. Forms are per-instance, token-
   user API.
 - Fixed services use bare hooks such as `useDialog()`.
 - Configured service hooks take the token first: `useAuth(token)`, `useWs(token)`, `useWsEvent(token, name, handler)`,
-  `useSse(token)`, `useSseEvent(token, name, handler)`. Feature tokens also expose `.channel`; a
-  channel token is bound once with `createChannelHook(token.channel)`; the returned hook takes the
-  exact event name or `ALL_EVENTS` and a handler. Users can also resolve `useService(token)`.
+  `useSse(token)`, `useSseEvent(token, name, handler)`. Feature tokens also expose `.channel`; bind
+  it once with `createChannelHook(token.channel)` and subscribe with exact event names or
+  `ALL_EVENTS`; `useWsEvent` and `useSseEvent` remain single-event shorthands. Users can also
+  resolve `useService(token)`.
 - Auth, WebSocket and SSE depend on the channel runtime and emit their events into it; the channel
   core never imports a feature. WS and SSE observe channel subscribe/unsubscribe lifecycle for
   server or native EventSource subscriptions; event names are literal (no client patterns).
