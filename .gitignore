@@ -15,3 +15,10 @@ results
 skills-lock.json
 
 .archify
+/apps/ui-benchmark/frameworks/**/.next
+/apps/ui-benchmark/frameworks/**/build
+/apps/ui-benchmark/frameworks/**/.tanstack
+/apps/ui-benchmark/frameworks/next/next-env.d.ts
+/apps/ui-benchmark/frameworks/tanstack-start/src/routeTree.gen.ts
+/apps/ui-benchmark/build-metrics.json
+/apps/ui-benchmark/results.json

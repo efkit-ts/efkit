@@ -5,7 +5,7 @@ function copyContext(own: object, parent: EventContext<unknown>): object {
 }
 
 function adoptContext(own: object, parent: EventContext<unknown>): object {
-  return Object.setPrototypeOf(own, parent);
+  return Object.assign(Object.create(parent), own);
 }
 
 /** Context inheritance helpers shared by dispatch selection and route execution. */

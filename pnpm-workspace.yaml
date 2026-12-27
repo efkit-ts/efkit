@@ -21,3 +21,4 @@ minimumReleaseAgeExclude:
   - '@effect/vitest@4.2.1'
   - effect@4.2.1
   - hono@5.0.6
+  - waku@1.0.0-rc.8

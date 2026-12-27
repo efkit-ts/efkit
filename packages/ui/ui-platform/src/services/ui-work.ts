@@ -1,4 +1,3 @@
-import type { LazyGenerator } from "@efkit/core/contracts";
 import type { FactoryHost } from "@efkit/core/runtime";
 import { invoke, runFactory } from "@efkit/core/runtime";
 import { Effect, Predicate } from "effect";
@@ -20,7 +19,7 @@ export function uiWork<A>(
   return Effect.suspend(() => {
     const value = work();
     return host && isGenerator(value)
-      ? runFactory(work as LazyGenerator<A>, host)
+      ? runFactory(() => value as Generator<unknown, A, unknown>, host)
       : (invoke(() => value) as Effect.Effect<A, unknown, unknown>);
   });
 }

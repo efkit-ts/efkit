@@ -18,7 +18,9 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
         appType: "custom",
         // Every imported file is a file in the build, as an image written as a path expects.
         ...(user.build?.assetsInlineLimit === undefined ? { build: { assetsInlineLimit: 0 } } : {}),
-        ssr: { noExternal: [/^@efkit\//] },
+        // Bundle the packages whose module graphs dominate cold start: resolving and loading hundreds of
+        // external Effect modules takes longer than parsing the one server bundle they become.
+        ssr: { noExternal: [/^@efkit\//, /^effect(\/|$)/, /^@effect\//] },
         // One runtime of each, the application's: the packages it links must not bring their own.
         resolve: {
           dedupe: ["effect", ...(options.renderer.dedupe ?? [])],

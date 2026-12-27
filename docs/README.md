@@ -15,24 +15,25 @@ Every document in this repository, what it holds, and when to reach it. The kind
 
 ## Documents in docs/
 
-| Document                                             | Kind         | Holds                                                                   | Reach it when                                                  |
-| ---------------------------------------------------- | ------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------- |
-| [architecture.md](./architecture.md)                 | reference    | Design: model, pipeline, DI, scoped execution.                          | You need to know how or why the runtime works.                 |
-| [packages.md](./packages.md)                         | reference    | Package map: purpose, entrypoints, key files, exports, tests.           | You need the package or file that owns something.              |
-| [lifecycles.md](./lifecycles.md)                     | reference    | Stage tables per transport, middleware, error handlers and budgets.     | You touch transport, lifecycle or middleware code.             |
-| [module-authoring.md](./module-authoring.md)         | guide        | Authoring modules, capabilities, decorators and adapters.               | You add or change a module, capability, decorator or adapter.  |
-| [performance.md](./performance.md)                   | guide        | One performance change: profile, baseline, measure, record, compare.    | You change runtime code for speed.                             |
-| [performance/baseline.md](./performance/baseline.md) | reference    | HTTP benchmark sets, feature parity, baseline and current results.      | You need current results or to check candidate equivalence.    |
-| [performance/analysis.md](./performance/analysis.md) | reference    | Gap analysis, CPU profiles, optimization record and next hypotheses.    | You choose the next performance change.                        |
-| [performance/schema.md](./performance/schema.md)     | reference    | Schema decoding self-comparison: interpreter, JIT, AOT and mixed modes. | You change schema decoding or compiler integration.            |
-| [performance/ssr.md](./performance/ssr.md)           | reference    | Meaningful SSR frontend metrics and measurement protocol.               | You measure or optimize SSR rendering, streaming or hydration. |
-| [development.md](./development.md)                   | procedure    | Prerequisites, commands and tooling.                                    | You install, run, check or build.                              |
-| [releasing.md](./releasing.md)                       | procedure    | Release channels and steps.                                             | You prepare, cut or verify a release.                          |
-| [roadmap.md](./roadmap.md)                           | roadmap      | Open work, ordered by milestone.                                        | You pick what to build, or check whether something is planned. |
-| [effect-adoption.md](./effect-adoption.md)           | decision log | Which Effect modules Efkit uses, rejects or has yet to decide on.       | You design a feature, add a package or upgrade Effect.         |
-| [agents/issue-tracker.md](./agents/issue-tracker.md) | reference    | Where issues live and how to work them.                                 | A skill reads or writes issues.                                |
-| [agents/triage-labels.md](./agents/triage-labels.md) | reference    | Triage label strings.                                                   | A skill applies a triage role.                                 |
-| [agents/domain.md](./agents/domain.md)               | reference    | How skills consume the glossary and ADRs.                               | A skill looks for domain vocabulary or decisions.              |
+| Document                                             | Kind         | Holds                                                                   | Reach it when                                                                  |
+| ---------------------------------------------------- | ------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [architecture.md](./architecture.md)                 | reference    | Design: model, pipeline, DI, scoped execution.                          | You need to know how or why the runtime works.                                 |
+| [packages.md](./packages.md)                         | reference    | Package map: purpose, entrypoints, key files, exports, tests.           | You need the package or file that owns something.                              |
+| [lifecycles.md](./lifecycles.md)                     | reference    | Stage tables per transport, middleware, error handlers and budgets.     | You touch transport, lifecycle or middleware code.                             |
+| [module-authoring.md](./module-authoring.md)         | guide        | Authoring modules, capabilities, decorators and adapters.               | You add or change a module, capability, decorator or adapter.                  |
+| [performance.md](./performance.md)                   | guide        | One performance change: profile, baseline, measure, record, compare.    | You change runtime code for speed.                                             |
+| [performance/baseline.md](./performance/baseline.md) | reference    | HTTP benchmark sets, feature parity, baseline and current results.      | You need current results or to check candidate equivalence.                    |
+| [performance/analysis.md](./performance/analysis.md) | reference    | Gap analysis, CPU profiles, optimization record and next hypotheses.    | You choose the next performance change.                                        |
+| [performance/schema.md](./performance/schema.md)     | reference    | Schema decoding self-comparison: interpreter, JIT, AOT and mixed modes. | You change schema decoding or compiler integration.                            |
+| [performance/ssr.md](./performance/ssr.md)           | reference    | Meaningful SSR frontend metrics and measurement protocol.               | You measure or optimize SSR rendering, streaming or hydration.                 |
+| [performance/ui.md](./performance/ui.md)             | reference    | UI framework SSR comparison: feature parity, results and optimizations. | You compare Efkit UI with Next.js, React Router, Waku, TanStack Start or Vike. |
+| [development.md](./development.md)                   | procedure    | Prerequisites, commands and tooling.                                    | You install, run, check or build.                                              |
+| [releasing.md](./releasing.md)                       | procedure    | Release channels and steps.                                             | You prepare, cut or verify a release.                                          |
+| [roadmap.md](./roadmap.md)                           | roadmap      | Open work, ordered by milestone.                                        | You pick what to build, or check whether something is planned.                 |
+| [effect-adoption.md](./effect-adoption.md)           | decision log | Which Effect modules Efkit uses, rejects or has yet to decide on.       | You design a feature, add a package or upgrade Effect.                         |
+| [agents/issue-tracker.md](./agents/issue-tracker.md) | reference    | Where issues live and how to work them.                                 | A skill reads or writes issues.                                                |
+| [agents/triage-labels.md](./agents/triage-labels.md) | reference    | Triage label strings.                                                   | A skill applies a triage role.                                                 |
+| [agents/domain.md](./agents/domain.md)               | reference    | How skills consume the glossary and ADRs.                               | A skill looks for domain vocabulary or decisions.                              |
 
 ## Where to look
 

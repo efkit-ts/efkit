@@ -4,12 +4,16 @@ export function trackReads<Input extends object>(
   names: readonly PropertyKey[],
   onRead: () => void,
 ): Input {
-  return new Proxy(input, {
-    get(target, key, receiver) {
-      if (names.includes(key)) {
+  for (const key of names) {
+    const value = Reflect.get(input, key);
+    Object.defineProperty(input, key, {
+      configurable: true,
+      enumerable: true,
+      get() {
         onRead();
-      }
-      return Reflect.get(target, key, receiver);
-    },
-  });
+        return value;
+      },
+    });
+  }
+  return input;
 }

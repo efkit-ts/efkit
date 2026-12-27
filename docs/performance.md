@@ -71,6 +71,9 @@ comparable work with the same scopes, finalizers and tracing.
 build the workspace first so Efkit cases run current code. Run timings on an otherwise idle
 machine. `pnpm benchmark:schema` runs the schema compiler self-benchmark (interpreter, JIT, AOT and
 mixed modes) on Node.js and Bun; see [docs/performance/schema.md](./performance/schema.md).
+`pnpm benchmark:ui` builds and runs the UI framework comparison (Efkit UI, Next.js, React Router,
+Waku, TanStack Start and Vike); see [docs/performance/ui.md](./performance/ui.md) and the raw
+[benchmark report](../apps/ui-benchmark/REPORT.md).
 [Development](./development.md#commands) describes every command.
 
 The workloads, compared stacks, equivalence rules and exclusions are in the

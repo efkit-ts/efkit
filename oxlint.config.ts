@@ -67,6 +67,12 @@ export default defineConfig({
       rules: tooling.rules,
     },
     {
+      // Benchmark fixtures mirror each framework's file conventions (Next metadata/default,
+      // Waku getConfig), and suite modules group helpers by measurement stage.
+      files: ["apps/ui-benchmark/**"],
+      rules: { "efkit/one-export-per-file": "off" },
+    },
+    {
       files: [
         "packages/core/compiler/test/fixtures/**/*.ts",
         "examples/example-ui-ripple/test/virtual/**/*.ts",
