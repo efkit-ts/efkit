@@ -14,10 +14,8 @@ import { createUiRouter } from "@efkit/ui-platform/router";
 import { hydrate } from "@lit-labs/ssr-client";
 import { render } from "lit";
 import { createCells } from "../services/cells.js";
-import { hookRuntime } from "../services/hook-runtime.js";
 import { LitUiEnvironment } from "../services/lit-environment.js";
 import { viewTemplate, type ViewRenderContext } from "../services/view-template.js";
-import { installLitHooks } from "./install-hooks.js";
 import { pageRefresh } from "./page-refresh.js";
 import { streamElement } from "./stream-element.js";
 
@@ -77,7 +75,6 @@ function hoistHead(root: HTMLElement, doc: Document, managed: Element[]): Elemen
 }
 
 export async function mountUi(root: ModuleClass, options: MountOptions): Promise<() => void> {
-  installLitHooks();
   streamElement.define();
   polyfillShadowDom(options.target);
   const doc = options.target.ownerDocument;
@@ -104,9 +101,7 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
   let stopCells: (() => void) | undefined;
   const context: ViewRenderContext = {
     server: false,
-    schedule: () => scheduleRender(),
     routerHost: undefined as never,
-    hosts: new Map(),
   };
   const router = createUiRouter({
     plan,
@@ -148,7 +143,6 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
       render(template as never, options.target);
       hydrated = true;
     }
-    viewTemplate.commit(context);
     managedHead = hoistHead(options.target, doc, managedHead);
   }
   function scheduleRender(): void {
@@ -174,10 +168,6 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
     forget();
     stopCells?.();
     router.dispose();
-    for (const host of context.hosts.values()) {
-      hookRuntime.cleanup(host);
-    }
-    context.hosts.clear();
     render(null as never, options.target);
     void environment.dispose();
   };

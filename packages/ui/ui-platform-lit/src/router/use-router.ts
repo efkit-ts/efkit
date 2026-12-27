@@ -1,14 +1,13 @@
 import type { Route, Router } from "@efkit/ui-platform/router";
-import type { Any as AnyRoute } from "effect/ui/Route";
-import { hookRuntime } from "../hooks.js";
+import { defineProperty } from "../services/define-property.js";
+import { RouterController } from "../services/router-controller.js";
 
-/**
- * The router of the page a component is rendered in. On the server it reports the request and
- * cannot move; in the browser it also navigates, and a component that reads it renders again when
- * the address or the shown route changes.
- */
-export function useRouter(): Router;
-export function useRouter<R extends AnyRoute | string>(): Router<Route<R>>;
-export function useRouter(): Router<Route> {
-  return hookRuntime.router();
+/** A property decorator that gives the field the router of the component's page. */
+export function useRouter() {
+  return (_value: undefined, context: ClassFieldDecoratorContext): void => {
+    defineProperty(context, (host) => {
+      const controller = new RouterController(host);
+      return () => controller.router as Router<Route>;
+    });
+  };
 }

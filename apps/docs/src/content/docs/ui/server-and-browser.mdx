@@ -106,11 +106,13 @@ import { LitElement, html } from "lit";
 import { WhoAmI } from "../actions/who-am-i.actions";
 
 export class Owner extends LitElement {
+  @useDispatcher(WhoAmI)
+  private whoAmI!: (action: WhoAmI) => Promise<string>;
+
   #answer: Promise<string> | undefined;
 
   render() {
-    const whoAmI = useDispatcher(WhoAmI);
-    this.#answer ??= whoAmI(new WhoAmI({}));
+    this.#answer ??= this.whoAmI(new WhoAmI({}));
     return html`<p>${stream(this.#answer, html`<p>waiting</p>`)}</p>`;
   }
 }
@@ -169,9 +171,10 @@ Effect.runFork(LitBrowser.mount(AppModule).pipe(Effect.provide(LitBrowser.layer(
 </TabItem>
 </Tabs>
 
-The browser host, `RippleBrowser` on Ripple and `ReactBrowser` on React,
-finds the element the server rendered the page into, and its `layer()` provides
-the browser's services. Its `mount`, such as `RippleBrowser.mount`,
+The browser host, `RippleBrowser` on Ripple, `ReactBrowser` on React and
+`LitBrowser` on Lit, finds the element the server rendered the page into, and
+its `layer()` provides the browser's services. Its `mount`, such as
+`RippleBrowser.mount`,
 reads the server's payload, builds the page's components for the browser,
 hydrates, and shows the page again when a [server action](#server-actions)
 asked for it. It runs until it is interrupted,
@@ -215,11 +218,10 @@ a component shows comes from its handler's `handle()`, as `data`, and a service 
 handler reads never reaches the browser (see
 [data and services](/ui/data-and-services/#services-stay-on-the-server)).
 
-An action is an event, and the dispatcher is the events mechanism's [manual
-dispatch](/fundamentals/events/#manual-dispatch): `@Action` is the dispatcher's
-decorator from `@efkit/events`, which `@efkit/ui-platform` re-exports. `@UseUi`'s
-`actions` register the handlers with `UseDispatcher`, and the server function the
-Vite plugin compiles yields the `Dispatcher` and dispatches the action.
+An action is an event dispatched through the events mechanism's [manual
+dispatch](/fundamentals/events/#manual-dispatch): `@UseUi`'s `actions` register
+`@Action` handlers with `UseDispatcher`, and the compiled server function yields
+the `Dispatcher` and dispatches the action.
 
 Define the action once, in a file that both the browser and the server import,
 as a message class made with `Schema.TaggedClass`. Its tag is the action's name
@@ -266,8 +268,8 @@ export class FindUserAction {
 export class UsersModule {}
 ```
 
-A component calls it with `useDispatcher`, from `@efkit/ui-platform-ripple`
-or from `@efkit/ui-platform-react/hydration`:
+A component calls it with `useDispatcher`, from `@efkit/ui-platform-ripple`,
+`@efkit/ui-platform-react/hydration` or `@efkit/ui-platform-lit/hydration`:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -321,12 +323,14 @@ export class UserDetail extends LitElement {
   static properties = { data: {} };
   declare data: UserDto;
 
+  @useDispatcher(FindUser)
+  private findUser!: (action: FindUser) => Promise<unknown>;
+
   render() {
-    const findUser = useDispatcher(FindUser);
     return html`
       <button
         @click=${async () => {
-          await findUser(new FindUser({ id: this.data.id }));
+          await this.findUser(new FindUser({ id: this.data.id }));
         }}
       >
         Ask
@@ -339,29 +343,24 @@ export class UserDetail extends LitElement {
 </TabItem>
 </Tabs>
 
-`useDispatcher(FindUser)` returns a plain function,
-`(action, { signal }?) => Promise<result>`, where the result is the type the class
-declares as `"~result"`. Use it as you want: in an event handler, as above, in an
-effect, or while the server renders: inside `trackAsync` on Ripple, in a
-Suspense boundary on React. How it works:
+`useDispatcher(FindUser)` returns `(action, { signal }?) => Promise<result>`,
+where the result is the class's `"~result"` type. Use it in an event handler, an
+effect, or while the server renders: inside `trackAsync` on Ripple, a Suspense
+boundary on React or `stream` on Lit. How it works:
 
-- The Vite plugin compiles the call into a server function. Its body yields the
-  dispatcher and dispatches the action by its tag, and it stays on the server;
-  the browser gets a request in its place, so the dispatcher never reaches the
+- The Vite plugin compiles the call into a server function that yields the
+  dispatcher and dispatches the action by its tag. It stays on the server; the
+  browser gets a request in its place, so the dispatcher never reaches the
   browser.
-- In the browser the call is the renderer's server-function request: a
-  same-origin `POST` to `/_$_efkit_ui_$_/actions/<hash>`, tagged with the page
-  the browser is on. It sends the action in its encoded form, and the server
-  function dispatches it in the environment of that page.
+- In the browser the call is a same-origin `POST` to
+  `/_$_efkit_ui_$_/actions/<hash>`, tagged with the page. It sends the encoded
+  action, and the server function dispatches it in the page's environment.
 - The handler runs as an event of the module that lists the action, so that
-  module's providers and the handler's own middleware apply. Every module that
-  mounts UI has the dispatcher, so a component calls any listed action from
-  whatever page it renders in, such as a layout's footer on every page. The
-  action's Schema decodes the input before the handler runs, and an input it
-  cannot decode fails.
-- The answer is the value the handler returned. The renderer's transport
-  carries values such as `Date` and `Map`, so the caller receives them as they
-  are.
+  module's providers and the handler's own middleware apply. Any page can call
+  any listed action. The action's Schema decodes the input before the handler
+  runs, and an input it cannot decode fails.
+- The answer is the value the handler returned, with values such as `Date` and
+  `Map` carried as they are.
 - A failed call rejects with the response's message. A `signal` aborts the request.
 - While the server renders, the same function runs in process, in the page's
   environment, and no request is made.
@@ -369,20 +368,18 @@ Suspense boundary on React. How it works:
   authorization: enforce your application's access policy before performing a
   mutation.
 
-The example's counter shows the whole path: `Bump` takes `{ delta }` and declares
-a number as its result, its handler changes a service of the counter module, and
-the component keeps the answer in its state.
-
 <details>
 <summary>Writing your own server function</summary>
 
 A component may also keep a function of its own on the server:
-`useServerAction(function* (…) { "use server"; … })` takes one function
-expression, a generator or an async function, whose body starts with the
-`"use server"` directive. It returns `(...args) => Promise<result>`; the Vite
-plugin keeps the body on the server and gives the browser a request, and the body
-cannot read the component's variables, so it takes them as arguments. A
-generator reads the page's module services with `yield*`:
+`useServerAction(function* (…) { … })` takes one function expression, a
+generator or an async function (Lit takes the component first:
+`useServerAction(this, function* (…) { … })`). It returns
+`(...args) => Promise<result>`; the Vite plugin keeps the body on the server and
+gives the browser a request, and the body cannot read the component's variables,
+so it takes them as arguments. For an action that belongs to a module, use
+`@Action` with `useDispatcher` so the module's middleware applies. A generator
+reads the page's module services with `yield*`:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -394,7 +391,6 @@ import { CounterService } from "../services/counter.service";
 
 export function BumpTwice() @{
   const bump = useServerAction(function* (step) {
-    "use server";
     const counter = yield* serviceKey(CounterService);
     return counter.bump(step);
   });
@@ -412,7 +408,6 @@ import { CounterService } from "../services/counter.service";
 
 export function BumpTwice() {
   const bump = useServerAction(function* (step) {
-    "use server";
     const counter = yield* serviceKey(CounterService);
     return counter.bump(step);
   });
@@ -438,15 +433,15 @@ import { LitElement, html } from "lit";
 import { CounterService } from "../services/counter.service";
 
 export class BumpTwice extends LitElement {
+  private bump = useServerAction(this, function* (step: number) {
+    const counter = yield* serviceKey(CounterService);
+    return counter.bump(step);
+  });
+
   render() {
-    const bump = useServerAction(function* (step) {
-      "use server";
-      const counter = yield* serviceKey(CounterService);
-      return counter.bump(step);
-    });
     return html`<button
       @click=${async () => {
-        await bump(2);
+        await this.bump(2);
       }}
     >
       Bump
@@ -464,7 +459,7 @@ export class BumpTwice extends LitElement {
 
 ### Live updates
 
-An action handler, or a `"use server"` function, may return an Effect `Stream`,
+An action handler, or a `useServerAction` function, may return an Effect `Stream`,
 such as `SubscriptionRef.changes` of a service's ref. Declare it as the action's
 result, and the call resolves to an `AsyncIterable` of the elements:
 
@@ -550,12 +545,22 @@ import { Visits } from "../actions/visits.actions";
 export class Visitors extends LitElement {
   static properties = { data: {}, count: { state: true }, synced: { state: true } };
   declare data: SlotProps<number>["data"];
-  count = 0;
-  synced = false;
-  #visits:
-    | ((action: Visits, options?: { signal?: AbortSignal }) => Promise<AsyncIterable<number>>)
-    | undefined;
+  declare count: number;
+  declare synced: boolean;
+
+  @useDispatcher(Visits)
+  private visits!: (
+    action: Visits,
+    options?: { signal?: AbortSignal },
+  ) => Promise<AsyncIterable<number>>;
+
   #abort: AbortController | undefined;
+
+  constructor() {
+    super();
+    this.count = 0;
+    this.synced = false;
+  }
 
   willUpdate(changed: Map<PropertyKey, unknown>) {
     if (changed.has("data") && !this.synced) {
@@ -565,14 +570,13 @@ export class Visitors extends LitElement {
   }
 
   render() {
-    this.#visits = useDispatcher(Visits);
     return html`<p>${`Visit #${this.count}, followed live`}</p>`;
   }
 
   firstUpdated() {
     const abort = (this.#abort = new AbortController());
     void (async () => {
-      for await (const next of await this.#visits!(new Visits({}), { signal: abort.signal })) {
+      for await (const next of await this.visits(new Visits({}), { signal: abort.signal })) {
         this.count = next;
       }
     })().catch(() => {});
@@ -594,9 +598,9 @@ runs with the services of the page the call came from; it ends when the componen
 unmounts, the browser stops reading or the request aborts. On Ripple a component
 can also pass the call to `trackAsync` inside `@try`, so that the server renders
 the first element; the editor cannot map a file that contains `@try` (see
-[getting started](/ui/getting-started/)). React has no counterpart: its server
-renders the count the slot's `handle()` loaded, and the effect starts following
-in the browser.
+[getting started](/ui/getting-started/)). React and Lit have no counterpart:
+their server renders the count the slot's `handle()` loaded, and the effect
+starts following in the browser.
 
 </div>
 
@@ -625,28 +629,25 @@ throws when it is not called while an action runs.
 
 ## Navigation
 
-The browser follows links of your own origin without a page load. A click on
-an `<a href>` asks the server for the page's payload alone and renders the page
-itself; the server runs the `handle()` methods and does not render the page. The
-payload has its own address, `payloadPath` followed by the page's (`/users/2?tab=a`
-is `/_$_efkit_ui_$_/payload/users/2?tab=a`), so a cache never mistakes it for
-the page. Every response of the UI, a page, a payload or an action, is sent with
+The browser follows same-origin links without a page load. A click on `<a href>`
+asks the server for the page's payload and renders the page itself; the server
+runs `handle()` and does not render the page. The payload has its own address,
+`payloadPath` plus the page's (`/users/2?tab=a` is
+`/_$_efkit_ui_$_/payload/users/2?tab=a`), so a cache never mistakes it for the
+page. Every UI response, page, payload or action, carries
 `cache-control: private, no-store`.
 The page is swapped in under the layouts it shares with
 the page shown, which stay mounted with their state, and updates the address.
 A page sets its own title with `<head>`. Back and forward do the same. The browser keeps what it handles
 better: a link to another origin, `target`, `download`, `rel="external"`,
 `data-efkit-reload`, a modified click, and a hash on the page already shown.
-A path no page matches, an error response, or a failed fetch becomes a full
-page load, so the server's error page is what the visitor sees. So does a
-payload from a server whose routes, layouts or slots differ from the browser's,
-as after a deploy while a tab stayed open: the payload carries the shape of the
-server's plan and the browser compares it with its own.
+A missing page, error response or failed fetch becomes a full page load,
+showing the server's error page. So does a payload whose server plan's routes,
+layouts or slots differ from the browser's, as after a deploy while a tab stayed
+open.
 
-When the pointer is over a link, or it has focus, the browser asks for the
-payload of that address once. The next navigation to the address uses it, and it
-is dropped after a few seconds or when the browser shows another page, so a
-prefetched payload is never older than one navigation or a few seconds.
+On hover or focus, the browser prefetches a link's payload once; the next
+navigation uses it, and it is dropped after a few seconds or another page.
 
 A `handle()` can stop the render with `cancel()` from `@efkit/ui-platform`: a
 document request is answered with `204`, and a navigation leaves the page and the
@@ -714,10 +715,13 @@ On React, a layout, page or slot renders again when its own props changed, such
 as `params`, `data` or `context`, and its state stays; a layout the next page
 shares does not render again unless its `data` changed, and a slot renders
 again only when its data did. A component that calls `useRouter()` renders again
-when the address or the shown route changes.
+when the address or the shown route changes. On Lit, each element updates its
+reactive properties when its props change, and `RouterController` requests an
+update when the route or address changes.
 
 `useRouter` reads and moves the page: `@efkit/ui-platform-ripple/router`
-provides it on Ripple and `@efkit/ui-platform-react/router` on React:
+provides it on Ripple, `@efkit/ui-platform-react/router` on React and
+`@efkit/ui-platform-lit/router` on Lit:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -756,14 +760,17 @@ export function Nav() {
 
 ```ts
 import { href, useRouter } from "@efkit/ui-platform-lit/router";
+import type { Router } from "@efkit/ui-platform-lit/router";
 import { LitElement, html } from "lit";
 
 export class Nav extends LitElement {
+  @useRouter()
+  private router!: Router;
+
   render() {
-    const router = useRouter();
     return html`
       <a href=${href("/users/:id", { id: 7, tab: "posts" })}>Ada</a>
-      <button @click=${() => router.navigate("/users")}>${router.url.pathname}</button>
+      <button @click=${() => this.router.navigate("/users")}>${this.router.url.pathname}</button>
     `;
   }
 }

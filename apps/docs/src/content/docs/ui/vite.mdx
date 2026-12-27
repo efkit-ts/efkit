@@ -46,16 +46,16 @@ export default defineConfig({ plugins: [efkit({ renderer: lit() })] });
 </Tabs>
 
 The renderer is the package that compiles your components: `ripple()` from
-`@efkit/ui-platform-ripple/vite`, or `react()` from
-`@efkit/ui-platform-react/vite`. It gives the plugin its compiler, the code
-that mounts the application in the browser, and what else its components need
-from a build; `@efkit/vite` itself names no renderer.
+`@efkit/ui-platform-ripple/vite`, `react()` from `@efkit/ui-platform-react/vite`
+or `lit()` from `@efkit/ui-platform-lit/vite`. It gives the plugin its compiler,
+the code that mounts the application in the browser, and what else its
+components need from a build; `@efkit/vite` itself names no renderer.
 
 The generated browser entry imports `@effect/platform-browser`, so the application
 depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 
-- compile the renderer's components (`.tsrx` on Ripple, `.tsx` on React), for
-  the server and for the browser;
+- compile the renderer's components (`.tsrx` on Ripple, `.tsx` on React, `.ts`
+  on Lit), for the server and for the browser;
 - lower Efkit's decorators and service-key reads, as `pnpm build` does for
   Efkit's own packages;
 - run `src/main.ts` in development and forward requests to it;
@@ -69,7 +69,7 @@ Every path is relative to the Vite root.
 
 | Option        | Default         | Meaning                                                                                                                                                                                                                                                                 |
 | ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `renderer`    | required        | The renderer's plugin set: `ripple()` or `react()`.                                                                                                                                                                                                                     |
+| `renderer`    | required        | The renderer's plugin set: `ripple()`, `react()` or `lit()`.                                                                                                                                                                                                            |
 | `main`        | `src/main.ts`   | The server entry that creates and runs the application.                                                                                                                                                                                                                 |
 | `app`         | `src/app.ts`    | The module that exports the root module, which the browser entry mounts.                                                                                                                                                                                                |
 | `appExport`   | `AppModule`     | The root module's export name.                                                                                                                                                                                                                                          |
@@ -111,9 +111,9 @@ A layout writes what goes into the document's `<head>`, because only you know
 its title, meta tags and fonts. Efkit writes everything else. On Ripple it
 writes the outer document (`<html>`, `<body>` and the element your page renders
 into) and moves the layout's `<head>` element into the document's head; on
-React the runtime renders the document and moves the layout's `<title>` and
-`<meta>` into the head. Ripple's `<head>` takes markup as any element does:
-control flow such as `@for`, `<link>` and `<script>` included.
+React and Lit the runtime moves the layout's `<title>`, `<meta>` and `<link>`
+tags into the head. Ripple's `<head>` takes markup as any element does: control
+flow such as `@for`, `<link>` and `<script>` included.
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -177,8 +177,8 @@ Efkit puts the tags that load the browser's script and the stylesheets of
 `styles`, whatever their names are in development or in a build, before the
 head the layout wrote, so what the layout wrote, and the styles Ripple renders
 for the page, come after the global stylesheet as they do in the browser; on
-React they follow the title and meta tags React hoisted. The page's payload
-follows, and a layout links nothing of its own.
+React and Lit they follow the title and meta tags the runtime hoisted. The page's
+payload follows, and a layout links nothing of its own.
 
 The plugin generates `virtual:efkit/assets`, which `app.ts` reads to serve the
 built files:
@@ -318,6 +318,7 @@ such as `@apply` can also go in the global stylesheet:
 
 A React component has no styles of its own: write its rules in a stylesheet of
 `src/assets` and list it in `styles`, as the example's `components.css` does.
+Lit components style their shadow root with `static styles` or a stylesheet.
 
 Ripple's scoped `<style>` blocks inside components keep working beside the
 global stylesheets; they are rendered into the page's head on the server and

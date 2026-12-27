@@ -139,7 +139,7 @@
       "@efkit/ui-platform-lit/router": ["./packages/ui/ui-platform-lit/src/router/index.ts"],
       "@efkit/ui-platform-lit/hydration": ["./packages/ui/ui-platform-lit/src/client/index.ts"],
       "@efkit/ui-platform-lit/environment": ["./packages/ui/ui-platform-lit/src/environment.ts"],
-      "@efkit/ui-platform-lit/hooks": ["./packages/ui/ui-platform-lit/src/hooks.ts"],
+      "@efkit/ui-platform-lit/controllers": ["./packages/ui/ui-platform-lit/src/controllers.ts"],
       "@efkit/ui-platform-lit/hydrate-support": [
         "./packages/ui/ui-platform-lit/src/client/hydrate-support.ts"
       ],

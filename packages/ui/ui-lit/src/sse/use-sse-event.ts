@@ -1,28 +1,15 @@
 import type { SseHandler, SseService } from "@efkit/ui/sse";
-import { LitUiEnvironment } from "@efkit/ui-platform-lit/environment";
-import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
-import { runEventHandler } from "../services/run-event-handler.js";
-import { useService } from "../services/use-service.js";
+import { SseEventController } from "./sse-event-controller.js";
 
-/** Subscribes to a server-sent event while the component is mounted. */
-export function useSseEvent(token: SseService, name: string, handler: SseHandler): void {
-  const service = useService(token);
-  const environment = LitUiEnvironment.get();
-  const latest = hookRuntime.useRef(handler);
-  hookRuntime.useEffect(() => {
-    latest.current = handler;
-  }, [handler]);
-  hookRuntime.useEffect(() => {
-    if (!service) {
-      return;
+/** A method decorator that subscribes the method to a server-sent event while connected. */
+export function useSseEvent(token: SseService, name: string) {
+  return (handler: Function, context: ClassMethodDecoratorContext): void => {
+    if (context.kind !== "method" || context.static || context.private) {
+      throw new Error("Efkit event decorators can only decorate instance methods");
     }
-    const controller = new AbortController();
-    const off = service.on(name, (event) => {
-      runEventHandler(environment, () => latest.current(event), controller.signal);
+    context.addInitializer(function (this: unknown) {
+      const bound = handler.bind(this) as unknown as SseHandler;
+      new SseEventController(this as never, token, name, bound);
     });
-    return () => {
-      controller.abort();
-      off();
-    };
-  }, [service, name, environment]);
+  };
 }

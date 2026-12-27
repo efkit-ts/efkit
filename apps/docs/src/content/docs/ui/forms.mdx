@@ -109,10 +109,13 @@ import { useForm } from "@efkit/ui-lit/form";
 import { LitElement, html } from "lit";
 
 export class SignupPage extends LitElement {
+  @useForm(SignupForm, {
+    initialValues: { email: "", description: "", role: "member" },
+  })
+  private form!: ReturnType<typeof SignupForm.create>;
+
   render() {
-    const form = useForm(SignupForm, {
-      initialValues: { email: "", description: "", role: "member" },
-    });
+    const form = this.form;
     const email = form.field("/email");
     const description = form.field("/description");
     const role = form.field("/role");
@@ -271,13 +274,16 @@ function EmailField() {
 <TabItem label="Lit">
 
 ```ts
-import { useField, useFormContext } from "@efkit/ui-lit/form";
+import { FieldController, FormContextController } from "@efkit/ui-lit/form";
 import { LitElement, html } from "lit";
 
 class EmailField extends LitElement {
+  private context = new FormContextController(this, SignupForm);
+  private emailField = new FieldController(this, SignupForm, "/email");
+
   render() {
-    const context = useFormContext(SignupForm);
-    const email = useField(SignupForm, "/email");
+    const context = this.context.value;
+    const email = this.emailField.value;
     const field = context.field("/email");
     return html`
       <input
@@ -397,15 +403,19 @@ function AddressStep({ onBack }: { onBack: () => void }) {
 <TabItem label="Lit">
 
 ```ts
-import { useFormContext } from "@efkit/ui-lit/form";
+import { FormContextController } from "@efkit/ui-lit/form";
 import { LitElement, html } from "lit";
 
 class AccountStep extends LitElement {
   static properties = { onNext: {} };
   declare onNext: () => void;
 
+  private account = new FormContextController(this, CheckoutForm, {
+    fields: ["/email", "/password"],
+  });
+
   render() {
-    const account = useFormContext(CheckoutForm, { fields: ["/email", "/password"] });
+    const account = this.account.value;
     return html`
       <fieldset>
         <input name=${account.field("/email").name} @input=${account.field("/email").onChange} />
@@ -430,8 +440,10 @@ class AddressStep extends LitElement {
   static properties = { onBack: {} };
   declare onBack: () => void;
 
+  private address = new FormContextController(this, CheckoutForm, { fields: ["/address"] });
+
   render() {
-    const address = useFormContext(CheckoutForm, { fields: ["/address"] });
+    const address = this.address.value;
     return html`
       <fieldset>
         <input
@@ -554,16 +566,20 @@ function AddressRow({ index }: { index: number }) {
 <TabItem label="Lit">
 
 ```ts
-import { useForm, useFormContext } from "@efkit/ui-lit/form";
+import { FormContextController, FormController } from "@efkit/ui-lit/form";
 import { LitElement, html } from "lit";
 
 class SignupPage extends LitElement {
+  private signup = new FormController(this, SignupForm, {
+    initialValues: { addresses: [] },
+  });
+
   render() {
-    const form = useForm(SignupForm, { initialValues: { addresses: [] } });
+    const form = this.signup.form;
     const addresses = form.field("/addresses");
     return html`
       <form>
-        ${addresses.items().map((row) => AddressRow({ index: row.index }))}
+        ${addresses.items().map((row) => html`<address-row .index=${row.index}></address-row>`)}
         <button type="button" @click=${() => addresses.append({ street: "", zip: "" })}>
           Add address
         </button>
@@ -576,8 +592,12 @@ class AddressRow extends LitElement {
   static properties = { index: {} };
   declare index: number;
 
+  private row = new FormContextController(this, SignupForm, () => ({
+    fields: [`/addresses/${this.index}`],
+  }));
+
   render() {
-    const row = useFormContext(SignupForm, { fields: [`/addresses/${this.index}`] });
+    const row = this.row.value;
     return html`
       <input
         name=${row.field(`/addresses/${this.index}/street`).name}
@@ -668,25 +688,32 @@ const form = useForm(SignupForm, {
 <TabItem label="Lit">
 
 ```ts
-import { useForm } from "@efkit/ui-lit/form";
+import { FormController } from "@efkit/ui-lit/form";
+import { LitElement } from "lit";
 
-const form = useForm(SignupForm, {
-  initialValues: { email: "", name: "" },
-  checks: {
-    "/name": (name) => (String(name).trim() === "" ? ["Name is required"] : []),
-    "/email": async (email) =>
-      (await isEmailTaken(String(email))) ? ["Email is already taken"] : [],
-    "/emailGenerator": function* (email) {
-      const users = yield* Users;
-      return (yield* users.isEmailTaken(String(email))) ? ["Email is already taken"] : [];
-    },
-    "/emailEffect": (email) =>
-      Effect.gen(function* () {
+class SignupPage extends LitElement {
+  private form = new FormController(this, SignupForm, {
+    initialValues: { email: "", name: "" },
+    checks: {
+      // Normal function: synchronous messages.
+      "/name": (name) => (String(name).trim() === "" ? ["Name is required"] : []),
+      // Async function: Promise of messages.
+      "/email": async (email) =>
+        (await isEmailTaken(String(email))) ? ["Email is already taken"] : [],
+      // Generator: yields the page service and returns messages.
+      "/emailGenerator": function* (email) {
         const users = yield* Users;
         return (yield* users.isEmailTaken(String(email))) ? ["Email is already taken"] : [];
-      }),
-  },
-});
+      },
+      // Effect: same contract when Effect composition is needed.
+      "/emailEffect": (email) =>
+        Effect.gen(function* () {
+          const users = yield* Users;
+          return (yield* users.isEmailTaken(String(email))) ? ["Email is already taken"] : [];
+        }),
+    },
+  });
+}
 ```
 
 </TabItem>
@@ -765,17 +792,18 @@ import { useEffectCallback } from "@efkit/ui-platform-lit/hydration";
 import { LitElement, html } from "lit";
 
 class SignupPage extends LitElement {
+  private submit = useEffectCallback(this, function* () {
+    const data = yield* SignupForm.submitted;
+    yield* save(data);
+  });
+
   render() {
-    const submit = useEffectCallback(function* () {
-      const data = yield* SignupForm.submitted;
-      yield* save(data);
-    });
     return html`
       <form
         novalidate
         @submit=${(event: Event) => {
           event.preventDefault();
-          void submit();
+          void this.submit();
         }}
       >
         ...
@@ -788,6 +816,6 @@ class SignupPage extends LitElement {
 </TabItem>
 </Tabs>
 
-`useEffectCallback` from `@efkit/ui-platform-react/hydration` or
-`@efkit/ui-platform-ripple/hydration` runs a generator, Effect or async function locally in the
-page environment with no server roundtrip.
+`useEffectCallback` runs a generator, Effect or async function locally in the page environment
+with no server roundtrip. React and Ripple take the function alone; Lit takes the component first:
+`useEffectCallback(this, function* () { … })`.

@@ -9,6 +9,9 @@ export class ActionPage extends LitElement {
   declare count: number;
   declare synced: boolean;
 
+  @useDispatcher(Increment)
+  private increment!: (action: Increment) => Promise<number>;
+
   constructor() {
     super();
     this.count = 0;
@@ -23,7 +26,6 @@ export class ActionPage extends LitElement {
   }
 
   render() {
-    const increment = useDispatcher(Increment);
     return html`
       <article class="page action-page">
         <h1>Action</h1>
@@ -31,7 +33,7 @@ export class ActionPage extends LitElement {
         <button
           class="increment"
           @click=${async () => {
-            this.count = await increment(new Increment({}));
+            this.count = await this.increment(new Increment({}));
           }}
         >
           Increment

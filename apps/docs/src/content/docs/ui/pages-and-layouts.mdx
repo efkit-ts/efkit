@@ -104,7 +104,8 @@ when the query has none or has another value. A param its Schema cannot
 decode, or a required query field that fails, is a page that does not exist:
 the request answers 404 and the matching [error page](#error-pages) renders.
 Type the component's props with `PageRouteProps<typeof DashboardRoute.routes.Dashboard>`,
-from `@efkit/ui-platform` or, on React, `@efkit/ui-platform-react`.
+from `@efkit/ui-platform` on Ripple, `@efkit/ui-platform-react` on React or
+`@efkit/ui-platform-lit` on Lit.
 
 Build links from the same union, so they are typed too:
 `DashboardRoute.Dashboard.href({ search: { range: "week" } })`. The server

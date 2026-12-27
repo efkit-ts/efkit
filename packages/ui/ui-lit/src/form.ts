@@ -1,3 +1,6 @@
+export { FormController } from "./form/form-controller.js";
+export { FieldController } from "./form/field-controller.js";
+export { FormContextController } from "./form/form-context-controller.js";
 export { useForm } from "./form/use-form.js";
 export { useFormContext } from "./form/use-form-context.js";
 export { useField } from "./form/use-field.js";

@@ -1,6 +1,8 @@
 import type { Environment, UiComponent, UiStreamTemplate, UiView } from "@efkit/ui-platform";
+import { Context } from "effect";
 import { LitElement, html } from "lit";
 import { describe, expect, it } from "vitest";
+import { EfkitController } from "../../src/controllers.js";
 import { litUiPlatform } from "../../src/services/lit-renderer.js";
 import { stream } from "../../src/services/stream.js";
 
@@ -122,5 +124,41 @@ describe("Lit server render", () => {
     }
     expect(rest).toContain("late");
     expect(rest).toContain("</html>");
+  });
+});
+
+class Greeting extends Context.Service<Greeting, string>()("test/render/Greeting") {}
+
+class GreetingController extends EfkitController {
+  get greeting(): string | undefined {
+    return this.resolve(Greeting);
+  }
+}
+
+class GreetingPage extends LitElement {
+  private greeting = new GreetingController(this);
+
+  render() {
+    return html`<p class="greeting">${this.greeting.greeting}</p>`;
+  }
+}
+customElements.define("efkit-test-greeting", GreetingPage);
+
+describe("Lit server render with Effect controllers", () => {
+  it("resolves services from the level environment bound to a LitElement", async () => {
+    const env = {
+      resolve: (token: unknown) => (token === Greeting ? "hello" : undefined),
+      run: async (work: () => unknown) => work(),
+    } as Environment;
+    const view: UiView = {
+      layouts: [],
+      page: {
+        component: GreetingPage as never,
+        environment: env,
+        props: { params: {}, data: undefined, parents: [], context, slots: {} },
+      } as PageView,
+    };
+    const { body } = await litUiPlatform().render(view, signal());
+    expect(body).toContain('<p class="greeting"><!--lit-part-->hello<!--/lit-part--></p>');
   });
 });

@@ -258,10 +258,10 @@ registered clients, and each environment disposes its own acquisitions.
   private with `Layer.provide`. Users resolve services with `useService(token)` or `yield* token`;
   `dialogOf(store)` binds the dialog facade for plain code. Runtime packages mirror the core
   entrypoints (`./dialog`, `./form`, `./store`, `./services`, `./oidc-client`, `./ws`, `./sse`),
-  while their root barrels re-export non-optional features. `ReactBrowser.layer` and
-  `RippleBrowser.layer` merge the application's `services`; the application provides
-  `DialogService.layer()` there for dialogs, and `DialogHost` renders the first waiting dialog in a
-  portal. The same synchronous resolution backs `useService` for any page service.
+  while their root barrels re-export non-optional features. `ReactBrowser.layer`,
+  `RippleBrowser.layer` and `LitBrowser.layer` merge the application's `services`; the application
+  provides `DialogService.layer()` there for dialogs, and `DialogHost` renders the first waiting
+  dialog in a portal. The same synchronous resolution backs `useService` for any page service.
 - **Forms.** `createForm(schema, options?)` returns a token that keeps one active `Form` while each
   instance takes its own `initialValues`. Field validation composes with Effect `Validation`, and
   `parse()` runs the schema through Standard Schema v1, yielding the decoded output or failing with
@@ -272,7 +272,7 @@ registered clients, and each environment disposes its own acquisitions.
 - **OIDC.** `@efkit/ui/oidc-client` wraps `oidc-client-ts` in `createOidcClient(options?)`: it
   discovers metadata or validates supplied configuration, keeps only a token-free projected user in
   state, renews `accessToken()` on demand, validates callback URLs and `returnTo`, and is bridged by
-  `useAuth(token)` in both runtime packages; root UI entrypoints do not load auth.
+  `useAuth(token)` in the runtime packages; root UI entrypoints do not load auth.
 - **HTTP.** `@efkit/ui/http` exposes `createHttpClient`; its `HttpService` layer runs typed and raw
   requests through Effect `HttpClient`/`FetchHttpClient` and a per-client hidden EventBus lifecycle
   (`auth`, `envelope`, `handle`, `response`, `result`) with generic header providers, parser and

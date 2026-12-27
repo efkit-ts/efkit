@@ -51,8 +51,8 @@ Effect.provide([NodeHttpServer.layer(createServer, { port }), LitUiPlatform.laye
 );`;
 
 This guide starts an Efkit UI application with one server-rendered page. It
-uses Ripple; where React's code differs, a React tab holds it beside the
-Ripple code.
+uses Ripple; where React or Lit differs, a tab holds its code beside the Ripple
+code.
 
 ## Create an application
 
@@ -452,7 +452,8 @@ Create `src/assets/styles.css`:
 
 ### Write a component
 
-Create `src/home.tsrx`, or `src/home.tsx` on React:
+Create `src/home.tsrx`, or `src/home.tsx` on React (a Lit component is a `.ts`
+file):
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -501,14 +502,14 @@ export class Home extends LitElement {
 </TabItem>
 </Tabs>
 
-Ripple uses `.tsrx` files and the `@{ ... }` component body. Component markup
-has one root; use a fragment (`<>...</>`) when the output needs multiple
-siblings.
+Ripple uses `.tsrx` files and the `@{ ... }` component body; Lit components are
+`.ts` files. Component markup has one root; use a fragment (`<>...</>`) when the
+output needs multiple siblings.
 
 ### Write the document
 
 The page's `<head>` belongs to a layout, so you write the head you want.
-Create `src/shell.tsrx`, or `src/shell.tsx` on React:
+Create `src/shell.tsrx`, or `src/shell.tsx` on React (`.ts` on Lit):
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -572,9 +573,9 @@ Efkit writes the rest of the document: the tags that load the browser's script
 and the stylesheet, whatever their names are in development or in a build, go
 at the start of the head, before what the shell wrote. On Ripple, the runtime
 moves the shell's `<head>` into the document's head, and Efkit writes the
-surrounding `<html>`, `<body>` and the element your page renders into. On
-React, the runtime renders the document itself, moves the shell's title and
-meta tags into the head, and Efkit adds the tags after them.
+surrounding `<html>`, `<body>` and the element your page renders into. On React
+and Lit, the runtime moves the shell's title and meta tags into the head, and
+Efkit writes the rest of the document around them.
 
 ### Register the page
 

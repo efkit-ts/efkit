@@ -1,3 +1,4 @@
+export { RouterController } from "../services/router-controller.js";
 export { useRouter } from "./use-router.js";
 export { href } from "@efkit/ui-platform/router";
 export type {

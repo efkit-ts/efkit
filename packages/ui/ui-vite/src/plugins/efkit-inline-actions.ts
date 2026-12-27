@@ -14,8 +14,8 @@ export interface InlineActionsPluginOptions {
 
 /**
  * Server functions: `useDispatcher(Action)` in a component compiles into a server function that
- * dispatches the action, and `useServerAction(function* () { "use server"; … })` keeps its function
- * on the server. The browser calls them through the platform's action route.
+ * dispatches the action, and `useServerAction(function* () { … })` keeps its function on the
+ * server. The browser calls them through the platform's action route.
  */
 export function inlineActionsPlugin(options: InlineActionsPluginOptions): Plugin {
   let config: ResolvedConfig;

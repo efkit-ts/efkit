@@ -6,11 +6,14 @@ import { Late } from "../actions.js";
 export class StreamPage extends LitElement {
   static properties = { data: {}, params: {}, parents: {}, context: {}, slots: {} };
   declare data: PageProps["data"];
+
+  @useDispatcher(Late)
+  private late!: (action: Late) => Promise<string>;
+
   #answer: Promise<string> | undefined;
 
   render() {
-    const late = useDispatcher(Late);
-    this.#answer ??= late(new Late({}));
+    this.#answer ??= this.late(new Late({}));
     return html`
       <article class="page stream-page">
         <h1>Stream</h1>

@@ -194,24 +194,28 @@ export function Account() {
 
 ```ts
 import { useAuth } from "@efkit/ui-lit/oidc-client";
+import type { UseAuthResult } from "@efkit/ui-lit/oidc-client";
 import { LitElement, html } from "lit";
 import { AccountAuth } from "./auth.js";
 
 export class Account extends LitElement {
+  @useAuth(AccountAuth)
+  private auth!: UseAuthResult;
+
   render() {
-    const { state, signIn, signOut } = useAuth(AccountAuth);
+    const { state } = this.auth;
     if (state.status === "loading") {
       return html`<p>Checking session...</p>`;
     }
     if (state.status !== "authenticated") {
       return html`
         ${state.error ? html`<p role="alert">${state.error.message}</p>` : null}
-        <button @click=${() => void signIn().promise()}>Sign in</button>
+        <button @click=${() => void this.auth.signIn().promise()}>Sign in</button>
       `;
     }
     return html`
       <span>${String(state.user.profile.name ?? state.user.sub)}</span>
-      <button @click=${() => void signOut().promise()}>Sign out</button>
+      <button @click=${() => void this.auth.signOut().promise()}>Sign out</button>
     `;
   }
 }

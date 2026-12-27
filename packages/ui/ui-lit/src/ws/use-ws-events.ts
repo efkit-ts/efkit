@@ -1,7 +1,15 @@
 import type { WsHandler, WsService } from "@efkit/ui/ws";
-import { useWsSubscription } from "./use-ws-subscription.js";
+import { WsSubscriptionController } from "./ws-subscription-controller.js";
 
-/** Subscribes `handler` to events matching `pattern` while the component is mounted. */
-export function useWsEvents(token: WsService, pattern: string, handler: WsHandler): void {
-  useWsSubscription(token, pattern, handler);
+/** A method decorator that subscribes the method to a WebSocket event pattern while connected. */
+export function useWsEvents(token: WsService, pattern: string) {
+  return (handler: Function, context: ClassMethodDecoratorContext): void => {
+    if (context.kind !== "method" || context.static || context.private) {
+      throw new Error("Efkit event decorators can only decorate instance methods");
+    }
+    context.addInitializer(function (this: unknown) {
+      const bound = handler.bind(this) as unknown as WsHandler;
+      new WsSubscriptionController(this as never, token, pattern, bound);
+    });
+  };
 }

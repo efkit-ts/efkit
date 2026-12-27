@@ -22,7 +22,7 @@ export class LitUiEnvironment {
     return this.#routerHost;
   }
 
-  /** The mounted browser environment, used by LitElement updates before their level props arrive. */
+  /** The mounted browser environment, used by LitElement controllers in the browser. */
   static client():
     | { readonly environment: Environment; readonly routerHost: RouterHost }
     | undefined {

@@ -27,13 +27,13 @@
       "types": "./dist/vite/index.d.ts",
       "import": "./dist/vite.js"
     },
-    "./hooks": {
-      "types": "./dist/hooks.d.ts",
-      "import": "./dist/hooks.js"
-    },
     "./hydrate-support": {
-      "types": "./dist/hydrate-support.d.ts",
+      "types": "./dist/client/hydrate-support.d.ts",
       "import": "./dist/hydrate-support.js"
+    },
+    "./controllers": {
+      "types": "./dist/controllers.d.ts",
+      "import": "./dist/controllers.js"
     }
   },
   "scripts": {

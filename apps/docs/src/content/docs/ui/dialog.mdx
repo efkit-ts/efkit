@@ -51,15 +51,23 @@ const name = yield * prompt("Name?", { defaultText: "Ada" }); // string | null
 
 ```ts
 import { useDialog } from "@efkit/ui-lit/dialog";
+import type { Dialog } from "@efkit/ui-lit/dialog";
+import { LitElement, html } from "lit";
 
-const { alert, confirm, prompt } = useDialog();
+export class DeleteButton extends LitElement {
+  @useDialog()
+  private dialog!: Dialog;
 
-if (await confirm("Delete this user?", { title: "Users" }).promise()) {
-  await remove();
+  async remove() {
+    if (await this.dialog.confirm("Delete this user?", { title: "Users" }).promise()) {
+      await remove();
+    }
+  }
+
+  render() {
+    return html`<button @click=${this.remove}>Delete</button>`;
+  }
 }
-
-yield * alert("Saved");
-const name = yield * prompt("Name?", { defaultText: "Ada" });
 ```
 
 </TabItem>
@@ -112,7 +120,7 @@ export function AppShell({ children }: LayoutProps) {
 
 ```ts
 import type { LayoutProps } from "@efkit/ui-platform-lit";
-import { DialogHost } from "@efkit/ui-lit/dialog";
+import "@efkit/ui-lit/dialog";
 import { LitElement, html } from "lit";
 
 export class AppShell extends LitElement {
@@ -121,7 +129,7 @@ export class AppShell extends LitElement {
 
   render() {
     return html`<div class="shell">${this.children}</div>
-      ${DialogHost({})}`;
+      <efkit-dialog-host></efkit-dialog-host>`;
   }
 }
 ```
@@ -138,8 +146,9 @@ call's options override them. `DialogView` is the optional built-in HTML dialog
 component; `NativeDialog` is the default browser-dialog component. The view is a component: it draws `message`,
 `title` and `defaultText`, labels its buttons `submitLabel` and `cancelLabel`,
 and calls `onSubmit(text?)` or `onCancel()` to end the call that asked.
-`useRenderDialog(view, options)` sets the same view from a component and
-restores the previous context on unmount.
+`useRenderDialog(view, options)` on React and Ripple, or
+`new RenderDialogController(this, view, options)` on Lit, sets the same view
+from a component and restores the previous context on unmount.
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
@@ -201,7 +210,7 @@ function ConfirmDialog({
 
 ```ts
 import type { DialogProps } from "@efkit/ui-lit/dialog";
-import { DialogHost } from "@efkit/ui-lit/dialog";
+import "@efkit/ui-lit/dialog";
 import { html } from "lit";
 
 function ConfirmDialog({
@@ -223,10 +232,10 @@ function ConfirmDialog({
 }
 
 // In the root layout:
-DialogHost({
-  view: ConfirmDialog,
-  options: { title: "Confirm", submitLabel: "Yes", cancelLabel: "No" },
-});
+html`<efkit-dialog-host
+  .view=${ConfirmDialog}
+  .options=${{ title: "Confirm", submitLabel: "Yes", cancelLabel: "No" }}
+></efkit-dialog-host>`;
 ```
 
 </TabItem>
@@ -250,4 +259,4 @@ facade with `yield* DialogService` or `useService(DialogService)`; plain code
 and tests can bind the same facade with `dialogOf(store)`. `useSubscriptionRef`
 follows the store's `SubscriptionRef`; `DialogHost` of
 `@efkit/ui-ripple/dialog`, `@efkit/ui-react/dialog` or `@efkit/ui-lit/dialog` is the built-in host; it defaults to `NativeDialog`. The
-browser host does not include it automatically: provide `DialogService.layer()` in `ReactBrowser.layer({ services })` or `RippleBrowser.layer({ services })`.
+browser host does not include it automatically: provide `DialogService.layer()` in `ReactBrowser.layer({ services })`, `RippleBrowser.layer({ services })` or `LitBrowser.layer({ services })`.
