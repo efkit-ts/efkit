@@ -3,6 +3,8 @@ export { ServerActionsController } from "./server-actions-controller.js";
 export { useDispatcher } from "./use-dispatcher.js";
 export { useServerAction } from "./use-server-action.js";
 export { useEffectCallback } from "./use-effect-callback.js";
+export { useStream } from "./use-stream.js";
+export type { StreamState, UseStreamOptions } from "./use-stream.js";
 export { rpc } from "./rpc.js";
 export { LitUiEnvironment, LevelEnvironment } from "../environment.js";
 export type { RpcOptions } from "./rpc.js";

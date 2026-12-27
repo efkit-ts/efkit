@@ -479,32 +479,31 @@ export class VisitsAction {
 }
 ```
 
-A component renders the count its handler loaded and follows the stream from an
-effect, which runs in the browser only. Aborting the call's `signal` when the
-component unmounts stops the stream:
+A component renders the count its handler loaded and follows the stream with
+`useStream`. It aborts the call when the component unmounts or its dependencies
+change; stream failures are available as `error`:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">
 
 ```ts
 import type { SlotProps } from "@efkit/ui-platform";
-import { effect, track } from "ripple";
-import { useDispatcher } from "@efkit/ui-platform-ripple";
+import { useDispatcher, useStream } from "@efkit/ui-platform-ripple";
 import { Visits } from "../actions/visits.actions";
 
 export function Visitors({ data }: SlotProps<number>) @{
   const visits = useDispatcher(Visits);
-  const count = track(data);
-  effect(() => {
-    const abort = new AbortController();
-    void (async () => {
-      for await (const next of await visits(new Visits({}), { signal: abort.signal })) {
-        count.value = next;
-      }
-    })().catch(() => {});
-    return () => abort.abort();
-  });
-  <p>{`Visit #${count.value}, followed live`}</p>
+  const count = useStream(
+    (signal) => visits(new Visits({}), { signal }),
+    { initial: data },
+  );
+  <p>
+    {count.error === undefined
+      ? `Visit #${count.value}, followed live`
+      : count.error instanceof Error
+        ? count.error.message
+        : "Live updates failed"}
+  </p>
 }
 ```
 
@@ -512,24 +511,22 @@ export function Visitors({ data }: SlotProps<number>) @{
 <TabItem label="React">
 
 ```tsx
-import { useEffect, useState } from "react";
 import type { SlotProps } from "@efkit/ui-platform-react";
-import { useDispatcher } from "@efkit/ui-platform-react/hydration";
+import { useDispatcher, useStream } from "@efkit/ui-platform-react/hydration";
 import { Visits } from "../actions/visits.actions";
 
 export function Visitors({ data }: SlotProps<number>) {
   const visits = useDispatcher(Visits);
-  const [count, setCount] = useState(data);
-  useEffect(() => {
-    const abort = new AbortController();
-    void (async () => {
-      for await (const next of await visits(new Visits({}), { signal: abort.signal })) {
-        setCount(next);
-      }
-    })().catch(() => {});
-    return () => abort.abort();
-  }, []);
-  return <p>{`Visit #${count}, followed live`}</p>;
+  const count = useStream((signal) => visits(new Visits({}), { signal }), { initial: data });
+  return (
+    <p>
+      {count.error === undefined
+        ? `Visit #${count.value}, followed live`
+        : count.error instanceof Error
+          ? count.error.message
+          : "Live updates failed"}
+    </p>
+  );
 }
 ```
 
@@ -538,15 +535,13 @@ export function Visitors({ data }: SlotProps<number>) {
 
 ```ts
 import type { SlotProps } from "@efkit/ui-platform-lit";
-import { useDispatcher } from "@efkit/ui-platform-lit/hydration";
+import { useDispatcher, useStream } from "@efkit/ui-platform-lit/hydration";
 import { LitElement, html } from "lit";
 import { Visits } from "../actions/visits.actions";
 
 export class Visitors extends LitElement {
-  static properties = { data: {}, count: { state: true }, synced: { state: true } };
+  static properties = { data: {} };
   declare data: SlotProps<number>["data"];
-  declare count: number;
-  declare synced: boolean;
 
   @useDispatcher(Visits)
   private visits!: (
@@ -554,37 +549,20 @@ export class Visitors extends LitElement {
     options?: { signal?: AbortSignal },
   ) => Promise<AsyncIterable<number>>;
 
-  #abort: AbortController | undefined;
-
-  constructor() {
-    super();
-    this.count = 0;
-    this.synced = false;
-  }
-
-  willUpdate(changed: Map<PropertyKey, unknown>) {
-    if (changed.has("data") && !this.synced) {
-      this.count = this.data;
-      this.synced = true;
-    }
-  }
+  private count = useStream(this, (signal) => this.visits(new Visits({}), { signal }), {
+    initial: () => this.data,
+  });
 
   render() {
-    return html`<p>${`Visit #${this.count}, followed live`}</p>`;
-  }
-
-  firstUpdated() {
-    const abort = (this.#abort = new AbortController());
-    void (async () => {
-      for await (const next of await this.visits(new Visits({}), { signal: abort.signal })) {
-        this.count = next;
+    return html`<p>
+      ${
+        this.count.error === undefined
+          ? `Visit #${this.count.value}, followed live`
+          : this.count.error instanceof Error
+            ? this.count.error.message
+            : "Live updates failed"
       }
-    })().catch(() => {});
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this.#abort?.abort();
+    </p>`;
   }
 }
 ```
@@ -595,12 +573,20 @@ export class Visitors extends LitElement {
 The server renders the count in the page, and the browser then shows each next
 element as the server produces it. The server answers the call as a stream that
 runs with the services of the page the call came from; it ends when the component
-unmounts, the browser stops reading or the request aborts. On Ripple a component
-can also pass the call to `trackAsync` inside `@try`, so that the server renders
-the first element; the editor cannot map a file that contains `@try` (see
-[getting started](/ui/getting-started/)). React and Lit have no counterpart:
-their server renders the count the slot's `handle()` loaded, and the effect
-starts following in the browser.
+unmounts, its dependencies change, the browser stops reading or the request
+aborts. `useStream` shows the slot's initial value during server rendering and
+exposes stream failures through `error`. On Ripple a component can also pass the
+call to `trackAsync` inside `@try`, so that the server renders the first element;
+the editor cannot map a file that contains `@try` (see
+[getting started](/ui/getting-started/)).
+
+Each element replaces `value`. For an event stream that should build a list or
+total, fold the events upstream and yield the accumulated value instead.
+
+Add values captured by the source to `deps` when they can change: React takes a
+dependency array, while Ripple and Lit take a callback returning the current
+values. React also restarts when `initial` changes; Lit evaluates its `initial`
+callback when rendering and when a stream restarts.
 
 </div>
 

@@ -5,6 +5,8 @@ export { LevelEnvironment } from "./services/level-environment.js";
 export { useDispatcher } from "./client/use-dispatcher.js";
 export { useServerAction } from "./client/use-server-action.js";
 export { useEffectCallback } from "./client/use-effect-callback.js";
+export { useStream } from "./client/use-stream.js";
+export type { StreamState, UseStreamOptions } from "./client/use-stream.js";
 export type { ReactUiPlatformOptions } from "./services/react-renderer.js";
 export type {
   ErrorPageProps,

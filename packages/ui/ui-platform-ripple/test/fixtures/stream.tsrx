@@ -1,7 +1,8 @@
 import { Stream } from "effect"
-import { trackAsync } from "ripple"
+import { track } from "ripple"
 import { useDispatcher } from "../../src/services/use-dispatcher.js"
 import { useServerAction } from "../../src/services/use-server-action.js"
+import { useStream } from "../../src/services/use-stream.js"
 import { live } from "./live"
 import { Ticks } from "./ticks.action"
 
@@ -14,20 +15,16 @@ export function Following({
 		options?: { readonly signal?: AbortSignal },
 	) => Promise<AsyncIterable<number>>
 }) @{
-	@try {
-		const value = trackAsync(() => {
-			const abortController = new AbortController()
-			return {
-				promise: visits(new Ticks({}), { signal: abortController.signal }),
-				abortController,
-			}
-		})
-		<p class="live">{`value ${value.value}`}</p>
-	} @pending {
-		<p class="live">pending</p>
-	} @catch (error) {
-		<p class="live">{error instanceof Error ? error.message : String(error)}</p>
-	}
+	const state = useStream((signal) => visits(new Ticks({}), { signal }), {
+		initial: 0,
+	})
+	<p class="live">
+		{state.error === undefined
+			? `value ${state.value}`
+			: state.error instanceof Error
+				? state.error.message
+				: "stream failed"}
+	</p>
 }
 
 /** `useDispatcher` with the send the plugin would compile: the answer is an Effect `Stream`, as on the server. */
@@ -41,4 +38,31 @@ export function Requested() @{
 	const request = useServerAction(async () => Stream.toAsyncIterable(live.changes()))
 	const visits = () => request()
 	<Following {visits} />
+}
+
+export function Failed() @{
+	const state = useStream(
+		async () => {
+			throw new Error("stream failed")
+		},
+		{ initial: 0 },
+	)
+	<p class="live">
+		{state.error === undefined
+			? "pending"
+			: state.error instanceof Error
+				? `error: ${state.error.message}`
+				: "error"}
+	</p>
+}
+
+export function Restartable() @{
+	const generation = track(0)
+	const state = useStream(() => Stream.toAsyncIterable(live.changes()), {
+		initial: generation.value,
+		deps: () => [generation.value],
+	})
+	<button class="live" onClick={() => generation.value++}>
+		{`generation ${generation.value}: value ${state.value}`}
+	</button>
 }

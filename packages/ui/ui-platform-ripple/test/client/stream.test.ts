@@ -7,7 +7,7 @@ import { useDispatcher } from "../../src/services/use-dispatcher.js";
 import { useServerAction } from "../../src/services/use-server-action.js";
 import { within } from "../../src/services/within.js";
 import { live } from "../fixtures/live";
-import { Dispatched, Requested } from "../fixtures/stream.tsrx";
+import { Dispatched, Failed, Requested, Restartable } from "../fixtures/stream.tsrx";
 import { Ticks } from "../fixtures/ticks.action";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -74,6 +74,19 @@ describe.each([
     await until(() => (live.closes === 1 ? live.closes : undefined));
     expect(live.closes).toBe(1);
   });
+});
+
+it("exposes source failures", async () => {
+  const target = await start(Failed);
+  expect(await until(showing(target, "error: stream failed"))).toBe("error: stream failed");
+});
+
+it("restarts the stream when its dependencies change", async () => {
+  const target = await start(Restartable);
+  await until(showing(target, "generation 0: value 0"));
+  target.querySelector("button")?.click();
+  await until(() => (live.closes === 1 ? live.closes : undefined));
+  expect(await until(showing(target, "generation 1: value 0"))).toBe("generation 1: value 0");
 });
 
 describe("the type of a call that answers a Stream", () => {

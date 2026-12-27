@@ -6,6 +6,7 @@ import type { ElementLevel } from "../../src/types/level.js";
 import { ServerActionsController } from "../../src/client/server-actions-controller.js";
 import { useEffectCallback } from "../../src/client/use-effect-callback.js";
 import { useServerAction } from "../../src/client/use-server-action.js";
+import { useStream } from "../../src/client/use-stream.js";
 import { EfkitController } from "../../src/controllers.js";
 import { createCells } from "../../src/services/cells.js";
 import { LitUiEnvironment } from "../../src/services/lit-environment.js";
@@ -53,6 +54,12 @@ class TestHost {
       controller.hostDisconnected?.();
     }
   }
+
+  update(): void {
+    for (const controller of this.controllers) {
+      controller.hostUpdate?.();
+    }
+  }
 }
 
 class LabelController extends EfkitController {
@@ -71,6 +78,20 @@ function fakeEnvironment(resolve: (token: unknown) => unknown): Environment {
 afterEach(() => {
   LitUiEnvironment.setClient(undefined);
 });
+
+async function until<T>(read: () => T | undefined): Promise<T> {
+  const deadline = Date.now() + 2000;
+  for (;;) {
+    const value = read();
+    if (value !== undefined) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      throw new Error("The controller did not reach the expected state in time");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
 
 describe("Lit Effect environment controllers", () => {
   it("resolves services from the browser client environment", () => {
@@ -116,6 +137,85 @@ describe("Lit Effect environment controllers", () => {
     const actions = new ServerActionsController(host as never);
     const run = actions.effectCallback((value: number) => value + 1);
     expect(await run(41)).toBe(42);
+  });
+
+  it("follows a stream while connected, restarts on dependency changes, and stops on disconnect", async () => {
+    const host = new TestHost();
+    let dependency = 0;
+    let closes = 0;
+    const runs: number[] = [];
+    const state = useStream(
+      host as never,
+      (signal) => ({
+        async *[Symbol.asyncIterator]() {
+          runs.push(dependency);
+          try {
+            yield dependency;
+            await new Promise<void>((resolve) => {
+              signal.addEventListener("abort", () => resolve(), { once: true });
+            });
+          } finally {
+            closes += 1;
+          }
+        },
+      }),
+      { initial: () => dependency, deps: () => [dependency] },
+    );
+
+    expect(state.value).toBe(0);
+    host.connect();
+    await until(() => (runs.length === 1 ? runs.length : undefined));
+    dependency = 1;
+    host.update();
+    await until(() => (runs.length === 2 ? runs.length : undefined));
+    expect(state.value).toBe(1);
+    host.disconnect();
+    await until(() => (closes === 2 ? closes : undefined));
+    expect(closes).toBe(2);
+  });
+
+  it("exposes source failures", async () => {
+    const host = new TestHost();
+    const state = useStream(
+      host as never,
+      async () => {
+        throw new Error("stream failed");
+      },
+      { initial: () => "pending" },
+    );
+    host.connect();
+    await until(() => (state.error instanceof Error ? state.error : undefined));
+    expect(state.error).toEqual(new Error("stream failed"));
+    host.disconnect();
+  });
+
+  it("closes a stream that resolves after its host disconnects", async () => {
+    const host = new TestHost();
+    let resolve: (iterable: AsyncIterable<number>) => void = () => {
+      throw new Error("The stream source was not started");
+    };
+    let closed = false;
+    useStream(
+      host as never,
+      () =>
+        new Promise<AsyncIterable<number>>((complete) => {
+          resolve = complete;
+        }),
+      { initial: () => 0 },
+    );
+    host.connect();
+    host.disconnect();
+    resolve({
+      [Symbol.asyncIterator]: () => ({
+        next: async () => ({ done: false, value: 1 }),
+        return: async () => {
+          closed = true;
+          return { done: true, value: undefined };
+        },
+      }),
+    });
+    await until(() => (closed ? closed : undefined));
+    expect(closed).toBe(true);
   });
 
   it("resolves the environment lazily when a wrapped server action is called", async () => {
