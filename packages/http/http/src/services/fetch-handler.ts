@@ -3,9 +3,8 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Request from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
-import { RequestScope } from "./request-scope.js";
+import { requestScope } from "./request-scope.js";
 
 /** Bridges a scoped Fetch implementation to an HTTP event handler. */
 export class FetchHandler {
@@ -56,10 +55,9 @@ export class FetchHandler {
       });
       return HttpServerResponse.fromWeb(response);
     });
-    return Effect.flatMap(Effect.serviceOption(RequestScope), (scope) =>
-      Option.isSome(scope)
-        ? Scope.provide(fetchRequest, scope.value)
-        : Effect.die(new Error("Fetch handler requires an HTTP request scope")),
-    );
+    const scope = requestScope.get(request);
+    return scope === undefined
+      ? Effect.die(new Error("Fetch handler requires an HTTP request scope"))
+      : Scope.provide(fetchRequest, scope);
   }
 }

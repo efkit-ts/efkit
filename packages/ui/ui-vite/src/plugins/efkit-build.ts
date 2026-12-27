@@ -19,8 +19,9 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
         // Every imported file is a file in the build, as an image written as a path expects.
         ...(user.build?.assetsInlineLimit === undefined ? { build: { assetsInlineLimit: 0 } } : {}),
         // Bundle the packages whose module graphs dominate cold start: resolving and loading hundreds of
-        // external Effect modules takes longer than parsing the one server bundle they become.
-        ssr: { noExternal: [/^@efkit\//, /^effect(\/|$)/, /^@effect\//] },
+        // external Effect modules takes longer than parsing the one server bundle they become. Ripple's
+        // server runtime is included too; React apps do not import it.
+        ssr: { noExternal: [/^@efkit\//, /^effect(\/|$)/, /^@effect\//, /^ripple(\/|$)/] },
         // One runtime of each, the application's: the packages it links must not bring their own.
         resolve: {
           dedupe: ["effect", ...(options.renderer.dedupe ?? [])],
@@ -45,6 +46,7 @@ export function efkitBuild(options: ResolvedEfkitOptions): Plugin {
           ssr: {
             build: {
               outDir: outDirs.server,
+              minify: true,
               // The browser build carries `public/`; the server serves it from there.
               copyPublicDir: false,
               rollupOptions: {

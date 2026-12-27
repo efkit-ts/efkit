@@ -1,6 +1,8 @@
 import type { DIContainer, OperationScope } from "@efkit/core/contracts";
 import type { FactoryHost } from "@efkit/core/runtime";
-import { Context, Effect } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Tracer from "effect/Tracer";
 import type { Environment, Work } from "../types/ui.js";
 import { uiHost } from "./ui-host.js";
 import { uiWork } from "./ui-work.js";
@@ -66,6 +68,21 @@ export class PageEnvironment implements Environment {
   }
 
   run<A>(work: () => Work<A>, signal?: AbortSignal): Promise<A> {
+    if (this.#operations === undefined && signal === undefined) {
+      const tracer = Context.getOrUndefined(this.#context, Tracer.Tracer);
+      if (tracer === undefined || tracer === Tracer.nativeTracer) {
+        const value = work();
+        if (isPromiseLike(value) && !isWork(value)) {
+          return Promise.resolve(value).then((resolved) =>
+            isWork(resolved) ? this.run(() => resolved as Work<A>) : (resolved as A),
+          );
+        }
+        if (!isWork(value)) {
+          return Promise.resolve(value as A);
+        }
+        work = () => value;
+      }
+    }
     // A span, so a tracer such as the Effect devtools shows what a page runs: a query, a callback,
     // a server action, a `handle()`. Without a tracer it records nothing.
     const effect = Effect.withSpan(
@@ -81,3 +98,14 @@ export class PageEnvironment implements Environment {
     );
   }
 }
+
+const isPromiseLike = (value: unknown): value is PromiseLike<unknown> =>
+  value !== null &&
+  (typeof value === "object" || typeof value === "function") &&
+  typeof (value as PromiseLike<unknown>).then === "function";
+
+const isWork = (value: unknown): boolean =>
+  Effect.isEffect(value) ||
+  (value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    (typeof (value as Generator<unknown>).next === "function" || "~effect/Stream" in value));

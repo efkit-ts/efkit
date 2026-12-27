@@ -1,6 +1,7 @@
 import type * as Fiber from "effect/Fiber";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import type {
   LifecycleContext,
@@ -294,35 +295,47 @@ function compileStages<C extends LifecycleContext>({
   };
 }
 
+const executeWithFiber = Symbol.for("efkit.core/lifecycle-execute-with-fiber");
+
+type ExecuteWithFiber<C extends LifecycleContext> = (
+  createContext: LifecycleDefinition<C>["context"],
+  fiber: Fiber.Fiber<unknown, unknown>,
+) => Effect.Effect<unknown, unknown> | Exit.Exit<unknown, unknown>;
+
 export function compileLifecycle<C extends LifecycleContext>(
   definition: Pick<LifecycleDefinition<C>, "name" | "stages">,
 ): LifecycleExecution<C> {
   const execute = compileStages(definition);
   const trace = prepareTrace("efkit.lifecycle", () => Context.empty());
-  return (createContext) =>
-    Effect.withFiber((fiber) => {
-      const context = createContext(new LifecycleStore());
-      if (observesEmptyStages(fiber.cache)) {
-        const scope = Scope.makeUnsafe();
-        const mapped = Effect.map(execute.observed(context) ?? Effect.void, () => context.result);
-        return trace(
-          Effect.onExitPrimitive(Scope.provide(mapped, scope), (exit) =>
-            Scope.closeUnsafe(scope, exit),
-          ),
-          Context.make(CurrentLifecycleContext, context),
-        );
-      }
-      const result = execute.populated(context, fiber);
-      if (result === undefined) {
-        return Effect.succeed(context.result);
-      }
+  const run: ExecuteWithFiber<C> = (createContext, fiber) => {
+    const context = createContext(new LifecycleStore());
+    if (observesEmptyStages(fiber.cache)) {
       const scope = Scope.makeUnsafe();
-      const mapped = Effect.map(result, () => context.result);
-      return Effect.onExitPrimitive(
-        Effect.updateContext(mapped, (inherited) =>
-          Context.add(Context.add(inherited, Scope.Scope, scope), CurrentLifecycleContext, context),
+      const mapped = Effect.map(execute.observed(context) ?? Effect.void, () => context.result);
+      return trace(
+        Effect.onExitPrimitive(Scope.provide(mapped, scope), (exit) =>
+          Scope.closeUnsafe(scope, exit),
         ),
-        (exit) => Scope.closeUnsafe(scope, exit),
+        Context.make(CurrentLifecycleContext, context),
       );
+    }
+    const result = execute.populated(context, fiber);
+    if (result === undefined) {
+      return Exit.succeed(context.result);
+    }
+    const scope = Scope.makeUnsafe();
+    const mapped = Effect.map(result, () => context.result);
+    const prev = fiber.context;
+    fiber.setContext(
+      Context.add(Context.add(prev, Scope.Scope, scope), CurrentLifecycleContext, context),
+    );
+    return Effect.onExitPrimitive(mapped, (exit) => {
+      fiber.setContext(prev);
+      return Scope.closeUnsafe(scope, exit);
     });
+  };
+  const execution: LifecycleExecution<C> = (createContext) =>
+    Effect.withFiber((fiber) => run(createContext, fiber) as Effect.Effect<unknown, unknown>);
+  (execution as unknown as Record<symbol, unknown>)[executeWithFiber] = run;
+  return execution;
 }

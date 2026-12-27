@@ -1,5 +1,5 @@
 import type { Layer } from "effect";
-import { Context } from "effect";
+import * as Context from "effect/Context";
 
 /** What the browser hosts a page with: the element to hydrate and the services components read. */
 export interface BrowserHost {

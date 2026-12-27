@@ -5,7 +5,7 @@
   "scripts": {
     "benchmark": "pnpm build && pnpm --filter @efkit/benchmark build && pnpm --filter @efkit/benchmark start && oxfmt apps/benchmark/REPORT.md",
     "benchmark:schema": "pnpm build && pnpm --filter @efkit/benchmark build && node apps/benchmark/dist/bench/schema.js && bun apps/benchmark/dist/bench/schema.js",
-    "benchmark:ui": "pnpm build && pnpm --filter @efkit/ui-benchmark build && pnpm --filter @efkit/ui-benchmark bench && oxfmt apps/ui-benchmark/REPORT.md",
+    "benchmark:ui": "pnpm build && EFKIT_UI_BENCH_BUILD_RUNS=3 pnpm --filter @efkit/ui-benchmark build && pnpm --filter @efkit/ui-benchmark bench && oxfmt apps/ui-benchmark/REPORT.md",
     "benchmark:verify": "pnpm build && pnpm --filter @efkit/benchmark test",
     "build": "tsdown --config-loader unrun && pnpm -r build:types",
     "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm knip && pnpm deps && pnpm test && pnpm format:check",

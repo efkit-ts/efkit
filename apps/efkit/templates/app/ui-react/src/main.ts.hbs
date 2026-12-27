@@ -1,7 +1,7 @@
 {{#if bun}}import { BunHttpServer, BunRuntime } from "@effect/platform-bun";{{else}}import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";{{/if}}
 import { createApplication } from "@efkit/app";
 import { ReactUiPlatform } from "@efkit/ui-platform-react";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 {{#unless bun}}
 import { createServer } from "node:http";
 {{/unless}}

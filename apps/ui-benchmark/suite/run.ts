@@ -79,11 +79,26 @@ try {
     const spec = frameworkById(id);
     process.stdout.write(`Starting ${spec.label}... `);
     try {
-      const port = await freePort();
-      const server = await startServer(spec, port);
+      const samples: number[] = [];
+      let server: RunningServer | undefined;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const port = await freePort();
+        const started = await startServer(spec, port);
+        samples.push(started.startupMs);
+        if (attempt < 2) {
+          await started.stop();
+        } else {
+          server = started;
+        }
+      }
+      if (!server) {
+        throw new Error("server did not start");
+      }
+      samples.sort((a, b) => a - b);
+      const startupMs = samples[1]!;
       servers.set(id, server);
-      startupTimes.set(id, server.startupMs);
-      process.stdout.write(`ready on ${port} in ${server.startupMs.toFixed(0)} ms\n`);
+      startupTimes.set(id, startupMs);
+      process.stdout.write(`ready on ${server.port} in ${startupMs.toFixed(0)} ms\n`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       process.stdout.write(`FAILED\n${message}\n`);

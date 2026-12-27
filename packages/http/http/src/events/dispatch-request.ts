@@ -11,6 +11,8 @@ import * as Scope from "effect/Scope";
 import type { RequestDispatchContext } from "./request-handler.js";
 import { HttpResponseMiddleware } from "../middleware/response.js";
 import { requireResponse } from "../routing/require-response.js";
+import { unreadBody } from "../routing/unread-body.js";
+import { requestScope } from "../services/request-scope.js";
 import { HttpRequestHandler } from "./request-handler.js";
 
 type HttpApp = Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown>;
@@ -39,8 +41,10 @@ export function dispatchRequest(bus: EventBus, root: ModuleClass, event: EventKe
           dispatch: bus.prepareContextDispatch<RequestDispatchContext>(event, options, "owned"),
         };
   const run = (handler: HttpApp, request: HttpServerRequest.HttpServerRequest) =>
-    Effect.contextWith((context: Context.Context<Scope.Scope>) => {
-      const scope = Context.get(context, Scope.Scope);
+    Effect.withFiber((fiber) => {
+      unreadBody.appendUnreadClose(fiber.context, request);
+      const scope = Context.getUnsafe(fiber.context, Scope.Scope);
+      requestScope.set(request, scope);
       return Effect.flatMap(
         dispatch((store) => ({
           input: request,

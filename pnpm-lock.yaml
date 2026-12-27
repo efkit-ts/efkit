@@ -184,6 +184,9 @@ settings:
 overrides:
   '@astrojs/starlight>@astrojs/mdx': 8.1.1
 
+patchedDependencies:
+  '@ripple-ts/vite-plugin@0.6.1': 7b8251d880e4477ff48e58b1c890c776e55ae1ecd22381f8169ce0fb13ae8b2f
+
 importers:
 
   .:
@@ -217,7 +220,7 @@ importers:
         version: 5.0.1
       '@ripple-ts/vite-plugin':
         specifier: 0.6.1
-        version: 0.6.1(typescript@7.1.2)
+        version: 0.6.1(patch_hash=7b8251d880e4477ff48e58b1c890c776e55ae1ecd22381f8169ce0fb13ae8b2f)(typescript@7.1.2)
       '@tsrx/oxc':
         specifier: 0.26.0
         version: 0.26.0
@@ -681,7 +684,7 @@ importers:
         version: 8.5.5(react-router@8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@7.2.0)(typescript@7.1.2)
       '@ripple-ts/vite-plugin':
         specifier: 0.6.1
-        version: 0.6.1(typescript@7.1.2)
+        version: 0.6.1(patch_hash=7b8251d880e4477ff48e58b1c890c776e55ae1ecd22381f8169ce0fb13ae8b2f)(typescript@7.1.2)
       '@tanstack/react-router':
         specifier: 1.172.1
         version: 1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2436,7 +2439,7 @@ importers:
         version: 0.6.1
       '@ripple-ts/vite-plugin':
         specifier: 0.6.1
-        version: 0.6.1(typescript@7.1.2)
+        version: 0.6.1(patch_hash=7b8251d880e4477ff48e58b1c890c776e55ae1ecd22381f8169ce0fb13ae8b2f)(typescript@7.1.2)
     devDependencies:
       '@efkit/app':
         specifier: workspace:*
@@ -14253,7 +14256,7 @@ snapshots:
 
   '@ripple-ts/adapter@0.6.1': {}
 
-  '@ripple-ts/vite-plugin@0.6.1(typescript@7.1.2)':
+  '@ripple-ts/vite-plugin@0.6.1(patch_hash=7b8251d880e4477ff48e58b1c890c776e55ae1ecd22381f8169ce0fb13ae8b2f)(typescript@7.1.2)':
     dependencies:
       '@ripple-ts/adapter': 0.6.1
       '@tsrx/core': 0.3.3

@@ -1,6 +1,7 @@
 import type { ModuleClass } from "@efkit/core/contracts";
 import { rootId } from "@efkit/ui-platform";
-import { Effect, Layer } from "effect";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { hydrate } from "ripple";
 import { mountUi } from "./mount-ui.js";
 import { trackPage } from "./track-ui-page.js";

@@ -1,6 +1,7 @@
 import type { FactoryHost } from "@efkit/core/runtime";
 import { invoke, runFactory } from "@efkit/core/runtime";
-import { Effect, Predicate } from "effect";
+import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
 import type { Work } from "../types/ui.js";
 
 function isGenerator(value: unknown): value is Generator<unknown, unknown, unknown> {

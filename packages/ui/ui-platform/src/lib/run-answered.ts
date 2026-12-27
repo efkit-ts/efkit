@@ -1,9 +1,15 @@
-import { Stream } from "effect";
+import type { Stream } from "effect";
 import type { Environment, Work } from "../types/ui.js";
 
 /** What a call answers: an Effect `Stream` becomes an `AsyncIterable` of its elements, anything else stays. */
 export type Answered<Result> =
   Result extends Stream.Stream<infer Element, unknown, unknown> ? AsyncIterable<Element> : Result;
+
+const streamTypeId = "~effect/Stream";
+
+function isStream(value: unknown): value is Stream.Stream<unknown, unknown, unknown> {
+  return typeof value === "object" && value !== null && streamTypeId in value;
+}
 
 /**
  * Ends reading `iterable` when `signal` aborts: a reader waiting for the next element is answered
@@ -57,11 +63,12 @@ export async function runAnswered(
   signal?: AbortSignal,
 ): Promise<unknown> {
   const result = await environment.run(work, signal);
-  if (!Stream.isStream(result)) {
+  if (!isStream(result)) {
     return result;
   }
+  const { toAsyncIterableEffect } = await import("effect/Stream");
   const iterable = (await environment.run(
-    () => Stream.toAsyncIterableEffect(result) as Work<unknown>,
+    () => toAsyncIterableEffect(result) as Work<unknown>,
     signal,
   )) as AsyncIterable<unknown>;
   return signal ? untilAborted(iterable, signal) : iterable;

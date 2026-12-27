@@ -1,6 +1,6 @@
 # Efkit vs. NestJS/Fastify and Hono: HTTP dispatch benchmark
 
-Run on 2026-12-26 with Node 24.17.0 and Bun 1.5.0 on
+Run on 2026-12-27 with Node 24.17.0 and Bun 1.5.0 on
 darwin 27.2.0 (arm64, Apple M5, 10 logical CPUs available).
 Versions are pinned in the lockfile. See the [benchmark guide](./README.md) for reproduction and the [baseline feature comparison](../../docs/performance/baseline.md) for candidate parity.
 
@@ -22,72 +22,72 @@ Versions are pinned in the lockfile. See the [benchmark guide](./README.md) for 
 
 | Profile    |     Efkit/uWS (ops/s) | Nest/Fastify (ops/s) |
 | ---------- | --------------------: | -------------------: |
-| Bare       | **70,064 (baseline)** |      66,627 (-4.91%) |
-| Middleware | **60,322 (baseline)** |     51,964 (-13.86%) |
+| Bare       | **68,793 (baseline)** |      65,860 (-4.26%) |
+| Middleware | **59,438 (baseline)** |     51,260 (-13.76%) |
 
 ### Per-cell detail
 
 | Profile    | Stack        | Median ops/s |   Range ops/s | p50 ms | p99 ms | Server CPU µs/op | Completed operations per round |
 | ---------- | ------------ | -----------: | ------------: | -----: | -----: | ---------------: | -----------------------------: |
-| Bare       | Efkit/uWS    |       70,064 | 61,906-72,344 |  0.080 |  0.239 |            25.90 |       61,910 / 72,350 / 70,069 |
-| Bare       | Nest/Fastify |       66,627 | 65,102-68,320 |  0.085 |  0.293 |            29.54 |       65,106 / 68,324 / 66,631 |
-| Middleware | Efkit/uWS    |       60,322 | 59,666-61,025 |  0.101 |  0.290 |            33.91 |       60,328 / 61,031 / 59,674 |
-| Middleware | Nest/Fastify |       51,964 | 50,769-52,788 |  0.110 |  0.814 |            38.11 |       52,796 / 51,972 / 50,776 |
+| Bare       | Efkit/uWS    |       68,793 | 46,759-69,200 |  0.081 |  0.271 |            26.67 |       46,762 / 68,911 / 69,204 |
+| Bare       | Nest/Fastify |       65,860 | 59,105-66,178 |  0.083 |  0.346 |            29.91 |       59,145 / 65,924 / 66,182 |
+| Middleware | Efkit/uWS    |       59,438 | 58,538-59,796 |  0.113 |  0.419 |            34.18 |       58,545 / 59,801 / 59,442 |
+| Middleware | Nest/Fastify |       51,260 | 49,965-51,302 |  0.109 |  0.834 |            39.03 |       49,974 / 51,309 / 51,267 |
 
 ### Cold startup
 
 | Profile    | Stack        | Median startup ms |    Range ms |
 | ---------- | ------------ | ----------------: | ----------: |
-| Bare       | Efkit/uWS    |             165.1 | 154.5-182.3 |
-| Bare       | Nest/Fastify |             249.1 | 246.1-295.2 |
-| Middleware | Efkit/uWS    |             176.9 | 168.7-185.9 |
-| Middleware | Nest/Fastify |             253.2 | 248.9-268.2 |
+| Bare       | Efkit/uWS    |             167.7 | 165.6-177.4 |
+| Bare       | Nest/Fastify |             258.1 | 257.6-302.2 |
+| Middleware | Efkit/uWS    |             179.1 | 169.2-186.0 |
+| Middleware | Nest/Fastify |             252.4 | 248.7-272.2 |
 
 ### Event-count batches (Bare)
 
 | Count/Mix   |     Efkit/uWS (ops/s) | Nest/Fastify (ops/s) |
 | ----------- | --------------------: | -------------------: |
-| 1/map       | **71,234 (baseline)** |      66,240 (-7.01%) |
-| 1/pattern   | **71,639 (baseline)** |      69,485 (-3.01%) |
-| 32/map      | **71,714 (baseline)** |      69,418 (-3.20%) |
-| 32/pattern  | **72,108 (baseline)** |      68,477 (-5.03%) |
-| 512/map     | **72,178 (baseline)** |      68,432 (-5.19%) |
-| 512/pattern | **69,921 (baseline)** |      68,474 (-2.07%) |
+| 1/map       | **69,509 (baseline)** |      66,934 (-3.70%) |
+| 1/pattern   | **68,094 (baseline)** |      65,671 (-3.56%) |
+| 32/map      | **68,555 (baseline)** |      65,468 (-4.50%) |
+| 32/pattern  | **68,771 (baseline)** |      65,315 (-5.03%) |
+| 512/map     | **68,717 (baseline)** |      66,294 (-3.53%) |
+| 512/pattern | **69,267 (baseline)** |      65,533 (-5.39%) |
 
 ## Test set 2: Bun — Efkit vs. Hono
 
 ### Median throughput at a glance
 
-| Profile    | Efkit/Bun (ops/s) |       Hono/Bun (ops/s) |
-| ---------- | ----------------: | ---------------------: |
-| Bare       | 116,931 (-12.03%) | **132,914 (baseline)** |
-| Middleware |   67,634 (-6.23%) |  **72,131 (baseline)** |
+| Profile    |     Efkit/Bun (ops/s) |       Hono/Bun (ops/s) |
+| ---------- | --------------------: | ---------------------: |
+| Bare       |      121,981 (-9.31%) | **134,509 (baseline)** |
+| Middleware | **76,233 (baseline)** |        69,740 (-8.52%) |
 
 ### Per-cell detail
 
 | Profile    | Stack     | Median ops/s |     Range ops/s | p50 ms | p99 ms | Server CPU µs/op | Completed operations per round |
 | ---------- | --------- | -----------: | --------------: | -----: | -----: | ---------------: | -----------------------------: |
-| Bare       | Efkit/Bun |      116,931 | 115,368-117,137 |  0.062 |  0.154 |            14.03 |    115,376 / 117,144 / 116,937 |
-| Bare       | Hono/Bun  |      132,914 | 132,528-134,054 |  0.055 |  0.159 |            10.80 |    132,534 / 132,920 / 134,058 |
-| Middleware | Efkit/Bun |       67,634 |   66,425-68,468 |  0.101 |  0.550 |            26.83 |       66,432 / 67,663 / 68,488 |
-| Middleware | Hono/Bun  |       72,131 |   71,237-72,442 |  0.102 |  0.350 |            23.06 |       72,449 / 71,242 / 72,137 |
+| Bare       | Efkit/Bun |      121,981 | 121,408-122,723 |  0.059 |  0.177 |            13.27 |    121,415 / 121,987 / 122,730 |
+| Bare       | Hono/Bun  |      134,509 | 129,568-137,600 |  0.055 |  0.183 |            10.71 |    129,573 / 134,517 / 137,606 |
+| Middleware | Efkit/Bun |       76,233 |   75,264-77,284 |  0.099 |  0.518 |            23.09 |       75,271 / 76,240 / 77,292 |
+| Middleware | Hono/Bun  |       69,740 |   65,474-70,505 |  0.106 |  0.365 |            23.57 |       70,513 / 65,480 / 69,747 |
 
 ### Cold startup
 
-| Profile    | Stack     | Median startup ms |  Range ms |
-| ---------- | --------- | ----------------: | --------: |
-| Bare       | Efkit/Bun |              92.2 | 87.0-92.7 |
-| Bare       | Hono/Bun  |              25.7 | 25.7-25.9 |
-| Middleware | Efkit/Bun |              95.7 | 87.6-96.1 |
-| Middleware | Hono/Bun  |              26.2 | 24.7-30.8 |
+| Profile    | Stack     | Median startup ms |   Range ms |
+| ---------- | --------- | ----------------: | ---------: |
+| Bare       | Efkit/Bun |              91.9 | 89.9-110.3 |
+| Bare       | Hono/Bun  |              24.5 |  23.5-26.1 |
+| Middleware | Efkit/Bun |              95.7 | 91.1-108.4 |
+| Middleware | Hono/Bun  |              24.0 |  23.3-25.9 |
 
 ### Event-count batches (Bare)
 
 | Count/Mix   | Efkit/Bun (ops/s) |       Hono/Bun (ops/s) |
 | ----------- | ----------------: | ---------------------: |
-| 1/map       | 115,667 (-14.16%) | **134,741 (baseline)** |
-| 1/pattern   | 113,480 (-15.10%) | **133,662 (baseline)** |
-| 32/map      | 113,064 (-16.55%) | **135,490 (baseline)** |
-| 32/pattern  | 112,330 (-15.20%) | **132,457 (baseline)** |
-| 512/map     | 112,127 (-17.83%) | **136,462 (baseline)** |
-| 512/pattern |  111,459 (-8.36%) | **121,627 (baseline)** |
+| 1/map       |  122,483 (-9.95%) | **136,023 (baseline)** |
+| 1/pattern   |  121,637 (-8.24%) | **132,556 (baseline)** |
+| 32/map      | 122,819 (-10.38%) | **137,048 (baseline)** |
+| 32/pattern  |  118,919 (-9.94%) | **132,044 (baseline)** |
+| 512/map     |  122,233 (-9.77%) | **135,467 (baseline)** |
+| 512/pattern |  118,867 (-2.37%) | **121,755 (baseline)** |

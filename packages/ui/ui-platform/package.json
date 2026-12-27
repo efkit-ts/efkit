@@ -6,6 +6,10 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/services/ui-actions-handler.js",
+    "./dist/services/ui-payload-handler.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

@@ -1,0 +1,93 @@
+diff --git a/src/index.js b/src/index.js
+index 2d01e4d221dcb4103aa8d411e1bc9ea636a28f90..30f154a05b25b1834e018b12d305e81788167f56 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -165,6 +165,13 @@ function createVirtualImportId(filename, root, type) {
+ 	return `${filename}?${parts.join('&')}`;
+ }
+ 
++/** @type {Map<string, PackageJson | null>} */
++const ripplePackageJsonCache = new Map();
++/** @type {Map<string, boolean>} */
++const rippleDirectoryCache = new Map();
++/** @type {Map<string, boolean>} */
++const rippleSourceCache = new Map();
++
+ /**
+  * Check if a package contains Ripple source files by examining its package.json
+  * @param {string} packageJsonPath
+@@ -172,9 +179,32 @@ function createVirtualImportId(filename, root, type) {
+  * @returns {boolean}
+  */
+ function hasRippleSource(packageJsonPath, subpath = '.') {
++	const cacheKey = packageJsonPath + '\0' + subpath;
++	const cached = rippleSourceCache.get(cacheKey);
++	if (cached !== undefined) return cached;
++	const result = detectRippleSource(packageJsonPath, subpath);
++	rippleSourceCache.set(cacheKey, result);
++	return result;
++}
++
++/**
++ * @param {string} packageJsonPath
++ * @param {string} subpath
++ * @returns {boolean}
++ */
++function detectRippleSource(packageJsonPath, subpath) {
+ 	try {
+-		/** @type {PackageJson} */
+-		const pkgJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
++		/** @type {PackageJson | null | undefined} */
++		let pkgJson = ripplePackageJsonCache.get(packageJsonPath);
++		if (pkgJson === undefined) {
++			try {
++				pkgJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
++			} catch (e) {
++				pkgJson = null;
++			}
++			ripplePackageJsonCache.set(packageJsonPath, pkgJson);
++		}
++		if (!pkgJson) return false;
+ 
+ 		// Check if main/module/exports point to Ripple source files
+ 		/** @param {string | undefined} p */
+@@ -249,6 +279,11 @@ function hasRippleSource(packageJsonPath, subpath = '.') {
+ function hasRippleFilesInDirectory(dir, maxDepth = 3) {
+ 	if (maxDepth <= 0) return false;
+ 
++	const cacheKey = maxDepth + '\0' + dir;
++	const cached = rippleDirectoryCache.get(cacheKey);
++	if (cached !== undefined) return cached;
++
++	let found = false;
+ 	try {
+ 		const entries = fs.readdirSync(dir, { withFileTypes: true });
+ 
+@@ -259,13 +294,15 @@ function hasRippleFilesInDirectory(dir, maxDepth = 3) {
+ 			}
+ 
+ 			if (entry.isFile() && is_ripple_module_path(entry.name)) {
+-				return true;
++				found = true;
++				break;
+ 			}
+ 
+ 			if (entry.isDirectory()) {
+ 				const subDir = dir + '/' + entry.name;
+ 				if (hasRippleFilesInDirectory(subDir, maxDepth - 1)) {
+-					return true;
++					found = true;
++					break;
+ 				}
+ 			}
+ 		}
+@@ -273,7 +310,8 @@ function hasRippleFilesInDirectory(dir, maxDepth = 3) {
+ 		// Ignore errors
+ 	}
+ 
+-	return false;
++	rippleDirectoryCache.set(cacheKey, found);
++	return found;
+ }
+ 
+ /**

@@ -116,12 +116,12 @@ The same 32 cells, workload and audit were rerun after the optimization pass in 
 
 | Runtime | Profile    | Efkit ops/s | Compared stack ops/s | Efkit vs. compared | Efkit CPU µs/op | Compared CPU µs/op | Efkit throughput vs. baseline | Efkit CPU vs. baseline |
 | ------- | ---------- | ----------: | -------------------: | -----------------: | --------------: | -----------------: | ----------------------------: | ---------------------: |
-| Node.js | Bare       |      70,064 |               66,627 |              +5.2% |           25.90 |              29.54 |                         +2.2% |                  -5.2% |
-| Node.js | Middleware |      60,322 |               51,964 |             +16.1% |           33.91 |              38.11 |                        +37.7% |                 -22.9% |
-| Bun     | Bare       |     116,931 |              132,914 |             -12.0% |           14.03 |              10.80 |                        +14.5% |                 -13.1% |
-| Bun     | Middleware |      67,634 |               72,131 |              -6.2% |           26.83 |              23.06 |                        +38.4% |                 -28.4% |
+| Node.js | Bare       |      68,793 |               65,860 |              +4.5% |           26.67 |              29.91 |                         +0.3% |                  -2.3% |
+| Node.js | Middleware |      59,438 |               51,260 |             +16.0% |           34.18 |              39.03 |                        +35.7% |                 -22.3% |
+| Bun     | Bare       |     121,981 |              134,509 |              -9.3% |           13.27 |              10.71 |                        +19.5% |                 -17.8% |
+| Bun     | Middleware |      76,233 |               69,740 |              +9.3% |           23.09 |              23.57 |                        +56.0% |                 -38.3% |
 
-These are the latest three-round medians after both optimization passes, including the startup pass. Node.js Middleware and Bun Middleware gaps closed from -14.0% to +19.9% and from -31.2% to -6.6% in the earlier pass and improved further here (Node Middleware +16.1% over Nest, Bun Middleware -6.2% vs Hono, Bun Bare -12.0% vs Hono). Node.js Bare and Bun Bare still have one low outlier round in the range, so those ranges are wider than the medians suggest; the Middleware gaps between candidates do not overlap in the measured rounds. Event-count batches remain flat for Efkit on Node.js and improved on Bun, still behind Hono.
+These are the latest three-round medians after the request-path pass on 2026-12-27. Node.js leads both profiles (Bare +4.5%, Middleware +16.0%). On Bun, Efkit now leads Middleware by 9.3% in throughput with slightly lower server CPU per operation (23.09 vs 23.57 µs), while Bare still trails by 9.3% in throughput (13.27 vs 10.71 µs CPU per operation) after improving 19.5% in throughput and 17.8% in CPU over the baseline. Node.js Bare has one low outlier round (46,759 ops/s), so its throughput ranges overlap and the Bare difference is unresolved; the Middleware ranges do not overlap. Event-count batches remain flat for Efkit on both runtimes (Node.js 68.1k–69.5k ops/s; Bun 118.9k–122.8k ops/s); Bun's 512/pattern cell is within 2.4% of Hono.
 
 ### Cold startup (latest run)
 
@@ -129,9 +129,9 @@ Cold startup is measured from spawning a worker process to receiving its listeni
 
 | Runtime | Profile    | Efkit startup ms | Compared startup ms |
 | ------- | ---------- | ---------------: | ------------------: |
-| Node.js | Bare       |            165.1 |               249.1 |
-| Node.js | Middleware |            176.9 |               253.2 |
-| Bun     | Bare       |             92.2 |                25.7 |
-| Bun     | Middleware |             95.7 |                26.2 |
+| Node.js | Bare       |            167.7 |               258.1 |
+| Node.js | Middleware |            179.1 |               252.4 |
+| Bun     | Bare       |             91.9 |                24.5 |
+| Bun     | Middleware |             95.7 |                24.0 |
 
 The startup optimization pass is recorded in [analysis.md](./analysis.md#startup-optimization).
