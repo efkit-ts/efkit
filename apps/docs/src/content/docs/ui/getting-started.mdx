@@ -201,6 +201,7 @@ pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```sh
 pnpm add @efkit/app@alpha @efkit/core@alpha @efkit/events@alpha @efkit/http@alpha \
@@ -210,6 +211,7 @@ pnpm add -D @efkit/compiler@alpha @efkit/config@alpha @efkit/vite@alpha \
   @tailwindcss/vite@4.3.5 tailwindcss@4.3.5 vite@8.3.8
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -287,6 +289,7 @@ dependencies and other fields. Create `tsconfig.json`:
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```json
 {
@@ -303,6 +306,7 @@ dependencies and other fields. Create `tsconfig.json`:
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -374,6 +378,7 @@ declare module "virtual:efkit/assets" {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 declare module "*.css";
@@ -389,6 +394,7 @@ declare module "virtual:efkit/assets" {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -426,6 +432,7 @@ export default defineConfig({
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import { lit } from "@efkit/ui-platform-lit/vite";
@@ -438,6 +445,7 @@ export default defineConfig({
 });
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -483,6 +491,7 @@ export function Home() {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import { LitElement, html } from "lit";
@@ -499,6 +508,7 @@ export class Home extends LitElement {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -547,6 +557,7 @@ export function Shell({ children }: LayoutProps) {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import type { LayoutProps } from "@efkit/ui-platform-lit";
@@ -566,6 +577,7 @@ export class Shell extends LitElement {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -641,9 +653,11 @@ production.
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 <Code code={uiHostLit} lang="ts" title="src/main.ts" />
 
+</div>
 </TabItem>
 </Tabs>
 </div>

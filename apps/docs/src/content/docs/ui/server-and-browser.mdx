@@ -39,11 +39,13 @@ ReactUiPlatform.layer({ streaming: true });
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 LitUiPlatform.layer({ streaming: true });
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -99,6 +101,7 @@ export function Owner() {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import { stream, useDispatcher } from "@efkit/ui-platform-lit";
@@ -118,6 +121,7 @@ export class Owner extends LitElement {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -159,6 +163,7 @@ Effect.runFork(ReactBrowser.mount(AppModule).pipe(Effect.provide(ReactBrowser.la
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import { AppModule } from "/src/app.ts";
@@ -168,6 +173,7 @@ import { Effect } from "effect";
 Effect.runFork(LitBrowser.mount(AppModule).pipe(Effect.provide(LitBrowser.layer())));
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -311,6 +317,7 @@ export function UserDetail({ data }: PageProps<UserDto>) {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import type { PageProps } from "@efkit/ui-platform-lit";
@@ -340,6 +347,7 @@ export class UserDetail extends LitElement {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -425,6 +433,7 @@ export function BumpTwice() {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import { serviceKey } from "@efkit/core";
@@ -450,6 +459,7 @@ export class BumpTwice extends LitElement {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -532,6 +542,7 @@ export function Visitors({ data }: SlotProps<number>) {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import type { SlotProps } from "@efkit/ui-platform-lit";
@@ -567,6 +578,7 @@ export class Visitors extends LitElement {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
@@ -743,6 +755,7 @@ export function Nav() {
 
 </TabItem>
 <TabItem label="Lit">
+<div data-llms-full-only>
 
 ```ts
 import { href, useRouter } from "@efkit/ui-platform-lit/router";
@@ -762,6 +775,7 @@ export class Nav extends LitElement {
 }
 ```
 
+</div>
 </TabItem>
 </Tabs>
 
