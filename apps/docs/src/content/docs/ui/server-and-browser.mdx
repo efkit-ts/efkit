@@ -106,11 +106,13 @@ import { LitElement, html } from "lit";
 import { WhoAmI } from "../actions/who-am-i.actions";
 
 export class Owner extends LitElement {
+  @useDispatcher(WhoAmI)
+  private whoAmI!: (action: WhoAmI) => Promise<string>;
+
   #answer: Promise<string> | undefined;
 
   render() {
-    const whoAmI = useDispatcher(WhoAmI);
-    this.#answer ??= whoAmI(new WhoAmI({}));
+    this.#answer ??= this.whoAmI(new WhoAmI({}));
     return html`<p>${stream(this.#answer, html`<p>waiting</p>`)}</p>`;
   }
 }
@@ -321,12 +323,14 @@ export class UserDetail extends LitElement {
   static properties = { data: {} };
   declare data: UserDto;
 
+  @useDispatcher(FindUser)
+  private findUser!: (action: FindUser) => Promise<unknown>;
+
   render() {
-    const findUser = useDispatcher(FindUser);
     return html`
       <button
         @click=${async () => {
-          await findUser(new FindUser({ id: this.data.id }));
+          await this.findUser(new FindUser({ id: this.data.id }));
         }}
       >
         Ask
@@ -438,15 +442,17 @@ import { LitElement, html } from "lit";
 import { CounterService } from "../services/counter.service";
 
 export class BumpTwice extends LitElement {
+  @useServerAction(function* (step) {
+    "use server";
+    const counter = yield* serviceKey(CounterService);
+    return counter.bump(step);
+  })
+  private bump!: (step: number) => Promise<unknown>;
+
   render() {
-    const bump = useServerAction(function* (step) {
-      "use server";
-      const counter = yield* serviceKey(CounterService);
-      return counter.bump(step);
-    });
     return html`<button
       @click=${async () => {
-        await bump(2);
+        await this.bump(2);
       }}
     >
       Bump
@@ -550,12 +556,22 @@ import { Visits } from "../actions/visits.actions";
 export class Visitors extends LitElement {
   static properties = { data: {}, count: { state: true }, synced: { state: true } };
   declare data: SlotProps<number>["data"];
-  count = 0;
-  synced = false;
-  #visits:
-    | ((action: Visits, options?: { signal?: AbortSignal }) => Promise<AsyncIterable<number>>)
-    | undefined;
+  declare count: number;
+  declare synced: boolean;
+
+  @useDispatcher(Visits)
+  private visits!: (
+    action: Visits,
+    options?: { signal?: AbortSignal },
+  ) => Promise<AsyncIterable<number>>;
+
   #abort: AbortController | undefined;
+
+  constructor() {
+    super();
+    this.count = 0;
+    this.synced = false;
+  }
 
   willUpdate(changed: Map<PropertyKey, unknown>) {
     if (changed.has("data") && !this.synced) {
@@ -565,14 +581,13 @@ export class Visitors extends LitElement {
   }
 
   render() {
-    this.#visits = useDispatcher(Visits);
     return html`<p>${`Visit #${this.count}, followed live`}</p>`;
   }
 
   firstUpdated() {
     const abort = (this.#abort = new AbortController());
     void (async () => {
-      for await (const next of await this.#visits!(new Visits({}), { signal: abort.signal })) {
+      for await (const next of await this.visits(new Visits({}), { signal: abort.signal })) {
         this.count = next;
       }
     })().catch(() => {});
@@ -756,14 +771,17 @@ export function Nav() {
 
 ```ts
 import { href, useRouter } from "@efkit/ui-platform-lit/router";
+import type { Router } from "@efkit/ui-platform-lit/router";
 import { LitElement, html } from "lit";
 
 export class Nav extends LitElement {
+  @useRouter()
+  private router!: Router;
+
   render() {
-    const router = useRouter();
     return html`
       <a href=${href("/users/:id", { id: 7, tab: "posts" })}>Ada</a>
-      <button @click=${() => router.navigate("/users")}>${router.url.pathname}</button>
+      <button @click=${() => this.router.navigate("/users")}>${this.router.url.pathname}</button>
     `;
   }
 }

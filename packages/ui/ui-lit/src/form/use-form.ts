@@ -1,14 +1,13 @@
 import type { Form, FormContext, FormSchema, UseFormOptions } from "@efkit/ui/form";
-import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
+import { defineProperty } from "@efkit/ui-platform-lit/controllers";
 import { FormController } from "./form-controller.js";
 
-/** Creates and publishes the form instance for `token` once per component, and subscribes it. */
-export function useForm<S extends FormSchema>(
-  token: FormContext<S>,
-  options: UseFormOptions<S>,
-): Form<S> {
-  const controller = hookRuntime.controller(
-    (host, context) => new FormController<S>(host, context),
-  );
-  return controller.configure(token, options);
+/** A property decorator that creates and follows a form instance for a token. */
+export function useForm<S extends FormSchema>(token: FormContext<S>, options: UseFormOptions<S>) {
+  return (_value: undefined, context: ClassFieldDecoratorContext): void => {
+    defineProperty(context, (host) => {
+      const controller = new FormController<S>(host, token, options);
+      return () => controller.form as Form<S>;
+    });
+  };
 }

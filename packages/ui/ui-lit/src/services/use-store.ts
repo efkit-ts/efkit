@@ -1,9 +1,13 @@
 import type { Store } from "@efkit/ui/store";
-import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
+import { defineProperty } from "@efkit/ui-platform-lit/controllers";
 import { StoreController } from "./store-controller.js";
 
-/** A store as a component reads it: its value, rendering the component again when it changes. */
-export function useStore<A>(store: Store<A>): A {
-  const controller = hookRuntime.controller((host) => new StoreController<A>(host));
-  return controller.configure(store);
+/** A property decorator that exposes a store's value and re-renders when it changes. */
+export function useStore<A>(store: Store<A>) {
+  return (_value: undefined, context: ClassFieldDecoratorContext): void => {
+    defineProperty(context, (host) => {
+      const controller = new StoreController(host, store);
+      return () => controller.value;
+    });
+  };
 }

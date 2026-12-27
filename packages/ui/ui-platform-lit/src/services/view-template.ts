@@ -6,9 +6,8 @@ import type {
   UiViewComponent,
 } from "@efkit/ui-platform";
 import { html as litHtml, LitElement, type TemplateResult } from "lit";
-import type { ElementLevel, TemplateHost } from "../types/hooks.js";
+import type { ElementLevel } from "../types/level.js";
 import type { RouterHost } from "../types/router-host.js";
-import { hookRuntime } from "./hook-runtime.js";
 
 type LevelSource = UiViewComponent & {
   readonly props: Record<string, unknown>;
@@ -16,21 +15,11 @@ type LevelSource = UiViewComponent & {
 
 export interface ViewRenderContext {
   readonly server: boolean;
-  readonly schedule: () => void;
   readonly routerHost: RouterHost;
-  readonly hosts: Map<string, TemplateHost>;
 }
 
 const templateStrings = new Map<string, TemplateStringsArray>();
 const generatedTags = new WeakMap<object, string>();
-const levelStrings = Object.assign(
-  ['<efkit-level style="display: contents" .level=', ">", "</efkit-level>"],
-  { raw: ['<efkit-level style="display: contents" .level=', ">", "</efkit-level>"] },
-) as unknown as TemplateStringsArray;
-
-function levelTemplate(level: ElementLevel, child: unknown): TemplateResult {
-  return litHtml(levelStrings, level, child);
-}
 
 function isLitElement(
   component: unknown,
@@ -116,36 +105,14 @@ function ownProps(
 }
 
 /**
- * Builds the Lit template for a UI view. Functional components run inside their own hook host;
- * LitElement classes render as custom elements with properties and their level context bound.
+ * Builds the Lit template for a UI view. Functional components are plain templates; LitElement
+ * classes render as custom elements with their props and internal level bound.
  */
 export const viewTemplate = {
   build(view: UiView, context: ViewRenderContext): unknown {
-    for (const host of context.hosts.values()) {
-      host.visited = false;
-    }
-
-    const hostFor = (key: string, component: unknown, environment: Environment): TemplateHost => {
-      let host = context.hosts.get(key);
-      if (!host || host.component !== component) {
-        if (host) {
-          hookRuntime.cleanup(host);
-        }
-        host = hookRuntime.createHost(key, context.schedule, context.server);
-        host.component = component;
-        context.hosts.set(key, host);
-      }
-      host.environment = environment;
-      host.routerHost = context.routerHost;
-      host.server = context.server;
-      host.visited = true;
-      return host;
-    };
-
     const renderComponent = (
       source: { readonly component: unknown; readonly environment: Environment },
       props: Record<string, unknown>,
-      key: string,
     ): unknown => {
       const component = source.component;
       if (isLitElement(component)) {
@@ -156,19 +123,15 @@ export const viewTemplate = {
           server: context.server,
         };
         const elementProps: Record<string, unknown> = { ...props, __efkitLevel: level };
-        return levelTemplate(level, elementTemplate(tag, elementProps));
+        return elementTemplate(tag, elementProps);
       }
-      const host = hostFor(key, component, source.environment);
-      return hookRuntime.run(host, () =>
-        (component as (input: Record<string, unknown>) => unknown)(props),
-      );
+      return (component as (input: Record<string, unknown>) => unknown)(props);
     };
 
     const slotsOf = (
       source: LevelSource,
       hosted: string | undefined,
       hostedValue: unknown,
-      keyPrefix: string,
     ): Record<string, unknown> => {
       const sourceSlots = (source.props.slots ?? {}) as Readonly<Record<string, UiSlotView>>;
       const names = Object.keys(sourceSlots).sort((a, b) => a.localeCompare(b));
@@ -179,11 +142,7 @@ export const viewTemplate = {
           continue;
         }
         const slot = sourceSlots[name]!;
-        slots[name] = renderComponent(
-          slot,
-          slot.props as unknown as Record<string, unknown>,
-          `${keyPrefix}:slot:${name}`,
-        );
+        slots[name] = renderComponent(slot, slot.props as unknown as Record<string, unknown>);
       }
       if (hosted !== undefined && !Object.prototype.hasOwnProperty.call(slots, hosted)) {
         slots[hosted] = hostedValue;
@@ -191,13 +150,13 @@ export const viewTemplate = {
       return slots;
     };
 
-    const renderPage = (page: UiPageView, keyPrefix: string): unknown => {
-      const slots = slotsOf(page as unknown as LevelSource, undefined, undefined, keyPrefix);
+    const renderPage = (page: UiPageView): unknown => {
+      const slots = slotsOf(page as unknown as LevelSource, undefined, undefined);
       const props = ownProps(page.props as Record<string, unknown>, slots, undefined, false);
-      return renderComponent(page, props, keyPrefix);
+      return renderComponent(page, props);
     };
 
-    const slottedValue = view.slotted ? renderPage(view.slotted.page, "slotted") : undefined;
+    const slottedValue = view.slotted ? renderPage(view.slotted.page) : undefined;
 
     const renderLevel = (depth: number): unknown => {
       const source: LevelSource | undefined =
@@ -213,28 +172,13 @@ export const viewTemplate = {
         view.slotted !== undefined && (view.slotted.layout ?? view.layouts.length) === depth
           ? view.slotted.name
           : undefined;
-      const slots = slotsOf(source, hosted, slottedValue, `level:${depth}`);
+      const slots = slotsOf(source, hosted, slottedValue);
       const children = depth < view.layouts.length ? renderLevel(depth + 1) : undefined;
       const hasChildren = depth < view.layouts.length;
       const props = ownProps(source.props, slots, children, hasChildren);
-      return renderComponent(source, props, `level:${depth}`);
+      return renderComponent(source, props);
     };
 
     return renderLevel(0);
-  },
-
-  /** Commits effects of rendered hosts and cleans up hosts the view no longer renders. */
-  commit(context: ViewRenderContext): void {
-    if (context.server) {
-      return;
-    }
-    for (const [key, host] of context.hosts) {
-      if (!host.visited) {
-        hookRuntime.cleanup(host);
-        context.hosts.delete(key);
-      } else {
-        hookRuntime.commit(host);
-      }
-    }
   },
 };

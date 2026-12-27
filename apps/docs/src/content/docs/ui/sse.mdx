@@ -79,23 +79,33 @@ export function Updates() {
 
 ```ts
 import { useSse, useSseEvent } from "@efkit/ui-lit/sse";
+import type { UseSseResult } from "@efkit/ui-lit/sse";
 import { LitElement, html } from "lit";
 import { Events } from "./event-clients.js";
 
 export class Updates extends LitElement {
   static properties = { latest: { state: true } };
-  latest = "";
+  declare latest: string;
+
+  @useSse(Events)
+  private sse!: UseSseResult;
+
+  constructor() {
+    super();
+    this.latest = "";
+  }
+
+  @useSseEvent(Events, "greeting")
+  private onGreeting(event: MessageEvent<string>) {
+    this.latest = event.data;
+  }
 
   render() {
-    const { status, connect, close } = useSse(Events);
-    useSseEvent(Events, "greeting", (event) => {
-      this.latest = event.data;
-    });
     return html`
       <div>
-        <p>${status}: ${this.latest}</p>
-        <button @click=${connect}>Connect</button>
-        <button @click=${close}>Disconnect</button>
+        <p>${this.sse.status}: ${this.latest}</p>
+        <button @click=${() => this.sse.connect()}>Connect</button>
+        <button @click=${() => this.sse.close()}>Disconnect</button>
       </div>
     `;
   }

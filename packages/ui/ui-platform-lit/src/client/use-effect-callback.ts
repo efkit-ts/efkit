@@ -1,15 +1,15 @@
-import type { Answered, Work } from "@efkit/ui-platform";
-import { runAnswered } from "@efkit/ui-platform";
-import { hookRuntime } from "../services/hook-runtime.js";
+import type { Work } from "@efkit/ui-platform";
+import { defineProperty } from "../services/define-property.js";
+import { ServerActionsController } from "./server-actions-controller.js";
 
+/** A property decorator that gives the field a callable running an Effect in the page environment. */
 export function useEffectCallback<Arguments extends readonly unknown[], Result>(
   fn: (...args: Arguments) => Work<Result>,
-): (...args: Arguments) => Promise<Answered<Result>> {
-  const environment = hookRuntime.environment();
-  if (!environment) {
-    throw new Error(
-      "useEffectCallback reads the environment of its page's module: render the component through Efkit",
-    );
-  }
-  return (...args) => runAnswered(environment, () => fn(...args)) as Promise<Answered<Result>>;
+) {
+  return (_value: undefined, context: ClassFieldDecoratorContext): void => {
+    defineProperty(context, (host) => {
+      const controller = new ServerActionsController(host);
+      return () => controller.effectCallback(fn);
+    });
+  };
 }

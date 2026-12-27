@@ -98,13 +98,20 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
   sites.forEach((site, index) => {
     const name = `${inlineActionPrefix}${index}`;
     const hash = actionHash(path, name);
+    // A decorator runs when its class is defined, before the appended server function is
+    // initialized; the wrapper resolves the function when the action is actually called.
+    const decorator = site.parents.at(-1)?.type === "Decorator";
     if (site.kind === "useDispatcher") {
       if (site.node.arguments.length !== 1) {
         throw new Error(
           `useDispatcher takes exactly one argument, the action's class, and not ${site.node.arguments.length}`,
         );
       }
-      const send = client ? renderer.stub(hash, "action") : name;
+      const send = client
+        ? renderer.stub(hash, "action")
+        : decorator
+          ? `(...args) => ${name}(...args)`
+          : name;
       // The closing parenthesis follows the argument, and a trailing comma may precede it.
       const comma = source
         .slice(0, site.node.end - 1)
@@ -126,7 +133,11 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
     if (client) {
       edits.push({ start: fn.start, end: fn.end, text: renderer.stub(hash, "function") });
     } else {
-      edits.push({ start: fn.start, end: fn.end, text: name });
+      edits.push({
+        start: fn.start,
+        end: fn.end,
+        text: decorator ? `(...args) => ${name}(...args)` : name,
+      });
       exported.push(`export const ${name} = ${withoutDirective(source, fn)};`);
     }
   });

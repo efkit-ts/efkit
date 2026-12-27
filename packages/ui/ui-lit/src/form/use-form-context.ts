@@ -1,19 +1,16 @@
-import type { Form, FormContext, FormContextOptions, FormSchema, FormScope } from "@efkit/ui/form";
-import type { Store } from "@efkit/ui/store";
-import { useStore } from "../services/use-store.js";
+import type { FormContext, FormContextOptions, FormSchema, FormScope } from "@efkit/ui/form";
+import { defineProperty } from "@efkit/ui-platform-lit/controllers";
+import { FormContextController } from "./form-context-controller.js";
 
-/** Resolves the active form's cached sub-context for the selected fields, without a provider. */
+/** A property decorator that exposes the active form's scope for a token. */
 export function useFormContext<S extends FormSchema>(
   token: FormContext<S>,
-  options?: FormContextOptions<S>,
-): FormScope<S> {
-  const active = useStore(token as unknown as Store<Form<S> | undefined>);
-  if (!active) {
-    throw new Error("useFormContext needs useForm to publish an instance for this token");
-  }
-  const scope = (
-    active as unknown as { scope(options?: FormContextOptions<S>): FormScope<S> }
-  ).scope(options);
-  useStore(scope as unknown as Store<FormScope<S>>);
-  return scope;
+  options?: FormContextOptions<S> | (() => FormContextOptions<S>),
+) {
+  return (_value: undefined, context: ClassFieldDecoratorContext): void => {
+    defineProperty(context, (host) => {
+      const controller = new FormContextController(host, token, options);
+      return () => controller.value as FormScope<S>;
+    });
+  };
 }

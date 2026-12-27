@@ -9,8 +9,6 @@ import type {
 import { serverFunctionRegistry } from "@efkit/ui-platform";
 import { serverRouter } from "@efkit/ui-platform/router";
 import { createCells } from "./cells.js";
-import { hookRuntime } from "./hook-runtime.js";
-import { defineLevelElement } from "./level-element.js";
 import { viewTemplate, type ViewRenderContext } from "./view-template.js";
 
 /** What the Lit platform takes, beside the server functions the build registered. */
@@ -44,7 +42,6 @@ function loadSsr(): Promise<SsrRuntime> {
     const ssr = await import("@lit-labs/ssr");
     const { renderValue } = await import("@lit-labs/ssr/lib/render-value.js");
     ensureStreamElement();
-    defineLevelElement();
     const { ElementRenderer, LitElementRenderer, render } = ssr;
     class StreamRenderer extends ElementRenderer {
       promise: Promise<unknown> | undefined;
@@ -66,28 +63,17 @@ function loadSsr(): Promise<SsrRuntime> {
         ];
       }
     }
-    class LitRenderer extends LitElementRenderer {
-      constructor(tagName: string) {
-        super(tagName);
-        const element = this.element;
-        const view = element as unknown as { render: () => unknown };
-        const original = view.render.bind(element);
-        view.render = () => hookRuntime.runElement(element, true, () => original());
-      }
-    }
     return {
       render: render as (value: unknown, info?: unknown) => Iterable<unknown>,
-      renderers: [StreamRenderer, LitRenderer],
+      renderers: [StreamRenderer, LitElementRenderer],
     };
   })());
 }
 
-function contextFor(view: UiView, server: boolean, schedule: () => void): ViewRenderContext {
+function contextFor(view: UiView, server: boolean): ViewRenderContext {
   return {
     server,
-    schedule,
     routerHost: { router: serverRouter(view), cells: createCells() },
-    hosts: new Map(),
   };
 }
 
@@ -113,7 +99,7 @@ async function collect(view: UiView, signal: AbortSignal): Promise<string> {
     throw signal.reason ?? new Error("Aborted");
   }
   const runtime = await loadSsr();
-  const context = contextFor(view, true, () => {});
+  const context = contextFor(view, true);
   const template = viewTemplate.build(view, context);
   let html = "";
   for await (const chunk of runtime.render(template, {
@@ -144,7 +130,7 @@ async function streamDocument(
   const shellParts: string[] = [];
   let pending: Promise<unknown> | undefined;
   try {
-    const context = contextFor(view, true, () => {});
+    const context = contextFor(view, true);
     const root = viewTemplate.build(view, context);
     iterator = runtime
       .render(root, { elementRenderers: runtime.renderers, deferHydration: true })

@@ -2,12 +2,12 @@ export {
   DialogHost,
   DialogView,
   NativeDialog,
+  RenderDialogController,
   DialogService,
   DialogStore,
   dialogOf,
   shownDialog,
   useDialog,
-  useRenderDialog,
 } from "./dialog.js";
 export type {
   Dialog,
@@ -21,10 +21,13 @@ export type {
   PromptOptions,
   Waiting,
 } from "./dialog.js";
-export { useStore, createStore } from "./store.js";
+export { StoreController, useStore, createStore } from "./store.js";
 export type { Store, WritableStore } from "./store.js";
-export { useService, useSubscriptionRef } from "./services.js";
+export { SubscriptionRefController, useService, useSubscriptionRef } from "./services.js";
 export {
+  FormController,
+  FieldController,
+  FormContextController,
   useForm,
   useFormContext,
   useField,

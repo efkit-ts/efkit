@@ -468,9 +468,9 @@ const alias = [
     ),
   },
   {
-    find: /^@efkit\/ui-platform-lit\/hooks$/,
+    find: /^@efkit\/ui-platform-lit\/controllers$/,
     replacement: fileURLToPath(
-      new URL("./packages/ui/ui-platform-lit/src/hooks.ts", import.meta.url),
+      new URL("./packages/ui/ui-platform-lit/src/controllers.ts", import.meta.url),
     ),
   },
   {

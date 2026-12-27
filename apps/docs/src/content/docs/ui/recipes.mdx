@@ -152,13 +152,20 @@ import { Save } from "../actions/save.actions";
 
 export class SaveButton extends LitElement {
   static properties = { message: { state: true } };
-  message = "";
+  declare message: string;
+
+  @useDispatcher(Save)
+  private save!: (action: Save) => Promise<unknown>;
+
+  constructor() {
+    super();
+    this.message = "";
+  }
 
   render() {
-    const save = useDispatcher(Save);
     const run = async () => {
       try {
-        await save(new Save({ draft: true }));
+        await this.save(new Save({ draft: true }));
         this.message = "Saved";
       } catch (error) {
         this.message = String((error as Error).message);

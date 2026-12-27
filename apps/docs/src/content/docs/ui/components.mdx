@@ -45,7 +45,12 @@ import { LitElement, html } from "lit";
 
 export class Counter extends LitElement {
   static properties = { count: { state: true } };
-  count = 0;
+  declare count: number;
+
+  constructor() {
+    super();
+    this.count = 0;
+  }
 
   render() {
     return html`<button @click=${() => this.count++}>${this.count}</button>`;
@@ -109,9 +114,11 @@ import { LitElement, html } from "lit";
 export const count = createStore(0);
 
 export class Counter extends LitElement {
+  @useStore(count)
+  private value!: number;
+
   render() {
-    const value = useStore(count);
-    return html`<button @click=${() => count.set(value + 1)}>${value}</button>`;
+    return html`<button @click=${() => count.set(this.value + 1)}>${this.value}</button>`;
   }
 }
 ```
@@ -272,8 +279,17 @@ import { Bump } from "../actions/bump.actions";
 export class Counter extends LitElement {
   static properties = { data: {}, count: { state: true }, synced: { state: true } };
   declare data: PageProps<number>["data"];
-  count = 0;
-  synced = false;
+  declare count: number;
+  declare synced: boolean;
+
+  @useDispatcher(Bump)
+  private bump!: (action: Bump) => Promise<number>;
+
+  constructor() {
+    super();
+    this.count = 0;
+    this.synced = false;
+  }
 
   willUpdate(changed: Map<PropertyKey, unknown>) {
     if (changed.has("data") && !this.synced) {
@@ -283,11 +299,10 @@ export class Counter extends LitElement {
   }
 
   render() {
-    const bump = useDispatcher(Bump);
     return html`
       <button
         @click=${async () => {
-          this.count = await bump(new Bump({ delta: 1 }));
+          this.count = await this.bump(new Bump({ delta: 1 }));
         }}
       >
         ${this.count}

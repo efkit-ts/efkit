@@ -1,14 +1,11 @@
-import type { DialogProps } from "@efkit/ui/dialog";
-import { hookRuntime } from "@efkit/ui-platform-lit/hooks";
-import { DialogStore, shownDialog } from "@efkit/ui/dialog";
+import type { DialogOptions, DialogProps } from "@efkit/ui/dialog";
+import { shownDialog } from "@efkit/ui/dialog";
 import { LitElement, nothing } from "lit";
 import type { DialogHostProps } from "./types.js";
-import { useService } from "../services/use-service.js";
-import { useSubscriptionRef } from "../services/use-subscription-ref.js";
 import { DialogHostController } from "./dialog-host-controller.js";
 import { NativeDialog } from "./native-dialog.js";
 
-type View = DialogHostProps["view"] & {};
+type View = NonNullable<DialogHostProps["view"]>;
 
 const viewTags = new WeakMap<object, string>();
 
@@ -44,7 +41,7 @@ function tagNameOf(ctor: abstract new (...args: never[]) => LitElement): string 
   return name;
 }
 
-function renderView(view: NonNullable<View>, props: Readonly<DialogProps>): unknown {
+function renderView(view: View, props: Readonly<DialogProps>): unknown {
   if (isLitElementView(view)) {
     const element = document.createElement(tagNameOf(view));
     for (const [name, value] of Object.entries(props)) {
@@ -60,17 +57,30 @@ function renderView(view: NonNullable<View>, props: Readonly<DialogProps>): unkn
 }
 
 /** The dialogs' host: draws the shown dialog over the page, or uses the browser by default. */
-export function DialogHost({ view, options }: DialogHostProps) {
-  const service = useService(DialogStore);
-  const state = useSubscriptionRef(service?.state);
-  const controller = hookRuntime.controller(() => new DialogHostController());
-  controller.configure(service, view, options);
-  const shown = service && state ? shownDialog(service, state) : undefined;
-  if (!shown || typeof document === "undefined") {
-    return nothing;
+export class DialogHost extends LitElement {
+  static properties = {
+    view: {},
+    options: {},
+  };
+  declare view: DialogHostProps["view"];
+  declare options: DialogOptions | undefined;
+  readonly #controller = new DialogHostController(this);
+
+  render() {
+    const service = this.#controller.service;
+    const state = this.#controller.state;
+    const shown = service && state ? shownDialog(service, state) : undefined;
+    if (!shown || typeof document === "undefined") {
+      return nothing;
+    }
+    const View = ((state?.context?.view as View | undefined) ?? this.view ?? NativeDialog) as View;
+    return renderView(View, shown);
   }
-  const View = ((state?.context?.view as View | undefined) ??
-    view ??
-    NativeDialog) as NonNullable<View>;
-  return renderView(View, shown);
+}
+
+if (
+  typeof customElements !== "undefined" &&
+  customElements.get("efkit-dialog-host") === undefined
+) {
+  customElements.define("efkit-dialog-host", DialogHost);
 }

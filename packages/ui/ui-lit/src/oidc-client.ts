@@ -1,5 +1,6 @@
+export { AuthController } from "./auth/auth-controller.js";
+export type { UseAuthResult } from "./auth/auth-controller.js";
 export { useAuth } from "./auth/use-auth.js";
-export type { UseAuthResult } from "./auth/use-auth.js";
 export {
   AuthError,
   AuthService,

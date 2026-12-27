@@ -27,13 +27,13 @@
       "types": "./dist/vite/index.d.ts",
       "import": "./dist/vite.js"
     },
-    "./hooks": {
-      "types": "./dist/hooks.d.ts",
-      "import": "./dist/hooks.js"
-    },
     "./hydrate-support": {
       "types": "./dist/hydrate-support.d.ts",
       "import": "./dist/hydrate-support.js"
+    },
+    "./controllers": {
+      "types": "./dist/controllers.d.ts",
+      "import": "./dist/controllers.js"
     }
   },
   "scripts": {
@@ -42,7 +42,6 @@
   "dependencies": {
     "@lit-labs/ssr": "4.1.0",
     "@lit-labs/ssr-client": "1.1.8",
-    "@lit/context": "1.1.6",
     "devalue": "6.0.4"
   },
   "devDependencies": {

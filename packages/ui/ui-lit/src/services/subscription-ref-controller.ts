@@ -1,39 +1,42 @@
+import type { LevelHost } from "@efkit/ui-platform-lit/controllers";
 import type { Environment } from "@efkit/ui-platform-lit/environment";
-import type { HookContext, HookHost } from "@efkit/ui-platform-lit/hooks";
-import type { ReactiveController } from "lit";
+import { EfkitController } from "@efkit/ui-platform-lit/controllers";
 import { Effect, Fiber, Stream, SubscriptionRef } from "effect";
 
-/** Follows a `SubscriptionRef` through a Lit reactive controller, subscribing while connected. */
-export class SubscriptionRefController<A> implements ReactiveController {
-  readonly #host: HookHost;
-  readonly #context: HookContext;
+/** Follows a `SubscriptionRef` through the page environment while the host is connected. */
+export class SubscriptionRefController<A> extends EfkitController {
   #ref: SubscriptionRef.SubscriptionRef<A> | undefined;
   #environment: Environment | undefined;
   #configured = false;
   #connected = false;
   #stop: (() => void) | undefined;
 
-  constructor(host: HookHost, context: HookContext) {
-    this.#host = host;
-    this.#context = context;
+  constructor(host: LevelHost, ref: SubscriptionRef.SubscriptionRef<A> | undefined) {
+    super(host);
+    this.#ref = ref;
   }
 
-  configure(ref: SubscriptionRef.SubscriptionRef<A> | undefined): A | undefined {
-    const environment = this.#context.getLevel().environment;
-    if (!this.#configured || ref !== this.#ref || environment !== this.#environment) {
-      this.#configured = true;
-      this.#stop?.();
-      this.#stop = undefined;
-      this.#ref = ref;
-      this.#environment = environment;
-      this.#start();
+  get value(): A | undefined {
+    if (this.#sync() && this.#connected) {
+      this.#restart();
     }
-    return ref ? SubscriptionRef.getUnsafe(ref) : undefined;
+    return this.#ref ? SubscriptionRef.getUnsafe(this.#ref) : undefined;
+  }
+
+  set ref(next: SubscriptionRef.SubscriptionRef<A> | undefined) {
+    if (next === this.#ref) {
+      return;
+    }
+    this.#ref = next;
+    if (this.#connected) {
+      this.#restart();
+    }
   }
 
   hostConnected(): void {
     this.#connected = true;
-    this.#start();
+    this.#sync();
+    this.#restart();
   }
 
   hostDisconnected(): void {
@@ -42,14 +45,32 @@ export class SubscriptionRefController<A> implements ReactiveController {
     this.#stop = undefined;
   }
 
-  #start(): void {
-    if (!this.#connected || !this.#configured || !this.#ref || this.#stop) {
+  hostUpdate(): void {
+    if (this.#sync() && this.#connected) {
+      this.#restart();
+    }
+  }
+
+  #sync(): boolean {
+    const environment = this.environment;
+    if (this.#configured && environment === this.#environment) {
+      return false;
+    }
+    this.#configured = true;
+    this.#environment = environment;
+    return true;
+  }
+
+  #restart(): void {
+    this.#stop?.();
+    this.#stop = undefined;
+    if (!this.#connected || !this.#ref) {
       return;
     }
     const ref = this.#ref;
     const environment = this.#environment;
     const notify = () => {
-      this.#host.requestUpdate();
+      this.host.requestUpdate();
     };
     if (environment) {
       const controller = new AbortController();

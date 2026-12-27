@@ -1,25 +1,23 @@
 import type {
-  Form,
   FormContext,
   FormPointer,
   FormSchema,
   FormValues,
   PointerValue,
 } from "@efkit/ui/form";
-import type { Store } from "@efkit/ui/store";
 import type { Validation } from "effect/ui";
-import { useStore } from "../services/use-store.js";
+import { defineProperty } from "@efkit/ui-platform-lit/controllers";
+import { FieldController } from "./field-controller.js";
 
-/** Returns the subscribed derived state of one field from the active form for `token`. */
+/** A property decorator that exposes one field of the active form for a token. */
 export function useField<S extends FormSchema, P extends FormPointer<FormValues<S>>>(
   token: FormContext<S>,
   path: P,
-): Validation.Field<PointerValue<FormValues<S>, P>> {
-  const active = useStore(token as unknown as Store<Form<S> | undefined>);
-  if (!active) {
-    throw new Error("useField needs useForm to publish an instance for this token");
-  }
-  return useStore(
-    active.field(path) as unknown as Store<Validation.Field<PointerValue<FormValues<S>, P>>>,
-  );
+) {
+  return (_value: undefined, context: ClassFieldDecoratorContext): void => {
+    defineProperty(context, (host) => {
+      const controller = new FieldController(host, token, path);
+      return () => controller.value as Validation.Field<PointerValue<FormValues<S>, P>>;
+    });
+  };
 }

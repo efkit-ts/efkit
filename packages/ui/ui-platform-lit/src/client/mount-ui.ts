@@ -12,14 +12,10 @@ import {
 } from "@efkit/ui-platform/hydration";
 import { createUiRouter } from "@efkit/ui-platform/router";
 import { hydrate } from "@lit-labs/ssr-client";
-import { ContextRoot } from "@lit/context";
 import { render } from "lit";
 import { createCells } from "../services/cells.js";
-import { hookRuntime } from "../services/hook-runtime.js";
-import { defineLevelElement } from "../services/level-element.js";
 import { LitUiEnvironment } from "../services/lit-environment.js";
 import { viewTemplate, type ViewRenderContext } from "../services/view-template.js";
-import { installLitHooks } from "./install-hooks.js";
 import { pageRefresh } from "./page-refresh.js";
 import { streamElement } from "./stream-element.js";
 
@@ -79,12 +75,8 @@ function hoistHead(root: HTMLElement, doc: Document, managed: Element[]): Elemen
 }
 
 export async function mountUi(root: ModuleClass, options: MountOptions): Promise<() => void> {
-  installLitHooks();
-  defineLevelElement();
   streamElement.define();
   polyfillShadowDom(options.target);
-  const contextRoot = new ContextRoot();
-  contextRoot.attach(options.target);
   const doc = options.target.ownerDocument;
   const payload = readUiPayload(doc);
   const graph = inspectModuleGraph(root, metadata.snapshot());
@@ -109,9 +101,7 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
   let stopCells: (() => void) | undefined;
   const context: ViewRenderContext = {
     server: false,
-    schedule: () => scheduleRender(),
     routerHost: undefined as never,
-    hosts: new Map(),
   };
   const router = createUiRouter({
     plan,
@@ -153,7 +143,6 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
       render(template as never, options.target);
       hydrated = true;
     }
-    viewTemplate.commit(context);
     managedHead = hoistHead(options.target, doc, managedHead);
   }
   function scheduleRender(): void {
@@ -176,14 +165,9 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
     }
     disposed = true;
     LitUiEnvironment.setClient(undefined);
-    contextRoot.detach(options.target);
     forget();
     stopCells?.();
     router.dispose();
-    for (const host of context.hosts.values()) {
-      hookRuntime.cleanup(host);
-    }
-    context.hosts.clear();
     render(null as never, options.target);
     void environment.dispose();
   };
