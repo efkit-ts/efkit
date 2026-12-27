@@ -13,7 +13,7 @@ await test("checks versioned links and stylesheets under the configured base", a
     await mkdir(path.join(root, "dist/_astro"));
     await writeFile(
       path.join(root, "dist/index.html"),
-      '<a href="/efkit/v1/guide/#start">Guide</a><a href="/efkit/v1/llms.txt">LLMs</a><link rel="stylesheet" href="/efkit/v1/_astro/site.css"><script src="/efkit/v1/_astro/app.js"></script>',
+      '<a href="/efkit/v1/guide/#start">Guide</a><a href="/efkit/v1/llms.txt">LLMs</a><link rel="stylesheet" href="/efkit/v1/_astro/site.css"><script src="/efkit/v1/_astro/app.js"></script><pre><code>html`&#x3C;a href="/">Home&#x3C;/a>`</code></pre>',
     );
     await writeFile(path.join(root, "dist/guide/index.html"), '<h1 id="start">Guide</h1>');
     await writeFile(path.join(root, "dist/_astro/site.css"), "body {}\n");

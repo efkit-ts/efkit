@@ -33,6 +33,8 @@ for (const [file, html] of pages) {
   const pagePath = relative(root, file).replace(/index\.html$/, "");
   const pageUrl = new URL(`${base}/${pagePath}`, origin);
   const pageStylesheets = new Set();
+  // A code sample's markup is text: its `href="/"` is quoted in a string token, not a link.
+  const markup = html.replace(/<pre\b[\s\S]*?<\/pre>/g, "");
   const localPath = (href, target) => {
     const pathname = decodeURIComponent(target.pathname);
     if (base && pathname !== base && !pathname.startsWith(`${base}/`)) {
@@ -41,7 +43,7 @@ for (const [file, html] of pages) {
     }
     return base ? pathname.slice(base.length) || "/" : pathname;
   };
-  for (const [, raw] of html.matchAll(/\b(?:href|src)="(\/(?!\/)[^"]*)"/g)) {
+  for (const [, raw] of markup.matchAll(/\b(?:href|src)="(\/(?!\/)[^"]*)"/g)) {
     const pathname = decodeURIComponent(raw.split(/[?#]/, 1)[0]);
     if (base && pathname !== base && !pathname.startsWith(`${base}/`)) {
       errors.push(`${relative(root, file)}: ${raw} is outside ${base}`);
@@ -57,11 +59,11 @@ for (const [file, html] of pages) {
     }
   }
   if (base) {
-    for (const [, value] of html.matchAll(/["'](\/(?:_astro|pagefind)\/[^"']*)["']/g)) {
+    for (const [, value] of markup.matchAll(/["'](\/(?:_astro|pagefind)\/[^"']*)["']/g)) {
       errors.push(`${relative(root, file)}: script loads from the domain root: ${value}`);
     }
   }
-  for (const match of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
+  for (const match of markup.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
     const href = match[1].replaceAll("&amp;", "&");
     const target = new URL(href, pageUrl);
     if (target.origin !== origin || !["http:", "https:"].includes(target.protocol)) {
@@ -99,7 +101,7 @@ for (const [file, html] of pages) {
       }
     }
   }
-  for (const [tag] of html.matchAll(/<link\b[^>]*>/g)) {
+  for (const [tag] of markup.matchAll(/<link\b[^>]*>/g)) {
     const rel = /\brel="([^"]+)"/.exec(tag)?.[1];
     const href = /\bhref="([^"]+)"/.exec(tag)?.[1];
     if (!rel?.split(/\s+/).includes("stylesheet") || !href) {

@@ -215,18 +215,30 @@ describe("@efkit/vite on the UI example", () => {
 
     // A page file added while `vite` serves is found by the counter module's glob, under its /counter prefix: no list names it.
     expect((await text(base, "/counter/added")).status).toBe(404);
-    writeFileSync(
-      join(example, "src/modules/counter/pages/added.pages.ts"),
-      `import { Page } from "@efkit/ui-platform";
+    const addPage = () =>
+      writeFileSync(
+        join(example, "src/modules/counter/pages/added.pages.ts"),
+        `import { Page } from "@efkit/ui-platform";
 import { Counter } from "../components/counter.tsrx";
 
 @Page(Counter, "/added")
 export class AddedPage {}
 `,
-    );
+      );
+    addPage();
+    // A file written while the watcher still scans its initial tree is seen as initial, with no
+    // `add` event: write it again, spaced beyond a restart, until the application serves it.
+    let written = Date.now();
     const added = await until(async () => {
       const response = await text(base, "/counter/added");
-      return response.status === 200 ? response : undefined;
+      if (response.status === 200) {
+        return response;
+      }
+      if (Date.now() - written > 10_000) {
+        addPage();
+        written = Date.now();
+      }
+      return undefined;
     });
     expect(added.body).toContain("Server counter");
 
