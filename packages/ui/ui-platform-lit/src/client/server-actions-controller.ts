@@ -1,4 +1,3 @@
-import type { Environment } from "@efkit/ui-platform";
 import type { Answered, Work } from "@efkit/ui-platform";
 import { runAnswered } from "@efkit/ui-platform";
 import { Schema } from "effect";
@@ -26,7 +25,7 @@ export class ServerActionsController extends EfkitController {
     action: A,
     send?: Send,
   ): (input: InputOf<A>, options?: CallOptions) => Promise<ResultOf<A>> {
-    const environment = this.#requireEnvironment();
+    const environment = this.requireEnvironment();
     if (!send) {
       throw new Error(
         `useDispatcher needs the Vite plugin: add efkit({ renderer: lit() }) to vite.config.ts and import from "@efkit/ui-platform-lit/hydration"`,
@@ -38,31 +37,6 @@ export class ServerActionsController extends EfkitController {
         () => send(encoderOf(action)(input), options?.signal),
         options?.signal,
       ) as Promise<ResultOf<A>>;
-  }
-
-  serverAction<Arguments extends readonly unknown[], Result>(
-    fn: (...args: Arguments) => Work<Result> | PromiseLike<Result>,
-  ): (...args: Arguments) => Promise<Answered<Result>> {
-    const environment = this.#requireEnvironment();
-    return (...args) =>
-      runAnswered(environment, () => fn(...args) as Work<Result>) as Promise<Answered<Result>>;
-  }
-
-  effectCallback<Arguments extends readonly unknown[], Result>(
-    fn: (...args: Arguments) => Work<Result>,
-  ): (...args: Arguments) => Promise<Answered<Result>> {
-    const environment = this.#requireEnvironment();
-    return (...args) => runAnswered(environment, () => fn(...args)) as Promise<Answered<Result>>;
-  }
-
-  #requireEnvironment(): Environment {
-    const environment = this.environment;
-    if (!environment) {
-      throw new Error(
-        "ServerActionsController reads the environment of its page's module: render the component through Efkit",
-      );
-    }
-    return environment;
   }
 }
 

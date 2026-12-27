@@ -25,7 +25,7 @@ export const api = createApi<Paths>();
 export const HttpService = createHttpClient({ baseUrl: "https://api.example.com" });
 ```
 
-Declare clients in shared modules imported before `ReactBrowser.mount` or `RippleBrowser.mount`.
+Declare clients in shared modules imported before `ReactBrowser.mount`, `RippleBrowser.mount` or `LitBrowser.mount`.
 Each browser environment builds its own client instances and closes them on disposal.
 `HttpService.layer` remains available for explicitly provided Effects and tests.
 

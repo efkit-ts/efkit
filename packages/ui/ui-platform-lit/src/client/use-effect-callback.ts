@@ -1,15 +1,13 @@
-import type { Work } from "@efkit/ui-platform";
-import { defineProperty } from "../services/define-property.js";
+import type { Answered, Work } from "@efkit/ui-platform";
+import type { LevelHost } from "../types/level.js";
+import { EfkitController } from "../services/efkit-controller.js";
 import { ServerActionsController } from "./server-actions-controller.js";
 
-/** A property decorator that gives the field a callable running an Effect in the page environment. */
+/** Wraps local Effect work as a callable field that runs in the host's page environment. */
 export function useEffectCallback<Arguments extends readonly unknown[], Result>(
+  host: LevelHost | EfkitController,
   fn: (...args: Arguments) => Work<Result>,
-) {
-  return (_value: undefined, context: ClassFieldDecoratorContext): void => {
-    defineProperty(context, (host) => {
-      const controller = new ServerActionsController(host);
-      return () => controller.effectCallback(fn);
-    });
-  };
+): (...args: Arguments) => Promise<Answered<Result>> {
+  const controller = host instanceof EfkitController ? host : new ServerActionsController(host);
+  return controller.effectCallback(fn);
 }

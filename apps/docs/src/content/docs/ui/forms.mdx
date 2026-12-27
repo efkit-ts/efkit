@@ -792,11 +792,10 @@ import { useEffectCallback } from "@efkit/ui-platform-lit/hydration";
 import { LitElement, html } from "lit";
 
 class SignupPage extends LitElement {
-  @useEffectCallback(function* () {
+  private submit = useEffectCallback(this, function* () {
     const data = yield* SignupForm.submitted;
     yield* save(data);
-  })
-  private submit!: () => Promise<void>;
+  });
 
   render() {
     return html`
@@ -817,6 +816,6 @@ class SignupPage extends LitElement {
 </TabItem>
 </Tabs>
 
-`useEffectCallback` from `@efkit/ui-platform-react/hydration` or
-`@efkit/ui-platform-ripple/hydration` runs a generator, Effect or async function locally in the
-page environment with no server roundtrip.
+`useEffectCallback` runs a generator, Effect or async function locally in the page environment
+with no server roundtrip. React and Ripple take the function alone; Lit takes the component first:
+`useEffectCallback(this, function* () { … })`.

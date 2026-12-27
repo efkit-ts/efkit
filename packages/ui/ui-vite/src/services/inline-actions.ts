@@ -48,42 +48,35 @@ function keepingLines(source: string, edit: SourceEdit): SourceEdit[] {
   return [edit, { start: after, end: after, text: "\n".repeat(lost) }];
 }
 
-/** The function a `useServerAction` call takes, when it is a function expression whose body starts with `"use server"`. */
+/**
+ * The function a `useServerAction` call takes, when it is a function expression or an arrow
+ * function. React and Ripple pass it alone; Lit passes the host first.
+ */
 function serverFunction(site: InlineActionSite): SyntaxNode {
-  const [argument, ...rest] = site.node.arguments as SyntaxNode[];
-  const directive = argument?.body?.type === "BlockStatement" ? argument.body.body[0] : undefined;
-  if (
-    rest.length > 0 ||
-    !argument ||
-    !functions.has(argument.type) ||
-    directive?.type !== "ExpressionStatement" ||
-    directive.directive !== "use server"
-  ) {
+  const args = site.node.arguments as SyntaxNode[];
+  const argument = args.length === 2 ? args[1] : args.length === 1 ? args[0] : undefined;
+  if (!argument || !functions.has(argument.type)) {
     throw new Error(
-      `useServerAction takes one function expression whose body starts with "use server", as in useServerAction(function* (id) { "use server"; … }); to call an action, use useDispatcher(Action)`,
+      `useServerAction takes one function expression, a generator or an async function, as in useServerAction(function* (id) { … }); Lit passes the host first: useServerAction(this, function* (id) { … }); to call an action, use useDispatcher(Action)`,
     );
   }
   const captured = capturedNames({ node: argument, parents: [...site.parents, site.node] });
   if (captured.length > 0) {
     throw new Error(
-      `a "use server" function runs on the server and cannot read ${captured.join(", ")} from the component: take ${captured.length > 1 ? "them" : "it"} as an argument`,
+      `a server action runs on the server and cannot read ${captured.join(", ")} from the component: take ${captured.length > 1 ? "them" : "it"} as an argument`,
     );
   }
   return argument;
-}
-
-function withoutDirective(source: string, node: SyntaxNode): string {
-  const directive = node.body.body[0] as SyntaxNode;
-  return source.slice(node.start, directive.start) + source.slice(directive.end, node.end);
 }
 
 /**
  * Compiles the server calls of a component. `useDispatcher(Action)` gets a server function that
  * dispatches the action: the server module exports it under a name the runtime registers and
  * passes it as the call's second argument, the browser module passes a request for that name's
- * hash instead. `useServerAction(function* () { "use server"; … })` is hoisted to the server
- * module the same way and replaced by a request in the browser, which drops the imports only the
- * function used. What the server imports, the dispatcher included, never reaches the browser.
+ * hash instead. `useServerAction(function* () { … })` (in Lit,
+ * `useServerAction(this, function* () { … })`) is hoisted to the server module the same way and
+ * replaced by a request in the browser, which drops the imports only the function used. What the
+ * server imports, the dispatcher included, never reaches the browser.
  */
 export function inlineActions(input: InlineActionsInput): string | undefined {
   const { source, program, path, client, renderer } = input;
@@ -98,8 +91,8 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
   sites.forEach((site, index) => {
     const name = `${inlineActionPrefix}${index}`;
     const hash = actionHash(path, name);
-    // A decorator runs when its class is defined, before the appended server function is
-    // initialized; the wrapper resolves the function when the action is actually called.
+    // A useDispatcher decorator runs when its class is defined, before the appended server
+    // function is initialized; the wrapper resolves the function when the action is called.
     const decorator = site.parents.at(-1)?.type === "Decorator";
     if (site.kind === "useDispatcher") {
       if (site.node.arguments.length !== 1) {
@@ -133,12 +126,8 @@ export function inlineActions(input: InlineActionsInput): string | undefined {
     if (client) {
       edits.push({ start: fn.start, end: fn.end, text: renderer.stub(hash, "function") });
     } else {
-      edits.push({
-        start: fn.start,
-        end: fn.end,
-        text: decorator ? `(...args) => ${name}(...args)` : name,
-      });
-      exported.push(`export const ${name} = ${withoutDirective(source, fn)};`);
+      edits.push({ start: fn.start, end: fn.end, text: name });
+      exported.push(`export const ${name} = ${source.slice(fn.start, fn.end)};`);
     }
   });
   if (client && cut.length > 0) {

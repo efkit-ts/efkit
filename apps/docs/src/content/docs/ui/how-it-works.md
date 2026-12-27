@@ -43,9 +43,9 @@ marked `@Action`, the dispatcher's decorator from `@efkit/events`, which
    stylesheets, the head the layouts wrote, a JSON payload with the route,
    parameters, loaded data and context, and the root element holding the markup.
 6. The browser shows the markup, then runs the script in the document's head.
-7. The script runs the browser host, `RippleBrowser.mount` or
-   `ReactBrowser.mount`: it reads the payload, builds the page's components for
-   the browser, and hydrates. Event handlers work from here on.
+7. The script runs the browser host, `RippleBrowser.mount`, `ReactBrowser.mount`
+   or `LitBrowser.mount`: it reads the payload, builds the page's components
+   for the browser, and hydrates. Event handlers work from here on.
 8. A click on a button that calls a [server action](/ui/server-and-browser/#server-actions)
    (`useDispatcher`) sends the renderer's server-function request to
    `/_$_efkit_ui_$_/actions/<hash>`, tagged with the page. The server function,

@@ -9,11 +9,11 @@ routes, data, and access to services. Pages render on the server and
 hydrate in the browser, and components call server code through server
 actions. The same application can also serve HTTP APIs.
 
-Efkit UI has two component runtimes, Ripple and React, on the same page,
-layout, and slot model. The pages show Ripple code; where React's code
-differs, a React tab holds it beside the Ripple code. A React component is a
-`.tsx` file, so a React application imports it as `./home.tsx` where a page's
-snippet shows `./home.tsrx`.
+Efkit UI has three component runtimes, Ripple, React and Lit, on the same page,
+layout, and slot model. The pages show Ripple code; where React or Lit differs,
+a tab holds its code beside it. A React component is a `.tsx` file and a Lit
+component a `.ts` file, so a React application imports it as `./home.tsx` where
+a page's snippet shows `./home.tsrx`.
 
 ## Start here
 

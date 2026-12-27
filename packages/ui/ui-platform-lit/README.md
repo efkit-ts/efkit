@@ -4,12 +4,12 @@
 
 The Lit runtime for Efkit UI. It renders functional Lit template components and `LitElement`
 custom elements on the server with `@lit-labs/ssr`, hydrates them in the browser, and provides the
-router, Effect environment controllers and server-action decorators for Lit applications.
+router, Effect environment controllers and server-action helpers for Lit applications.
 
 ## Entrypoints
 
-- `.`: server platform (`LitUiPlatform`, `litUiPlatform`, `stream`, call decorators and prop types).
-- `./hydration`: browser host (`LitBrowser`), `rpc`, call decorators, `LitUiEnvironment` and shared
+- `.`: server platform (`LitUiPlatform`, `litUiPlatform`, `stream`, call helpers and prop types).
+- `./hydration`: browser host (`LitBrowser`), `rpc`, call helpers, `LitUiEnvironment` and shared
   hydration types.
 - `./environment`: `LitUiEnvironment` (also exported as `LevelEnvironment`) and `Environment`.
 - `./controllers`: `EfkitController`, `environmentOf`, `defineProperty` and level types.
@@ -31,5 +31,7 @@ the browser's single client environment (`createClientEnvironment`, built from `
 the app layer) or the server level bound to each rendered element. There is no Lit context layer
 and no hook dispatcher.
 
-`useDispatcher`, `useServerAction`, `useEffectCallback` and `useRouter` are property decorators for
-LitElement classes.
+`useDispatcher` and `useRouter` are property decorators for LitElement classes. `useServerAction`
+and `useEffectCallback` wrap a function as a callable field and resolve the host's environment when
+called: `archive = useServerAction(this, function* (id) { … })` and
+`refresh = useEffectCallback(this, function* (id) { … })`.

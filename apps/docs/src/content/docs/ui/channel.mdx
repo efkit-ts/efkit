@@ -7,13 +7,15 @@ import { TabItem, Tabs } from "@astrojs/starlight/components";
 
 `createChannel<Events>(name, options?)` from `@efkit/ui/channel` creates a UI-only message
 channel token. It is a layer service registered for browser startup: components subscribe with a
-hook from `@efkit/ui-react/channel` or `@efkit/ui-ripple/channel`, and emit with the resolved
-client. Events reach listeners in the same tab and in other same-origin tabs. The channel is
-browser-only; it does not replace the backend `@efkit/event-bus` or `@efkit/events` engine.
+hook from `@efkit/ui-react/channel`, `@efkit/ui-ripple/channel` or `@efkit/ui-lit/channel`, and
+emit with the resolved client. Events reach listeners in the same tab and in other same-origin
+tabs. The channel is browser-only; it does not replace the backend `@efkit/event-bus` or
+`@efkit/events` engine.
 
 ## Declare and subscribe
 
-Declare a token in a shared module imported before `ReactBrowser.mount` or `RippleBrowser.mount`,
+Declare a token in a shared module imported before `ReactBrowser.mount`, `RippleBrowser.mount` or
+`LitBrowser.mount`,
 and bind it once with `createChannelHook`:
 
 ```ts

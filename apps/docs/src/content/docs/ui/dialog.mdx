@@ -259,4 +259,4 @@ facade with `yield* DialogService` or `useService(DialogService)`; plain code
 and tests can bind the same facade with `dialogOf(store)`. `useSubscriptionRef`
 follows the store's `SubscriptionRef`; `DialogHost` of
 `@efkit/ui-ripple/dialog`, `@efkit/ui-react/dialog` or `@efkit/ui-lit/dialog` is the built-in host; it defaults to `NativeDialog`. The
-browser host does not include it automatically: provide `DialogService.layer()` in `ReactBrowser.layer({ services })` or `RippleBrowser.layer({ services })`.
+browser host does not include it automatically: provide `DialogService.layer()` in `ReactBrowser.layer({ services })`, `RippleBrowser.layer({ services })` or `LitBrowser.layer({ services })`.

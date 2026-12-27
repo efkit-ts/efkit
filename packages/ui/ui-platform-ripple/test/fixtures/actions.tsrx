@@ -14,7 +14,6 @@ export function CounterButton({ data }: PageProps<number>) @{
 	const stats = useDispatcher(Stats)
 	const touch = useDispatcher(Touch)
 	const describe = useServerAction(function* (suffix) {
-		"use server"
 		const counter = yield* serviceKey(CounterService)
 		return counter.describe() + suffix
 	})

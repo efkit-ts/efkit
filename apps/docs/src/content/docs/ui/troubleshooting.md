@@ -27,7 +27,8 @@ stylesheets in its head; a layout writes only its own head markup, as in
 
 The browser entry hydrates the element the server rendered. The page was not
 rendered by Efkit UI, or the host's `target` names another element
-(`RippleBrowser.layer({ target })`, `ReactBrowser.layer({ target })`).
+(`RippleBrowser.layer({ target })`, `ReactBrowser.layer({ target })`,
+`LitBrowser.layer({ target })`).
 
 ## `UseUi prefix must start with /`
 
@@ -58,9 +59,10 @@ and its module needs the class in `@UseUi`'s `actions`.
 ## `useDispatcher needs the Vite plugin`
 
 `useDispatcher(Action)` only works in a component that the Vite plugin compiled:
-add `efkit({ renderer: ripple() })`, or `react()`, to `vite.config.ts`, and
-import `useDispatcher` from the renderer's package: `@efkit/ui-platform-ripple`
-(or its `/hydration` entry) or `@efkit/ui-platform-react/hydration`.
+add `efkit({ renderer: ripple() })`, `react()` or `lit()` to `vite.config.ts`,
+and import `useDispatcher` from the renderer's package:
+`@efkit/ui-platform-ripple` (or its `/hydration` entry),
+`@efkit/ui-platform-react/hydration` or `@efkit/ui-platform-lit/hydration`.
 
 ## `refresh() is for a server action, called while it runs`
 

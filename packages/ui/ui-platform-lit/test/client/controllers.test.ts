@@ -1,8 +1,11 @@
 import type { Environment } from "@efkit/ui-platform";
-import { Context } from "effect";
+import { createClientEnvironment } from "@efkit/ui-platform/hydration";
+import { Context, Layer } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ElementLevel } from "../../src/types/level.js";
 import { ServerActionsController } from "../../src/client/server-actions-controller.js";
+import { useEffectCallback } from "../../src/client/use-effect-callback.js";
+import { useServerAction } from "../../src/client/use-server-action.js";
 import { EfkitController } from "../../src/controllers.js";
 import { createCells } from "../../src/services/cells.js";
 import { LitUiEnvironment } from "../../src/services/lit-environment.js";
@@ -113,6 +116,38 @@ describe("Lit Effect environment controllers", () => {
     const actions = new ServerActionsController(host as never);
     const run = actions.effectCallback((value: number) => value + 1);
     expect(await run(41)).toBe(42);
+  });
+
+  it("resolves the environment lazily when a wrapped server action is called", async () => {
+    const environment = await createClientEnvironment(Layer.succeed(Label, "client"));
+    try {
+      const host = new TestHost();
+      const run = useServerAction(host as never, function* (value: number) {
+        const label = yield* Label;
+        return `${label}:${value}`;
+      });
+      LitUiEnvironment.setClient({ environment, routerHost: undefined as never });
+      expect(await run(1)).toBe("client:1");
+    } finally {
+      await environment.dispose();
+    }
+  });
+
+  it("wraps effect callbacks for a host and for a controller", async () => {
+    const environment = fakeEnvironment(() => undefined);
+    LitUiEnvironment.setClient({ environment, routerHost: undefined as never });
+    const host = new TestHost();
+    const fromHost = useEffectCallback(host as never, (value: number) => value * 2);
+    const controller = new LabelController(host as never);
+    const fromController = useEffectCallback(controller, (value: number) => value * 3);
+    expect(await fromHost(2)).toBe(4);
+    expect(await fromController(2)).toBe(6);
+  });
+
+  it("reports a missing environment when a wrapped callable is called", () => {
+    const host = new TestHost();
+    const run = useServerAction(host as never, (value: number) => value + 1);
+    expect(() => run(1)).toThrow("read the environment of their page's module");
   });
 
   it("reports a missing environment through controller resolution", () => {

@@ -7,13 +7,15 @@ import { TabItem, Tabs } from "@astrojs/starlight/components";
 
 `createWsClient(options?)` from `@efkit/ui/ws` creates a service token for a
 `@efkit/messaging-ws` endpoint. Each client owns its connection, reconnection, heartbeat and
-exact-name subscriptions. Use `useWs` from `@efkit/ui-react/ws` or `@efkit/ui-ripple/ws` for
-state and controls, and `createChannelHook(Products.channel)` from the channel entrypoint to
-subscribe to events; browser generators and Effects resolve the same client with `yield* token`.
+exact-name subscriptions. Use `useWs` from `@efkit/ui-react/ws`, `@efkit/ui-ripple/ws` or
+`@efkit/ui-lit/ws` for state and controls, and `createChannelHook(Products.channel)` from the
+channel entrypoint to subscribe to events; browser generators and Effects resolve the same client
+with `yield* token`.
 
 ## Usage
 
-Define tokens in a shared module imported before `ReactBrowser.mount` or `RippleBrowser.mount`.
+Define tokens in a shared module imported before `ReactBrowser.mount`, `RippleBrowser.mount` or
+`LitBrowser.mount`.
 The factory automatically registers each client's layer for browser startup:
 
 ```ts

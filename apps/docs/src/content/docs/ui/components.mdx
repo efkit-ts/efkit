@@ -7,7 +7,7 @@ import { TabItem, Tabs } from "@astrojs/starlight/components";
 
 Efkit UI components are native to their renderer. Efkit supplies the page,
 layout, or slot props, including the `data` its handler loaded. The pages show
-Ripple components; where React differs, a tab holds its code beside it.
+Ripple components; where React or Lit differs, a tab holds its code beside it.
 
 ## Local component state
 
@@ -131,8 +131,9 @@ export class Counter extends LitElement {
 Use the props supplied by the page, layout, or slot. A component types its
 props with the matching interface: `PageProps` for a page, `LayoutProps` for a
 layout, `SlotProps` for a slot and `ErrorPageProps` for an error page. They
-come from `@efkit/ui-platform` on Ripple and from `@efkit/ui-platform-react` on
-React, where `children` and each slot are React nodes. The
+come from `@efkit/ui-platform` on Ripple, `@efkit/ui-platform-react` on React or
+`@efkit/ui-platform-lit` on Lit, where `children` and each slot are React nodes
+or Lit renderables. The
 [list and detail example](/ui/slots/#render-a-slot-page) renders a list and a
 named slot.
 
@@ -141,7 +142,8 @@ Ripple the component body is inside `@{ ... }`, and a branch needs a fragment
 too when it returns several sibling nodes. Ripple supports a component-local
 `<style>` block: the example application's shell uses one, and uses
 `:global(body)` for a body-wide rule. React has none: write a component's rules
-in a stylesheet listed in `styles` (see
+in a stylesheet listed in `styles`; Lit styles its shadow root with `static
+styles` or a stylesheet (see
 [Vite and assets](/ui/vite/#styles-and-tailwind)).
 
 ## Show server data

@@ -96,6 +96,14 @@ export const referencePackages = groups
           href: "/capabilities/schemas/#compiled-decoders",
         };
       }
+      if (directory === "ui-platform-lit" && subpath === "./hydrate-support") {
+        return {
+          kind: "module",
+          label,
+          output,
+          href: "/ui/server-and-browser/#hydration",
+        };
+      }
       if (
         typeof entry !== "object" ||
         entry === null ||

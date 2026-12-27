@@ -35,7 +35,6 @@ export function Cancelled({ onDone }: { readonly onDone: (value: unknown) => voi
 /** A server function of the component's own: its body, and what only it imports, stay on the server. */
 export function Describe({ onDone }: { readonly onDone: (value: unknown) => void }) {
   const describe = useServerAction(function* (suffix) {
-    "use server";
     const counter = yield* serviceKey(CounterService);
     return counter.describe() + suffix;
   });

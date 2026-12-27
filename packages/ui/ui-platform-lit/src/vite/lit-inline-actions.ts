@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@efkit/vite/syntax";
 import { inlineActionsPlugin } from "@efkit/vite";
 import { litInlineActionsRenderer } from "./inline-actions-renderer.js";
 
-/** Compiles `useDispatcher` and `useServerAction` decorator calls in Lit `.ts` component files. */
+/** Compiles `useDispatcher` and `useServerAction(this, fn)` calls in Lit `.ts` component files. */
 export const litInlineActions = () =>
   inlineActionsPlugin({
     include: /\.[cm]?tsx?$/,

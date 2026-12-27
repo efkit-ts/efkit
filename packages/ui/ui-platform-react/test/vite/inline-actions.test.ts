@@ -25,7 +25,6 @@ export function Counter({ data }) {
 }
 `;
 const own = `useServerAction(function* (delta) {
-    "use server";
     const counter = yield* serviceKey(CounterService);
     return counter.bump(delta * step);
   })`;
@@ -112,9 +111,17 @@ describe("useServerAction compiled over a .tsx program", () => {
     const code = run(source, false)!;
     expect(code).toContain("useServerAction(__efkitInline0)");
     expect(code).toMatch(/export const __efkitInline0 = function\* \(delta\) \{\s+const counter/);
-    expect(code).not.toContain("use server");
     expect(code).toContain('import { serviceKey } from "@efkit/core";');
     expect(code).not.toContain("__efkitDispatcher");
+  });
+
+  it("takes an arrow function without a directive", () => {
+    const code = run(
+      component("useServerAction(async (delta) => delta * 2)", "useServerAction"),
+      false,
+    )!;
+    expect(code).toContain("useServerAction(__efkitInline0)");
+    expect(code).toContain("export const __efkitInline0 = async (delta) => delta * 2;");
   });
 
   it("becomes a request by id in the browser, which drops what only the function imported", () => {
@@ -158,13 +165,12 @@ describe("useServerAction compiled over a .tsx program", () => {
   });
 
   it.each([
-    ["a plain callback", "useServerAction(() => 1)"],
-    ["a function without the directive", "useServerAction(function* () { return 1; })"],
     ["an action class", "useServerAction(Bump)"],
+    ["a value", "useServerAction(1)"],
     ["no argument", "useServerAction()"],
   ])("refuses %s", (_name, call) => {
     expect(() => run(component(call, "useServerAction"), true)).toThrow(
-      'one function expression whose body starts with "use server"',
+      "one function expression, a generator or an async function",
     );
   });
 

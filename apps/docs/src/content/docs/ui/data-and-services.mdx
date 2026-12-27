@@ -190,16 +190,6 @@ export function UsersList({ data, slots }: UsersProps) @{
 </TabItem>
 <TabItem label="React">
 
-```ts
-import type { PageProps } from "@efkit/ui-platform-react";
-import type { UserDto } from "./user.dto.js";
-
-export type UsersProps = PageProps<readonly UserDto[], "details", readonly [{ total: number }]>;
-```
-
-</TabItem>
-<TabItem label="React">
-
 ```tsx
 import type { UsersProps } from "./users-props.js";
 
@@ -238,8 +228,8 @@ export class UsersList extends LitElement {
 </Tabs>
 
 The type describes the shape you declare; no route-specific parameter types
-are generated. Slot values are renderer values: a Ripple
-element, a React node. The
+are generated. Slot values are renderer values: a Ripple element, a React node
+or a Lit renderable. The
 `params` type is a string record, so check an optional parameter before
 using it.
 

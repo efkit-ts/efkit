@@ -12,11 +12,9 @@ export class Counter extends LitElement {
   @useDispatcher(Bump)
   private bump!: (action: Bump) => Promise<number>;
 
-  @useServerAction(function* (delta: number) {
-    "use server";
+  private run = useServerAction(this, function* (delta: number) {
     return delta * 2;
-  })
-  private run!: (delta: number) => Promise<number>;
+  });
 }
 `;
 
@@ -29,22 +27,22 @@ const run = (client: boolean) =>
     renderer: litInlineActionsRenderer,
   })!;
 
-describe("Lit decorator server actions", () => {
-  it("passes a lazy server dispatcher wrapper to the decorator", () => {
+describe("Lit server actions", () => {
+  it("passes a lazy server dispatcher wrapper to the decorator and names the server function", () => {
     const code = run(false);
     expect(code).toContain("@useDispatcher(Bump, (...args) => __efkitInline0(...args))");
+    expect(code).toContain("useServerAction(this, __efkitInline1)");
     expect(code).toContain("export const __efkitInline0 = function*");
-    expect(code).toContain("@useServerAction((...args) => __efkitInline1(...args))");
     expect(code).toContain("export const __efkitInline1 = function*");
   });
 
-  it("passes browser stubs to decorators in the client build", () => {
+  it("passes browser stubs in the client build", () => {
     const code = run(true);
     expect(code).toContain(
       `@useDispatcher(Bump, (action, signal) => __efkitRpc("${actionHash(path, "__efkitInline0")}", [action], { signal }))`,
     );
     expect(code).toContain(
-      `@useServerAction((...args) => __efkitRpc("${actionHash(path, "__efkitInline1")}", args))`,
+      `useServerAction(this, (...args) => __efkitRpc("${actionHash(path, "__efkitInline1")}", args))`,
     );
   });
 });
