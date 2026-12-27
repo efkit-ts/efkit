@@ -7,7 +7,7 @@ Applies to `packages/ui`: `@efkit/ui`, the runtime variants `@efkit/ui-react` an
 ## Layer features
 
 Layer features are the browser/page services provided through the page Layer: dialog, auth,
-HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned state, not layer services.
+HTTP, WebSocket, server-sent events and channels. Forms are per-instance, token-owned state, not layer services.
 
 ### Services are the public API
 
@@ -36,16 +36,19 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
   `WsStore`).
 - Layer: `Token.layer(options?)` for a fixed token and `token.layer` for a configured service.
   Do not export a separate `xLayer` value.
-- Configured token factory: `createOidcClient` for OIDC and `create<Capability>Client`
-  for transports (for example `createHttpClient`). It returns a token, never a live instance.
-- Runtime hook: `use<CapabilityName>(...)`.
+- Configured token factory: `createOidcClient` for OIDC, `create<Capability>Client`
+  for transports (for example `createHttpClient`) and `createChannel` for UI message channels.
+  It returns a token, never a live instance.
+- Runtime hook: `use<CapabilityName>(...)`; `createChannelHook(token)` binds a channel token to
+  the renderer's event hook.
 
 ### Layers and stores
 
 - A fixed service has a static layer, such as `DialogService.layer()`.
   The layer builds the store layer and the service layer; the service `yield*`s its store.
-- A configured feature (`createOidcClient`, `createHttpClient`, `createWsClient`, `createSseClient`) returns a
-  distinct token with `.layer` and registers that layer with the shared client declarations.
+- A configured feature (`createOidcClient`, `createHttpClient`, `createWsClient`, `createSseClient`,
+  `createChannel`) returns a distinct token with `.layer` and registers that layer with the shared
+  client declarations.
   Register definitions, not live instances; registration must not build clients or read browser globals.
   Auth, WebSocket and SSE hooks resolve the read-only store from the token rather than from a shared key.
 - The feature's state is a store service (`*Store`) provided in the Layer. The store is
@@ -67,11 +70,13 @@ HTTP, WebSocket and server-sent events. Forms are per-instance, token-owned stat
   user API.
 - Fixed services use bare hooks such as `useDialog()`.
 - Configured service hooks take the token first: `useAuth(token)`, `useWs(token)`, `useWsEvents(token, pattern, handler)`,
-  `useSse(token)`, `useSseEvent(token, name, handler)`. Users can also resolve `useService(token)`.
+  `useSse(token)`, `useSseEvent(token, name, handler)`. A channel token is bound once with
+  `createChannelHook(token)`; the returned hook takes the event name or `ALL_EVENTS` and a handler.
+  Users can also resolve `useService(token)`.
 - Keep `AuthService.layer(options?)`, `AuthStore` and bare `useAuth()` compatible for explicit auth layers.
 - Hooks must tolerate `useService` returning `undefined` (SSR or a missing Layer) and no-op.
 - In `@efkit/ui`, `@efkit/ui-react` and `@efkit/ui-ripple`, keep each feature in its own
-  folder (`dialog/`, `auth/`, `form/`, `http/`, `sse/`, `ws/`; `@efkit/ui` also keeps `store/`
+  folder (`channel/`, `dialog/`, `auth/`, `form/`, `http/`, `sse/`, `ws/`; `@efkit/ui` also keeps `store/`
   and `event-bus/` modules). Shared runtime services (`useService`, `useStore`,
   `useSubscriptionRef`, `client-services`) stay in `services/`; public entrypoint barrels stay
   at `src/` root.

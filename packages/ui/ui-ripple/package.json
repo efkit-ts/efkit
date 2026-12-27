@@ -28,6 +28,10 @@
       "types": "./dist/services.d.ts",
       "import": "./src/services.ts"
     },
+    "./channel": {
+      "types": "./dist/channel.d.ts",
+      "import": "./src/channel.ts"
+    },
     "./oidc-client": {
       "types": "./dist/oidc-client.d.ts",
       "import": "./src/oidc-client.ts"

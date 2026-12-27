@@ -27,6 +27,10 @@
       "types": "./dist/services.d.ts",
       "import": "./dist/services.js"
     },
+    "./channel": {
+      "types": "./dist/channel.d.ts",
+      "import": "./dist/channel.js"
+    },
     "./oidc-client": {
       "types": "./dist/oidc-client.d.ts",
       "import": "./dist/oidc-client.js"

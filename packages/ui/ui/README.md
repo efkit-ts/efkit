@@ -4,10 +4,10 @@
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui)
 
 The dialogs, stores, forms, standalone event bus factory, optional browser OIDC auth service,
-and optional HTTP, WebSocket and server-sent event services, features of the browser that every component
-runtime shares, in one package. Each feature has its own entrypoint: `./dialog`, `./form`,
-`./store`, `./event-bus`, and the optional `./oidc-client`, `./http`, `./ws` and `./sse`; the root barrel re-exports
-the non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
+UI message channel, and optional HTTP, WebSocket and server-sent event services, features of the
+browser that every component runtime shares, in one package. Each feature has its own entrypoint:
+`./dialog`, `./form`, `./store`, `./event-bus`, and the optional `./channel`, `./oidc-client`,
+`./http`, `./ws` and `./sse`; the root barrel re-exports the non-optional features. A dialog is one page-scoped `DialogService` provided by an Effect
 `Layer`, keeps its queue and view context in one `SubscriptionRef`, and renders nothing: the
 runtime's package, `@efkit/ui-ripple/dialog` or `@efkit/ui-react/dialog`, draws it with `DialogHost` or a
 component of the application's own.
@@ -102,6 +102,40 @@ await bus.close();
 
 `options` accepts `handlers`, `middleware`, `errorHandlers`, `timeout` and the optional module,
 runner, operation scope and module-effect-context inputs. `CreateEventBusOptions` is its type.
+
+## Channel
+
+`createChannel<Events>(name, options?)` from `@efkit/ui/channel` creates a UI-only, cross-tab
+message channel token. It is an Effect service token with `.layer` registered for browser startup;
+the factory touches no browser global. Resolve the client in a generator or Effect with
+`yield* PaymentNotification`, or in a component with `useService(PaymentNotification)` from the
+runtime package. Emit typed events with `client.emit(type, payload)` and subscribe with
+`client.on(type, listener)` or `client.on(ALL_EVENTS, listener)`; the wildcard listener receives
+the discriminated `ChannelEvent<Events>` union. Listeners in the same tab are called synchronously
+and isolated from each other; `on` returns an idempotent unsubscribe function.
+
+`@efkit/ui-react/channel` and `@efkit/ui-ripple/channel` export `createChannelHook(token)`, which
+binds the token to the renderer's hook. The hook accepts an event name with that event's payload or
+`ALL_EVENTS` with the discriminated union, runs handlers in the page environment (sync, async,
+generator or Effect), keeps the latest handler without resubscribing, and unsubscribes and aborts
+in-flight work on unmount. It no-ops during SSR or when no layer provides the token.
+
+Cross-tab delivery uses a lazily created `BroadcastChannel` per channel
+(`efkit:ui:channel:<name>`), which structured-clones payloads across same-origin tabs; local
+listeners receive the same payload by reference. When `BroadcastChannel` is unavailable or its
+construction fails, the channel falls back to local-only delivery. `options.transport` replaces the
+wire for tests or custom hosts.
+
+```ts
+import { ALL_EVENTS, createChannel } from "@efkit/ui/channel";
+
+type PaymentEvents = {
+  completed: Payment;
+  failed: PaymentError;
+};
+
+export const PaymentNotification = createChannel<PaymentEvents>("payment");
+```
 
 ## Auth
 

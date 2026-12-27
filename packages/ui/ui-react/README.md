@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@efkit/ui-react/alpha)](https://www.npmjs.com/package/@efkit/ui-react)
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/ui/ui-react)
 
-`@efkit/ui-react` is the React variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./oidc-client`, `./ws` and `./sse`. It reads a store in a component with
+`@efkit/ui-react` is the React variant of Efkit's UI features, with feature entrypoints `./dialog`, `./form`, `./store`, `./services`, `./channel`, `./oidc-client`, `./ws` and `./sse`. It reads a store in a component with
 `useStore`, resolves a page service with `useService`, follows a `SubscriptionRef` with
 `useSubscriptionRef`, shows the dialogs of `@efkit/ui` with `DialogHost`, follows a browser OIDC
 auth service with `useAuth` from `@efkit/ui-react/oidc-client`, and follows and subscribes to a WebSocket
@@ -350,6 +350,43 @@ const form = useForm(SignupForm, {
 While a check is pending the field is `Validating`; `validate()` returns `false` until it settles,
 and `parse()` starts missing checks and awaits pending ones before validating. Only the latest
 generation commits; thrown or rejected checks map to a message consistently.
+
+## Channel
+
+`createChannel<Events>(name, options?)` from `@efkit/ui/channel` declares a UI-only, cross-tab
+message channel token; `createChannelHook(token)` from `@efkit/ui-react/channel` binds it to a
+React hook. Call the hook with a named event to receive that event's payload, or with `ALL_EVENTS`
+to receive the discriminated `ChannelEvent<Events>` union. The subscription follows the
+component's lifetime, keeps the latest handler without resubscribing, runs handlers in the page
+environment, and aborts in-flight work on unmount.
+
+```tsx
+import { ALL_EVENTS, createChannel, createChannelHook } from "@efkit/ui-react/channel";
+
+type PaymentEvents = {
+  completed: Payment;
+  failed: PaymentError;
+};
+
+const PaymentNotification = createChannel<PaymentEvents>("payment");
+const usePaymentEvents = createChannelHook(PaymentNotification);
+
+export function PaymentStatus() {
+  usePaymentEvents("completed", (payment) => {
+    // payment: Payment
+  });
+  usePaymentEvents("failed", (error) => {
+    // error: PaymentError
+  });
+  usePaymentEvents(ALL_EVENTS, (event) => {
+    // event: ChannelEvent<PaymentEvents>
+  });
+  return null;
+}
+```
+
+Emit with the resolved client from `useService(PaymentNotification)` or `yield* PaymentNotification`
+in a generator or Effect; events reach listeners in the same tab and in other same-origin tabs.
 
 ## Store and services
 

@@ -37,7 +37,8 @@ snippet shows `./home.tsrx`.
 11. Subscribe to [WebSocket](/ui/ws/) events from `messaging-ws` with pattern
     hooks, automatic reconnection, heartbeat and network-aware lifecycle.
 12. Listen for [server-sent events](/ui/sse/) with native browser `EventSource`.
-13. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
+13. Send typed [channel](/ui/channel/) events between components and across tabs.
+14. See [how it works](/ui/how-it-works/), follow the [recipes](/ui/recipes/),
     and find a message in [troubleshooting](/ui/troubleshooting/).
 
 The [CLI tutorials](/get-started/installation/) offer Node and Bun examples
@@ -55,6 +56,7 @@ where the runtime changes the code. Your selection is remembered across pages.
 | Auth       | A browser OIDC service with discovery or supplied metadata, token-free store state and runtime `useAuth` hooks.   |
 | HTTP       | A typed and raw browser HTTP service over Effect HttpClient with a hidden EventBus lifecycle.                     |
 | WebSocket  | A browser WebSocket service for messaging-ws CloudEvents with pattern subscriptions, heartbeat and runtime hooks. |
+| Channel    | A browser-only typed event channel between components and across tabs, with named and wildcard hooks.             |
 
 Pages, layouts and slots are plain handler classes. A module mounts them with
 `@UseUi(prefix, { routes })`, which serves its pages under `prefix`; their paths
