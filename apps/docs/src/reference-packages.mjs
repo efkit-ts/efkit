@@ -85,6 +85,15 @@ export const referencePackages = groups
           href: "/tooling/development-config/#typescript-profiles",
         };
       }
+      // A side-effect-only entrypoint has no declarations for TypeDoc to render.
+      if (directory === "schema" && subpath === "./jit") {
+        return {
+          kind: "module",
+          label,
+          output,
+          href: "/capabilities/schemas/#compiled-decoders",
+        };
+      }
       if (
         typeof entry !== "object" ||
         entry === null ||
