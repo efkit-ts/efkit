@@ -231,7 +231,7 @@ export function renderReport(results: readonly FrameworkResult[], options: Suite
   push("## Startup and build");
   push();
   push(
-    "Cold server startup is one cold start measured from process spawn to the first 200 response for `/`, polled every 10 ms; build time is wall time for one production build.",
+    "Cold server startup is the median of three cold starts measured from process spawn to the first 200 response for `/`, polled every 10 ms; build time is the median of the production builds recorded by the build stage.",
   );
   push();
   push("| Framework | startup ms | build ms |");

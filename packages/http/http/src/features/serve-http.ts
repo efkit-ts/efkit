@@ -1,6 +1,7 @@
 import type { ModuleClass, ModuleContext } from "@efkit/core/contracts";
 import { ApplicationReadiness, BackgroundWork } from "@efkit/core/extension";
 import { EventBus } from "@efkit/events";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
@@ -8,7 +9,6 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as NetAddress from "effect/net/NetAddress";
 import * as Schema from "effect/Schema";
 import type { HttpApp, HttpPlan } from "../types/http-plan.js";
@@ -19,6 +19,7 @@ import { rateLimit } from "../middleware/rate-limit.js";
 import { bodySchema } from "../payload/body-schema.js";
 import { preparePayload } from "../payload/payload-plan.js";
 import { registerHandlers } from "../routing/register-handlers.js";
+import { unreadBody } from "../routing/unread-body.js";
 import { createMount } from "./create-mount.js";
 
 /** A manual `routes` service registers its own routes, inside the request envelope. */
@@ -65,19 +66,6 @@ function mountStatic(
 }
 
 /**
- * Closes the connection of a response sent without reading its Fetch request's body. Bun keeps
- * such a connection open, and its graceful shutdown waits for it; Node closes it on its own.
- */
-const closeUnread: HttpEffect.PreResponseHandler = (request, response) =>
-  Effect.succeed(
-    request.source instanceof globalThis.Request &&
-      request.source.body !== null &&
-      !request.source.bodyUsed
-      ? HttpServerResponse.setHeader(response, "connection", "close")
-      : response,
-  );
-
-/**
  * One wrapper for every way a request enters: rate limiting or CORS, then the readiness gate,
  * then error reporting.
  */
@@ -100,9 +88,12 @@ function requestWrapper(
       } else if (features.cors) {
         limited = HttpMiddleware.cors(features.cors)(app);
       }
-      const gated = Effect.andThen(ready, limited).pipe(
-        HttpEffect.withPreResponseHandler(closeUnread),
-      );
+      const gated =
+        (limiter && features.rateLimit) || features.cors
+          ? Effect.andThen(ready, limited).pipe(
+              HttpEffect.withPreResponseHandler(unreadBody.closeUnread),
+            )
+          : Effect.andThen(ready, limited);
       return errors ? errors.handle(gated) : gated;
     };
   });
@@ -162,9 +153,12 @@ export function serveHttp(plan: HttpPlan, module: ModuleContext<HttpModuleOption
         yield* mountStatic(mount, router, plan);
         const wrap = yield* requestWrapper(mount, plan.features, readiness.ready);
         const app = wrap(mount.request.withMisses(router.asHttpEffect()));
-        yield* mount.errors
+        const serve = mount.errors
           ? HttpServer.serveEffect(app, mount.errors.middleware)
           : HttpServer.serveEffect(app);
+        // The server captures its base context once; flattening avoids copying
+        // the inherited service map on the first request-scoped additions.
+        yield* Effect.updateContext(serve, (context) => Context.makeUnsafe(context.mapUnsafe));
         const server = yield* HttpServer.HttpServer;
         yield* Effect.logInfo(`Listening on ${NetAddress.formatSocketAddress(server.address)}`);
         yield* Effect.logDebug("HTTP routes registered").pipe(

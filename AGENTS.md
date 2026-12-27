@@ -14,6 +14,8 @@ READMEs document installation, public APIs and runtime behavior.
 - A `docs/` document uses a lowercase kebab-case name, states its reader and kind on line 3, and is
   listed in [docs/README.md](./docs/README.md); `pnpm docs:check` enforces this with links, paths
   and anchors.
+- TypeDoc cannot generate reflections for a side-effect-only entrypoint; link it as a module entry
+  to a guide instead of registering it as a declaration entry.
 - Changing [docs/roadmap.md](./docs/roadmap.md) also updates its mirror
   [#70](https://github.com/efkit-ts/efkit/issues/70) in the same task; see
   [Issue tracker](./docs/agents/issue-tracker.md).
@@ -188,6 +190,17 @@ concepts the work needs.
   whole-application speedups. Measure cold startup separately from throughput and server CPU; warm
   competing schemas or samples equally and do not confuse first-run tiering or module loading with
   steady-state cost. Schema optimization is a self-comparison, not a cross-framework benchmark.
+- Profile build time and cold startup as well as request throughput: Vite plugin package scans and
+  external Effect module loading can dominate. Bundle and minify server output when it reduces
+  startup without hurting warmed throughput, and patch or cache third-party build scans when they
+  are the bottleneck.
+- Treat client bundle size caps as regression references, not hard limits: shrink or split the
+  bundle first, and update the cap when a legitimate feature requires it. When benchmarking UI
+  frameworks, keep fixtures at feature parity (including head metadata) and verify both SSR HTML
+  and hydrated DOM content.
+- Keep browser bundles tree-shakeable: mark side-effect-free packages accurately, list
+  side-effectful server route modules explicitly in `sideEffects`, import Effect subpaths, and
+  lazy-load feature runtimes such as `effect/Stream` when initial hydration does not need them.
 - A change to shared runtime, middleware or lifecycle code stays only after correctness and
   performance checks pass across HTTP, WebSocket and messaging.
 

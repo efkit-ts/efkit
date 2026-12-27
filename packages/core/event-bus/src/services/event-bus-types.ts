@@ -12,11 +12,6 @@ import type {
   Route,
 } from "../types/events.js";
 
-export interface PendingDispatch {
-  completion?: Promise<PromiseSettledResult<unknown>>;
-  settle?: (result: PromiseSettledResult<unknown>) => void;
-}
-
 export interface DispatchRoute<C extends EventContext<unknown> = EventContext<unknown>> {
   readonly name: string;
   readonly execute: LifecycleExecution<C>;

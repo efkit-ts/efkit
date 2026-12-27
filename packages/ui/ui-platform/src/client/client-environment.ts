@@ -1,5 +1,6 @@
 import { clientServices } from "@efkit/ui";
-import { Layer, ManagedRuntime } from "effect";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
 import { PageEnvironment } from "../services/page-environment.js";
 
 /** The browser's environment, with the way to release what its Layer acquired. */

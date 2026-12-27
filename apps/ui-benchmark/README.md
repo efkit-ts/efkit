@@ -55,6 +55,7 @@ Useful options after building the suite (`node apps/ui-benchmark/dist/suite/run.
 - `--rounds=3`, `--concurrency=8`, `--warmup=400`, `--duration=1200`
 - `--browser-runs=5`, `--stream-runs=5`
 - `--build` builds the framework apps before starting
+- `EFKIT_UI_BENCH_BUILD_RUNS=3` records a median of three production builds (the root `benchmark:ui` script sets it)
 
 ## Method
 
@@ -63,6 +64,6 @@ Useful options after building the suite (`node apps/ui-benchmark/dist/suite/run.
 - Server CPU is the server process tree's user+system CPU time sampled from `ps`; memory is process-tree RSS.
 - Streaming probes measure the first body chunk, the first chunk carrying the shell, and the complete response for `/stream`.
 - Browser metrics use headless system Chrome through Playwright in a fresh context per run: TTFB, FCP, LCP, time to interactive hydration, client navigation time, server-action round trip, HTML/JS/CSS bytes and request count. Byte totals are uncompressed response bodies loaded for `/` plus the client navigation to `/users`.
-- Cold startup is measured from process spawn to the first 200 response for `/`; build time is the wall time of each framework's production build.
+- Cold startup is the median of three cold starts from process spawn to the first 200 response for `/` (polled every 10 ms); build time is the median of the recorded production builds.
 
 All numbers are synthetic loopback results from one machine, not whole-application capacity estimates. The feature suite verifies equivalent observable behavior; it does not claim identical error markup, middleware internals or server-action wire formats.

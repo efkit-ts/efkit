@@ -19,26 +19,36 @@ export function readBuildMetrics(): Record<string, number> {
   }
 }
 
+const buildRuns = Math.max(1, Number(process.env.EFKIT_UI_BENCH_BUILD_RUNS ?? "1") || 1);
+
 export function buildFrameworks(ids: readonly FrameworkId[]): Record<string, number> {
   const metrics = readBuildMetrics();
   for (const id of ids) {
     const spec = frameworkById(id);
     process.stdout.write(`Building ${spec.label} (${spec.version})... `);
-    const startedAt = performance.now();
-    const result = spawnSync(spec.build.command, spec.build.args, {
-      cwd: spec.dir,
-      env: { ...process.env, ...spec.build.env },
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    const duration = performance.now() - startedAt;
-    if (result.status !== 0) {
-      process.stdout.write("FAILED\n");
-      process.stderr.write(`${result.stdout}\n${result.stderr}\n`);
-      throw new Error(`Build failed for ${spec.label}`);
+    const samples: number[] = [];
+    for (let run = 0; run < buildRuns; run += 1) {
+      const startedAt = performance.now();
+      const result = spawnSync(spec.build.command, spec.build.args, {
+        cwd: spec.dir,
+        env: { ...process.env, ...spec.build.env },
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      const duration = performance.now() - startedAt;
+      if (result.status !== 0) {
+        process.stdout.write("FAILED\n");
+        process.stderr.write(`${result.stdout}\n${result.stderr}\n`);
+        throw new Error(`Build failed for ${spec.label}`);
+      }
+      samples.push(duration);
     }
-    metrics[id] = Math.round(duration);
-    process.stdout.write(`${(duration / 1000).toFixed(2)}s\n`);
+    samples.sort((a, b) => a - b);
+    const median = samples[Math.floor(samples.length / 2)]!;
+    metrics[id] = Math.round(median);
+    process.stdout.write(
+      `${(median / 1000).toFixed(2)}s${buildRuns > 1 ? ` (median of ${buildRuns})` : ""}\n`,
+    );
   }
   writeFileSync(metricsFile, `${JSON.stringify(metrics, null, 2)}\n`);
   return metrics;

@@ -12,7 +12,7 @@ import * as Exit from "effect/Exit";
 import * as LogLevel from "effect/LogLevel";
 import * as Tracer from "effect/Tracer";
 import type { EventContext, EventDispatchOptions, EventKey, EventParams } from "../types/events.js";
-import type { Action, BoundRoute, DispatchRoute, PendingDispatch } from "./event-bus-types.js";
+import type { Action, BoundRoute, DispatchRoute } from "./event-bus-types.js";
 import { applyDeadline } from "../events/apply-deadline.js";
 import { CurrentDeadline } from "../events/current-deadline.js";
 import { DispatchEvent } from "../events/dispatch-event.js";
@@ -45,9 +45,47 @@ function invocationId(): string {
     : SecureRandom.uuidV4Unsafe();
 }
 
+const executeWithFiber = Symbol.for("efkit.core/lifecycle-execute-with-fiber");
+const operationScopeEnabledKey = Symbol.for("efkit.core/operation-scope-enabled");
+
+function operationsEnabled(scope: OperationScope | undefined): boolean {
+  return (
+    scope !== undefined &&
+    (scope as unknown as Record<symbol, unknown>)[operationScopeEnabledKey] !== false
+  );
+}
+
+type ExecuteWithFiber = (
+  createContext: (store: LifecycleStore) => unknown,
+  fiber: Fiber.Fiber<unknown, unknown>,
+) => Effect.Effect<unknown, unknown> | Exit.Exit<unknown, unknown>;
+
+function runLifecycle<C extends EventContext<unknown>>(
+  route: DispatchRoute<C>,
+  context: (store: LifecycleStore) => Omit<C, "event" | "module">,
+  fiber: Fiber.Fiber<unknown, unknown>,
+  allowFast: boolean,
+) {
+  const fast = allowFast
+    ? (route.execute as unknown as Record<symbol, ExecuteWithFiber | undefined>)[executeWithFiber]
+    : undefined;
+  return fast === undefined
+    ? route.execute(context as unknown as (store: LifecycleStore) => C)
+    : fast(context, fiber);
+}
+
+interface DrainWaiter {
+  readonly maxSequence: number;
+  remaining: number;
+  readonly failures: { readonly sequence: number; readonly reason: unknown }[];
+  readonly resolve: () => void;
+}
+
 /** Compiles routes and runs them with deadlines, owner context projection and drain tracking. */
 export class EventRouteRuntime {
-  readonly #pending = new Set<PendingDispatch>();
+  readonly #drains: DrainWaiter[] = [];
+  #active = 0;
+  #sequence = 0;
   readonly #traceDispatch = prepareTrace("efkit.event.dispatch", () => Context.empty());
 
   constructor(
@@ -110,17 +148,27 @@ export class EventRouteRuntime {
           return Effect.fail(error);
         }
       }
+      const projected =
+        this.contexts !== undefined &&
+        route.owner !== undefined &&
+        this.contexts.affects(route.owner);
       const execution = this.#owned(
         route,
-        route.execute((store) => {
-          const child = eventContext.adoptContext(context(store), parent);
-          Object.defineProperty(child, "parent", { value: parent, enumerable: true });
-          bindEvent(child, event, options);
-          if (params !== undefined) {
-            Object.defineProperty(child, "params", { value: params, enumerable: true });
-          }
-          return child as C;
-        }),
+        runLifecycle(
+          route,
+          (store) => {
+            const child = eventContext.adoptContext(context(store), parent);
+            Object.defineProperty(child, "parent", { value: parent, enumerable: true });
+            bindEvent(child, event, options);
+            if (params !== undefined) {
+              Object.defineProperty(child, "params", { value: params, enumerable: true });
+            }
+            return child as C;
+          },
+          fiber,
+          !projected,
+        ) as Effect.Effect<unknown, unknown>,
+        projected,
       );
       // A child shares the caller's operation; a budget may only shorten the inherited deadline.
       return budget === undefined && route.timeout === undefined
@@ -144,10 +192,14 @@ export class EventRouteRuntime {
   #owned<C extends EventContext<unknown>>(
     route: DispatchRoute<C>,
     execution: Effect.Effect<unknown, unknown>,
+    projected?: boolean,
   ): Effect.Effect<unknown, unknown> {
     const contexts = this.contexts;
     const owner = route.owner;
-    if (contexts === undefined || owner === undefined || !contexts.affects(owner)) {
+    if (contexts === undefined || owner === undefined) {
+      return execution;
+    }
+    if (!(projected ?? contexts.affects(owner))) {
       return execution; // the owner sees no capability key: existing path
     }
     return Effect.updateContext(
@@ -165,7 +217,6 @@ export class EventRouteRuntime {
     params?: EventParams,
   ) {
     return Effect.withFiber((fiber) => {
-      const pending: PendingDispatch = {};
       let dispatched: DispatchEvent;
       let now: number;
       let budget: number | undefined;
@@ -195,20 +246,30 @@ export class EventRouteRuntime {
       } catch (error) {
         return Effect.fail(error);
       }
-      this.#pending.add(pending);
-      let execution = route.execute((store) => {
-        const own = context(store);
-        const child = parent ? inherit(own, parent) : own;
-        if (parent) {
-          Object.defineProperty(child, "parent", { value: parent, enumerable: true });
-        }
-        bindEvent(child, dispatched, options);
-        if (params !== undefined) {
-          Object.defineProperty(child, "params", { value: params, enumerable: true });
-        }
-        return child as C;
-      });
-      execution = this.#owned(route, execution);
+      const sequence = ++this.#sequence;
+      this.#active++;
+      const projected =
+        this.contexts !== undefined &&
+        route.owner !== undefined &&
+        this.contexts.affects(route.owner);
+      let execution = runLifecycle(
+        route,
+        (store) => {
+          const own = context(store);
+          const child = parent ? inherit(own, parent) : own;
+          if (parent) {
+            Object.defineProperty(child, "parent", { value: parent, enumerable: true });
+          }
+          bindEvent(child, dispatched, options);
+          if (params !== undefined) {
+            Object.defineProperty(child, "params", { value: params, enumerable: true });
+          }
+          return child as C;
+        },
+        fiber,
+        !projected && !operationsEnabled(this.operations),
+      ) as Effect.Effect<unknown, unknown>;
+      execution = this.#owned(route, execution, projected);
       // The deadline wraps the lifecycle; a local budget only shortens an inherited one.
       if (budget !== undefined || route.timeout !== undefined) {
         execution = applyDeadline(
@@ -224,15 +285,28 @@ export class EventRouteRuntime {
       if (parent === undefined && this.operations) {
         execution = this.operations.run(execution);
       }
-      // Install cleanup before admission. The closed check and Set insertion
+      // Install cleanup before admission. The closed check and counter increment
       // are synchronous; scope finalizers still run before drain can settle.
       const handled = Effect.onExitPrimitive(execution, (exit) => {
-        pending.settle?.(
-          Exit.isSuccess(exit)
-            ? { status: "fulfilled", value: exit.value }
-            : { status: "rejected", reason: Cause.squash(exit.cause) },
-        );
-        this.#pending.delete(pending);
+        this.#active--;
+        const drains = this.#drains;
+        if (drains.length === 0) {
+          return undefined;
+        }
+        const failure = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;
+        for (let index = drains.length - 1; index >= 0; index--) {
+          const drain = drains[index]!;
+          if (sequence > drain.maxSequence) {
+            continue;
+          }
+          if (failure !== undefined) {
+            drain.failures.push({ sequence, reason: failure });
+          }
+          if (--drain.remaining === 0) {
+            drains.splice(index, 1);
+            drain.resolve();
+          }
+        }
         return undefined;
       });
       return observesDispatch(fiber.cache) ? this.#traceDispatch(handled) : handled;
@@ -240,18 +314,19 @@ export class EventRouteRuntime {
   }
 
   async drain(): Promise<void> {
-    const results = await Promise.all(
-      [...this.#pending].map((pending) => {
-        pending.completion ??= new Promise((resolve) => {
-          pending.settle = resolve;
-        });
-        return pending.completion;
-      }),
-    );
-    const failures = results.filter((result) => result.status === "rejected");
-    if (failures.length) {
+    const active = this.#active;
+    if (active === 0) {
+      return;
+    }
+    const maxSequence = this.#sequence;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const waiter: DrainWaiter = { maxSequence, remaining: active, failures: [], resolve };
+    this.#drains.push(waiter);
+    await promise;
+    if (waiter.failures.length !== 0) {
+      waiter.failures.sort((left, right) => left.sequence - right.sequence);
       throw new AggregateError(
-        failures.map((result) => result.reason),
+        waiter.failures.map((failure) => failure.reason),
         "Event dispatch failed during shutdown",
       );
     }

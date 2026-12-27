@@ -52,11 +52,21 @@ export function useDispatcher<A extends ActionClass>(
       `useDispatcher needs the Vite plugin: add efkit({ renderer: react() }) to vite.config.ts and import useDispatcher from "@efkit/ui-platform-react/hydration"`,
     );
   }
-  const encode = Schema.encodeSync(action as never) as unknown as (input: unknown) => unknown;
   return (input, options) =>
     runAnswered(
       environment,
-      () => send(encode(input), options?.signal),
+      () => send(encoderOf(action)(input), options?.signal),
       options?.signal,
     ) as Promise<ResultOf<A>>;
+}
+
+const encoders = new WeakMap<object, (input: unknown) => unknown>();
+
+function encoderOf(action: ActionClass): (input: unknown) => unknown {
+  let encode = encoders.get(action);
+  if (encode === undefined) {
+    encode = Schema.encodeSync(action as never) as unknown as (input: unknown) => unknown;
+    encoders.set(action, encode);
+  }
+  return encode;
 }

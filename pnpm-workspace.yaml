@@ -22,3 +22,5 @@ minimumReleaseAgeExclude:
   - effect@4.2.1
   - hono@5.0.6
   - waku@1.0.0-rc.8
+patchedDependencies:
+  '@ripple-ts/vite-plugin@0.6.1': patches/@ripple-ts__vite-plugin@0.6.1.patch

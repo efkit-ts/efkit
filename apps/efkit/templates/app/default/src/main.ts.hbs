@@ -1,7 +1,7 @@
 {{#if cli}}
 import { createApplication } from "@efkit/app";
 import { CliInvocation } from "@efkit/cli";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 {{#if bun}}import { BunRuntime, BunServices } from "@effect/platform-bun";{{else}}import { NodeRuntime, NodeServices } from "@effect/platform-node";{{/if}}
 import { AppModule } from "./app.js";
 import { config } from "./config/application.js";
@@ -12,7 +12,7 @@ import { config } from "./config/application.js";
 ));
 {{else}}
 import { createApplication } from "@efkit/app";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { AppModule } from "./app.js";
 import { config } from "./config/application.js";
 

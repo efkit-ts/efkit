@@ -6,6 +6,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./contracts": {
       "types": "./dist/contracts.d.ts",
