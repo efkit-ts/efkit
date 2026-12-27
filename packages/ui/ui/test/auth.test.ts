@@ -72,6 +72,7 @@ function jsonResponse(value: unknown, ok = true): Response {
 }
 
 function user(overrides: Partial<ConstructorParameters<typeof User>[0]> = {}): User {
+  const now = Math.floor(Date.now() / 1000);
   return new User({
     access_token: "access-token",
     token_type: "Bearer",
@@ -80,11 +81,11 @@ function user(overrides: Partial<ConstructorParameters<typeof User>[0]> = {}): U
       name: "Alice",
       iss: "https://idp.example.com",
       aud: "orders-web",
-      exp: Math.floor(Date.now() / 1000) + 3600,
-      iat: Math.floor(Date.now() / 1000),
+      exp: now + 3600,
+      iat: now,
     },
     scope: "openid profile email",
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    expires_at: now + 3600,
     userState: { returnTo: "/account?tab=1#top" },
     ...overrides,
   });
@@ -144,7 +145,8 @@ describe("createAuth options and defaults", () => {
   it("uses supplied metadata without fetching discovery and projects users", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    vi.spyOn(UserManager.prototype, "getUser").mockResolvedValue(user());
+    const signedIn = user();
+    vi.spyOn(UserManager.prototype, "getUser").mockResolvedValue(signedIn);
     const auth = createAuth({
       authority: "https://idp.example.com/",
       clientId: "orders-web",
@@ -165,8 +167,8 @@ describe("createAuth options and defaults", () => {
         name: "Alice",
         iss: "https://idp.example.com",
         aud: "orders-web",
-        exp: Math.floor(Date.now() / 1000) + 3600,
-        iat: Math.floor(Date.now() / 1000),
+        exp: signedIn.profile.exp,
+        iat: signedIn.profile.iat,
       },
       scopes: ["openid", "profile", "email"],
     });
