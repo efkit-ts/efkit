@@ -272,6 +272,8 @@ function frameworkNote(id: string): string {
       return "Effect-backed UI platform, Ripple runtime, streaming and `@Action` server functions.";
     case "efkit-react":
       return "The same UI platform and server runtime with React 19 components.";
+    case "efkit-lit":
+      return "The same UI platform and server runtime with LitElement components.";
     case "next":
       return "App Router, force-dynamic routes, Server Actions, Suspense streaming.";
     case "react-router":
