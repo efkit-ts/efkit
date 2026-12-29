@@ -4,6 +4,7 @@ import { Action, Page, UseUi, actionsPath, refresh } from "@efkit/ui-platform";
 import { RippleUiPlatform, registerServerFunctions } from "@efkit/ui-platform-ripple";
 import { runtime } from "@ripple-ts/adapter-node";
 import { parse, stringify } from "devalue";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { Serving } from "./serve";
 import * as actions from "../fixtures/actions.tsrx";
@@ -45,7 +46,8 @@ class StatsAction {
 
 @Action(Touch)
 class TouchAction {
-  handle(_context: ActionContext<typeof Touch>) {
+  *handle(_context: ActionContext<typeof Touch>) {
+    yield* Effect.sleep("1 millis");
     refresh();
   }
 }

@@ -1,21 +1,20 @@
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { expect, it } from "vitest";
 import { refreshScope } from "../src/lib/refresh-scope.js";
 import { refresh } from "../src/lib/refresh.js";
 
-it("keeps each call's refresh scope across awaits and Effect boundaries, apart from concurrent calls", async () => {
+it("marks the refresh scope of the call that asks, apart from concurrent calls", async () => {
   const call = (asks: boolean) => {
     const scope = { requested: false };
-    const done = refreshScope.run(scope, async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      await Effect.runPromise(
-        Effect.sleep("5 millis").pipe(
-          Effect.andThen(Effect.promise(() => Promise.resolve())),
-          Effect.andThen(Effect.sync(() => (asks ? refresh() : undefined))),
-        ),
-      );
-    });
-    return done.then(() => scope.requested);
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        yield* Effect.sleep("5 millis");
+        yield* Effect.promise(() => Promise.resolve());
+        if (asks) {
+          yield* Effect.sync(() => refresh());
+        }
+      }).pipe(Effect.provideService(refreshScope, scope)),
+    ).then(() => scope.requested);
   };
   expect(await Promise.all([call(true), call(false), call(true), call(false)])).toEqual([
     true,
@@ -23,5 +22,8 @@ it("keeps each call's refresh scope across awaits and Effect boundaries, apart f
     true,
     false,
   ]);
-  expect(refreshScope.getStore()).toBeUndefined();
+});
+
+it("throws when no action is running", () => {
+  expect(() => refresh()).toThrow("refresh() is for a server action, called while it runs");
 });
