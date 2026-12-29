@@ -66,9 +66,12 @@ and import `useDispatcher` from the renderer's package:
 
 ## `refresh() is for a server action, called while it runs`
 
-`refresh()` marks the answer of the action that is running, so call it inside an
-`@Action` handler's `handle()`, not from a component, a page handler or code that
-runs later.
+`refresh()` marks the answer of the action that is running from its Effect
+context, so call it inside an `@Action` handler's `handle()`, synchronously or in
+a generator/Effect step. It is not available from a component, a page handler, a
+detached callback, or after an `await` in a plain async handler. For work that
+settles before `refresh()`, use a generator handler: `yield` the Promise or
+`yield*` the Effect so `refresh()` runs in the action's Effect.
 
 ## `Cannot find module 'virtual:efkit/assets'` from TypeScript
 

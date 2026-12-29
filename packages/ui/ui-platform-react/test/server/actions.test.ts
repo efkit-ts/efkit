@@ -49,7 +49,8 @@ class StatsAction {
 
 @Action(Touch)
 class TouchAction {
-  handle(_context: ActionContext<typeof Touch>) {
+  *handle(_context: ActionContext<typeof Touch>) {
+    yield* Effect.sleep("1 millis");
     refresh();
   }
 }

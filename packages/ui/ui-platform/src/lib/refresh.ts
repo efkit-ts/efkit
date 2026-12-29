@@ -1,3 +1,4 @@
+import * as Fiber from "effect/Fiber";
 import { refreshScope } from "./refresh-scope.js";
 
 /**
@@ -5,7 +6,7 @@ import { refreshScope } from "./refresh-scope.js";
  * what the action changed and what the page shows agree when the call returns.
  */
 export function refresh(): void {
-  const scope = refreshScope.getStore();
+  const scope = Fiber.getCurrent()?.getRef(refreshScope);
   if (!scope) {
     throw new Error("refresh() is for a server action, called while it runs");
   }

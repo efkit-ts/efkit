@@ -622,8 +622,9 @@ export class AddItemAction {
 ```
 
 The page is fetched after the action answers, so this is one extra request that
-the caller waits for, not a second call the author writes. `refresh()`
-throws when it is not called while an action runs.
+the caller waits for, not a second call the author writes. `refresh()` reads the
+running action's Effect context, so call it in the handler's synchronous body or
+in a generator/Effect step; it throws when it is not called while an action runs.
 
 ## Navigation
 

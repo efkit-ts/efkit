@@ -32,14 +32,14 @@ export class UiActionsHandler {
       }
       const page = request.headers.get(pageHeader);
       const server = page ? yield* Effect.service(UiServer) : undefined;
-      const environment = server
-        ? yield* server.scope(new URL(page!, "http://localhost").pathname)
-        : undefined;
       // An action may ask for the page to refresh (`refresh`); its answer then says so.
       const refresh = { requested: false };
-      const response = yield* Effect.promise(() =>
-        refreshScope.run(refresh, () => platform.call!(hash, request, environment)),
-      );
+      const environment = server
+        ? yield* server
+            .scope(new URL(page!, "http://localhost").pathname)
+            .pipe(Effect.provideService(refreshScope, refresh))
+        : undefined;
+      const response = yield* Effect.promise(() => platform.call!(hash, request, environment));
       const answer = HttpServerResponse.setHeader(
         HttpServerResponse.fromWeb(response),
         "cache-control",
