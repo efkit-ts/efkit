@@ -8,7 +8,6 @@ import {
 import { FileStorage } from "@efkit/storage";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { randomUUID } from "node:crypto";
 import type { StorageClient, StoragePutOptions } from "../types/storage.js";
 
 function printable(name: string): string {
@@ -110,13 +109,13 @@ export class S3Storage extends FileStorage<never> implements StorageClient {
 
   save(stream: Stream.Stream<Uint8Array, unknown>) {
     return Effect.flatMap(collect(stream), (bytes) =>
-      this.put(`${this.#prefix}${randomUUID()}`, bytes),
+      this.put(`${this.#prefix}${crypto.randomUUID()}`, bytes),
     );
   }
 
   saveNamed(stream: Stream.Stream<Uint8Array, unknown>, name: string) {
     return Effect.flatMap(collect(stream), (bytes) =>
-      this.put(`${this.#prefix}${randomUUID()}/${safeName(name)}`, bytes),
+      this.put(`${this.#prefix}${crypto.randomUUID()}/${safeName(name)}`, bytes),
     );
   }
 
