@@ -164,17 +164,17 @@ Purpose: development-only TypeScript and Oxlint profiles for packages, applicati
 
 Band: Tooling
 
-Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.ripple.json`, `./ts-config.react.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/tooling`, `./oxlint/react`.
+Entrypoints: `./architecture`, `./ts-config.json`, `./ts-config.module.json`, `./ts-config.app.json`, `./ts-config.ripple.json`, `./ts-config.react.json`, `./ts-config.tooling.json`, `./oxlint`, `./oxlint/base`, `./oxlint/module`, `./oxlint/package`, `./oxlint/app`, `./oxlint/basic-modular`, `./oxlint/tooling`, `./oxlint/react`.
 
 Key files:
 
 - `packages/core/config/package.json` declares the exports.
 - `packages/core/config/ts-config.json`, `packages/core/config/ts-config.module.json`, `packages/core/config/ts-config.app.json`, `packages/core/config/ts-config.ripple.json`, `packages/core/config/ts-config.react.json`, and `packages/core/config/ts-config.tooling.json` are the TypeScript profiles.
 - `packages/core/config/oxlint.react.js` is the Oxlint preset of a React UI application, over `packages/core/config/oxlint.ui.js`.
-- `packages/core/config/oxlint.js`, `packages/core/config/oxlint.module.js`, `packages/core/config/oxlint.app.js`, and `packages/core/config/oxlint.tooling.js` are the Oxlint presets.
-- `packages/core/config/architecture.js` and `packages/core/config/architecture-package.js`, `packages/core/config/architecture-boundaries.js`, `packages/core/config/architecture-modules.js`, `packages/core/config/architecture-app.js` hold Efkit architecture presets.
+- `packages/core/config/oxlint.js`, `packages/core/config/oxlint.module.js`, `packages/core/config/oxlint.app.js`, `packages/core/config/oxlint.basic-modular.js`, and `packages/core/config/oxlint.tooling.js` are the Oxlint presets.
+- `packages/core/config/architecture.js` and `packages/core/config/architecture-package.js`, `packages/core/config/architecture-boundaries.js`, `packages/core/config/architecture-modules.js`, `packages/core/config/architecture-app.js`, `packages/core/config/architecture-basic-modular.js` hold Efkit architecture presets.
 
-Exports: `./architecture` exports the functions `packageArchitecture`, `appBoundaries`, `cleanModules` and `appArchitecture`. Each `./oxlint` entrypoint has a default export, the Oxlint config. The `./ts-config*.json` entrypoints are JSON profiles.
+Exports: `./architecture` exports the functions `packageArchitecture`, `appBoundaries`, `cleanModules`, `appArchitecture`, `uiArchitecture` and `basicModular`. Each `./oxlint` entrypoint has a default export, the Oxlint config. The `./ts-config*.json` entrypoints are JSON profiles.
 
 Tests: `packages/core/config/test`.
 

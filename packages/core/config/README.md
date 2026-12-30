@@ -97,6 +97,9 @@ return declarative `efkit/architecture` options:
 - `cleanModules()`: inward dependencies and framework restrictions for
   `src/modules/*` only, independent of naming and app-wide isolation.
 - `appArchitecture()`: app locations and naming plus both application policies.
+- `basicModular()`: isolated feature modules with the existing app folders and a flat `domain/`
+  folder per module. Domain files (`*.entity.ts`, `*.repository.ts`, `*.service.ts`,
+  `*.type.ts`) may use libraries such as MikroORM but must not depend on the module's app side.
 - `uiArchitecture(framework)`: a UI application, `src/modules/<name>/<kind>/` with one
   folder per kind and no layers. The framework's own kinds (`"ripple"`: `components`,
   `pages`, `layouts`, `slots`, `hooks`, `tracks`, `atoms`) may use the module's other

@@ -9,6 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   appArchitecture,
   appBoundaries,
+  basicModular,
   cleanModules,
   packageArchitecture,
   uiArchitecture,
@@ -43,6 +44,18 @@ mkdirSync(join(root, "src/assets"), { recursive: true });
 writeFileSync(join(root, "src/assets/logo.svg"), "<svg />");
 writeFileSync(join(root, "src/modules/shop/services/cart.service.ts"), "export class Cart {}");
 writeFileSync(join(root, "src/modules/other/services/other.service.ts"), "export class Other {}");
+mkdirSync(join(root, "src/modules/orders/services"), { recursive: true });
+mkdirSync(join(root, "src/modules/orders/client/services"), { recursive: true });
+mkdirSync(join(root, "src/modules/orders/pages"), { recursive: true });
+writeFileSync(join(root, "src/modules/orders/domain/order.entity.ts"), "export class Order {}");
+writeFileSync(
+  join(root, "src/modules/orders/services/order.app.service.ts"),
+  "export class OrderAppService {}",
+);
+writeFileSync(
+  join(root, "src/modules/orders/client/services/order.service.ts"),
+  "export class OrderClient {}",
+);
 mkdirSync(join(root, "provider/src"), { recursive: true });
 writeFileSync(join(root, "provider/src/index.ts"), "export class Provider {}");
 writeFileSync(
@@ -61,6 +74,7 @@ writeFileSync(
       "@efkit/core": "*",
       "@efkit/ui-platform-react": "*",
       "@efkit/ui-platform-ripple": "*",
+      "@mikro-orm/core": "*",
       provider: "*",
       react: "*",
       "react-dom": "*",
@@ -94,6 +108,7 @@ const custom = defineArchitecture(() => ({
 const app = appArchitecture();
 const ui = uiArchitecture("ripple");
 const react = uiArchitecture("react");
+const basic = basicModular();
 const disabled = appArchitecture({
   locations: false,
   naming: false,
@@ -257,8 +272,79 @@ tester.run("architecture", architecture, {
       code: 'import logo from "@assets/logo.svg?url"; export const Cart = logo;',
       options: [react],
     },
+    {
+      filename: file("src/modules/orders/domain/order.entity.ts"),
+      code: 'import { Entity } from "@mikro-orm/core"; export class Order {}',
+      options: [basic],
+    },
+    {
+      filename: file("src/modules/orders/domain/order.repository.ts"),
+      code: 'import { EntityManager } from "@mikro-orm/core"; export class OrderRepository { constructor(private readonly em: EntityManager) {} }',
+      options: [basic],
+    },
+    {
+      filename: file("src/modules/orders/domain/order.service.ts"),
+      code: 'import { Effect } from "effect"; import { Order } from "./order.entity"; export class OrderService { run() { return Effect.succeed(Order); } }',
+      options: [basic],
+    },
+    {
+      filename: file("src/modules/orders/handlers/order.handlers.ts"),
+      code: 'import { OrderService } from "../domain/order.service"; import { OrderAppService } from "../services/order.app.service"; export class OrderHandler { constructor(private readonly domain: OrderService, private readonly app: OrderAppService) {} }',
+      options: [basic],
+    },
+    {
+      filename: file("src/modules/orders/pages/order.pages.ts"),
+      code: 'import { OrderClient } from "../client/services/order.service"; export class OrderPage { client = OrderClient; }',
+      options: [basic],
+    },
+    {
+      filename: file("src/modules/orders/client/services/order.service.ts"),
+      code: 'import { Money } from "../../../../shared/lib/money.lib"; export class OrderClient { money = Money; }',
+      options: [basic],
+    },
   ],
   invalid: [
+    {
+      filename: file("src/modules/orders/domain/order.service.ts"),
+      code: 'import { OrderAppService } from "../services/order.app.service"; export class OrderService { app = OrderAppService; }',
+      options: [basic],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/domain/order.service.ts"),
+      code: 'import { OrderClient } from "../client/services/order.service"; export class OrderService { client = OrderClient; }',
+      options: [basic],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/domain/order.service.ts"),
+      code: 'import { User } from "../../users/domain/user"; export class OrderService { user = User; }',
+      options: [basic],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/services/order.app.service.ts"),
+      code: 'import { OrderClient } from "../client/services/order.service"; export class OrderAppService { client = OrderClient; }',
+      options: [basic],
+      errors: [{ messageId: "dependency" }],
+    },
+    {
+      filename: file("src/modules/orders/domain/sub/order.entity.ts"),
+      code: "export class Order {}",
+      options: [basic],
+      errors: [{ messageId: "location" }],
+    },
+    {
+      filename: file("src/modules/orders/domain/order.ts"),
+      code: "export class Order {}",
+      options: [basic],
+      errors: [
+        { messageId: "naming" },
+        { messageId: "naming" },
+        { messageId: "naming" },
+        { messageId: "naming" },
+      ],
+    },
     {
       // Shared code serves the modules; it does not depend on one.
       filename: file("src/shared/lib/money.lib.ts"),
