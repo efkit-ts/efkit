@@ -10,6 +10,7 @@ export type {
   UploadFile,
   UploadModuleOptions,
   UploadPlan,
+  UploadRequestInput,
   UploadRouteClass,
   UploadStorageClass,
   UseUploadOptions,

@@ -4,8 +4,9 @@
 [![GitHub](https://img.shields.io/badge/GitHub-efkit--ts%2Fefkit-181717?logo=github&logoColor=white)](https://github.com/efkit-ts/efkit/tree/next/packages/extensions/upload)
 
 `UseUpload` registers a POST route that streams multipart files into storage.
-Each file runs its own `UploadLifecycle`, so middleware can name it, react to
-the saved result and shape its response entry.
+One upload request runs one `UploadLifecycle`; every stage works on the
+request's `context.files` array (a single file is an array of one), so
+middleware names, reacts to and shapes all files together.
 
 Only local storage ships with this package. For another backend, write an
 adapter; see [Storage adapters](#storage-adapters).
@@ -18,13 +19,24 @@ import { UseUpload, UploadLifecycle, type UploadContext } from "@efkit/upload";
 @Middleware()
 class UploadMiddleware {
   @OnStage(UploadLifecycle, "file-name")
-  nameFile(context: UploadContext) {
-    context.name = `image-${Date.now()}.png`;
+  nameFiles(context: UploadContext) {
+    for (const file of context.files) {
+      file.name = `image-${Date.now()}-${file.name}`;
+    }
   }
 
   @OnStage(UploadLifecycle, "uploaded")
   uploaded(context: UploadContext) {
-    // context.result holds the saved file, including its storage key.
+    // context.files holds every saved file, including its storage key and size.
+    // context.fields holds the other multipart fields.
+    for (const file of context.files) {
+      file.response = { name: file.name, key: file.key };
+    }
+  }
+
+  @OnStage(UploadLifecycle, "response")
+  respond(context: UploadContext) {
+    // Set file.response for each file; the default entry omits the storage key.
   }
 }
 
@@ -71,20 +83,21 @@ Signature detection reads a bounded prefix of the content. An unrestricted
 upload does not establish that a file is safe; configure an allowlist where the
 application needs one.
 
-## The file lifecycle
+## The upload lifecycle
 
-Each file is one event with these stages:
+One upload request is one event; every stage processes the request's files array:
 
-| Stage       | Runs                                                                    |
-| ----------- | ----------------------------------------------------------------------- |
-| `file-name` | Hooks that choose the name: assign `context.name`.                      |
-| `handle`    | The storage handler saves the bytes under the selected name.            |
-| `uploaded`  | Hooks that react to the saved file in `context.result`.                 |
-| `response`  | Hooks that assign `context.response`, the file's entry in the response. |
+| Stage       | Runs                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| `file-name` | Hooks that choose names: assign `file.name` for each file in `context.files`.                      |
+| `handle`    | The storage handler saves every file under its selected name and sets `file.key` and `file.size`.  |
+| `uploaded`  | Hooks that react to `context.files` and `context.fields`; assign `file.response` to shape entries. |
+| `response`  | Hooks that shape each file's entry in the response via `file.response`.                            |
 
 The storage key is local to the saved file: the default response entry leaves
-it out. A `response` hook that assigns an `HttpServerResponse` decides that
-entry itself.
+it out. A `file.response` that holds an `HttpServerResponse` decides that
+entry itself. A failure in any stage, a rejected limit or an interruption rolls
+back every file the request saved.
 
 ## The response
 

@@ -33,7 +33,7 @@ A module registers handlers with a lifecycle. A registration that declares a `li
 | WebSocket, messaging  | `MessageLifecycle`       | `validate`                     | `result`               |
 | Task                  | `TaskLifecycle`          | `validate`                     | `result`               |
 | Extension client call | `ClientLifecycle`        | `auth`, `envelope`             | `result`               |
-| Uploaded file         | `UploadLifecycle`        | `file-name`                    | `uploaded`, `response` |
+| Upload request        | `UploadLifecycle`        | `file-name`                    | `uploaded`, `response` |
 | Notified change       | `ChangeLifecycle`        | `match`                        | `notified`             |
 
 gRPC, tRPC, JSON-RPC and GraphQL handlers all use `RpcLifecycle`. `ClientLifecycle` (packages/extensions/client/src/events/client-lifecycle.ts) is the outbound lifecycle of a client call that `UseClient` runs through its `middleware`.

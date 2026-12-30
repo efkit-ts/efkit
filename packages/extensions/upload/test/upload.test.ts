@@ -155,19 +155,23 @@ describe("UseUpload", () => {
     class UploadMiddleware {
       @OnStage(UploadLifecycle, "file-name")
       name(context: UploadContext) {
-        order.push(`file-name:${context.name}`);
-        context.name = "renamed.txt";
+        order.push(`file-name:${context.files.map((file) => file.name).join(",")}`);
+        for (const file of context.files) {
+          file.name = "renamed.txt";
+        }
       }
 
       @OnStage(UploadLifecycle, "uploaded")
       uploaded(context: UploadContext) {
-        order.push(`uploaded:${context.name}`);
+        order.push(`uploaded:${context.files.map((file) => file.name).join(",")}`);
       }
 
       @OnStage(UploadLifecycle, "response")
       response(context: UploadContext) {
         order.push("response");
-        context.response = { stored: context.name };
+        for (const file of context.files) {
+          file.response = { stored: file.name };
+        }
       }
     }
 
@@ -190,6 +194,69 @@ describe("UseUpload", () => {
             "renamed.txt",
           ]);
           expect(yield* contents(path)).toEqual(["abc"]);
+        }),
+      host,
+    );
+  });
+
+  it("runs every stage once for a multi-file request with fields and lets response shape every file", async () => {
+    const path = await directory();
+    const seen: string[] = [];
+
+    @Middleware()
+    class MultiFile {
+      @OnStage(UploadLifecycle, "file-name")
+      name(context: UploadContext) {
+        seen.push(`file-name:${context.files.length}`);
+        for (const file of context.files) {
+          file.name = `stored-${file.name}`;
+        }
+      }
+
+      @OnStage(UploadLifecycle, "uploaded")
+      uploaded(context: UploadContext) {
+        seen.push(`uploaded:${context.files.map((file) => file.name).join(",")}`);
+        seen.push(`caption:${String(context.fields.caption)}`);
+        for (const file of context.files) {
+          expect(file.key).toBeTruthy();
+        }
+      }
+
+      @OnStage(UploadLifecycle, "response")
+      response(context: UploadContext) {
+        seen.push(`response:${context.files.length}`);
+        context.files.forEach((file, index) => {
+          file.response = { name: file.name, index };
+        });
+      }
+    }
+
+    @Module()
+    @UseUpload("/uploads", { directory: path, middleware: [MultiFile] })
+    class Root {}
+
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          const response = yield* send(
+            app,
+            "/uploads",
+            form(["caption", "holiday"], ["files", [file("a.txt", "a"), file("b.txt", "b")]]),
+          );
+          expect(response.status).toBe(201);
+          expect(seen).toEqual([
+            "file-name:2",
+            "uploaded:stored-a.txt,stored-b.txt",
+            "caption:holiday",
+            "response:2",
+          ]);
+          expect(yield* json(response)).toEqual({
+            files: [
+              { name: "stored-a.txt", index: 0 },
+              { name: "stored-b.txt", index: 1 },
+            ],
+          });
         }),
       host,
     );
@@ -229,7 +296,7 @@ describe("UseUpload", () => {
     class Rename {
       @OnStage(UploadLifecycle, "file-name")
       name(context: UploadContext) {
-        context.name = "chosen.txt";
+        context.files[0]!.name = "chosen.txt";
       }
     }
 
@@ -340,10 +407,22 @@ describe("UseUpload", () => {
 
       @Middleware()
       class Failing {
-        @OnStage(UploadLifecycle, stage)
-        fail() {
-          outcomes.push(stage);
-          return Effect.fail(`${stage} failed`);
+        @OnStage(UploadLifecycle, "uploaded")
+        uploaded() {
+          if (stage !== "uploaded") {
+            return;
+          }
+          outcomes.push("uploaded");
+          return Effect.fail("uploaded failed");
+        }
+
+        @OnStage(UploadLifecycle, "response")
+        response() {
+          if (stage !== "response") {
+            return;
+          }
+          outcomes.push("response");
+          return Effect.fail("response failed");
         }
       }
 
@@ -358,7 +437,7 @@ describe("UseUpload", () => {
             const response = yield* sendHandled(
               app,
               "/uploads",
-              form(["files", [file("a.txt", "a")]]),
+              form(["files", [file("a.txt", "a"), file("b.txt", "b")]]),
             );
             expect(response.status).toBe(500);
             expect(outcomes).toEqual([stage]);

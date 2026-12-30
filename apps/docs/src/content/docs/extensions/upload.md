@@ -50,7 +50,9 @@ host provides.
 
 ## Name and react to each file
 
-Each file is one event. Middleware selects its stages with `UploadLifecycle`:
+One upload request runs one `UploadLifecycle`; every stage processes the
+request's `context.files` array (a single file is an array of one) and
+`context.fields`:
 
 ```ts
 import type { UploadContext } from "@efkit/upload";
@@ -60,21 +62,24 @@ import { UploadLifecycle } from "@efkit/upload";
 @Middleware()
 class UploadMiddleware {
   @OnStage(UploadLifecycle, "file-name")
-  nameFile(context: UploadContext) {
-    // Assign the name the file is stored under.
-    context.name = "avatar.png";
+  nameFiles(context: UploadContext) {
+    for (const file of context.files) {
+      file.name = "avatar.png";
+    }
   }
 
   @OnStage(UploadLifecycle, "uploaded")
   save(context: UploadContext) {
-    // context.result is the saved file, with its storage key.
-    return this.records.save(context.result.key);
+    // context.files holds every saved file, with its storage key and size.
+    return this.records.save(context.files.map((file) => file.key));
   }
 
   @OnStage(UploadLifecycle, "response")
   respond(context: UploadContext) {
-    // Assign the file's entry in the response; the default omits the key.
-    context.response = { id: this.records.idOf(context.result.key) };
+    // Shape each file's response entry; the default omits the storage key.
+    for (const file of context.files) {
+      file.response = { name: file.name, key: file.key };
+    }
   }
 }
 ```
@@ -82,9 +87,9 @@ class UploadMiddleware {
 Pass the middleware in `options.middleware`. It is read when the module is
 decorated, so it cannot come from an options generator.
 
-The `file-name` stage runs before storage, `uploaded` after it with the saved
-file, and `response` last to shape the entry. A failure in any stage, a
-rejected limit or an interruption rolls back every file the request saved.
+`file-name` runs before storage, `uploaded` after every file is saved, and
+`response` last to shape the entries. A failure in any stage, a rejected limit
+or an interruption rolls back every file the request saved.
 
 ## Declare the response
 
