@@ -32,15 +32,18 @@ Run `pnpm exec oxlint`. To use another configuration filename, pass
 
 ## relative-module-imports
 
-Warns when a file in `<root>/<modules>/<name>/` imports another file of the same
-module through an alias (`@modules/users/services/users.service`) instead of a
-relative path (`../services/users.service`). The alias stays for other modules
-and shared code. Options: `root` (default `src`) and `modules` (default
-`modules`). It resolves `paths` of the nearest `tsconfig.json`, and checks
-`import`, `export ... from` and `import()` with a literal specifier.
+Warns when a relative import in `<root>` climbs more than two directories, for
+example `../../../shared/lib/money.lib`. Use an alias such as
+`@modules/<name>/...` or `@shared/...` instead. Imports with up to two `../`
+segments are allowed. The UI profiles configure this rule as a warning, so it
+does not block builds or running the application; cross-module imports remain
+errors through `efkit/architecture`.
+
+Option: `root` (default `src`). The rule checks `import`, `export ... from`,
+`export * from` and `import()` with a literal specifier.
 
 ```json
-"efkit/relative-module-imports": ["warn", { "root": "src", "modules": "modules" }]
+"efkit/relative-module-imports": ["warn", { "root": "src" }]
 ```
 
 ## one-export-per-file

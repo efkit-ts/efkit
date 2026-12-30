@@ -68,6 +68,8 @@ export default defineConfig({
 - `/oxlint/tooling`: code-type folders for Node tooling.
 - `/oxlint/ripple` and `/oxlint/react`: a UI application's profile for the renderer, whose own
   module kinds (`components`, `pages`, `layouts`, `slots`, `hooks`) may import its packages.
+  They warn when a relative import climbs more than two directories, while
+  `efkit/architecture` still rejects cross-module imports.
 - `/oxlint/base`: common strict rules without a package-role policy.
 
 All profiles require braces around control-flow bodies, including single statements.
