@@ -430,6 +430,7 @@ export default defineConfig({
             { label: "gRPC client", link: "/extensions/client-grpc/" },
             { label: "Kafka client", link: "/extensions/client-kafka/" },
             { label: "Mail client", link: "/extensions/client-mailer/" },
+            { label: "Storage client", link: "/extensions/client-storage/" },
           ],
         },
         {
