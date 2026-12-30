@@ -17,6 +17,8 @@ facade a token and a client definition or adapter. Client middleware uses
   `@efkit/client-kafka`.
 - [Mail client](/extensions/client-mailer/): `mailClient` from
   `@efkit/client-mailer`.
+- [Storage client](/extensions/client-storage/): `storageClient` from
+  `@efkit/client-storage`.
 
 `UseClient` also accepts an application-provided `ClientAdapter`.
 

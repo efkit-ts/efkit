@@ -7,7 +7,15 @@ const builds: { entry: Record<string, string>; outDir: string; tsconfig?: string
     [
       [
         "extensions",
-        ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer", "renderer"],
+        [
+          "client",
+          "client-fetch",
+          "client-grpc",
+          "client-kafka",
+          "client-mailer",
+          "client-storage",
+          "renderer",
+        ],
       ],
       ["graphql", ["graphql", "graphql-yoga", "graphql-apollo"]],
       ["rpc", ["rpc", "rpc-trpc", "rpc-jsonrpc"]],

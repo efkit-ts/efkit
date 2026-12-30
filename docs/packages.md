@@ -495,6 +495,24 @@ Exports: `mailClient` and the mailer types.
 
 Tests: `packages/extensions/client-mailer/test`.
 
+## @efkit/client-storage
+
+Purpose: outbound storage operations against an S3-compatible bucket, including local RustFS.
+
+Band: Extensions
+
+Entrypoints: `.`.
+
+Key files:
+
+- `packages/extensions/client-storage/src/services/storage-client.ts` creates the scoped adapter and wraps calls in the client lifecycle.
+- `packages/extensions/client-storage/src/services/s3-storage.ts` implements the S3 operations over `@aws-sdk/client-s3`.
+- `packages/extensions/client-storage/src/types/storage.ts` declares the storage client, request and option types.
+
+Exports: `storageClient` and the storage client types.
+
+Tests: `packages/extensions/client-storage/test`.
+
 ## @efkit/rpc
 
 Purpose: protocol-neutral RPC registration. `UseRpc` serves handlers through an `RpcAdapter`; registrations that select the same adapter token share one adapter and listener.

@@ -24,7 +24,10 @@ const groups = [
     ["rpc", "rpc-grpc", "rpc-trpc", "rpc-jsonrpc", "graphql", "graphql-apollo", "graphql-yoga"],
   ],
   ["Messaging", ["messaging", "messaging-ws", "messaging-kafka", "messaging-socketio"]],
-  ["Outbound clients", ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer"]],
+  [
+    "Outbound clients",
+    ["client", "client-fetch", "client-grpc", "client-kafka", "client-mailer", "client-storage"],
+  ],
   ["Rendering", ["renderer", "renderer-jsx"]],
   [
     "UI",
