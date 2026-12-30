@@ -208,5 +208,6 @@ extend `@efkit/config/ts-config.module.json`, compiler and linter packages exten
 Consumers extend `@efkit/config/ts-config.json`, `ts-config.module.json`, `ts-config.app.json`,
 `ts-config.ripple.json` (Ripple UI) or `ts-config.react.json` (React UI); compiler and linter
 packages use `ts-config.tooling.json`. Oxlint exports are `@efkit/config/oxlint`, `oxlint/base`,
-`oxlint/package`, `oxlint/module`, `oxlint/app` and `oxlint/tooling`. JSON and config assets need no
-build; [packages/core/config/README.md](../packages/core/config/README.md) describes each profile.
+`oxlint/package`, `oxlint/module`, `oxlint/app`, `oxlint/basic-modular`, `oxlint/ripple`,
+`oxlint/react` and `oxlint/tooling`. JSON and config assets need no build;
+[packages/core/config/README.md](../packages/core/config/README.md) describes each profile.

@@ -40,6 +40,10 @@
       "types": "./oxlint.d.ts",
       "default": "./oxlint.app.js"
     },
+    "./oxlint/basic-modular": {
+      "types": "./oxlint.d.ts",
+      "default": "./oxlint.basic-modular.js"
+    },
     "./oxlint/tooling": {
       "types": "./oxlint.d.ts",
       "default": "./oxlint.tooling.js"

@@ -20,8 +20,9 @@ Inherit [package guidelines](../../AGENTS.md) and
 - The plugin owns generic checks; config owns Efkit conventions and presets.
 - Return declarative JSON-compatible architecture options. Factories are config
   construction, not predicates executed by lint workers.
-- Keep `packageArchitecture()`, `appBoundaries()`, `cleanModules()` and `appArchitecture()`
-  responsibilities distinct; legacy rules remain compatibility-only.
+- Keep `packageArchitecture()`, `appBoundaries()`, `cleanModules()`, `appArchitecture()`,
+  `uiArchitecture()` and `basicModular()` responsibilities distinct; legacy rules remain
+  compatibility-only.
 - Default source roots to `src` but preserve configurable roots.
 - Overrides replace sections, not hidden allowlist merges. Preserve explicit
   false disabling and caller-supplied arrays/import settings.
