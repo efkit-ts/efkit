@@ -10,16 +10,22 @@ import type { UploadRoute } from "../services/upload-route.js";
 import type { UploadStorageHandler } from "../services/upload-storage-handler.js";
 import type { UploadStorage } from "../types/upload-storage.js";
 
-/** One file as the multipart body carried it. */
+/** One file as the multipart body carried it and its upload state; one file is an array of one. */
 export interface UploadFile {
   /** The multipart field the file arrived in. */
   readonly field: string;
-  /** The name the multipart part declared. */
-  readonly name: string;
+  /** The name the file is stored under: the part's name, until `file-name` middleware replaces it. */
+  name: string;
   /** The content type the client declared. */
   readonly contentType: string;
   /** The bytes to store. */
   readonly content: Stream.Stream<Uint8Array, unknown>;
+  /** The key the adapter returned; set by the storage handler before `uploaded` runs. */
+  key: string | undefined;
+  /** The stored size in bytes; set by the storage handler before `uploaded` runs. */
+  size: number | undefined;
+  /** This file's entry in the route response. `response` middleware may assign it; otherwise the route writes the default entry. */
+  response: unknown;
 }
 
 /** The file the storage handler saved. */
@@ -34,14 +40,20 @@ export interface SavedUpload {
   readonly size: number;
 }
 
-/** The context of one file's `UploadLifecycle` event. */
-export interface UploadContext extends EventContext<UploadFile> {
-  /** The scope that owns the saved file; it closes when the request completes, fails or is interrupted. */
+/** What the request-level `UploadLifecycle` event carries. */
+export interface UploadRequestInput {
+  readonly files: readonly UploadFile[];
+  readonly fields: Readonly<Record<string, string | readonly string[]>>;
+}
+
+/** The context of one upload request's `UploadLifecycle` event. Every stage works on the files array. */
+export interface UploadContext extends EventContext<UploadRequestInput> {
+  /** The scope that owns the request's saved files; a failure rolls all of them back. */
   readonly scope: Scope.Scope;
-  /** The name the file is stored under: the part's name, until `file-name` middleware replaces it. */
-  name: string;
-  /** This file's entry in the route response. `response` middleware may assign it; the route otherwise writes the saved result without its key. */
-  response: unknown;
+  /** Every file in the request, in upload order. A single file is an array of one. */
+  readonly files: readonly UploadFile[];
+  /** The multipart fields other than files, with repeated fields as arrays. */
+  readonly fields: Readonly<Record<string, string | readonly string[]>>;
 }
 
 export interface UseUploadOptions extends Pick<UseHttpOptions, "middleware" | "errorHandlers"> {

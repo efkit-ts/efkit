@@ -102,7 +102,7 @@ describe("UseUpload responses", () => {
     class Echo {
       @OnStage(UploadLifecycle, "response")
       name(context: UploadContext) {
-        context.response = context.name;
+        context.files[0]!.response = context.files[0]!.name;
       }
     }
 
@@ -131,7 +131,7 @@ describe("UseUpload responses", () => {
     class Bytes {
       @OnStage(UploadLifecycle, "response")
       content(context: UploadContext) {
-        context.response = Stream.make(new Uint8Array([1]), new Uint8Array([2, 3]));
+        context.files[0]!.response = Stream.make(new Uint8Array([1]), new Uint8Array([2, 3]));
       }
     }
 

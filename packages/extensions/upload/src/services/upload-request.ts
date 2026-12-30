@@ -5,23 +5,22 @@ import { FileStorage } from "@efkit/storage";
 import * as Effect from "effect/Effect";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import type { SavedUpload, UploadContext, UploadPlan } from "../types/upload.js";
+import type { UploadContext, UploadFile, UploadPlan } from "../types/upload.js";
 
-/** What one saved file leaves behind for the route: its selected name, the handler's result and its response entry. */
-export interface SavedUploadEvent {
+interface RawUpload {
+  readonly field: string;
   readonly name: string;
-  readonly result: unknown;
-  readonly response: unknown;
+  readonly contentType: string;
+  readonly bytes: Uint8Array;
 }
 
 /**
  * The storage of one upload request. `MultipartUploads` hands it each file's
- * bytes; it runs `UploadLifecycle` for the file and returns the saved key, so
- * a failure in any stage fails the multipart processing and rolls back every
- * file of the request.
+ * bytes; it buffers them for the single `UploadLifecycle` run that saves every
+ * file and runs middleware once for the request.
  */
 export class UploadRequest extends FileStorage<never> {
-  readonly #saved: SavedUploadEvent[] = [];
+  readonly #raw: RawUpload[] = [];
   #part: Multipart.File | undefined;
 
   constructor(
@@ -47,50 +46,66 @@ export class UploadRequest extends FileStorage<never> {
     );
   }
 
-  /** The files this request saved, in upload order. */
-  get files(): readonly SavedUploadEvent[] {
-    return this.#saved;
+  /** Runs the single `UploadLifecycle` event for this request, with every file and multipart field. */
+  run(fields: Readonly<Record<string, string | readonly string[]>>) {
+    const raw = this.#raw;
+    const { bus, storage, owner } = this;
+    return Effect.gen(function* () {
+      const scope = yield* Scope.Scope;
+      const files: UploadFile[] = raw.map((item) => ({
+        field: item.field,
+        name: item.name,
+        contentType: item.contentType,
+        content: Stream.make(item.bytes),
+        key: undefined,
+        size: undefined,
+        response: undefined,
+      }));
+      const input = { files, fields };
+      const context: Omit<UploadContext, "event" | "module"> = {
+        input,
+        scope,
+        store: undefined!,
+        result: undefined,
+        files,
+        fields,
+      };
+      yield* bus.dispatchContextEffect<UploadContext>(
+        storage,
+        (store) => Object.assign(context, { store }),
+        { source: "upload", module: owner },
+      );
+      return context;
+    });
   }
 
   override save(content: Stream.Stream<Uint8Array, unknown>) {
     const part = this.#part;
-    const { bus, storage, owner } = this;
-    const saved = this.#saved;
+    const raw = this.#raw;
     return Effect.gen(function* () {
       if (part === undefined) {
         // @effect-diagnostics-next-line globalErrorInEffectFailure:off
         return yield* Effect.fail(new Error("Upload storage requires the file part in flight"));
       }
-      const scope = yield* Scope.Scope;
-      // The event runs on a context of its own: middleware and handler reach
-      // the selected name and the response entry through these accessors.
-      const state = { name: part.name, response: undefined as unknown };
-      const context: Omit<UploadContext, "event" | "module"> = {
-        input: { field: part.key, name: part.name, contentType: part.contentType, content },
-        scope,
-        store: undefined!,
-        result: undefined,
-        get name() {
-          return state.name;
-        },
-        set name(name: string) {
-          state.name = name;
-        },
-        get response() {
-          return state.response;
-        },
-        set response(response: unknown) {
-          state.response = response;
-        },
-      };
-      const dispatch = bus.dispatchContextEffect<UploadContext>(
-        storage,
-        (store) => Object.assign(context, { store }),
-        { source: "upload", module: owner },
+      const chunks: Uint8Array[] = [];
+      yield* Stream.runForEach(content, (chunk) =>
+        Effect.sync(() => {
+          chunks.push(chunk);
+        }),
       );
-      const result = yield* dispatch;
-      saved.push({ name: state.name, result, response: state.response });
-      return result === undefined ? "" : (result as SavedUpload).key;
+      const bytes = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.byteLength, 0));
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      raw.push({
+        field: part.key,
+        name: part.name,
+        contentType: part.contentType,
+        bytes,
+      });
+      return "";
     });
   }
 }
