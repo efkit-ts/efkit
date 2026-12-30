@@ -1,0 +1,20 @@
+# @efkit/ui-platform-lit
+
+## 5.3.0
+
+- feat(oxlint): warn on deep relative imports (#172)
+
+## 5.2.2
+
+- fix(ui): keep action refresh flag in the Effect context (#171)
+
+## 5.2.1
+
+- fix(ui-vite): import the router before augmenting it in route types (#170)
+
+## 5.2.0
+
+- docs(ui): keep Lit examples out of the abridged llms file (#169)
+- feat(ui): add async stream hooks across renderers (#166)
+- fix(ui-lit): consume the Effect environment in Lit controllers (#165)
+- feat(ui): add Lit runtime and UI bindings (#164)
