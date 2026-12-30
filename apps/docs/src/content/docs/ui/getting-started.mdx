@@ -155,8 +155,10 @@ renderer, so any renderer can wire them. `@efkit/config/oxlint/ripple`, or
 `@modules`, `@assets` and `@shared` are the application's own import aliases
 for `src/modules`, `src/assets` and `src/shared` (the folders beside the root
 module), so a file imports `@shared/components/button.tsrx` instead of climbing
-out with `..`. The scaffold adds them to `tsconfig.json` as `paths` for the
-editor; the plugin adds them to Vite. `shared` holds the kinds a module has,
+out with `..`. The UI lint profiles warn when a relative import climbs more than
+two directories, and cross-module imports remain errors. The scaffold adds the
+aliases to `tsconfig.json` as `paths` for the editor; the plugin adds them to
+Vite. `shared` holds the kinds a module has,
 under the same names (`components`, `hooks`, `lib`, `contracts`, ...); shared
 code serves the modules and does not import one. Efkit finds nothing by folder
 name except the files you list: the routes are

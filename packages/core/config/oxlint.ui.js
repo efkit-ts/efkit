@@ -9,8 +9,8 @@ export function uiProfile(framework) {
     rules: {
       ...base.rules,
       "efkit/architecture": ["error", uiArchitecture(framework)],
-      // A module imports its own files with a relative path; the alias is for the rest.
-      "efkit/relative-module-imports": ["warn", { root: "src", modules: "modules" }],
+      // Warn when a relative import climbs more than two directories; use an alias instead.
+      "efkit/relative-module-imports": ["warn", { root: "src" }],
     },
   };
 }

@@ -1,12 +1,12 @@
 import type { ESTree } from "@oxlint/plugins";
 import { defineRule } from "@oxlint/plugins";
 import { fileInfo } from "../architecture/file-info.js";
-import { resolveImport } from "../architecture/resolve-import.js";
 
-/** The module a path under the modules folder belongs to: `modules/users/pages/a.ts` is `users`. */
-function moduleOf(path: string, folder: string): string | undefined {
-  const [first, name, ...rest] = path.split("/");
-  return first === folder && name && rest.length > 0 ? name : undefined;
+function parentTraversals(specifier: string): number {
+  if (!specifier.startsWith(".")) {
+    return 0;
+  }
+  return specifier.split(/[\\/]/).filter((segment) => segment === "..").length;
 }
 
 export default defineRule({
@@ -20,33 +20,22 @@ export default defineRule({
       },
     ],
     messages: {
-      relative:
-        "'{{specifier}}' is a file of the same module; import it with a relative path, and keep the alias for other places.",
+      alias:
+        "'{{specifier}}' climbs more than two directories; use an alias such as @modules/... or @shared/... instead.",
     },
   },
   createOnce(context) {
-    let resolve: ReturnType<typeof resolveImport> | undefined;
-    let own: string | undefined;
-    let folder = "modules";
+    let active = false;
     const check = (node: ESTree.Node, specifier: string) => {
-      if (!resolve || !own || specifier.startsWith(".") || specifier.startsWith("/")) {
+      if (!active || parentTraversals(specifier) <= 2) {
         return;
       }
-      const target = resolve(specifier);
-      if (target.kind !== "local") {
-        return;
-      }
-      if (target.targets.some((path) => moduleOf(path, folder) === own)) {
-        context.report({ node, messageId: "relative", data: { specifier } });
-      }
+      context.report({ node, messageId: "alias", data: { specifier } });
     };
     return {
       Program() {
-        const options = (context.options[0] ?? {}) as { root?: string; modules?: string };
-        folder = options.modules ?? "modules";
-        const info = fileInfo(context.filename, options.root ?? "src");
-        own = info && moduleOf(info.path, folder);
-        resolve = info && own ? resolveImport(context.filename, info.root) : undefined;
+        const options = (context.options[0] ?? {}) as { root?: string };
+        active = fileInfo(context.filename, options.root ?? "src") !== undefined;
       },
       ImportDeclaration(node) {
         check(node.source, node.source.value);
