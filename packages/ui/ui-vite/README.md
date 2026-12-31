@@ -26,7 +26,9 @@ no renderer.
 - compiles the renderer's components and lowers Efkit's decorators;
 - runs `src/main.ts` in development in a child process that restarts when a
   source file changes, with Vite serving the browser's modules, hot updates
-  and assets, and forwarding every other request to the application;
+  and assets, and forwarding every other request to the application; a burst of
+  saves restarts it once, and when it fails to start, pages show the error and
+  reload after the next save starts it;
 - generates the browser entry that hydrates the root module's pages and
   `virtual:efkit/assets` (the built files for `UseHttp({ static })`, and the
   browser's script and stylesheets, which the server entry registers so that
