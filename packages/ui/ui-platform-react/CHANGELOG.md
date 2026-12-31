@@ -1,0 +1,76 @@
+# @efkit/ui-platform-react
+
+## 5.6.0
+
+- feat(ui-platform-react): compile React components of another extension (#177)
+
+## 5.5.1
+
+- fix(vite): keep the dev worker restartable after a failed start (#176)
+
+## 5.5.0
+
+- feat(config): add basic-modular architecture preset (#175)
+
+## 5.4.1
+
+- fix(upload): run one lifecycle with a files array (#174)
+
+## 5.4.0
+
+- feat(client-storage): add S3-compatible storage client (#173)
+
+## 5.3.0
+
+- feat(oxlint): warn on deep relative imports (#172)
+
+## 5.2.2
+
+- fix(ui): keep action refresh flag in the Effect context (#171)
+
+## 5.2.1
+
+- fix(ui-vite): import the router before augmenting it in route types (#170)
+
+## 5.2.0
+
+- docs(ui): keep Lit examples out of the abridged llms file (#169)
+- feat(ui): add async stream hooks across renderers (#166)
+- fix(ui-lit): consume the Effect environment in Lit controllers (#165)
+- feat(ui): add Lit runtime and UI bindings (#164)
+
+## 5.1.0
+
+- feat(ui): add cross-tab UI message channel (#163)
+
+## 5.0.5
+
+- perf: optimize Ripple, UI runtime and HTTP dispatch (#162)
+
+## 5.0.4
+
+- docs(schema): document side-effect JIT entrypoint (#161)
+- perf(ui): add SSR framework benchmark and optimize UI runtime (#160)
+
+## 5.0.3
+
+- fix(ui): rename the auth factory to createOidcClient (#159)
+
+## 5.0.2
+
+- fix(release): drop the npm command timeout (#157)
+- fix(ui): register configured auth services (#158)
+
+## 5.0.1
+
+- fix(release): time-box npm commands instead of polling the registry (#156)
+
+## 5.0.0
+
+- fix(ui): flush router updates before teardown (#155)
+- feat(ui)!: support multiple browser clients (#154)
+
+## 4.0.0
+
+- feat!: promote next to stable (#153)
+- docs: show the social preview in the README (#138)
