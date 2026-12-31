@@ -30,7 +30,10 @@ NodeRuntime.runMain(
 `@efkit/vite` builds and runs the application, and this package is its renderer:
 `efkit({ renderer: react() })` in `vite.config.ts`, with `react` from
 `@efkit/ui-platform-react/vite`, compiles the components and generates the browser entry that runs
-`ReactBrowser.mount` from `@efkit/ui-platform-react/hydration`. The runnable
+`ReactBrowser.mount` from `@efkit/ui-platform-react/hydration`. Components written in another syntax
+use `react({ extension, plugin })`, such as `react({ extension: "tsrx", plugin: tsrxReact() })` with
+`tsrxReact` from `@tsrx/vite-plugin-react`: the plugin compiles the files to React JavaScript
+before the hooks compile and Fast Refresh registers them. The runnable
 [UI example](https://github.com/efkit-ts/efkit/tree/next/examples/example-ui-react)
 uses all of it.
 

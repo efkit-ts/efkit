@@ -51,6 +51,13 @@ or `lit()` from `@efkit/ui-platform-lit/vite`. It gives the plugin its compiler,
 the code that mounts the application in the browser, and what else its
 components need from a build; `@efkit/vite` itself names no renderer.
 
+`react()` reads `.tsx` components. For React components written in another
+syntax, `react({ extension, plugin })` takes the extension and the Vite plugin
+that compiles it to React JavaScript, such as
+`react({ extension: "tsrx", plugin: tsrxReact() })` with `tsrxReact` from
+`@tsrx/vite-plugin-react`. The plugin runs first, so the hooks compile and Fast
+Refresh registers the components as they do in `.tsx`.
+
 The generated browser entry imports `@effect/platform-browser`, so the application
 depends on it; the scaffold adds it. `efkit()` returns the plugins that:
 
