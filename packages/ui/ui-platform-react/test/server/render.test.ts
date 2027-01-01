@@ -233,6 +233,16 @@ describe("stream", () => {
     expect(chunks.join("")).toContain("settled");
   });
 
+  it("writes the document's language on the <html> it streams", async () => {
+    const english = reactUiPlatform({ lang: "en", streaming: true });
+    const { body } = (await english.stream!(
+      { layouts: [], page: page(Titled) },
+      template,
+      signal(),
+    ))!;
+    expect(await read(body)).toContain('<!DOCTYPE html><html lang="en"><head>');
+  });
+
   it("reports a shell that fails before any byte, with nothing to write", async () => {
     const { body, error } = (await platform().stream!(
       { layouts: [], page: page(Boom) },

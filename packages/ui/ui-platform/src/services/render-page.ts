@@ -485,7 +485,7 @@ export function createUiServer(
         headers: { "cache-control": "private, no-store" },
       };
       return HttpServerResponse.text(
-        uiDocument(rendered, payload),
+        uiDocument(rendered, payload, renderer.lang),
         status === undefined ? options : { ...options, status },
       );
     });

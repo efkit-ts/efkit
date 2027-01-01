@@ -13,7 +13,11 @@ export const streamPage = (renderer: UiPlatformContract, view: UiView, payload: 
   const abort = new AbortController();
   return Effect.flatMap(
     Effect.promise(async () => {
-      const rendering = renderer.stream?.(view, uiDocumentTemplate(payload), abort.signal);
+      const rendering = renderer.stream?.(
+        view,
+        uiDocumentTemplate(payload, renderer.lang),
+        abort.signal,
+      );
       if (!rendering) {
         throw new Error("The UI platform does not stream");
       }

@@ -198,6 +198,8 @@ export interface UiDocument {
  * nesting are the UI's own.
  */
 export interface UiPlatformContract {
+  /** The document's language, written as `<html lang>` around each page, whole or streamed. */
+  readonly lang?: string;
   render(view: UiView, signal: AbortSignal): Promise<UiDocument>;
   /**
    * Renders the page as a stream, when the runtime can: the document's frame comes from the

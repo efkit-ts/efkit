@@ -15,6 +15,8 @@ export interface RippleUiPlatformOptions {
   readonly streaming?: boolean;
   /** More server functions, by root-relative path: the `__efkitInline` exports of compiled `.tsrx` modules. */
   readonly serverFunctions?: RippleServerFunctions;
+  /** The document's language, written as `<html lang>`. */
+  readonly lang?: string;
 }
 
 /**
@@ -23,6 +25,7 @@ export interface RippleUiPlatformOptions {
  */
 export function rippleUiPlatform(options: RippleUiPlatformOptions = {}): UiPlatformContract {
   return {
+    ...(options.lang ? { lang: options.lang } : {}),
     render(view: UiView, signal: AbortSignal): Promise<UiDocument> {
       return render(rippleRoot(view), { signal }).then(({ head, body, css, topLevelError }) => {
         if (topLevelError) {
