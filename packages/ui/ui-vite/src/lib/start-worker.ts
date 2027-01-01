@@ -5,7 +5,7 @@ import { waitForPort } from "./wait-for-port.js";
 
 export interface Worker {
   readonly port: number;
-  /** Resolves once the application accepts connections. */
+  /** Resolves once the application serves requests. */
   readonly ready: Promise<void>;
   /** Interrupts the application and waits for it to exit. */
   stop(): Promise<void>;
