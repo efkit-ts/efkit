@@ -29,8 +29,8 @@ export function reusedPayload(
     return level;
   };
   /** What the browser held for a page the server skipped; nothing for one it sent. */
-  const kept = (path: string, params: Payload["params"]): HeldLevel | undefined => {
-    const key = levelKey(path, params, search);
+  const kept = (path: string, params: Payload["params"], query = search): HeldLevel | undefined => {
+    const key = levelKey(path, params, query);
     return reused?.includes(key) ? take(key, `The page ${path}`) : undefined;
   };
   const parents = [...payload.parents];
@@ -40,7 +40,13 @@ export function reusedPayload(
       parents[index] = take(layoutKey(path), `The layout ${path}`).data;
     }
   });
-  const background = payload.background && kept(payload.background.path, payload.background.params);
+  const background =
+    payload.background &&
+    kept(
+      payload.background.path,
+      payload.background.params,
+      new URL(payload.background.address, payload.context.url).search,
+    );
   const page = kept(payload.path, payload.params);
   return {
     ...payload,

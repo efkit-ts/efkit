@@ -25,7 +25,8 @@ export class AppModule {}
 ```
 
 `@Page` pairs a component and a route; `@Page(C, { path, asSlot: "name" })` renders
-the page as the slot of that name of a page or layout that lists it in `slots`. `@Layout` wraps pages under a static
+the page as the slot of that name of a page or layout that lists it in `slots`; adding
+`behind: "shown"` renders it over the page the browser shows rather than its route's prefix page. `@Layout` wraps pages under a static
 path, and `@Slot` supplies content hosted by a page or layout. Each is a plain
 handler class with an optional server-side `handle()`; the component receives its
 result as `data`, and `cancel()` inside `handle()` stops the render with a 204.

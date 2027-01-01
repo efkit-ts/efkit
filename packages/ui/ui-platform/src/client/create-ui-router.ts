@@ -3,6 +3,7 @@ import type { RouteOptions } from "../router/register.js";
 import type { CurrentOptions, NavigateOptions, Route, Router } from "../router/ui-router.js";
 import type { UiPlan } from "../services/ui-server.js";
 import type { Environment, UiRouteMatch, UiView } from "../types/ui.js";
+import { behindHeader } from "../lib/behind-header.js";
 import { matchRoute } from "../lib/match-ui-route.js";
 import { pageHead } from "../lib/page-head.js";
 import { payloadUrl } from "../lib/payload-url.js";
@@ -77,6 +78,19 @@ export function createUiRouter(
     | { readonly kind: "kept" }
     | { readonly kind: "reload" };
 
+  /** The address of the page on screen, for a slot page at `target` that renders over it. */
+  const behindOf = (target: URL) => {
+    const page = matchRoute(routes, target.pathname)?.route.page;
+    if (shownPayload.error || !page || plan.pages.get(page)?.behind !== "shown") {
+      return undefined;
+    }
+    if (shownPayload.background) {
+      return shownPayload.background.address;
+    }
+    const at = new URL(shownPayload.context.url);
+    return at.pathname + at.search;
+  };
+
   /** Asks the server for the payload of `target`, saying what the browser holds in `base`. */
   async function fetchOutcome(
     target: URL,
@@ -85,12 +99,14 @@ export function createUiRouter(
   ): Promise<Outcome> {
     const fetcher = options.fetch ?? globalThis.fetch;
     const held = base ? heldLevels(plan, base) : undefined;
+    const behind = behindOf(target);
     const response = await fetcher(
       new URL(payloadUrl(target.pathname, target.search), win.location.href),
       {
         headers: {
           accept: "application/json",
           ...(held ? { [reuseHeader]: writeHave(haveOf(held)) } : {}),
+          ...(behind ? { [behindHeader]: behind } : {}),
         },
         credentials: "same-origin",
         signal,

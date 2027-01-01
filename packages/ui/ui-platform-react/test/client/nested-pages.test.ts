@@ -3,13 +3,14 @@ import {
   Layout,
   Page,
   UseUi,
+  behindHeader,
   levelKey,
   payloadPath,
   readHave,
   reuseHeader,
 } from "@efkit/ui-platform";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BoardHost, Detail, Dialog, DialogShell, ListHost } from "../fixtures/nested.tsx";
+import { BoardHost, Detail, Dialog, DialogShell, Frame, ListHost } from "../fixtures/nested.tsx";
 import { click, open, text } from "./support";
 
 @Page(ListHost, { path: "/list", slots: ["detail"], head: { title: "List" } })
@@ -41,6 +42,19 @@ class SharePage {}
 @Module()
 @UseUi("/", { routes: [BoardShell, BoardPage, SharePage] })
 class BoardApp {}
+
+@Layout(DialogShell, { path: "/", slots: ["dialog"] })
+class RootShell {}
+
+@Layout(Frame, "/board")
+class BoardFrame {}
+
+@Page(Dialog, { path: "/policies/:doc", asSlot: "dialog", behind: "shown" })
+class PolicyPage {}
+
+@Module()
+@UseUi("/", { routes: [RootShell, BoardFrame, BoardPage, PolicyPage] })
+class ShownApp {}
 
 const settleSlow = () => new Promise((resolve) => setTimeout(resolve, 30));
 
@@ -100,10 +114,52 @@ const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
+/** What the browser asked for a page over the page it shows, and the page behind it named. */
+const behindAsked: { readonly path: string; readonly behind: string | null }[] = [];
+
+/** The board under its frame, and the policy over whatever page the browser names. */
+const shownFetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const requested = new URL(input instanceof Request ? input.url : String(input));
+  const url = new URL(`/${requested.pathname.slice(payloadPath.length)}`, requested);
+  const headers = new Headers(init?.headers);
+  const behind = headers.get(behindHeader);
+  behindAsked.push({ path: url.pathname, behind });
+  const boardKey = levelKey("/board", {}, "");
+  const reused = readHave(headers.get(reuseHeader)).skip.has(boardKey);
+  const body =
+    url.pathname === "/board"
+      ? { path: "/board", params: {}, data: "rows", parents: [null, null] }
+      : {
+          path: "/policies/:doc",
+          params: { doc: "terms" },
+          data: "terms text",
+          ...(behind === "/board"
+            ? {
+                background: {
+                  path: "/board",
+                  params: {},
+                  address: "/board",
+                  ...(reused ? {} : { data: "rows" }),
+                },
+                ...(reused ? { reused: [boardKey] } : {}),
+                parents: [null, null],
+              }
+            : { parents: [null] }),
+        };
+  return new Response(JSON.stringify({ ...body, context: context(url.pathname), slots: {} }), {
+    headers: { "content-type": "application/json" },
+  });
+}) as typeof fetch;
+
 let unmount: (() => void) | undefined;
 
-async function start(path: string, payload: object, app: typeof AppModule = AppModule) {
-  unmount = await open(app, { payload: payload as never, path, fetch: fetcher });
+async function start(
+  path: string,
+  payload: object,
+  app: typeof AppModule = AppModule,
+  fetch: typeof globalThis.fetch = fetcher,
+) {
+  unmount = await open(app, { payload: payload as never, path, fetch });
   await settleSlow();
 }
 
@@ -112,6 +168,7 @@ afterEach(() => {
   unmount = undefined;
   document.body.innerHTML = "";
   asked.length = 0;
+  behindAsked.length = 0;
 });
 
 describe("a slot page", () => {
@@ -275,6 +332,49 @@ describe("a slot page", () => {
     expect(document.querySelector(".board")).toBe(board);
     expect(document.querySelector(".dialog")).toBeNull();
     expect(text(".board-count")).toBe("1");
+  });
+
+  it("declared behind: shown, opens over the page on screen, which stays mounted under its own layouts", async () => {
+    await start(
+      "/board",
+      {
+        path: "/board",
+        params: {},
+        data: "rows",
+        parents: [null, null],
+        context: context("/board"),
+        slots: {},
+      },
+      ShownApp,
+      shownFetcher,
+    );
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    click(".board-count");
+    click(".frame-count");
+    await settleSlow();
+    const board = document.querySelector(".board");
+    const frame = document.querySelector(".frame");
+
+    click(".to-policy");
+    await settleSlow();
+    expect(behindAsked).toEqual([{ path: "/policies/terms", behind: "/board" }]);
+    expect(document.querySelector(".board")).toBe(board);
+    expect(document.querySelector(".frame")).toBe(frame);
+    expect(text(".board-count")).toBe("1");
+    expect(text(".frame-count")).toBe("1");
+    expect(text(".board-rows")).toBe("rows");
+    expect(text(".dialog .dialog-text")).toContain("terms text");
+
+    click(".dialog-close");
+    await settleSlow();
+    expect(behindAsked).toHaveLength(1);
+    expect(location.pathname).toBe("/board");
+    expect(document.querySelector(".dialog")).toBeNull();
+    expect(document.querySelector(".board")).toBe(board);
+    expect(document.querySelector(".frame")).toBe(frame);
+    expect(text(".board-count")).toBe("1");
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
   });
 
   it("reports the slot page's route to the router, and the page behind it as current", async () => {

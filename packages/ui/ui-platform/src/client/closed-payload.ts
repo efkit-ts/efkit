@@ -18,7 +18,7 @@ export function closedPayload(
   if (!behind || shown.error) {
     return undefined;
   }
-  const query = new URL(shown.context.url).search;
+  const query = new URL(behind.address, shown.context.url).search;
   const match = matchRoute(routes, target.pathname);
   if (
     target.search !== query ||

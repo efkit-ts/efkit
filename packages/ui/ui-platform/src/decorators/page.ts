@@ -44,6 +44,12 @@ export function Page<Props>(
   ) {
     throw new TypeError("@Page asSlot must be a non-empty slot name");
   }
+  if (
+    options.behind !== undefined &&
+    (options.behind !== "shown" || options.asSlot === undefined)
+  ) {
+    throw new TypeError('@Page behind must be "shown", on a page declared asSlot');
+  }
   const record = SetMetadata(
     metadataTokens.page,
     Object.freeze({ ...options, path: options.path, component: component as UiComponent }),

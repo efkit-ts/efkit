@@ -6,6 +6,7 @@ import {
   Page,
   Slot,
   UseUi,
+  behindHeader,
   levelKey,
   reuseHeader,
   payloadUrl,
@@ -206,6 +207,95 @@ describe("a slot page owned by a layout", () => {
       expect(page).toMatch(/class="dialog"[\s\S]*share it/);
       const payload = JSON.parse((await app.get(payloadUrl("/board/share"))).body);
       expect(payload.background).toMatchObject({ path: "/board", data: "board rows" });
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("a slot page declared behind: shown", () => {
+  const shownLoads: string[] = [];
+
+  @Layout(DialogShell, { path: "/", slots: ["dialog"] })
+  class ShellLayout implements LayoutHandler {}
+
+  @Page(ListHost, "/account/:tab")
+  class AccountPage implements PageHandler<string> {
+    *handle({ input }: EventContext<PageInput>) {
+      shownLoads.push(`account:${input.params.tab}`);
+      return `account ${input.params.tab}`;
+    }
+  }
+
+  @Page(Dialog, { path: "/policies/:doc", asSlot: "dialog", behind: "shown" })
+  class PolicyPage implements PageHandler<string> {
+    *handle({ input }: EventContext<PageInput>) {
+      shownLoads.push(`policy:${input.params.doc}`);
+      return `policy ${input.params.doc}`;
+    }
+  }
+
+  @Module()
+  @UseUi("/", { routes: [ShellLayout, AccountPage, PolicyPage] })
+  class ShownApp {}
+
+  const accountKey = levelKey("/account/:tab", { tab: "billing" }, "?x=1");
+
+  it("renders over the page the browser names, loading it with its own params", async () => {
+    shownLoads.length = 0;
+    const app = serve(ShownApp, RippleUiPlatform.layer());
+    try {
+      const response = await app.get(payloadUrl("/policies/terms"), {
+        [behindHeader]: "/account/billing?x=1",
+      });
+      expect(JSON.parse(response.body)).toMatchObject({
+        path: "/policies/:doc",
+        params: { doc: "terms" },
+        data: "policy terms",
+        background: {
+          path: "/account/:tab",
+          params: { tab: "billing" },
+          address: "/account/billing?x=1",
+          data: "account billing",
+        },
+      });
+      expect(shownLoads.sort()).toEqual(["account:billing", "policy:terms"]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("reuses the page behind that the browser holds", async () => {
+    shownLoads.length = 0;
+    const app = serve(ShownApp, RippleUiPlatform.layer());
+    try {
+      const response = await app.get(payloadUrl("/policies/terms"), {
+        [behindHeader]: "/account/billing?x=1",
+        [reuseHeader]: writeHave({ skip: [accountKey], etags: [] }),
+      });
+      const payload = JSON.parse(response.body);
+      expect(shownLoads).toEqual(["policy:terms"]);
+      expect(payload.reused).toEqual([accountKey]);
+      expect(payload.background).not.toHaveProperty("data");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("renders over its prefix without the header, or when the header names no regular page", async () => {
+    const app = serve(ShownApp, RippleUiPlatform.layer());
+    try {
+      for (const headers of [
+        {},
+        { [behindHeader]: "/policies/privacy" },
+        { [behindHeader]: "/nowhere" },
+        { [behindHeader]: "http://elsewhere.test/account/billing" },
+      ]) {
+        const payload = JSON.parse((await app.get(payloadUrl("/policies/terms"), headers)).body);
+        expect(payload).not.toHaveProperty("background");
+        expect(payload.data).toBe("policy terms");
+      }
+      expect((await app.get("/policies/terms")).body).toMatch(/class="dialog"[\s\S]*policy terms/);
     } finally {
       await app.close();
     }

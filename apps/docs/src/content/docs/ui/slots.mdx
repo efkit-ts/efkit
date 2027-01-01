@@ -188,6 +188,27 @@ browser, so the server does not load it again; see
 [Server and browser](/ui/server-and-browser/#what-a-navigation-loads). The slot
 page follows its new params in place.
 
+## Open a slot page over the page on screen
+
+A slot page reachable from many pages, such as a policy linked from every
+screen, declares `behind: "shown"`:
+
+```ts
+@Page(PolicyDocument, { path: "/policies/:doc", asSlot: "dialog", behind: "shown" })
+export class PolicyPage {}
+```
+
+When the browser navigates to it, it names the page it shows in the
+`behindHeader` (`x-efkit-behind`) request header. The server renders the slot
+page over that page, under that page's layouts, reusing the data the browser
+holds for it. The page stays mounted with its state and scroll. Closing the slot
+page, back to that page's address, asks nothing of the server. The owner is that
+page when it lists the name, else the innermost of its layouts that does.
+
+A full load of the slot page's URL, a page named that is itself a slot page, or
+a page with no owner for the name renders the slot page over its nearest prefix
+page, as without the option.
+
 Startup reports these mistakes:
 
 - a name listed that nothing provides;

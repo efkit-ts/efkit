@@ -313,6 +313,12 @@ export interface PageOptions<Props = never> {
    */
   readonly asSlot?: string;
   /**
+   * With `"shown"`, a slot page the browser opens stays over the page it is showing, inside that
+   * page's layouts, when that page or a layout above it lists the slot. A full load, or a shown
+   * page that no owner of the slot renders, falls back to the nearest prefix page.
+   */
+  readonly behind?: "shown";
+  /**
    * The page's head, or what makes it from the props its component receives. The server writes
    * it into the document and the browser replaces it on every navigation; a page without one
    * leaves the head to its components.
