@@ -1,6 +1,6 @@
 import { Effect, Stream } from "effect";
 import { HttpServerResponse } from "effect/http";
-import type { UiPlatformContract, UiView } from "../types/ui.js";
+import type { PageHead, UiPlatformContract, UiView } from "../types/ui.js";
 import { uiDocumentTemplate } from "./ui-document-template.js";
 
 const streamClosed = "efkit.ui.stream.closed";
@@ -9,13 +9,18 @@ const streamClosed = "efkit.ui.stream.closed";
  * The page as a streaming response: the shell goes out as soon as the runtime wrote it. A shell
  * that failed is thrown before any byte was sent, so the page's error path still answers.
  */
-export const streamPage = (renderer: UiPlatformContract, view: UiView, payload: unknown) => {
+export const streamPage = (
+  renderer: UiPlatformContract,
+  view: UiView,
+  payload: unknown,
+  head?: PageHead,
+) => {
   const abort = new AbortController();
   return Effect.flatMap(
     Effect.promise(async () => {
       const rendering = renderer.stream?.(
         view,
-        uiDocumentTemplate(payload, renderer.lang),
+        uiDocumentTemplate(payload, renderer.lang, head),
         abort.signal,
       );
       if (!rendering) {

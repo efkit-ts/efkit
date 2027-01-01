@@ -4,6 +4,7 @@ import type { CurrentOptions, NavigateOptions, Route, Router } from "../router/u
 import type { UiPlan } from "../services/ui-server.js";
 import type { Environment, UiRouteMatch, UiView } from "../types/ui.js";
 import { matchRoute } from "../lib/match-ui-route.js";
+import { pageHead } from "../lib/page-head.js";
 import { payloadUrl } from "../lib/payload-url.js";
 import { planId } from "../lib/plan-id.js";
 import { reuseHeader } from "../lib/reuse-header.js";
@@ -12,10 +13,12 @@ import { createRoutes } from "../router/create-ui-routes.js";
 import { isCurrent } from "../router/is-current.js";
 import { resolveHref } from "../router/resolve-href.js";
 import { anchorTarget } from "./anchor-target.js";
+import { applyHead } from "./apply-head.js";
 import { clientView } from "./client-view.js";
 import { closedPayload } from "./closed-payload.js";
 import { haveOf } from "./have-of.js";
 import { heldLevels } from "./held-levels.js";
+import { keepsScreen } from "./keeps-screen.js";
 import { linkTarget } from "./link-target.js";
 import { type Payload } from "./payload.js";
 import { reusedPayload } from "./reused-payload.js";
@@ -120,25 +123,34 @@ export function createUiRouter(
   >();
   const prefetchLifetime = 5000;
 
-  /** Shows `payload`: the swap a navigation runs once the address has moved. */
-  const swapTo = (payload: Payload, match: UiRouteMatch) => () => {
+  /** A page a navigation moves to: its payload and its route. */
+  interface Next {
+    readonly payload: Payload;
+    readonly match: UiRouteMatch;
+  }
+
+  /** Shows a page: what a navigation runs once the address has moved. */
+  const show = ({ payload, match }: Next) => {
     prefetched.clear();
     shownPayload = payload;
-    route.set(clientView(plan, match, payload, environment));
+    const view = clientView(plan, match, payload, environment);
+    route.set(view);
     shown.value = shownOf(payload);
+    const matched = view.slotted?.page ?? view.page;
+    applyHead(win.document, matched && pageHead(plan.pages.get(match.route.page)!, matched.props));
   };
 
-  /** Fetches the page at `target`: the swap to run once the address has moved, `null` when the page is kept, or `undefined` when only a full load can show it. */
+  /** Fetches the page at `target`: the page to show once the address has moved, `null` when the page is kept, or `undefined` when only a full load can show it. */
   async function load(
     target: URL,
     signal: AbortSignal,
     reuse: boolean,
-  ): Promise<(() => void) | null | undefined> {
+  ): Promise<Next | null | undefined> {
     // Closing a slot page shows the page behind it, which the browser holds: no request.
     const closed = reuse ? closedPayload(routes, shownPayload, target) : undefined;
     const behind = closed && matchRoute(routes, closed.path);
     if (closed && behind) {
-      return swapTo(closed, behind);
+      return { payload: closed, match: behind };
     }
     const hit = prefetched.get(target.href);
     prefetched.delete(target.href);
@@ -153,35 +165,36 @@ export function createUiRouter(
     if (outcome.kind === "reload") {
       return undefined;
     }
-    return swapTo(outcome.payload, outcome.match);
+    return outcome;
   }
 
+  /** Moves to `target`; `change` moves the address, told whether the page on screen stays. */
   async function go(
     target: URL,
-    change: ((target: URL) => void) | undefined,
+    change: ((target: URL, keepsScroll: boolean) => void) | undefined,
     reuse = true,
   ): Promise<void> {
     pending?.abort();
     const controller = (pending = new AbortController());
-    let swap: (() => void) | null | undefined;
+    let next: Next | null | undefined;
     try {
-      swap = await load(target, controller.signal, reuse);
+      next = await load(target, controller.signal, reuse);
     } catch {
-      swap = undefined;
+      next = undefined;
     }
     if (controller.signal.aborted) {
       return;
     }
-    if (swap === null) {
+    if (next === null) {
       return;
     }
-    if (!swap) {
+    if (!next) {
       fullLoad(target);
       return;
     }
     // The address moves first: the page's components read it as the page they run in.
-    change?.(target);
-    swap();
+    change?.(target, keepsScreen(shownPayload, next.payload));
+    show(next);
     url.value = target;
   }
 
@@ -240,13 +253,13 @@ export function createUiRouter(
       fullLoad(target);
       return;
     }
-    await go(target, (next) => {
+    await go(target, (next, keepsScroll) => {
       if (navigation.replace) {
         win.history.replaceState(null, "", next);
       } else {
         win.history.pushState(null, "", next);
       }
-      if (next.hash === "") {
+      if (next.hash === "" && !keepsScroll) {
         win.scrollTo?.(0, 0);
       }
     });

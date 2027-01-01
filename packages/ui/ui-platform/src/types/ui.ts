@@ -175,7 +175,7 @@ export interface UiStreamTemplate {
   readonly before: string;
   readonly between: string;
   readonly after: string;
-  /** The payload script the document carries in its head, for a runtime that writes the whole document itself. */
+  /** The page's head tags and payload script, for a runtime that writes the whole document itself. */
   readonly payloadScript: string;
   /** The tags of the browser's scripts and stylesheets, which the document's head carries before the payload script. */
   readonly assets: string;
@@ -281,7 +281,25 @@ export interface SlotHandler<Data = unknown> {
 /** An `effect/ui` `Route`: a path template and the Schemas of its params and search. */
 export type RouteDefinition = AnyRoute;
 
-export interface PageOptions {
+/** A `<meta>` tag of a page's head: named, or an Open Graph `property`. */
+export type PageMeta =
+  | { readonly name: string; readonly content: string }
+  | { readonly property: string; readonly content: string };
+
+/** A `<link>` tag of a page's head, such as its `canonical` address. */
+export interface PageLink {
+  readonly rel: string;
+  readonly href: string;
+}
+
+/** What a page writes into the document's head: its title, `<meta>` and `<link>` tags. */
+export interface PageHead {
+  readonly title?: string;
+  readonly meta?: readonly PageMeta[];
+  readonly links?: readonly PageLink[];
+}
+
+export interface PageOptions<Props = never> {
   /** The route, as `@Get` takes it; `:name?` makes a param optional. */
   readonly path: string;
   /** The route's Schemas, when the page was declared with an `effect/ui` `Route`. */
@@ -294,6 +312,12 @@ export interface PageOptions {
    * own outward through the layouts above it. That page, when there is one, stays on screen.
    */
   readonly asSlot?: string;
+  /**
+   * The page's head, or what makes it from the props its component receives. The server writes
+   * it into the document and the browser replaces it on every navigation; a page without one
+   * leaves the head to its components.
+   */
+  readonly head?: PageHead | ((props: Props) => PageHead);
 }
 
 /** What an error page's component receives: a page's usual props, and the status it shows. */

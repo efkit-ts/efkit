@@ -573,6 +573,57 @@ describe("the document's language", () => {
   });
 });
 
+function HeadComponent({ data }: PageProps<string>) {
+  return `<p>${data}</p>`;
+}
+
+@Page(HeadComponent, {
+  path: "/head",
+  head: ({ data }) => ({
+    title: `${data} <1>`,
+    meta: [{ property: "og:title", content: data }],
+    links: [{ rel: "canonical", href: "/head?a=1&b=2" }],
+  }),
+})
+class HeadPage implements PageHandler<string> {
+  *handle() {
+    return 'Tom & "Jerry"';
+  }
+}
+
+describe("a page's head", () => {
+  const app = (platform: UiPlatformContract) => {
+    @Module({ visibility: "global" })
+    @UseLayer(UiPlatform, platform)
+    class Platform {}
+    @Module()
+    @UseModule(Platform)
+    @UseUi("/", { routes: [HeadPage] })
+    class HeadApp {}
+    return HeadApp;
+  };
+  const tags =
+    "<title data-efkit-head>Tom &amp; &quot;Jerry&quot; &lt;1&gt;</title>" +
+    '<meta data-efkit-head property="og:title" content="Tom &amp; &quot;Jerry&quot;">' +
+    '<link data-efkit-head rel="canonical" href="/head?a=1&amp;b=2"><script id=';
+
+  it("is written from the page's props, escaped, before the payload of a page rendered whole or streamed", async () => {
+    const whole = await get(app(stubRenderer), "/head", html);
+    expect(whole.body.split("</head>")[0]).toContain(tags);
+    const streamed = await get(
+      app({
+        render: (view, signal) => stubRenderer.render(view, signal),
+        stream: async (_view, template) => ({
+          body: new Blob([template.before, template.payloadScript, template.between]).stream(),
+        }),
+      }),
+      "/head",
+      html,
+    );
+    expect(streamed.body).toContain(tags);
+  });
+});
+
 describe("the routes @UseUi takes", () => {
   it("are the pages and layouts a file's namespace exports, and the rest of its exports are ignored", async () => {
     // What `import * as pages from "./pages"` is: the exports of a file.

@@ -32,6 +32,8 @@ result as `data`, and `cancel()` inside `handle()` stops the render with a 204.
 A class that provides a slot has a static `slot()` that returns its name: declare it once
 with `declare static slot: () => string;` and list `Provider.slot()` in `slots`, so a typo does
 not compile.
+`@Page(C, { path, head })` gives the document its title, meta and link tags; `head` is an object
+or a function of the component's props, written by the server and replaced on each navigation.
 `@UseUi(prefix, { routes, actions })` goes on each module that
 owns pages: it mounts them under `prefix` with HTTP, and every handler runs in that
 module's scope. The module provides its services with `@UseLayer`, and `handle()`
