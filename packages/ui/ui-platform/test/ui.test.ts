@@ -543,6 +543,36 @@ describe("a page declared with an effect/ui Route", () => {
   });
 });
 
+describe("the document's language", () => {
+  const app = (platform: UiPlatformContract) => {
+    @Module({ visibility: "global" })
+    @UseLayer(UiPlatform, platform)
+    class Platform {}
+    @Module()
+    @UseModule(Platform)
+    @UseUi("/", { routes: [ItemPage] })
+    class LangApp {}
+    return LangApp;
+  };
+
+  it("is written on <html>, escaped, around a page rendered whole or streamed", async () => {
+    const whole = await get(app({ ...stubRenderer, lang: 'en"&' }), "/items/7", html);
+    expect(whole.body).toMatch(/^<!doctype html><html lang="en&quot;&amp;"><head>/);
+    const streamed = await get(
+      app({
+        lang: "vi",
+        render: (view, signal) => stubRenderer.render(view, signal),
+        stream: async (_view, template) => ({
+          body: new Blob([template.before, template.between, template.after]).stream(),
+        }),
+      }),
+      "/items/7",
+      html,
+    );
+    expect(streamed.body).toMatch(/^<!doctype html><html lang="vi"><head>/);
+  });
+});
+
 describe("the routes @UseUi takes", () => {
   it("are the pages and layouts a file's namespace exports, and the rest of its exports are ignored", async () => {
     // What `import * as pages from "./pages"` is: the exports of a file.

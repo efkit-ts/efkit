@@ -37,6 +37,7 @@ uses all of it.
 
 Pages stream with `RippleUiPlatform.layer({ streaming: true })`: the shell is
 written as soon as it is ready. The built server runs on Node or Bun.
+`RippleUiPlatform.layer({ lang: "en" })` writes the document's language as `<html lang>`.
 
 `useDispatcher`, `useServerAction` and `useEffectCallback` come from
 `@efkit/ui-platform-ripple/hydration`; `useEffectCallback` runs a generator, Effect or

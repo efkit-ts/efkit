@@ -73,9 +73,9 @@ function split(html: string): UiDocument {
 }
 
 /** The page rendered whole: nothing is written before everything settled. */
-async function render(view: UiView, signal: AbortSignal, lang?: string): Promise<UiDocument> {
+async function render(view: UiView, signal: AbortSignal): Promise<UiDocument> {
   const failures: unknown[] = [];
-  const rendered = await renderView(view, signal, lang, (error) => {
+  const rendered = await renderView(view, signal, undefined, (error) => {
     failures.push(error);
   });
   await rendered.allReady;
@@ -84,8 +84,7 @@ async function render(view: UiView, signal: AbortSignal, lang?: string): Promise
   if (failures.length > 0) {
     throw failures[0];
   }
-  const document = split(await new Response(rendered).text());
-  return lang ? { ...document, lang } : document;
+  return split(await new Response(rendered).text());
 }
 
 /** A stream that is over before it began: what a failed shell leaves to write. */
@@ -120,7 +119,8 @@ async function stream(
 export function reactUiPlatform(options: ReactUiPlatformOptions = {}): UiPlatformContract {
   const { lang } = options;
   return {
-    render: (view, signal) => render(view, signal, lang),
+    ...(lang ? { lang } : {}),
+    render,
     ...(options.streaming
       ? { stream: (view, template, signal) => stream(view, template, signal, lang) }
       : {}),

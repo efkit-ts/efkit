@@ -233,10 +233,8 @@ describe("stream", () => {
     expect(chunks.join("")).toContain("settled");
   });
 
-  it("writes the document's language on <html>, whole and streamed", async () => {
+  it("writes the document's language on the <html> it streams", async () => {
     const english = reactUiPlatform({ lang: "en", streaming: true });
-    const whole = await english.render({ layouts: [], page: page(Titled) }, signal());
-    expect(whole.lang).toBe("en");
     const { body } = (await english.stream!(
       { layouts: [], page: page(Titled) },
       template,

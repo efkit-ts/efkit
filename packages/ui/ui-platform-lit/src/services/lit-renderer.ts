@@ -15,6 +15,8 @@ import { viewTemplate, type ViewRenderContext } from "./view-template.js";
 export interface LitUiPlatformOptions {
   readonly streaming?: boolean;
   readonly serverFunctions?: ServerFunctions;
+  /** The document's language, written as `<html lang>`. */
+  readonly lang?: string;
 }
 
 const encoder = new TextEncoder();
@@ -230,6 +232,7 @@ async function streamDocument(
 export function litUiPlatform(options: LitUiPlatformOptions = {}): UiPlatformContract {
   let callHandler: Promise<NonNullable<UiPlatformContract["call"]>> | undefined;
   return {
+    ...(options.lang ? { lang: options.lang } : {}),
     render: renderDocument,
     ...(options.streaming ? { stream: streamDocument } : {}),
     call: async (hash, request, environment) => {

@@ -24,7 +24,8 @@ import { createWsClient } from "@efkit/ui/ws";
 `LitUiPlatform.layer({ streaming: true })` provides the server runtime. Pages, layouts and slots
 receive `PageProps`, `LayoutProps` and `SlotProps`; slots and `children` are Lit renderables.
 `stream(promise, fallback)` renders the fallback in the streamed shell and replaces it when the
-promise settles.
+promise settles. `LitUiPlatform.layer({ lang: "en" })` writes the document's language as
+`<html lang>`.
 
 Controllers extend `EfkitController` and resolve services through the page Effect environment:
 the browser's single client environment (`createClientEnvironment`, built from `create*` layers and
