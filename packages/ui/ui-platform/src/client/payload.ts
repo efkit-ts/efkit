@@ -5,6 +5,8 @@ import { payloadId } from "../lib/ui-payload-id.js";
 /** The page behind a slot page: what it read of the route, and what its `handle()` returned. */
 interface LevelPayload {
   readonly path: string;
+  /** Its address, path and query: the one the browser showed it at, or the slot page's prefix. */
+  readonly address: string;
   readonly params: Readonly<Record<string, string>>;
   readonly search?: Readonly<Record<string, unknown>>;
   readonly data?: unknown;

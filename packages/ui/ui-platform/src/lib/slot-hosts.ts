@@ -4,6 +4,7 @@ import type {
   UiRouteSource,
   UiSlotHost,
 } from "../types/ui.js";
+import { slotOwner } from "./slot-owner.js";
 
 type ModuleClass = UiRouteSource["page"];
 
@@ -66,21 +67,13 @@ export function slotHosts(
         );
       }
     }
-    const owners: UiSlotHost["owner"][] = [
-      ...(background && nearest?.slots?.includes(name)
-        ? [{ kind: "page" as const, module: background }]
-        : []),
-      ...chain
-        .toReversed()
-        .filter((layout) => layouts.get(layout)?.slots?.includes(name))
-        .map((layout) => ({ kind: "layout" as const, module: layout })),
-    ];
-    if (owners.length === 0) {
+    const owner = slotOwner(pages, layouts, name, background, chain);
+    if (!owner) {
       throw new Error(
         `${module.name} is the slot "${name}", but no page or layout above ${definition.path} lists it in slots`,
       );
     }
-    hosts.set(module, { ...(background ? { background } : {}), owner: owners[0]! });
+    hosts.set(module, { ...(background ? { background } : {}), owner });
   }
   return hosts;
 }

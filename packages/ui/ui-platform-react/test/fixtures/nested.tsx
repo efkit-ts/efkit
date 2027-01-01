@@ -88,6 +88,22 @@ export function BoardHost({ data }: PageProps) {
       <a className="to-share" href="/board/share">
         share
       </a>
+      <a className="to-policy" href="/policies/terms">
+        terms
+      </a>
     </div>
+  );
+}
+
+/** A layout with state of its own, around some pages only. */
+export function Frame({ children }: LayoutProps) {
+  const [clicks, setClicks] = useState(0);
+  return (
+    <section className="frame">
+      <button className="frame-count" onClick={() => setClicks((n) => n + 1)}>
+        {clicks}
+      </button>
+      {children}
+    </section>
   );
 }

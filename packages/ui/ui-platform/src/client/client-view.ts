@@ -1,6 +1,7 @@
 import type { UiPlan } from "../services/ui-server.js";
 import type { Environment, UiClass, UiPageView, UiRouteMatch, UiView } from "../types/ui.js";
 import type { Payload } from "./payload.js";
+import { slotOwner } from "../lib/slot-owner.js";
 import { clientSlots } from "./client-slots.js";
 
 /** The browser's view of one route: every component reads the one client environment. */
@@ -11,9 +12,17 @@ export function clientView(
   environment: Environment,
 ): UiView {
   const matched = match.route.page;
-  const layouts = plan.chains.get(matched) ?? [];
   const slotted = plan.pages.get(matched)!.asSlot;
   const host = plan.hosts.get(matched);
+  // A slot page declared `behind: "shown"` may render over another page than its prefix.
+  const background = payload.background
+    ? plan.routes.find(({ route }) => route === payload.background!.path)?.page
+    : undefined;
+  const layouts = plan.chains.get(background ?? matched) ?? [];
+  const owner =
+    (slotted !== undefined && background !== undefined
+      ? slotOwner(plan.pages, plan.layouts, slotted, background, layouts)
+      : undefined) ?? host?.owner;
   const parents = payload.parents;
   const pageView = (
     module: UiClass,
@@ -49,13 +58,13 @@ export function clientView(
     ...(slotted === undefined || host === undefined
       ? { page: matchedView }
       : {
-          ...(host.background && payload.background
-            ? { page: pageView(host.background, payload.background) }
+          ...(background && payload.background
+            ? { page: pageView(background, payload.background) }
             : {}),
           slotted: {
             name: slotted,
             page: matchedView,
-            ...(host.owner.kind === "layout" ? { layout: layouts.indexOf(host.owner.module) } : {}),
+            ...(owner?.kind === "layout" ? { layout: layouts.indexOf(owner.module) } : {}),
           },
         }),
   };

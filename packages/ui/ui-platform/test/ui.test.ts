@@ -445,6 +445,17 @@ describe("UI routes", () => {
         "already has a static slot",
       );
     });
+
+    it("accepts behind: shown only on a slot page", () => {
+      class Plain {}
+      class Odd {}
+      expect(() => Page(PageComponent, { path: "/x", behind: "shown" })(Plain)).toThrow(
+        '@Page behind must be "shown", on a page declared asSlot',
+      );
+      expect(() =>
+        Page(PageComponent, { path: "/x", asSlot: "a", behind: "other" as never })(Odd),
+      ).toThrow('@Page behind must be "shown"');
+    });
   });
 
   describe("error pages", () => {

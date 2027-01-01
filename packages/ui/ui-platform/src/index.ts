@@ -13,6 +13,7 @@ export type { Answered } from "./lib/run-answered.js";
 export { publicFailure } from "./lib/public-failure.js";
 export { actionsPath } from "./lib/ui-actions-path.js";
 export { reuseHeader } from "./lib/reuse-header.js";
+export { behindHeader } from "./lib/behind-header.js";
 export { levelKey } from "./router/level-key.js";
 export { ownParams } from "./router/own-params.js";
 export { writeHave } from "./lib/write-have.js";

@@ -20,6 +20,7 @@ import type { CompiledLayout, CompiledPage, CompiledSlot, CompiledUi } from "./c
 import type { UiRouteHandler } from "./ui-route-handler.js";
 import type { UiPlan } from "./ui-server.js";
 import { acceptsHtml } from "../lib/accepts-html.js";
+import { behindHeader } from "../lib/behind-header.js";
 import { errorMatches } from "../lib/error-matches.js";
 import { errorRank } from "../lib/error-rank.js";
 import { failureStatus } from "../lib/failure-status.js";
@@ -31,6 +32,7 @@ import { pageHead } from "../lib/page-head.js";
 import { planId } from "../lib/plan-id.js";
 import { readHave } from "../lib/read-have.js";
 import { reuseHeader } from "../lib/reuse-header.js";
+import { slotOwner } from "../lib/slot-owner.js";
 import { streamPage } from "../lib/stream-page.js";
 import { trackReads } from "../lib/track-reads.js";
 import { actionsPath } from "../lib/ui-actions-path.js";
@@ -68,6 +70,10 @@ interface RenderRoute {
   readonly payload?: boolean | undefined;
   /** The request URL, already parsed when the caller has it. */
   readonly url?: URL | undefined;
+  /** The page the browser shows, when the slot page renders over it instead of its prefix page. */
+  readonly behind?:
+    | { readonly raw: Readonly<Record<string, string>>; readonly url: URL }
+    | undefined;
 }
 
 /** One page rendered: what it reads of the route, and whether the browser holds its data. */
@@ -111,6 +117,47 @@ export function createUiServer(
     return view;
   };
   const compiledUi: CompiledUi = compileUi(plan, viewOf);
+  // A slot page declared `behind: "shown"`, compiled once over each page the browser opened it over.
+  const overPages = new Map<CompiledPage, Map<CompiledPage, CompiledPage | null>>();
+  /** The slot page over the page the browser shows, when it is declared so and something there renders its slot. */
+  const overShown = (found: CompiledPage, request: Request) => {
+    const name = found.definition.asSlot;
+    const address = request.headers.get(behindHeader);
+    if (found.definition.behind !== "shown" || name === undefined || !address) {
+      return undefined;
+    }
+    const at = URL.parse(address, request.url);
+    const match =
+      at && at.origin === new URL(request.url).origin ? matchRoute(routes, at.pathname) : undefined;
+    const behind = match && compiledUi.pages.get(match.route.page);
+    if (!at || !match || !behind || behind.definition.asSlot !== undefined) {
+      return undefined;
+    }
+    let over = overPages.get(found);
+    if (!over) {
+      overPages.set(found, (over = new Map()));
+    }
+    let page = over.get(behind);
+    if (page === undefined) {
+      const chain = plan.chains.get(behind.module) ?? [];
+      const owner = slotOwner(plan.pages, plan.layouts, name, behind.module, chain);
+      page = owner
+        ? {
+            module: found.module,
+            definition: found.definition,
+            view: found.view,
+            slots: found.slots,
+            layouts: behind.layouts,
+            background: behind,
+            ...(owner.kind === "layout"
+              ? { ownerLayout: compiledUi.layouts.get(owner.module)! }
+              : {}),
+          }
+        : null;
+      over.set(behind, page);
+    }
+    return page ? { page, behind: { raw: match.params, url: at } } : undefined;
+  };
   const dispatches = new Map<UiClass, ReturnType<EventBus["prepareContextDispatch"]>>();
   /** Runs one `handle()` as an event of its own module: its middleware, its scope, its services. */
   const loadOf = (handler: UiClass, input: unknown): Effect.Effect<unknown, unknown, unknown> => {
@@ -175,14 +222,19 @@ export function createUiServer(
       // The pages the route renders: the page behind a slot page, then the slot page; else the page alone.
       // Each reads the params of its own route.
       const levels: PageLevel[] = [];
+      let behindAddress = "";
       if (compiled.background) {
         const host = compiled.background;
-        const own = ownParams(host.definition.path, route.raw);
+        const own = route.behind?.raw ?? ownParams(host.definition.path, route.raw);
+        const behindQuery = route.behind?.url.search ?? queryString;
+        behindAddress = route.behind
+          ? route.behind.url.pathname + behindQuery
+          : fillPath(host.definition.path, own) + behindQuery;
         const decoded: Option.Option<{
           readonly params: Readonly<Record<string, unknown>>;
           readonly search?: Readonly<Record<string, unknown>> | undefined;
         }> = host.definition.route
-          ? decodeRoute(host.definition.route, fillPath(host.definition.path, own) + queryString)
+          ? decodeRoute(host.definition.route, behindAddress)
           : Option.some({ params: own });
         if (Option.isNone(decoded)) {
           return yield* new HttpServerError.HttpServerError({
@@ -194,7 +246,7 @@ export function createUiServer(
             host,
             decoded.value.params as Record<string, string>,
             decoded.value.search,
-            queryString,
+            behindQuery,
             held,
           ),
         );
@@ -448,6 +500,7 @@ export function createUiServer(
         const background: Record<string, unknown> = {
           path: behind.level.definition.path,
           params: behind.params,
+          address: behindAddress,
         };
         if (behind.search !== undefined) {
           background.search = behind.search;
@@ -508,13 +561,14 @@ export function createUiServer(
     params: Record<string, string>,
     payload: boolean,
     parsed?: URL,
+    behind?: RenderRoute["behind"],
   ): Effect.Effect<HttpServerResponse.HttpServerResponse, unknown, unknown> => {
     const schemas = found.definition.route;
     if (!schemas) {
       const route: RenderRoute =
         parsed === undefined
           ? { params, raw: params, payload }
-          : { params, raw: params, payload, url: parsed };
+          : { params, raw: params, payload, url: parsed, behind };
       return renderCompiled(context, request, found, route);
     }
     return Effect.gen(function* () {
@@ -532,6 +586,7 @@ export function createUiServer(
         search: decoded.value.search,
         payload,
         url,
+        behind,
       });
     });
   };
@@ -557,7 +612,10 @@ export function createUiServer(
           reason: new HttpServerError.RouteNotFound({ request: context.request }),
         });
       }
-      return yield* renderMatched(context, request, found, match.params, true, url);
+      const shown = overShown(found, request);
+      return yield* shown
+        ? renderMatched(context, request, shown.page, match.params, true, url, shown.behind)
+        : renderMatched(context, request, found, match.params, true, url);
     });
   /** The page `@ErrorPage` declares for a failure: inside the layouts above the request's path, or alone when they fail. */
   const error = (root: ModuleClass, failure: unknown) =>

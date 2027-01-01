@@ -31,17 +31,17 @@ export function heldLevels(plan: UiPlan, payload: Payload): ReadonlyMap<string, 
       volatile: true,
     });
   });
+  const { background } = payload;
   for (const level of [
-    ...(payload.background ? [payload.background] : []),
-    { path: payload.path, params: payload.params, data: payload.data },
+    ...(background
+      ? [{ ...background, query: new URL(background.address, payload.context.url).search }]
+      : []),
+    { path: payload.path, params: payload.params, data: payload.data, query: search },
   ]) {
     const page = plan.routes.find(({ route }) => route === level.path)?.page;
     if (page) {
-      held.set(levelKey(level.path, level.params, search), {
-        data: level.data,
-        slots: slotsOf(page),
-        volatile: volatile.has(levelKey(level.path, level.params, search)),
-      });
+      const key = levelKey(level.path, level.params, level.query);
+      held.set(key, { data: level.data, slots: slotsOf(page), volatile: volatile.has(key) });
     }
   }
   return held;

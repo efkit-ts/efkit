@@ -17,6 +17,7 @@ export function planId(plan: {
       route,
       (plan.chains.get(page) ?? []).map((layout) => plan.layouts.get(layout)?.path),
       plan.pages.get(page)?.asSlot,
+      plan.pages.get(page)?.behind,
       plan.pages.get(page)?.slots,
     ]),
     layouts: [...plan.layouts.values()].map(({ path, exact, slots }) => [path, exact, slots]),
