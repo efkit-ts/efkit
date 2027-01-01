@@ -96,9 +96,13 @@ routes, go to that process:
 
 - **Browser code** is served by Vite, with hot module replacement. Editing a
   component or a stylesheet updates the page in place.
-- **Server code** runs in the child process. When a source file changes the
-  plugin restarts that process, and the browser reloads once the page it
-  would see is the new one.
+- **Server code** runs in the child process, which loads its modules through
+  Vite's server environment. An edited component is replaced in the running
+  application, which keeps its state, and the next render uses it. Any other
+  change, such as one to a page, a module, a service or `main.ts`, restarts
+  that process, reusing the modules Vite has already transformed, and the
+  browser reloads once the page it would see is the new one. Lit components,
+  which are `.ts` files, restart it too.
 - **WebSockets** your application serves, such as a `@UseWS` endpoint, are
   forwarded to the child process; only Vite's own hot-update channel stays
   with Vite.
@@ -108,9 +112,8 @@ routes, go to that process:
 Hot replacement exists only in development: a production build has no
 hot-update code.
 
-`efkit()` reads `vite.config.ts` in the child process too, so the
-application needs a config file. Vite runs on Node, in development and for the
-build. The built server runs on Node or Bun: `bun dist/server/main.js`.
+Vite runs on Node, in development and for the build. The built server runs on
+Node or Bun: `bun dist/server/main.js`.
 
 ## The document and its assets
 

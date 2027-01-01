@@ -8,6 +8,7 @@ interface FakeWorker {
   readonly port: number;
   readonly ready: Promise<void>;
   readonly stop: ReturnType<typeof vi.fn>;
+  readonly reload: (file: string | undefined) => void;
   start(): void;
   crash(): void;
 }
@@ -16,7 +17,7 @@ const workers: FakeWorker[] = [];
 const proxied: number[] = [];
 
 vi.mock("../src/lib/start-worker.js", () => ({
-  startWorker: async () => {
+  startWorker: async (options: { reload: (file: string | undefined) => void }) => {
     let start!: () => void;
     let crash!: () => void;
     const ready = new Promise<void>((resolve, reject) => {
@@ -28,6 +29,7 @@ vi.mock("../src/lib/start-worker.js", () => ({
       port: 4000 + workers.length,
       ready,
       stop: vi.fn(async () => {}),
+      reload: options.reload,
       start,
       crash,
     };
@@ -47,20 +49,29 @@ const { efkitDev } = await import("../src/plugins/efkit-dev.js");
 const root = "/app";
 const tick = () => new Promise((resolve) => setTimeout(resolve, 60));
 
-function devServer() {
+function devServer(ssrFiles: readonly string[] = []) {
   const watcher = new EventEmitter();
   const sent: Array<{ type: string }> = [];
+  const modules = new Map(ssrFiles.map((file) => [file, { file: `${root}/${file}` }]));
+  const invalidated: string[] = [];
   let middleware!: (incoming: IncomingMessage, outgoing: ServerResponse) => Promise<void>;
   const server = {
-    config: {
-      root,
-      configFile: `${root}/vite.config.ts`,
-      base: "/",
-      logger: { info: vi.fn(), error: vi.fn() },
-    },
+    config: { root, base: "/", logger: { info: vi.fn(), error: vi.fn() } },
     watcher,
     ws: { send: (payload: { type: string }) => sent.push(payload) },
-    environments: { client: { moduleGraph: { getModulesByFile: () => undefined } } },
+    environments: {
+      client: { moduleGraph: { getModulesByFile: () => undefined } },
+      ssr: {
+        moduleGraph: {
+          idToModuleMap: modules,
+          getModulesByFile: (file: string) => {
+            const module = modules.get(file.slice(root.length + 1));
+            return module && new Set([module]);
+          },
+          invalidateModule: (module: { file: string }) => invalidated.push(module.file),
+        },
+      },
+    },
     middlewares: { use: (handler: typeof middleware) => (middleware = handler) },
   } as unknown as ViteDevServer;
   const plugin = efkitDev({
@@ -87,7 +98,12 @@ function devServer() {
     );
     return outgoing;
   };
-  return { save: (file: string) => watcher.emit("change", `${root}/${file}`), sent, request };
+  return {
+    save: (file: string) => watcher.emit("change", `${root}/${file}`),
+    sent,
+    invalidated,
+    request,
+  };
 }
 
 beforeEach(() => {
@@ -141,5 +157,23 @@ describe("efkitDev restarts", () => {
     await tick();
     await dev.request();
     expect(proxied).toEqual([4002]);
+  });
+
+  it("leaves a module the application runs to its hot update and restarts on its reload", async () => {
+    const dev = devServer(["src/card.tsrx", "src/service.ts", "src/card.tsrx.css"]);
+    await tick();
+    workers[0]!.start();
+
+    dev.save("src/card.tsrx");
+    await tick();
+    expect(workers).toHaveLength(1);
+
+    workers[0]!.reload(`${root}/src/service.ts`);
+    await tick();
+    expect(workers).toHaveLength(2);
+    expect(dev.invalidated).toEqual([`${root}/src/service.ts`]);
+    workers[1]!.start();
+    await tick();
+    expect(dev.sent.at(-1)?.type).toBe("full-reload");
   });
 });
