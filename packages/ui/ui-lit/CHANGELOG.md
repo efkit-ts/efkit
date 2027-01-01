@@ -1,0 +1,48 @@
+# @efkit/ui-lit
+
+## 5.7.1
+
+- fix(vite): wait for the dev app and hot-replace server components (#179)
+
+## 5.7.0
+
+- feat(ui-platform): add lang option for <html lang> on React, Ripple and Lit (#178)
+
+## 5.6.0
+
+- feat(ui-platform-react): compile React components of another extension (#177)
+
+## 5.5.1
+
+- fix(vite): keep the dev worker restartable after a failed start (#176)
+
+## 5.5.0
+
+- feat(config): add basic-modular architecture preset (#175)
+
+## 5.4.1
+
+- fix(upload): run one lifecycle with a files array (#174)
+
+## 5.4.0
+
+- feat(client-storage): add S3-compatible storage client (#173)
+
+## 5.3.0
+
+- feat(oxlint): warn on deep relative imports (#172)
+
+## 5.2.2
+
+- fix(ui): keep action refresh flag in the Effect context (#171)
+
+## 5.2.1
+
+- fix(ui-vite): import the router before augmenting it in route types (#170)
+
+## 5.2.0
+
+- docs(ui): keep Lit examples out of the abridged llms file (#169)
+- feat(ui): add async stream hooks across renderers (#166)
+- fix(ui-lit): consume the Effect environment in Lit controllers (#165)
+- feat(ui): add Lit runtime and UI bindings (#164)
