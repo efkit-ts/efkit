@@ -47,4 +47,14 @@ const runner = new ModuleRunner(
   },
   new ESModulesEvaluator(),
 );
-await runner.import(process.env.EFKIT_VITE_MAIN!);
+try {
+  await runner.import(process.env.EFKIT_VITE_MAIN!);
+} catch (error) {
+  // A module that fails to load fails before any Effect runs: the parent reports it, and the
+  // worker exits rather than crashing on an unhandled rejection.
+  console.error(error);
+  process.send!(
+    { failed: error instanceof Error ? error.message : String(error) } satisfies WorkerMessage,
+    () => process.exit(1),
+  );
+}

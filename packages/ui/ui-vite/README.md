@@ -29,8 +29,9 @@ no renderer.
   hot updates and assets, and forwarding every other request to the application.
   An edited component is replaced in the running application; any other change
   to a source file restarts it, reusing the modules Vite has already transformed.
-  A burst of saves restarts it once, and when it fails to start, pages show the
-  error and reload after the next save starts it;
+  A burst of saves restarts it once, and when it fails to start, including a
+  module that does not load, pages show that error and reload after the next
+  save starts it;
 - generates the browser entry that hydrates the root module's pages and
   `virtual:efkit/assets` (the built files for `UseHttp({ static })`, and the
   browser's script and stylesheets, which the server entry registers so that

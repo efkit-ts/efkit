@@ -12,8 +12,8 @@ describe("tsrs serviceKey analysis", () => {
     );
     const entries = (
       await analyze(api, fileURLToPath(new URL("./fixtures/tsconfig.json", import.meta.url)))
-    ).get(file);
-    if (!entries) {
+    ).get(file)?.entries;
+    if (!entries?.length) {
       throw new Error("Missing fixture analysis");
     }
     const source = readFileSync(file, "utf8");

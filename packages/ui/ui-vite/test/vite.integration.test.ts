@@ -101,6 +101,8 @@ const routesBefore = readFileSync(routesFile, "utf8");
 const visitorsFile = join(example, "src/modules/site/components/visitors.tsrx");
 const visitorsBefore = readFileSync(visitorsFile, "utf8");
 const visits = (html: string) => Number(/Visit #(\d+)/.exec(html)?.[1]);
+const serviceFile = join(example, "src/modules/counter/services/counter.service.ts");
+const serviceBefore = readFileSync(serviceFile, "utf8");
 
 afterAll(async () => {
   for (const child of children) {
@@ -112,6 +114,7 @@ afterAll(async () => {
   // The page this test added is registered in the file `vite` writes: put it back as it was.
   writeFileSync(routesFile, routesBefore);
   writeFileSync(visitorsFile, visitorsBefore);
+  writeFileSync(serviceFile, serviceBefore);
 });
 
 describe("@efkit/vite on the UI example", () => {
@@ -264,6 +267,22 @@ export class AddedPage {}
     await until(async () => {
       const response = await text(base, "/");
       return visits(response.body) === 1 ? response : undefined;
+    });
+
+    // A module that does not transform fails the start: the page names the failure, and the next
+    // save that fixes it starts the application again.
+    writeFileSync(serviceFile, `${serviceBefore}\nconst broken = ;\n`);
+    const failed = await until(async () => {
+      const response = await text(base, "/", { headers: { accept: "text/html" } });
+      return response.status === 502 && response.body.includes("counter.service.ts")
+        ? response
+        : undefined;
+    });
+    expect(failed.body).not.toContain("did not serve on port");
+    writeFileSync(serviceFile, serviceBefore);
+    await until(async () => {
+      const response = await text(base, "/");
+      return response.status === 200 ? response : undefined;
     });
   }, 180_000);
 });

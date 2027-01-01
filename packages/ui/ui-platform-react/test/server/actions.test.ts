@@ -5,7 +5,7 @@ import { ReactUiPlatform, registerServerFunctions } from "@efkit/ui-platform-rea
 import { createClientEnvironment } from "@efkit/ui-platform/hydration";
 import { actionHash } from "@efkit/vite";
 import { parse, stringify } from "devalue";
-import { Effect, Layer, SubscriptionRef } from "effect";
+import { Data, Effect, Layer, SubscriptionRef } from "effect";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { Serving } from "./serve";
 import { reactActions } from "../../src/services/react-actions.js";
@@ -149,21 +149,25 @@ describe("the wire of a server function", () => {
     expect((await call(id, request([]), undefined)).status).toBe(404);
   });
 
-  it("answers a failure with its message", async () => {
+  it("answers a tagged failure with its message and any other failure generically", async () => {
+    class NoUser extends Data.TaggedError("NoUser")<{ readonly message: string }> {}
     const call = reactActions({
       "/a.tsx": {
-        __efkitInline0: (() => {
-          throw new Error("No user 9");
+        __efkitInline0: (() => Effect.fail(new NoUser({ message: "No user 9" }))) as never,
+        __efkitInline1: (() => {
+          throw new Error("Connection refused at 10.0.0.7");
         }) as never,
       },
     });
-    const response = await call(
-      actionHash("/a.tsx", "__efkitInline0"),
-      request([]),
-      await environment,
-    );
-    expect(response.status).toBe(500);
-    expect(JSON.parse(await response.text())).toEqual({ error: "No user 9" });
+    const answer = async (name: string) => {
+      const response = await call(actionHash("/a.tsx", name), request([]), await environment);
+      return { status: response.status, body: JSON.parse(await response.text()) as unknown };
+    };
+    expect(await answer("__efkitInline0")).toEqual({ status: 500, body: { error: "No user 9" } });
+    expect(await answer("__efkitInline1")).toEqual({
+      status: 500,
+      body: { error: "Internal server error" },
+    });
   });
 
   afterAll(async () => {
@@ -231,9 +235,7 @@ describe("useDispatcher compiled into a server function", () => {
     try {
       const missing = await call(app, bump, [{ _tag: "counter.missing" }], "/counter");
       expect(missing.status).toBe(500);
-      expect(JSON.parse(missing.body).error).toContain(
-        "No dispatcher handler registered for counter.missing",
-      );
+      expect(JSON.parse(missing.body).error).toBe("Internal server error");
     } finally {
       await app.close();
     }

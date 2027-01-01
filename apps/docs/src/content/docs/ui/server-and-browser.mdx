@@ -373,7 +373,9 @@ boundary on React or `stream` on Lit. How it works:
   runs, and an input it cannot decode fails.
 - The answer is the value the handler returned, with values such as `Date` and
   `Map` carried as they are.
-- A failed call rejects with the response's message. A `signal` aborts the request.
+- A failed call rejects with the response's message: a tagged failure's
+  message, or `Internal server error` for any other failure, which the server
+  logs. A `signal` aborts the request.
 - While the server renders, the same function runs in process, in the page's
   environment, and no request is made.
 - The route accepts same-origin requests only. This is not authentication or
