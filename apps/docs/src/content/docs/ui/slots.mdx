@@ -68,6 +68,11 @@ page: it has a route, params, a `handle()`, its own slots and the services of it
 module. Only where it renders differs. Opening, switching and closing a slot page keeps the
 window's scroll position, since the page behind it stays on screen.
 
+On React, the slot page's node keeps rendering the last slot page after the slot
+closes. The host receives the node only while the slot is open; to animate a
+dialog out, keep the last node and render it in the same place while the dialog
+closes.
+
 ## Name a slot with its class
 
 A class that provides a slot, a `@Slot` or a page declared `asSlot`, has a static

@@ -166,6 +166,20 @@ describe("a slot page", () => {
     expect(JSON.parse(text(".route")!)[0]).toMatchObject({ path: "/list", pathname: "/list" });
   });
 
+  it("keeps its last page in the element a host holds after it closes", async () => {
+    await start("/list", listPage());
+    expect(text(".leaving")).toBe("");
+    const place = document.querySelector(".leaving");
+    click(".to-two");
+    await settleSlow();
+    click(".close");
+    await settleSlow();
+    expect(document.querySelector(".modal")).toBeNull();
+    expect(document.querySelector(".leaving")).toBe(place);
+    expect(text(".leaving .detail-id")).toBe("2");
+    expect(text(".leaving .detail-data")).toBe("detail 2");
+  });
+
   it("keeps the window's scroll while it opens, switches and closes over the page behind", async () => {
     await start("/list", listPage());
     const scrollTo = vi.spyOn(window, "scrollTo");
