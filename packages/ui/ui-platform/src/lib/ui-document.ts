@@ -8,5 +8,8 @@ import { rootId } from "./ui-root-id.js";
  * after the global stylesheet as they do in the browser, then the head, the payload and the page.
  */
 export function uiDocument(document: UiDocument, payload: unknown): string {
-  return `<!doctype html><html><head>${uiAssets.tags()}${document.head}${uiPayloadScript(payload)}</head><body><div id="${rootId}">${document.body}</div></body></html>`;
+  const lang = document.lang
+    ? ` lang="${document.lang.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`
+    : "";
+  return `<!doctype html><html${lang}><head>${uiAssets.tags()}${document.head}${uiPayloadScript(payload)}</head><body><div id="${rootId}">${document.body}</div></body></html>`;
 }

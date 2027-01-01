@@ -75,7 +75,12 @@ export async function mountUi(root: ModuleClass, options: MountOptions): Promise
     createElement(
       RouterContext,
       { value: { router, cells } },
-      createElement(Document, null, createElement(ViewRoot, { store })),
+      // The server wrote the document's language; hydrating with it keeps `<html lang>`.
+      createElement(
+        Document,
+        { lang: doc.documentElement.getAttribute("lang") ?? undefined },
+        createElement(ViewRoot, { store }),
+      ),
     ),
   );
   return () => {

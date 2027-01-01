@@ -190,6 +190,8 @@ export interface UiStream {
 export interface UiDocument {
   readonly head: string;
   readonly body: string;
+  /** The document's language, written as `<html lang>`. */
+  readonly lang?: string;
 }
 
 /**

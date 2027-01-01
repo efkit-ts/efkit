@@ -26,6 +26,8 @@ export interface ReactUiPlatformOptions {
   readonly streaming?: boolean;
   /** More server functions, by root-relative path: the `__efkitInline` exports of compiled component modules. */
   readonly serverFunctions?: ServerFunctions;
+  /** The document's language, written as `<html lang>` and kept by the browser when it hydrates. */
+  readonly lang?: string;
 }
 
 const serverCells: Cells = {
@@ -37,12 +39,17 @@ const serverCells: Cells = {
 };
 
 /** Renders the view as the document, with the router a page reads while the server renders it. */
-function renderView(view: UiView, signal: AbortSignal, onError?: (error: unknown) => void) {
+function renderView(
+  view: UiView,
+  signal: AbortSignal,
+  lang: string | undefined,
+  onError?: (error: unknown) => void,
+) {
   return renderToReadableStream(
     createElement(
       RouterContext,
       { value: { router: serverRouter(view), cells: serverCells } },
-      createElement(Document, null, createElement(ServerViewRoot, { view })),
+      createElement(Document, { lang }, createElement(ServerViewRoot, { view })),
     ),
     { signal, ...(onError ? { onError } : {}) },
   );
@@ -66,9 +73,9 @@ function split(html: string): UiDocument {
 }
 
 /** The page rendered whole: nothing is written before everything settled. */
-async function render(view: UiView, signal: AbortSignal): Promise<UiDocument> {
+async function render(view: UiView, signal: AbortSignal, lang?: string): Promise<UiDocument> {
   const failures: unknown[] = [];
-  const rendered = await renderView(view, signal, (error) => {
+  const rendered = await renderView(view, signal, lang, (error) => {
     failures.push(error);
   });
   await rendered.allReady;
@@ -77,7 +84,8 @@ async function render(view: UiView, signal: AbortSignal): Promise<UiDocument> {
   if (failures.length > 0) {
     throw failures[0];
   }
-  return split(await new Response(rendered).text());
+  const document = split(await new Response(rendered).text());
+  return lang ? { ...document, lang } : document;
 }
 
 /** A stream that is over before it began: what a failed shell leaves to write. */
@@ -93,9 +101,10 @@ async function stream(
   view: UiView,
   template: UiStreamTemplate,
   signal: AbortSignal,
+  lang?: string,
 ): Promise<UiStream> {
   try {
-    const rendered = await renderView(view, signal);
+    const rendered = await renderView(view, signal, lang);
     // The document's head carries the browser's files, then the payload, before React closes the head.
     return { body: withHeadScript(rendered, template.assets + template.payloadScript) };
   } catch (error) {
@@ -109,9 +118,12 @@ async function stream(
  * or streamed, and `react-actions` runs the server functions the build compiled out of components.
  */
 export function reactUiPlatform(options: ReactUiPlatformOptions = {}): UiPlatformContract {
+  const { lang } = options;
   return {
-    render,
-    ...(options.streaming ? { stream } : {}),
+    render: (view, signal) => render(view, signal, lang),
+    ...(options.streaming
+      ? { stream: (view, template, signal) => stream(view, template, signal, lang) }
+      : {}),
     call: reactActions({ ...serverFunctionRegistry.all(), ...options.serverFunctions }),
   };
 }

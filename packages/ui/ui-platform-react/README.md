@@ -51,6 +51,8 @@ Everything server-side is the same as with Ripple: the decorators (`@Page`, `@La
 - React renders the document, so a page's `<title>`, `<meta>` and `<link>` are hoisted into
   `<head>`, where the platform puts the browser's script and stylesheets after them; a layout
   writes only its own head markup.
+- `ReactUiPlatform.layer({ lang: "en" })` writes the document's language as `<html lang>`; the
+  browser keeps it when it hydrates.
 - A page streams with `ReactUiPlatform.layer({ streaming: true })`: the shell goes out as soon as
   it is ready, and a Suspense boundary follows when it settles. Data that must be in the server's
   HTML belongs in `handle()`; a component that suspends during the server render suspends again

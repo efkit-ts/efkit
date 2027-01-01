@@ -20,6 +20,9 @@ host-provided `UiPlatform` to render the resulting view. The document contains:
 - A root element for the UI.
 - A JSON payload with the route, parameters, loaded data, and page context.
 
+On React, `ReactUiPlatform.layer({ lang: "en" })` writes the document's language
+as `<html lang>`, and the browser keeps it when it hydrates.
+
 By default the document is sent once the render has finished. Pass
 `streaming: true` to the platform and the page streams:
 

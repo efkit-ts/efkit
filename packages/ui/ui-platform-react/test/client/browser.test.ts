@@ -23,6 +23,7 @@ class BrowserPageHandler implements PageHandler<number> {
 class AppModule {}
 
 afterEach(() => {
+  document.documentElement.removeAttribute("lang");
   document.body.innerHTML = "";
   document.head.innerHTML = "";
 });
@@ -48,6 +49,26 @@ describe("the browser host", () => {
     count.click();
     await settle();
     expect(count.textContent).toBe("1");
+  });
+
+  it("hydrates the document's language without a mismatch", async () => {
+    history.replaceState(null, "", "/a");
+    write(await pageDocument(AppModule, payloadOf("/a")));
+    document.documentElement.setAttribute("lang", "en");
+    const errors: unknown[][] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => errors.push(args);
+    const fiber = Effect.runFork(
+      ReactBrowser.mount(AppModule).pipe(Effect.provide(ReactBrowser.layer())),
+    );
+    try {
+      await settle();
+      expect(document.documentElement.getAttribute("lang")).toBe("en");
+      expect(errors.filter((args) => /hydrat|match/i.test(String(args[0])))).toEqual([]);
+    } finally {
+      console.error = original;
+      await Effect.runPromise(Fiber.interrupt(fiber));
+    }
   });
 
   it("keeps the browser's Layer resources until the page is released", async () => {
