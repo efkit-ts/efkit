@@ -1,16 +1,20 @@
-import { connect } from "node:net";
+import { request } from "node:http";
 
+// Effect's Node, Bun and uWebSockets.js servers answer 503 between listening and serving.
 const attempt = (port: number) =>
   new Promise<boolean>((resolve) => {
-    const socket = connect(port, "127.0.0.1");
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("error", () => resolve(false));
+    const probe = request(
+      { host: "127.0.0.1", port, method: "HEAD", path: "/__efkit_vite_ready", agent: false },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode !== 503);
+      },
+    );
+    probe.once("error", () => resolve(false));
+    probe.end();
   });
 
-/** Resolves when something accepts connections on the port; rejects when `alive` turns false or time is up. */
+/** Resolves when the application serves HTTP on the port; rejects when `alive` turns false or time is up. */
 export async function waitForPort(port: number, alive: () => boolean, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (alive() && Date.now() < deadline) {
@@ -19,5 +23,5 @@ export async function waitForPort(port: number, alive: () => boolean, timeoutMs 
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  throw new Error(`The Efkit application did not listen on port ${port}`);
+  throw new Error(`The Efkit application did not serve on port ${port}`);
 }

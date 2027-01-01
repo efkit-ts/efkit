@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import type { Plugin, ViteDevServer } from "vite";
+import type { DevEnvironment, Plugin, ViteDevServer } from "vite";
 import { sep } from "node:path";
 import type { Worker } from "../lib/start-worker.js";
 import type { ResolvedEfkitOptions } from "../types/efkit-options.js";
@@ -9,10 +9,33 @@ import { startWorker } from "../lib/start-worker.js";
 
 /**
  * Development: Vite serves the browser's modules, assets and hot updates; every other request
- * goes to the Efkit application, which runs `main` in a child process. A change to a source file
- * restarts that process, and the browser reloads once the page it would see is the new one.
+ * goes to the Efkit application, which runs `main` in a child process that loads its modules
+ * through the server environment. A change that environment's hot updates cannot apply, such as
+ * one to a module, a service or `main`, restarts that process, and the browser reloads once the
+ * page it would see is the new one; a component is replaced in the running application.
  */
 const SETTLE_MS = 30;
+
+/** The files whose service-key injection the compiler derives from the whole project's types. */
+const analyzed = /\.[cm]?tsx?$/;
+
+/**
+ * The compiler analyzes the project's types again after a change, which can change the injection
+ * of a file that did not change: the next run transforms every analyzed source of the project anew.
+ */
+function invalidateAnalyzed(environment: DevEnvironment, root: string) {
+  for (const module of environment.moduleGraph.idToModuleMap.values()) {
+    const file = module.file;
+    if (
+      file?.startsWith(root) &&
+      analyzed.test(file) &&
+      !file.includes(`${sep}node_modules${sep}`) &&
+      !/\.d\.[cm]?ts$/.test(file)
+    ) {
+      environment.moduleGraph.invalidateModule(module);
+    }
+  }
+}
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -59,12 +82,18 @@ export function efkitDev(options: ResolvedEfkitOptions): Plugin {
       if (process.env.EFKIT_VITE_WORKER) {
         return;
       }
-      const { root, configFile } = server.config;
-      if (!configFile) {
-        throw new Error("efkit() runs the application in a child process: use a vite.config file");
-      }
+      const { root } = server.config;
       const logger = server.config.logger;
-      const boot = () => startWorker({ root, configFile, main: options.main });
+      const environment = server.environments.ssr;
+      const inBrowser = (file: string) =>
+        Boolean(server.environments.client.moduleGraph.getModulesByFile(file)?.size);
+      const boot = () =>
+        startWorker({
+          main: options.main,
+          environment,
+          reload: (file) =>
+            file ? restart(file, !inBrowser(file)) : restart("a full reload", true),
+        });
       let current: Promise<Worker> = boot();
       // The last start failed: the page that saw its error reloads once a start succeeds.
       let failed = false;
@@ -74,7 +103,7 @@ export function efkitDev(options: ResolvedEfkitOptions): Plugin {
       // Changes that arrive during a restart join one queued run rather than being dropped, so a
       // worker never keeps code older than the last save.
       let restarting: Promise<void> | undefined;
-      let queued: { file: string; reload: boolean } | undefined;
+      let queued: { file: string; reload: boolean; analyzed: boolean } | undefined;
       let superseded: (() => void) | undefined;
 
       const fail = (error: unknown) => {
@@ -101,12 +130,16 @@ export function efkitDev(options: ResolvedEfkitOptions): Plugin {
           while (queued) {
             // One editor save is often several events: let them land in one restart.
             await delay(SETTLE_MS);
-            const { file, reload: requested } = take()!;
+            const { file, reload: requested, analyzed: changedTypes } = take()!;
             logger.info(`efkit: restarting after ${file}`, { timestamp: true });
             const started = Date.now();
             await (await current).stop();
             // Saved while the old worker stopped: the new one reads it anyway.
-            const reload = requested || (take()?.reload ?? false);
+            const late = take();
+            const reload = requested || (late?.reload ?? false);
+            if (changedTypes || late?.analyzed) {
+              invalidateAnalyzed(environment, root);
+            }
             current = boot();
             const outcome = await Promise.race([
               ready(current).then(
@@ -134,7 +167,11 @@ export function efkitDev(options: ResolvedEfkitOptions): Plugin {
         }
       };
       const restart = (file: string, reload: boolean) => {
-        queued = { file, reload: reload || (queued?.reload ?? false) };
+        queued = {
+          file,
+          reload: reload || (queued?.reload ?? false),
+          analyzed: analyzed.test(file) || (queued?.analyzed ?? false),
+        };
         // A save while the previous one is still starting makes that start stale: stop it now.
         superseded?.();
         restarting ??= run();
@@ -147,10 +184,18 @@ export function efkitDev(options: ResolvedEfkitOptions): Plugin {
           return;
         }
         // A module the browser also loads is hot-updated, or reloaded, by Vite itself.
-        const inBrowser = server.environments.client.moduleGraph.getModulesByFile(file)?.size;
-        restart(file, !inBrowser);
+        restart(file, !inBrowser(file));
       };
-      server.watcher.on("change", changed).on("add", changed).on("unlink", changed);
+      // A module the application runs is the server environment's to update: a change it cannot
+      // apply in place comes back from the worker as a reload. Any other file, and a file added or
+      // removed, which can change what a glob lists, restarts the application, as does any save
+      // after a start failed.
+      const edited = (file: string) => {
+        if (failed || !environment.moduleGraph.getModulesByFile(file)?.size) {
+          changed(file);
+        }
+      };
+      server.watcher.on("change", edited).on("add", changed).on("unlink", changed);
       server.httpServer?.once("close", () => void current.then((worker) => worker.stop()));
 
       // Vite answers the upgrades of its own hot-update channel; every other one is the application's.

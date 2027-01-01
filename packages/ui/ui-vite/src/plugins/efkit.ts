@@ -9,6 +9,7 @@ import { efkitDev } from "./efkit-dev.js";
 import { efkitModules } from "./efkit-modules.js";
 import { efkitRouteTypes } from "./efkit-route-types.js";
 import { efkitRoutes } from "./efkit-routes.js";
+import { efkitServerHot } from "./efkit-server-hot.js";
 
 /**
  * The compiler's service-key analysis wires the server's DI, which the browser never plans, and
@@ -25,7 +26,8 @@ const serverOnlyInjection = (plugin: ReturnType<typeof efkitCompiler>[number]) =
 
 /**
  * The Vite plugins of an Efkit UI application: the renderer's compiler for its components, Efkit's
- * compiler for the decorators, the browser entry and assets, the dev server that runs `main`, and the build.
+ * compiler for the decorators, the browser entry and assets, the dev server that runs `main` and
+ * replaces its components in place, and the build.
  */
 export function efkit(options: EfkitOptions): PluginOption[] {
   const resolved = resolveOptions(options);
@@ -37,6 +39,7 @@ export function efkit(options: EfkitOptions): PluginOption[] {
     efkitModules(resolved),
     efkitActions(resolved),
     efkitDev(resolved),
+    efkitServerHot(resolved),
     ...options.renderer.plugins,
     ...efkitCompiler().map(serverOnlyInjection),
   ] as PluginOption[];

@@ -98,6 +98,8 @@ const followVisits = async (base: string) => {
 const routesCli = join(example, "../../packages/ui/ui-vite/dist/routes-cli.js");
 const routesFile = join(example, "src/routes.gen.ts");
 const routesBefore = readFileSync(routesFile, "utf8");
+const visitorsFile = join(example, "src/modules/site/components/visitors.tsrx");
+const visitorsBefore = readFileSync(visitorsFile, "utf8");
 const visits = (html: string) => Number(/Visit #(\d+)/.exec(html)?.[1]);
 
 afterAll(async () => {
@@ -109,6 +111,7 @@ afterAll(async () => {
   rmSync(join(example, "src/modules/counter/pages/added.pages.ts"), { force: true });
   // The page this test added is registered in the file `vite` writes: put it back as it was.
   writeFileSync(routesFile, routesBefore);
+  writeFileSync(visitorsFile, visitorsBefore);
 });
 
 describe("@efkit/vite on the UI example", () => {
@@ -184,7 +187,7 @@ describe("@efkit/vite on the UI example", () => {
     expect(followed.first).toMatch(/^\[1,0,"v","\[\d+\]"\]\n$/);
   }, 180_000);
 
-  it("serves the browser through Vite and the application through the proxy, and restarts on a change", async () => {
+  it("serves the browser through Vite and the application through the proxy, replaces a component in place and restarts on a change", async () => {
     const port = await freePort();
     start("node", [vite, "--host", "127.0.0.1", "--port", String(port), "--strictPort"]);
     const base = `http://127.0.0.1:${port}`;
@@ -244,6 +247,19 @@ export class AddedPage {}
 
     const before = visits((await text(base, "/")).body);
     expect(before).toBeGreaterThan(1);
+    // A component is replaced in the running application: the page renders the edit and the
+    // count the application kept goes on.
+    writeFileSync(
+      visitorsFile,
+      visitorsBefore.replace("since the server started", "since the server started, edited"),
+    );
+    const edited = await until(async () => {
+      const response = await text(base, "/");
+      return response.body.includes("edited") ? response : undefined;
+    });
+    expect(visits(edited.body)).toBeGreaterThan(before);
+    writeFileSync(visitorsFile, visitorsBefore);
+
     writeFileSync(join(example, "src/restart-probe.ts"), "export const probe = 1;\n");
     await until(async () => {
       const response = await text(base, "/");
