@@ -6,6 +6,11 @@ import { useState } from "react";
 export function ListHost({ data, slots }: PageProps<unknown, "detail">) {
   const [clicks, setClicks] = useState(0);
   const router = useRouter();
+  // Holds the slot page's element, as a dialog animating out does.
+  const [detail, setDetail] = useState(slots.detail);
+  if (slots.detail && slots.detail !== detail) {
+    setDetail(slots.detail);
+  }
   return (
     <div className="host">
       <button className="count" onClick={() => setClicks((n) => n + 1)}>
@@ -25,7 +30,7 @@ export function ListHost({ data, slots }: PageProps<unknown, "detail">) {
           router.isCurrent("/list", { exact: true }),
         ])}
       </span>
-      {slots.detail ? <div className="modal">{slots.detail}</div> : null}
+      <div className={slots.detail ? "modal" : "leaving"}>{slots.detail ?? detail}</div>
     </div>
   );
 }

@@ -43,7 +43,8 @@ Everything server-side is the same as with Ripple: the decorators (`@Page`, `@La
 
 - Components are React components in `.tsx`. Their props types (`PageProps`, `LayoutProps`,
   `SlotProps`, `PageRouteProps`, `ErrorPageProps`) come from this package, where `children` and
-  `slots.x` are React nodes.
+  `slots.x` are React nodes. A slot page's node keeps its last page after the slot closes, so a
+  host that keeps the node in place can animate it out.
 - `useRouter` and `href` come from `@efkit/ui-platform-react/router`; the call hooks
   `useDispatcher`, `useServerAction` and `useEffectCallback` from `@efkit/ui-platform-react/hydration`.
   `useEffectCallback` runs a generator, Effect or async function locally in the page environment
