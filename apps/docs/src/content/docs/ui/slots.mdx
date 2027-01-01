@@ -65,7 +65,8 @@ export class UsersModule {}
 
 `asSlot: "details"` makes the page a slot page. The page is still an ordinary
 page: it has a route, params, a `handle()`, its own slots and the services of its
-module. Only where it renders differs.
+module. Only where it renders differs. Opening, switching and closing a slot page keeps the
+window's scroll position, since the page behind it stays on screen.
 
 ## Name a slot with its class
 

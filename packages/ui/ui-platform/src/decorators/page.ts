@@ -20,13 +20,13 @@ const isRoute = (value: unknown): value is RouteDefinition =>
  * Makes a handler the page of one component, served on its route under its module's `@UseUi`
  * prefix. It renders inside every layout whose path is a prefix of that route, with its optional
  * server-side `handle()` and its slots. With `asSlot` the class also gets a static `slot()` that
- * returns that name.
+ * returns that name. Its `head` reads the component's props.
  */
-export function Page(
-  component: UiComponent | UiComponentConstructor,
-  path: string | PageOptions | RouteDefinition,
+export function Page<Props>(
+  component: ((props: Props) => unknown) | UiComponentConstructor,
+  path: string | PageOptions<NoInfer<Props>> | RouteDefinition,
 ): (target: UiClass) => void {
-  let options: PageOptions;
+  let options: PageOptions<Props>;
   if (typeof path === "string") {
     options = { path };
   } else if (isRoute(path)) {

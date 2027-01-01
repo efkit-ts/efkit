@@ -118,6 +118,32 @@ browser bundle (about 54 kB, 18 kB gzip).
 
 </div>
 
+## Set the page's head
+
+`head` in a page's options gives the document its title, `<meta>` and `<link>`
+tags. It is an object, or a function of the props the component receives, so the
+title can name what `handle()` loaded:
+
+```ts
+@Page(UserDetail, {
+  path: "/:id",
+  head: ({ data }) => ({
+    title: `${data.name} | Users`,
+    meta: [
+      { name: "description", content: `${data.name}'s profile` },
+      { property: "og:title", content: data.name },
+    ],
+    links: [{ rel: "canonical", href: `https://example.com/users/${data.id}` }],
+  }),
+})
+export class UserDetailPage implements PageHandler<UserDto> {}
+```
+
+The server writes the tags, escaped, into the document's `<head>`; the browser
+replaces them on each navigation, and shows the head of the page behind a
+[slot page](/ui/slots/) when it closes. Give a page's title one source: a `<title>`
+a component renders stays beside the one `head` writes.
+
 ## Wrap pages in a layout
 
 A layout component receives `children`, the page or the next layout inside

@@ -27,6 +27,7 @@ import { fillPath } from "../lib/fill-path.js";
 import { hashOf } from "../lib/hash-of.js";
 import { isRenderCancelled } from "../lib/is-render-cancelled.js";
 import { matchRoute } from "../lib/match-ui-route.js";
+import { pageHead } from "../lib/page-head.js";
 import { planId } from "../lib/plan-id.js";
 import { readHave } from "../lib/read-have.js";
 import { reuseHeader } from "../lib/reuse-header.js";
@@ -475,8 +476,9 @@ export function createUiServer(
           headers: { "cache-control": "private, no-store" },
         });
       }
+      const head = pageHead(compiled.definition, matched.props);
       if (renderer.stream) {
-        const streamed = yield* streamPage(renderer, view, payload);
+        const streamed = yield* streamPage(renderer, view, payload, head);
         return status === undefined ? streamed : HttpServerResponse.setStatus(streamed, status);
       }
       const rendered = yield* Effect.promise((signal) => renderer.render(view, signal));
@@ -485,7 +487,7 @@ export function createUiServer(
         headers: { "cache-control": "private, no-store" },
       };
       return HttpServerResponse.text(
-        uiDocument(rendered, payload, renderer.lang),
+        uiDocument(rendered, payload, renderer.lang, head),
         status === undefined ? options : { ...options, status },
       );
     });

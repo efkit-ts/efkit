@@ -8,14 +8,21 @@ import {
   readHave,
   reuseHeader,
 } from "@efkit/ui-platform";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardHost, Detail, Dialog, DialogShell, ListHost } from "../fixtures/nested.tsx";
 import { click, open, text } from "./support";
 
-@Page(ListHost, { path: "/list", slots: ["detail"] })
+@Page(ListHost, { path: "/list", slots: ["detail"], head: { title: "List" } })
 class ListPage {}
 
-@Page(Detail, { path: "/list/:id", asSlot: "detail" })
+@Page(Detail, {
+  path: "/list/:id",
+  asSlot: "detail",
+  head: ({ params }) => ({
+    title: `Item ${params.id}`,
+    meta: [{ name: "robots", content: "noindex" }],
+  }),
+})
 class DetailPage {}
 
 @Module()
@@ -157,6 +164,37 @@ describe("a slot page", () => {
     expect(text(".count")).toBe("1");
     expect(text(".rows")).toBe("rows");
     expect(JSON.parse(text(".route")!)[0]).toMatchObject({ path: "/list", pathname: "/list" });
+  });
+
+  it("keeps the window's scroll while it opens, switches and closes over the page behind", async () => {
+    await start("/list", listPage());
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    click(".to-two");
+    await settleSlow();
+    click(".to-three");
+    await settleSlow();
+    click(".close");
+    await settleSlow();
+    expect(location.pathname).toBe("/list");
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+  });
+
+  it("writes its page's head, and the head of the page behind when it closes", async () => {
+    await start("/list", listPage());
+    const head = () =>
+      [...document.head.querySelectorAll("[data-efkit-head]")].map((tag) => tag.outerHTML);
+    click(".to-two");
+    await settleSlow();
+    expect(head()).toEqual([
+      '<title data-efkit-head="">Item 2</title>',
+      '<meta data-efkit-head="" name="robots" content="noindex">',
+    ]);
+    expect(document.title).toBe("Item 2");
+
+    click(".close");
+    await settleSlow();
+    expect(head()).toEqual(['<title data-efkit-head="">List</title>']);
   });
 
   it("asks the server again when the page behind read the request", async () => {
