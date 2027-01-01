@@ -3,14 +3,14 @@ import MagicString from "magic-string";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { API } from "tsrs/async";
-import type { CompilerOptions, ServiceEntry } from "../types/compiler.js";
+import type { AnalyzedFile, CompilerOptions } from "../types/compiler.js";
 import { injectionEdits } from "./injection-edits.js";
 import { analyze } from "./tsrs-analyzer.js";
 
 export function injectionPlugin(options: CompilerOptions = {}): Plugin & { enforce: "pre" } {
   let api: API | undefined;
   // Shared by every file the build transforms while the project is analyzed.
-  let injections: Promise<Map<string, readonly ServiceEntry[]>> | undefined;
+  let injections: Promise<Map<string, AnalyzedFile>> | undefined;
   const reset = async (): Promise<void> => {
     const closing = api;
     api = undefined;
@@ -23,15 +23,33 @@ export function injectionPlugin(options: CompilerOptions = {}): Plugin & { enfor
     transform: {
       filter: { id: { include: /\.[cm]?tsx?$/, exclude: [/node_modules/, /\.d\.[cm]?ts$/] } },
       async handler(code, id) {
-        // A failed analysis is retried by the next file, as a fresh build would.
-        injections ??= analyze(
-          (api ??= new API({ cwd: process.cwd() })),
-          resolve(options.tsconfig ?? "tsconfig.json"),
-        ).catch((error: unknown) => {
-          injections = undefined;
-          throw error;
-        });
-        const entries = (await injections).get(realpathSync(id));
+        const file = realpathSync(id);
+        const analysis = () =>
+          // A failed analysis is retried by the next file, as a fresh build would.
+          (injections ??= analyze(
+            (api ??= new API({ cwd: process.cwd() })),
+            resolve(options.tsconfig ?? "tsconfig.json"),
+          ).catch((error: unknown) => {
+            injections = undefined;
+            throw error;
+          }));
+        const analyzing = analysis();
+        let source = (await analyzing).get(file);
+        // The file changed after the project was analyzed, before the watcher reported it: its
+        // offsets belong to the old text, so the project is analyzed again.
+        if (source?.entries.length && source.text !== code) {
+          // Another file may already have started the new analysis.
+          if (injections === analyzing) {
+            await reset();
+          }
+          source = (await analysis()).get(file);
+          if (source?.entries.length && source.text !== code) {
+            throw new Error(
+              `efkit:injection: ${id} differs from the analyzed source; a plugin that rewrites TypeScript must run after the Efkit compiler`,
+            );
+          }
+        }
+        const entries = source?.entries;
         if (!entries?.length) {
           return null;
         }

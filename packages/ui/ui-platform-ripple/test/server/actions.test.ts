@@ -152,9 +152,7 @@ describe("useDispatcher compiled into a server function", () => {
     try {
       const missing = await call(app, bump, [{ _tag: "counter.missing" }], "/counter");
       expect(missing.status).toBe(500);
-      expect(JSON.parse(missing.body).error).toContain(
-        "No dispatcher handler registered for counter.missing",
-      );
+      expect(JSON.parse(missing.body).error).toBe("Internal server error");
     } finally {
       await app.close();
     }

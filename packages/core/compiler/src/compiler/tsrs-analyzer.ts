@@ -9,7 +9,7 @@ import {
   isStringLiteral,
 } from "tsrs/ast";
 import { SymbolFlags } from "tsrs/async";
-import type { ServiceEntry } from "../types/compiler.js";
+import type { AnalyzedFile, ServiceEntry } from "../types/compiler.js";
 import type { LazyTypes } from "./service-access.js";
 import { children } from "./children.js";
 import { serviceAccess } from "./service-access.js";
@@ -40,17 +40,14 @@ async function coreExport(
   return (await checker.isUnknownSymbol(canonical)) ? undefined : canonical;
 }
 
-export async function analyze(
-  api: API,
-  config: string,
-): Promise<Map<string, readonly ServiceEntry[]>> {
+export async function analyze(api: API, config: string): Promise<Map<string, AnalyzedFile>> {
   const snapshot = await api.createSnapshot({ openProjects: [config] });
   const project = snapshot.getConfiguredProject(config);
   if (!project) {
     throw new Error(`Cannot open compiler project: ${config}`);
   }
   const { program, checker } = project;
-  const result = new Map<string, ServiceEntry[]>();
+  const result = new Map<string, AnalyzedFile>();
   for (const name of await program.getSourceFileNames()) {
     if (name.includes("/node_modules/") || /\.d\.[cm]?ts$/.test(name)) {
       continue;
@@ -100,9 +97,7 @@ export async function analyze(
       }
     };
     await visit(source);
-    if (entries.length) {
-      result.set(realpathSync(source.fileName), entries);
-    }
+    result.set(realpathSync(source.fileName), { text: source.text, entries });
   }
   return result;
 }

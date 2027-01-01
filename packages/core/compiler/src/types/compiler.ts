@@ -27,6 +27,12 @@ export interface ServiceEntry extends ServiceAccess {
   readonly name: string;
 }
 
+/** One project source as analyzed: its offsets hold only for this `text`. */
+export interface AnalyzedFile {
+  readonly text: string;
+  readonly entries: readonly ServiceEntry[];
+}
+
 export interface SourceEdit {
   readonly position: number;
   readonly content: string;

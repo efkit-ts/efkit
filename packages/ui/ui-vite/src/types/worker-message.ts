@@ -11,5 +11,7 @@ export type WorkerMessage =
   | { readonly invoke: number; readonly payload: HotPayload }
   /** From the parent: the environment's answer to the worker's call of the same number. */
   | { readonly invoke: number; readonly reply: { result: unknown } | { error: unknown } }
+  /** From the worker: `main` failed, such as a module that did not transform, before the worker exits. */
+  | { readonly failed: string }
   /** Either way: a hot update, or a custom event such as `vite:invalidate`. */
   | { readonly hot: HotPayload };

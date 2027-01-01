@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -61,6 +61,28 @@ function fixtureCompiler(config: string, directory: string): Plugin[] {
   ];
 }
 
+/** A fixture `tsconfig.json` in `directory` that resolves the workspace packages from source. */
+async function writeConfig(directory: string): Promise<string> {
+  const config = join(directory, "tsconfig.json");
+  await writeFile(
+    config,
+    JSON.stringify({
+      extends: join(root, "tsconfig.json"),
+      compilerOptions: {
+        paths: {
+          ...Object.fromEntries(
+            Object.entries(workspaceFiles).map(([name, file]) => [name, [join(root, file)]]),
+          ),
+          effect: [effect.replace(/\.js$/, ".d.ts")],
+          "effect/*": [join(dirname(effect), "*")],
+        },
+      },
+      include: ["./app.ts", "./tokens.ts"],
+    }),
+  );
+  return config;
+}
+
 async function check(
   assertions: (run: () => unknown, exports: Record<string, unknown>) => Promise<void>,
   output: string,
@@ -84,23 +106,7 @@ async function build(
   try {
     await writeFile(join(directory, "app.ts"), source);
     await writeFile(join(directory, "tokens.ts"), tokens);
-    const config = join(directory, "tsconfig.json");
-    await writeFile(
-      config,
-      JSON.stringify({
-        extends: join(root, "tsconfig.json"),
-        compilerOptions: {
-          paths: {
-            ...Object.fromEntries(
-              Object.entries(workspaceFiles).map(([name, file]) => [name, [join(root, file)]]),
-            ),
-            effect: [effect.replace(/\.js$/, ".d.ts")],
-            "effect/*": [join(dirname(effect), "*")],
-          },
-        },
-        include: ["./app.ts", "./tokens.ts"],
-      }),
-    );
+    const config = await writeConfig(directory);
     const plugins = [
       ...fixtureCompiler(config, directory),
       {
@@ -1422,6 +1428,48 @@ describe("class service access", () => {
       },
     );
     expect(fact).toEqual(["featureKey(Counter, this)"]);
+  });
+
+  it("analyzes the project again when a source changed after its analysis", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "efkit-compiler-"));
+    const app = join(directory, "app.ts");
+    const source = (method: string) => `
+      import { serviceKey } from "@efkit/core";
+      import * as Effect from "effect/Effect";
+      class Counter { value = 7; }
+      export class Reader {
+        ${method}
+      }
+      `;
+    let injection: Plugin | undefined;
+    try {
+      await writeFile(join(directory, "tokens.ts"), "export {};\n");
+      await writeFile(
+        app,
+        source("read() { return Effect.flatMap(serviceKey(Counter), Effect.succeed); }"),
+      );
+      [injection] = efkitCompiler({ tsconfig: await writeConfig(directory) });
+      const transform = injection?.transform;
+      if (!transform || typeof transform === "function") {
+        throw new Error("Missing injection transform");
+      }
+      const handle = (code: string) =>
+        transform.handler.call({} as never, code, app, {} as never) as Promise<{
+          code: string;
+        } | null>;
+      await handle(await readFile(app, "utf8"));
+      // Saved before the watcher reports the change: the analysis still holds the old offsets.
+      const changed = source(
+        "read() { return Effect.gen(function* () { const counter = yield* serviceKey(Counter); return counter.value; }); }",
+      );
+      await writeFile(app, changed);
+      const output = (await handle(changed))?.code ?? "";
+      expect(output).toContain("const counter = yield* serviceKey(Counter, __efkitReceiver);");
+      expect(output).toContain("const __efkitReceiver = this;");
+    } finally {
+      await (injection?.buildEnd as (() => Promise<void>) | undefined)?.call({} as never);
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("fails planning with the deferred diagnostic for a method-local class token", async () => {

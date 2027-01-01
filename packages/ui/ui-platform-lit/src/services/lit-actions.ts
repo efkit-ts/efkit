@@ -1,5 +1,5 @@
 import type { ServerFunctions, UiPlatformContract } from "@efkit/ui-platform";
-import { runAnswered } from "@efkit/ui-platform";
+import { publicFailure, runAnswered } from "@efkit/ui-platform";
 import { parse, stringify } from "devalue";
 import { createHash } from "node:crypto";
 
@@ -12,9 +12,8 @@ type Call = NonNullable<UiPlatformContract["call"]>;
 const functionId = (path: string, name: string) =>
   createHash("sha256").update(`${path}#${name}`).digest("hex").slice(0, 8);
 
-/** A failure as the browser reads it: its message, in the body the wire's errors carry. */
-const failure = (error: unknown) =>
-  JSON.stringify({ error: error instanceof Error ? error.message : String(error) });
+/** A failure as the browser reads it: its public message, in the body the wire's errors carry. */
+const failure = (error: Error) => JSON.stringify({ error: error.message });
 
 const isAsyncIterable = (value: unknown): value is AsyncIterable<unknown> =>
   typeof (value as AsyncIterable<unknown> | undefined)?.[Symbol.asyncIterator] === "function";
@@ -72,7 +71,8 @@ function lines(source: AsyncIterable<unknown>, signal: AbortSignal): Response {
  * gave it, its arguments decoded from the body, run in the environment of the page the browser
  * named. A function that returns an Effect `Stream` is answered as a stream: each element is
  * written as it is produced, and the stream ends when the browser stops reading or the request
- * aborts. A call that names no page, or a function nobody declared, is not found.
+ * aborts. A call that names no page, or a function nobody declared, is not found. A failure
+ * answers only the message `publicFailure` allows.
  */
 export function litActions(serverFunctions: ServerFunctions): Call {
   const functions = new Map<string, (...args: never[]) => unknown>();
@@ -93,7 +93,7 @@ export function litActions(serverFunctions: ServerFunctions): Call {
         ? lines(result, request.signal)
         : new Response(stringify(result), { headers: { "content-type": "text/plain" } });
     } catch (error) {
-      return new Response(failure(error), {
+      return new Response(failure(await publicFailure(environment, error)), {
         status: 500,
         headers: { "content-type": "application/json" },
       });

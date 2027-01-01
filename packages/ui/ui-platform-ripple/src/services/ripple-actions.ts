@@ -5,6 +5,7 @@ import type {
   RuntimePrimitives,
 } from "@ripple-ts/adapter/rpc";
 import {
+  publicFailure,
   runAnswered,
   type ServerFunctions,
   type UiPlatformContract,
@@ -25,7 +26,8 @@ type Call = NonNullable<UiPlatformContract["call"]>;
  * them, each call decoded by Ripple and run in the environment of the page the browser named.
  * A function that returns an Effect `Stream` is answered as a stream: Ripple sends each element
  * as it is produced, and the stream ends when the browser stops reading or the request aborts.
- * A call that names no page, or a function nobody declared, is not found.
+ * A call that names no page, or a function nobody declared, is not found. A failure answers
+ * only the message `publicFailure` allows.
  */
 export function rippleActions(
   serverFunctions: RippleServerFunctions,
@@ -41,7 +43,12 @@ export function rippleActions(
         const entry = lookup.get(hash);
         const fn = entry?.serverObj[entry.funcName];
         return typeof fn === "function" && environment
-          ? (...args: unknown[]) => runAnswered(environment, () => fn(...args) as Work<unknown>)
+          ? (...args: unknown[]) =>
+              runAnswered(environment, () => fn(...args) as Work<unknown>).catch(
+                async (error: unknown) => {
+                  throw await publicFailure(environment, error);
+                },
+              )
           : null;
       },
       executeServerFunction: executeServerFunction as HandleRpcOptions["executeServerFunction"],

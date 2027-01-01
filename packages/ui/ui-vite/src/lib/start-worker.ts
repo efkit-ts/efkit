@@ -8,7 +8,7 @@ import { waitForPort } from "./wait-for-port.js";
 
 export interface Worker {
   readonly port: number;
-  /** Resolves once the application serves requests. */
+  /** Resolves once the application serves requests; rejects with the failure of `main` when it fails. */
   readonly ready: Promise<void>;
   /** Interrupts the application and waits for it to exit. */
   stop(): Promise<void>;
@@ -56,8 +56,11 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
       void transport.disconnect?.();
     }
   };
+  let failure: Error | undefined;
   child.on("message", async (message: WorkerMessage) => {
-    if ("connect" in message) {
+    if ("failed" in message) {
+      failure = new Error(message.failed);
+    } else if ("connect" in message) {
       connected = true;
       await transport.connect!({
         onMessage: (payload: HotPayload) =>
@@ -82,7 +85,9 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   );
   return {
     port,
-    ready: waitForPort(port, () => !exited),
+    ready: waitForPort(port, () => !exited && !failure).catch((error: unknown) => {
+      throw failure ?? error;
+    }),
     async stop() {
       // A stopping application takes no more hot updates: the next run loads the modules anew.
       disconnect();
