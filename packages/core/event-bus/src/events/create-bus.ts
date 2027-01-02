@@ -21,6 +21,7 @@ import type {
 } from "../types/events.js";
 import { eventMetadata } from "../metadata/metadata-keys.js";
 import { createLifecycleRunner } from "../services/create-lifecycle-runner.js";
+import { AnyLifecycle } from "./any-lifecycle.js";
 import { buildEventBus } from "./build-event-bus.js";
 import { methodsFor } from "./methods-for.js";
 import { ordered } from "./ordered.js";
@@ -73,8 +74,21 @@ function middlewareMethods(
       throw new TypeError("Event bus middleware entries must be middleware classes");
     }
     const declared = methodsFor(middleware, metadata);
-    const matching = declared.filter((method) => method.lifecycle === lifecycle);
-    if (matching.length === 0) {
+    const matching = declared.flatMap((method) =>
+      method.lifecycle === lifecycle
+        ? [method]
+        : method.lifecycle === AnyLifecycle
+          ? (method.stage === "before" ? lifecycle.before : lifecycle.after).map((stage) => ({
+              ...method,
+              stage,
+            }))
+          : [],
+    );
+    if (
+      !declared.some(
+        (method) => method.lifecycle === lifecycle || method.lifecycle === AnyLifecycle,
+      )
+    ) {
       throw new Error(`Unknown middleware stage: ${declared[0]?.stage}`);
     }
     const parameters = "parameters" in entry;

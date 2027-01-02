@@ -52,6 +52,8 @@ Middleware is a class marked with `@Middleware()`. Its `@OnStage(Lifecycle, stag
 
 [Module authoring](./module-authoring.md#middleware) shows a middleware class.
 
+`AnyLifecycle` from `@efkit/events` is a planning-only lifecycle with one `before` and one `after` stage. A hook declared with `@OnStage(AnyLifecycle, "before")` runs in every `before` stage of whatever lifecycle the handler runs in, and `"after"` in every `after` stage, after the same middleware's hooks for the dispatching lifecycle at equal priority. A hook that returns an Effect reads the running stage from `CurrentLifecycle` of `@efkit/core`. `@Metric` from `@efkit/metric` uses it to measure any handler.
+
 **Scopes.** Middleware attaches at three levels:
 
 - Handler: `@UseMiddleware(Middleware, parameters, options?)` attaches to one handler class. A class without a `handle` method is rejected.

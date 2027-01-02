@@ -13,7 +13,7 @@ const entries = [
   ["file-storage", "File storage"],
   ["resilience", "Cache, retry, and rate limiting"],
   ["tasks", "Background tasks"],
-  ["observability", "Logging and health"],
+  ["observability", "Logging, health and metrics"],
   ["cli", "CLI applications"],
 ];
 

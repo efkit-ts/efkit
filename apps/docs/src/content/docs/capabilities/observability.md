@@ -1,6 +1,6 @@
 ---
-title: Logging and health
-description: Configure application logging and register health checks.
+title: Logging, health and metrics
+description: Configure application logging, register health checks and record handler metrics.
 ---
 
 ## Logging
@@ -139,3 +139,39 @@ Effect of the aggregate report.
 The [health guide](https://github.com/efkit-ts/efkit/tree/main/packages/observability/health)
 shows service and route registration. See the
 [`@efkit/health` reference](/api/health/).
+
+## Metrics
+
+`@efkit/metric` records handler metrics with Effect's `Metric` module. Add
+`@Metric` to a handler class of any capability; each declaration picks a kind:
+
+- `MetricKind.Counter`: counts executions, with an `outcome` attribute of
+  `success` or `failure`.
+- `MetricKind.Timer`: a histogram of durations in milliseconds, with
+  `outcome`. `boundaries` replaces the default buckets.
+- `MetricKind.InFlight`: a gauge of executions currently running.
+
+```ts
+import { Post } from "@efkit/http";
+import { Metric, MetricKind } from "@efkit/metric";
+
+@Metric(MetricKind.Counter, { name: "scans_started_total", attributes: { plan: "free" } })
+@Metric(MetricKind.Timer, { name: "scan_duration", stages: ["handle"] })
+@Metric(MetricKind.InFlight, { name: "scans_in_flight" })
+@Post("/scans")
+class StartScanHandler {
+  handle() {
+    return { started: true };
+  }
+}
+```
+
+Without `stages`, a metric measures the handler's whole lifecycle, failures
+included. With `stages`, it measures each listed stage of the handler's
+lifecycle separately and adds a `stage` attribute; `handle` is the handler
+itself. Every measurement also carries `handler` (the class name) and
+`lifecycle` (`event:` followed by the declared route or event name).
+
+Metrics go to the Effect metric registry. Install an Effect exporter, such as
+`OtlpMetrics` or `PrometheusMetrics` from `effect/observability`, in the host
+to export them. See the [`@efkit/metric` reference](/api/metric/).

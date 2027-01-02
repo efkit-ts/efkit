@@ -126,6 +126,10 @@ const builds: { entry: Record<string, string>; outDir: string; tsconfig?: string
     outDir: "packages/observability/health/dist",
   },
   {
+    entry: { index: "packages/observability/metric/src/index.ts" },
+    outDir: "packages/observability/metric/dist",
+  },
+  {
     entry: { index: "packages/core/event-bus/src/index.ts" },
     outDir: "packages/core/event-bus/dist",
   },

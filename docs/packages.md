@@ -76,7 +76,7 @@ Key files:
 - `packages/core/event-bus/src/events/dispatch-event.ts` builds the CloudEvent every dispatch executes, exposed as `context.event`. `event-pattern.ts`, `parse-event-pattern.ts`, `pattern-group.ts`, `matches-event.ts`, `ordered.ts`, `event-name.ts` and `event-prefix.ts` own matching, ordering and event identity. `apply-deadline.ts`, `current-deadline.ts`, `to-budget.ts` and `errors/event-timeout-error.ts` own execution budgets.
 - `packages/core/event-bus/src/decorators/on.ts`, `on-error.ts`, `on-stage.ts` and `middleware.ts` declare dispatch, error and middleware metadata; `packages/core/event-bus/src/metadata/metadata-keys.ts` holds `eventMetadata`; `packages/core/event-bus/src/events/methods-for.ts` reads a middleware class's stage methods. `types/events.ts` and `types/cloudevent.ts` hold the shared event and `CloudEvent` types.
 
-Exports: `EventBus`, `createBus`, `buildEventBus`, `createLifecycleRunner`, `On`, `OnError`, `OnStage`, `Middleware`, `eventMetadata`, `eventName`, `eventPrefix`, `EventPriority`, `EventTimeoutError`, `parseEventPattern`, `patternGroup`, `ordered`, `methodsFor`, `toBudget`, the event types and the `CloudEvent` type.
+Exports: `EventBus`, `createBus`, `buildEventBus`, `createLifecycleRunner`, `On`, `OnError`, `OnStage`, `Middleware`, `eventMetadata`, `eventName`, `eventPrefix`, `EventPriority`, `AnyLifecycle`, `EventTimeoutError`, `parseEventPattern`, `patternGroup`, `ordered`, `methodsFor`, `toBudget`, the event types and the `CloudEvent` type.
 
 Tests: `packages/core/event-bus/test`; `browser.test.ts` runs in jsdom and `browser-bundle.test.ts` bundles the package for the browser.
 
@@ -115,7 +115,7 @@ Key files:
 - `packages/core/events/src/events/cloud-event-codec.ts` and `cloud-event-schema.ts` own the CloudEvents 1.0 envelope: the structured and binary codec and the schema. `event-prefix-from-config.ts` and `parse-event-type.ts` derive the `com.<app.name>` prefix from the application config and split a wire `type`; `event-routing-key.ts` derives a transport routing key. The `CloudEvent` type is re-exported from `@efkit/event-bus`.
 - `packages/core/events/src/decorators/action.ts` (`@Action(Message)`: the event named by a `Schema.TaggedClass` message's tag, with the class as its schema), `use-events.ts`, `use-middleware.ts` and `use-dispatcher.ts` declare module, handler and dispatcher registration. `@On`, `@OnError`, `@OnStage`, `@Middleware` and `eventMetadata` are re-exported from `@efkit/event-bus`.
 
-Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `Action`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `CloudEventCodec`, `CloudEventSchema`, `eventPrefix`, `eventPrefixFromConfig`, `parseEventType`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `EventBus`, the shared decorators, metadata and helpers are re-exported from `@efkit/event-bus`. `./chain` exports `createChainHandler`.
+Exports: `EventBus` (`EventDispatcher`), `Dispatcher`, `DispatcherLifecycle`, `UseDispatcher`, `EventModule`, `MessageLifecycle`, `On`, `Action`, `OnError`, `OnStage`, `Middleware`, `UseEvents`, `UseMiddleware`, `EventPriority`, `AnyLifecycle`, `EventTimeoutError`, `eventMetadata`, `eventName`, `eventRoutingKey`, `CloudEventCodec`, `CloudEventSchema`, `eventPrefix`, `eventPrefixFromConfig`, `parseEventType`, `patternGroup`, `parseEventPattern`, the `EventStore` and `DispatchState` type aliases, and the event types. `EventBus`, the shared decorators, metadata and helpers are re-exported from `@efkit/event-bus`. `./chain` exports `createChainHandler`.
 
 Tests: `packages/core/events/test`.
 
@@ -235,6 +235,25 @@ Key files:
 Exports: `UseHealth`, `UseHealthService`, `HealthService`, `HealthController`, `HealthModule`, `HealthRegistry`, `HealthOptions`, `HealthProbes`, and the health report, probe, and options types.
 
 Tests: `packages/observability/health/test`.
+
+## @efkit/metric
+
+Purpose: handler counters, duration histograms and in-flight gauges recorded with `effect/Metric` for any lifecycle.
+
+Band: Capabilities
+
+Entrypoints: `.`. See the [metric README](../packages/observability/metric/README.md).
+
+Key files:
+
+- `packages/observability/metric/src/decorators/metric.ts` validates a declaration and attaches the middleware once per handler.
+- `packages/observability/metric/src/middleware/metric-middleware.ts` hooks every stage through `AnyLifecycle`.
+- `packages/observability/metric/src/instruments/metric-instrument.ts` creates and updates the Effect metrics of one declaration.
+- `packages/observability/metric/src/planning/metric-plan.ts` and `packages/observability/metric/src/planning/metric-run.ts` hold the per-handler plan and the per-execution measurement.
+
+Exports: `Metric`, `MetricKind` and `MetricOptions`.
+
+Tests: `packages/observability/metric/test`.
 
 ## @efkit/apidocs
 

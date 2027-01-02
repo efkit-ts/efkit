@@ -1,5 +1,5 @@
 import type { MetadataReader, ModuleClass } from "@efkit/core/contracts";
-import { eventMetadata, eventName, methodsFor, ordered } from "@efkit/event-bus";
+import { AnyLifecycle, eventMetadata, eventName, methodsFor, ordered } from "@efkit/event-bus";
 import type {
   EventDeclaration,
   EventKey,
@@ -43,16 +43,25 @@ function selectStages(
       throw new Error(`Missing middleware methods: ${registration.middleware.name}`);
     }
     const declared = middleware.get(lifecycle);
-    if (!declared) {
-      continue;
-    }
-    for (const [name, methods] of declared) {
+    for (const [name, methods] of declared ?? []) {
       if (!selected.has(name)) {
         continue;
       }
       const group = stages.get(name) ?? [];
       for (const method of methods) {
         group.push(attachParameters(method, registration));
+      }
+      stages.set(name, group);
+    }
+    const any = middleware.get(AnyLifecycle);
+    if (!any) {
+      continue;
+    }
+    for (const name of names) {
+      const methods = any.get(lifecycle.before.includes(name) ? "before" : "after") ?? [];
+      const group = stages.get(name) ?? [];
+      for (const method of methods) {
+        group.push(attachParameters({ ...method, stage: name }, registration));
       }
       stages.set(name, group);
     }
@@ -143,9 +152,11 @@ function resolveReplacedStages(
       );
       originalLifecycles.set(original.middleware, declared);
     }
+    const replacement = catalog.methodsByMiddleware.get(registration.middleware);
     if (
-      declared.has(lifecycle) &&
-      !catalog.methodsByMiddleware.get(registration.middleware)?.has(lifecycle)
+      (declared.has(lifecycle) || declared.has(AnyLifecycle)) &&
+      !replacement?.has(lifecycle) &&
+      !replacement?.has(AnyLifecycle)
     ) {
       throw new Error(
         `Middleware replacement "${registration.id}" has no hooks for ${handler.name}`,

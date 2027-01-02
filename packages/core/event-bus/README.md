@@ -44,6 +44,8 @@ await bus.close();
 - `On`, `OnError`, `OnStage`, `Middleware`, `eventMetadata`, `eventName`,
   `parseEventPattern`, `patternGroup`, `eventPrefix`, `EventPriority` and
   `EventTimeoutError` are the shared decorators, metadata and helpers.
+  `AnyLifecycle` lets an `@OnStage` hook run in every before or after stage of
+  the bus lifecycle.
 - `@efkit/events` re-exports the compatibility surface and adds `EventModule`,
   route planning, `Dispatcher`, the CloudEvents codec and transport helpers.
 - `@efkit/ui` exports `createEventBus(lifecycle, options)`, which delegates to

@@ -70,6 +70,7 @@
       "@efkit/typeorm": ["./packages/extensions/typeorm/src/index.ts"],
       "@efkit/drizzle": ["./packages/extensions/drizzle/src/index.ts"],
       "@efkit/health": ["./packages/observability/health/src/index.ts"],
+      "@efkit/metric": ["./packages/observability/metric/src/index.ts"],
       "@efkit/schema": ["./packages/schemas/schema/src/index.ts"],
       "@efkit/schema/generators": ["./packages/schemas/schema/src/generators/index.ts"],
       "@efkit/schema/generators/documents": [

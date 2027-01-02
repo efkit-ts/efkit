@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { expect, it } from "vitest";
 import type { EventContext, EventLifecycle } from "../src/index.js";
 import {
+  AnyLifecycle,
   EventBus,
   EventModule,
   EventPriority,
@@ -191,6 +192,53 @@ it("selects hooks by lifecycle identity even when lifecycles have identical stag
   }
   await Effect.runPromise(createApplication(FirstOnly));
   seen.length = 0;
+  await Effect.runPromise(createApplication(Root));
+});
+
+it("runs AnyLifecycle hooks in every before and after stage of each handler's own lifecycle", async () => {
+  const Http = { before: ["guard", "validate"], after: ["result"] } as const;
+  const Jobs = { before: ["validate"], after: [] } as const;
+  const seen: string[] = [];
+  @Middleware()
+  class Probe {
+    @OnStage(Http, "guard")
+    guard() {
+      seen.push("guard");
+    }
+    @OnStage(AnyLifecycle, "before", { priority: EventPriority.FIRST })
+    before() {
+      seen.push("before");
+    }
+    @OnStage(AnyLifecycle, "after")
+    after() {
+      seen.push("after");
+    }
+  }
+  @On("page")
+  @UseMiddleware(Probe)
+  class Page {
+    handle() {
+      seen.push("page");
+    }
+  }
+  @On("job")
+  @UseMiddleware(Probe)
+  class Job {
+    handle() {
+      seen.push("job");
+    }
+  }
+  @Module()
+  @UseModule(EventModule.configure({ handlers: [Page], lifecycle: Http }))
+  @UseModule(EventModule.configure({ handlers: [Job], lifecycle: Jobs }))
+  class Root {
+    async onApplicationExecute(module: ModuleContext) {
+      await module.get(EventBus).dispatch("page");
+      expect(seen.splice(0)).toEqual(["before", "guard", "before", "page", "after"]);
+      await module.get(EventBus).dispatch("job");
+      expect(seen).toEqual(["before", "job"]);
+    }
+  }
   await Effect.runPromise(createApplication(Root));
 });
 
