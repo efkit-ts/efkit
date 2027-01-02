@@ -49,7 +49,7 @@ const groups = [
   ["Feature flags", ["feature", "feature-launchdarkly", "feature-unleash"]],
   ["Cache, retry, and rate limiting", ["cache", "cache-redis", "retry", "rate-limit"]],
   ["Background tasks", ["tasks", "tasks-agenda", "tasks-bullmq"]],
-  ["Logging and health", ["logger", "logger-consola", "logger-pino", "health"]],
+  ["Logging, health and metrics", ["logger", "logger-consola", "logger-pino", "health", "metric"]],
   ["CLI", ["cli"]],
   ["Tooling", ["compiler", "config", "oxlint-plugin", "schema-cli"]],
 ];

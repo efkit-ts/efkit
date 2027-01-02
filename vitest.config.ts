@@ -222,6 +222,12 @@ const alias = [
     ),
   },
   {
+    find: "@efkit/metric",
+    replacement: fileURLToPath(
+      new URL("./packages/observability/metric/src/index.ts", import.meta.url),
+    ),
+  },
+  {
     find: "@efkit/event-bus",
     replacement: fileURLToPath(new URL("./packages/core/event-bus/src/index.ts", import.meta.url)),
   },

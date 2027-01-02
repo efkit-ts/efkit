@@ -43,7 +43,7 @@ transport's stage table. Terms follow [GLOSSARY.md](../GLOSSARY.md).
 | `file-storage`    | `@efkit/storage`                                                                                 |
 | `resilience`      | `@efkit/retry`, `@efkit/rate-limit`, `@efkit/cache`, `@efkit/cache-redis`                        |
 | `tasks`           | `@efkit/tasks`, `@efkit/tasks-bullmq`, `@efkit/tasks-agenda`                                     |
-| `observability`   | `@efkit/logger`, `@efkit/logger-pino`, `@efkit/logger-consola`, `@efkit/health`                  |
+| `observability`   | `@efkit/logger`, `@efkit/logger-pino`, `@efkit/logger-consola`, `@efkit/health`, `@efkit/metric` |
 | `cli`             | `@efkit/cli`                                                                                     |
 
 `@efkit/event-bus` is the standalone, browser-safe event engine. `@efkit/events` is the capability by role that every other capability builds on: it adds `EventModule`, route planning, `Dispatcher` and the CloudEvents codec, consumes `@efkit/event-bus` for its bus, and re-exports the engine and shared event types for compatibility. Both live beside the foundations.

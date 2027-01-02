@@ -1,4 +1,5 @@
 export {
+  AnyLifecycle,
   EventBus,
   EventBus as EventDispatcher,
   eventMetadata,

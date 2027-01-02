@@ -9,8 +9,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthProbe } from "./fixtures/auth.tsx";
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
-
 function effect<A>(run: () => Promise<A>): AuthEffect<A> {
   const result = Object.assign(Effect.promise(run), { promise: run }) as unknown as AuthEffect<A>;
   return result;
@@ -81,9 +79,10 @@ describe("React useAuth", () => {
   it("follows the auth store and starts the context on mount", async () => {
     const { auth, store, calls } = fakeAuth();
     const target = render(await page(auth, store));
-    await settle();
-    expect(calls.start).toHaveBeenCalledTimes(1);
-    expect(text(target, ".auth-status")).toBe("anonymous");
+    await vi.waitFor(() => {
+      expect(calls.start).toHaveBeenCalledTimes(1);
+      expect(text(target, ".auth-status")).toBe("anonymous");
+    });
 
     store.set({
       status: "authenticated",
@@ -91,18 +90,18 @@ describe("React useAuth", () => {
       error: null,
       returnTo: "/after",
     });
-    await settle();
-    expect(text(target, ".auth-status")).toBe("authenticated");
-    expect(text(target, ".auth-user")).toBe("alice");
-    expect(text(target, ".auth-return")).toBe("/after");
+    await vi.waitFor(() => {
+      expect(text(target, ".auth-status")).toBe("authenticated");
+      expect(text(target, ".auth-user")).toBe("alice");
+      expect(text(target, ".auth-return")).toBe("/after");
+    });
   });
 
   it("follows the configured token's state and delegates actions to its service", async () => {
     const token = createOidcClient();
     const { auth, store, calls } = fakeAuth();
     const target = render(await page(auth, store, token), token);
-    await settle();
-    expect(text(target, ".auth-status")).toBe("anonymous");
+    await vi.waitFor(() => expect(text(target, ".auth-status")).toBe("anonymous"));
 
     click(target, ".auth-refetch");
     click(target, ".auth-signin");
@@ -110,13 +109,14 @@ describe("React useAuth", () => {
     click(target, ".auth-renew");
     click(target, ".auth-callback");
     click(target, ".auth-token");
-    await settle();
 
-    expect(calls.start).toHaveBeenCalledTimes(2);
-    expect(calls.signIn).toHaveBeenCalledWith({ returnTo: "/x" });
-    expect(calls.signOut).toHaveBeenCalledWith({ local: true });
-    expect(calls.renew).toHaveBeenCalledTimes(1);
-    expect(calls.handleCallback).toHaveBeenCalledWith("/cb");
-    expect(calls.accessToken).toHaveBeenCalledWith({ renewIfExpired: false });
+    await vi.waitFor(() => {
+      expect(calls.start).toHaveBeenCalledTimes(2);
+      expect(calls.signIn).toHaveBeenCalledWith({ returnTo: "/x" });
+      expect(calls.signOut).toHaveBeenCalledWith({ local: true });
+      expect(calls.renew).toHaveBeenCalledTimes(1);
+      expect(calls.handleCallback).toHaveBeenCalledWith("/cb");
+      expect(calls.accessToken).toHaveBeenCalledWith({ renewIfExpired: false });
+    });
   });
 });

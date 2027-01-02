@@ -8,6 +8,7 @@ import type {
   HandlerClass,
 } from "../src/index.js";
 import {
+  AnyLifecycle,
   createBus,
   createLifecycleRunner,
   eventMetadata,
@@ -61,6 +62,34 @@ describe("standalone createBus", () => {
     }
     const bus = createBus(Lifecycle, { handlers: [Plain] });
     await expect(bus.dispatch(new Plain())).resolves.toBe("plain");
+    await bus.close();
+  });
+
+  it("expands AnyLifecycle hooks into every stage of the bus lifecycle", async () => {
+    const seen: string[] = [];
+    @Middleware()
+    class Probe {
+      @OnStage(AnyLifecycle, "before")
+      before() {
+        seen.push("before");
+      }
+      @OnStage(AnyLifecycle, "after")
+      after() {
+        seen.push("after");
+      }
+    }
+    @On("ping")
+    class Ping {
+      handle() {
+        seen.push("ping");
+      }
+    }
+    const bus = createBus(
+      { before: ["auth", "validate"], after: ["result"] },
+      { handlers: [Ping], middleware: [Probe] },
+    );
+    await bus.dispatch("ping");
+    expect(seen).toEqual(["before", "before", "ping", "after"]);
     await bus.close();
   });
 

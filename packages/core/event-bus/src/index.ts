@@ -9,6 +9,7 @@ export { patternGroup } from "./events/pattern-group.js";
 export { parseEventPattern } from "./events/parse-event-pattern.js";
 export { eventPrefix } from "./events/event-prefix.js";
 export { EventPriority } from "./events/event-priority.js";
+export { AnyLifecycle } from "./events/any-lifecycle.js";
 export { ordered } from "./events/ordered.js";
 export { methodsFor } from "./events/methods-for.js";
 export { toBudget } from "./events/to-budget.js";
