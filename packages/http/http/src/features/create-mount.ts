@@ -9,6 +9,7 @@ import { RequestErrors } from "../routing/request-errors.js";
 export interface HttpMount {
   readonly bus: EventBus;
   readonly errors: RequestErrors | undefined;
+  readonly headers: HttpPlan["headers"];
   readonly request: ReturnType<typeof dispatchRequest>;
   /** Runs one endpoint for a request, inside the request envelope and its own error boundary. */
   endpoint(
@@ -27,9 +28,11 @@ export function createMount(plan: HttpPlan, bus: EventBus): HttpMount {
   return {
     bus,
     errors,
+    headers: plan.headers,
     request,
     endpoint: (endpoint) => (incoming) => {
       errors?.match(incoming, endpoint.errorBoundary ?? endpoint.owner);
+      plan.headers?.match(incoming, endpoint.owner);
       return request.run(
         Effect.suspend(() => endpoint.dispatch(incoming, bus, endpoint.owner)),
         incoming,

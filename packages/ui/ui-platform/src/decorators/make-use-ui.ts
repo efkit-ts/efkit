@@ -16,6 +16,7 @@ export interface UiMount {
     readonly pages: readonly UiClass[];
     readonly handlers: readonly UiClass[];
     readonly actions: readonly UiClass[];
+    readonly headers: UiOptions["headers"];
   }) => readonly ((target: ModuleClass) => void)[];
 }
 
@@ -72,7 +73,7 @@ export function makeUseUi(mount: UiMount) {
     return (target) =>
       applyDecorators(
         UseModule(mount.module.configure({ prefix, routes: handlers, actions })),
-        ...(mount.extra?.({ prefix, pages, handlers, actions }) ?? []),
+        ...(mount.extra?.({ prefix, pages, handlers, actions, headers: options.headers }) ?? []),
       )(target);
   };
 }

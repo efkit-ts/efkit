@@ -24,7 +24,7 @@ import { createMount } from "./create-mount.js";
 
 /** A manual `routes` service registers its own routes, inside the request envelope. */
 function mountManual(
-  { errors, request }: HttpMount,
+  { errors, headers, request }: HttpMount,
   router: HttpRouter.HttpRouter,
   manual: { register(router: HttpRouter.HttpRouter): Effect.Effect<void> },
   owner: ModuleClass,
@@ -34,6 +34,7 @@ function mountManual(
       HttpRouter.middleware((app) =>
         Effect.flatMap(HttpServerRequest.HttpServerRequest, (incoming) => {
           errors?.match(incoming, owner);
+          headers?.match(incoming, owner);
           return request.run(app, incoming);
         }),
       ).layer,
@@ -42,7 +43,7 @@ function mountManual(
 }
 
 function mountStatic(
-  { errors, request }: HttpMount,
+  { errors, headers, request }: HttpMount,
   router: HttpRouter.HttpRouter,
   plan: Pick<HttpPlan, "features" | "staticOwner">,
 ) {
@@ -56,6 +57,7 @@ function mountStatic(
     yield* router.prefixed(files.prefix ?? "/").add("GET", "/*", (incoming) => {
       if (plan.staticOwner) {
         errors?.match(incoming, plan.staticOwner);
+        headers?.match(incoming, plan.staticOwner);
       }
       const handler = errors
         ? staticApp
@@ -67,11 +69,11 @@ function mountStatic(
 
 /**
  * One wrapper for every way a request enters: rate limiting or CORS, then the readiness gate,
- * then error reporting.
+ * then error reporting, then the configured response headers.
  */
 function requestWrapper(
   { errors }: HttpMount,
-  features: HttpPlan["features"],
+  { features, headers }: Pick<HttpPlan, "features" | "headers">,
   ready: Effect.Effect<void, unknown>,
 ) {
   return Effect.gen(function* () {
@@ -94,7 +96,8 @@ function requestWrapper(
               HttpEffect.withPreResponseHandler(unreadBody.closeUnread),
             )
           : Effect.andThen(ready, limited);
-      return errors ? errors.handle(gated) : gated;
+      const handled = errors ? errors.handle(gated) : gated;
+      return headers ? HttpEffect.withPreResponseHandler(handled, headers.add) : handled;
     };
   });
 }
@@ -151,7 +154,7 @@ export function serveHttp(plan: HttpPlan, module: ModuleContext<HttpModuleOption
           ),
         );
         yield* mountStatic(mount, router, plan);
-        const wrap = yield* requestWrapper(mount, plan.features, readiness.ready);
+        const wrap = yield* requestWrapper(mount, plan, readiness.ready);
         const app = wrap(mount.request.withMisses(router.asHttpEffect()));
         const serve = mount.errors
           ? HttpServer.serveEffect(app, mount.errors.middleware)
@@ -168,6 +171,7 @@ export function serveHttp(plan: HttpPlan, module: ModuleContext<HttpModuleOption
             manualRoutes: Boolean(manual),
             cors: plan.features.cors !== undefined,
             rateLimit: plan.features.rateLimit !== undefined,
+            headers: plan.headers !== undefined,
             staticFiles: plan.features.static !== undefined,
           }),
         );

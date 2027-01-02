@@ -5,6 +5,7 @@ import type { HttpPlan, OwnedEndpoint } from "../types/http-plan.js";
 import type { HttpUse } from "../types/http.js";
 import { HttpRequestHandler } from "../events/request-handler.js";
 import { httpFeatures } from "../http/options.js";
+import { ResponseHeaders } from "../middleware/response-headers.js";
 
 const routeKey = (method: string, path: string) => `${method} ${path === "*" ? "/*" : path}`;
 
@@ -66,6 +67,7 @@ export function planHttp(
   routes: HttpPlan["routes"],
   payloads: HttpPlan["payloads"],
   parsers: HttpPlan["parsers"],
+  headers: unknown,
 ): HttpPlan {
   const manual = uses.filter(({ options }) => options?.routes);
   if (manual.length > 1) {
@@ -78,6 +80,7 @@ export function planHttp(
     manual: manual[0],
     endpoints: endpointsOf(uses, routes),
     features: httpFeatures(uses.map((use) => use.options)),
+    headers: ResponseHeaders.make(headers, uses),
     staticOwner: uses.find((use) => use.options?.static)?.owner,
     requestEvent: requestHandlerOf(uses, app.root),
     root: app.root,

@@ -20,7 +20,19 @@ import { getPayload } from "./payload/get-payload.js";
 import { parserPlans } from "./payload/parser-plans.js";
 import { registeredRoutes } from "./routing/registered-routes.js";
 
-@Module({ deps: [EventModule] })
+declare module "@efkit/core" {
+  interface ApplicationModuleSettings {
+    readonly http: {
+      /**
+       * Headers added to every response the HTTP server writes, including static files, error
+       * responses and the built-in 404, unless the response already has them.
+       */
+      readonly headers?: Readonly<Record<string, string>>;
+    };
+  }
+}
+
+@Module({ namespace: "efkit", name: "http", deps: [EventModule] })
 export class HttpModule implements ModuleLifecycle<HttpModuleOptions> {
   #plan: HttpPlan | undefined;
 
@@ -44,7 +56,8 @@ export class HttpModule implements ModuleLifecycle<HttpModuleOptions> {
     const routes = registeredRoutes(uses, app.metadata);
     const payloads = collectPayloads(uses, app.metadata, routes);
     const parsers = parserPlans(uses, routes, (handler) => payloads.get(handler));
-    const plan = planHttp(uses, app, routes, payloads, parsers.bindings);
+    const settings = module.hasModuleSetting("http") ? module.getModuleSetting("http") : undefined;
+    const plan = planHttp(uses, app, routes, payloads, parsers.bindings, settings?.headers);
     for (const { owner, provider } of parsers.providers) {
       module.useLayer(
         provider,

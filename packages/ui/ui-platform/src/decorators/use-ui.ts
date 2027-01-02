@@ -36,7 +36,7 @@ const routeHandler = (page: UiClass): HandlerClass => {
  */
 export const UseUi = makeUseUi({
   module: UiModule,
-  extra: ({ prefix, pages, handlers, actions }) => [
+  extra: ({ prefix, pages, handlers, actions, headers }) => [
     (target: ModuleClass) => {
       const loaders = handlers.filter(
         (handler) => typeof handler.prototype.handle === "function",
@@ -48,7 +48,10 @@ export const UseUi = makeUseUi({
       // components of a layout or slot call actions from whatever page they render in.
       // Each action's message class validates what the browser sends before its handler runs.
       UseDispatcher({ handlers: actions as never })(target);
-      UseHttp({ handlers: pages.map(routeHandler) }, { server: { url: prefix } })(target);
+      UseHttp(
+        { handlers: pages.map(routeHandler) },
+        { server: { url: prefix }, ...(headers === undefined ? {} : { headers }) },
+      )(target);
     },
   ],
 });
