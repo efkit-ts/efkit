@@ -72,6 +72,11 @@ export interface HttpModuleOptions {
   readonly cors?: HttpCorsOptions;
   readonly static?: HttpStaticOptions | undefined;
   readonly rateLimit?: HttpRateLimitOptions;
+  /**
+   * Headers added to this module's own routes, endpoints and static files, over the application's
+   * `http.headers`. A response keeps any header it already has; other modules do not inherit them.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
   readonly endpoints?: readonly HttpEndpoint[];
   readonly routes?: ServiceClass<{
     register(router: HttpRouter.HttpRouter): Effect.Effect<void>;

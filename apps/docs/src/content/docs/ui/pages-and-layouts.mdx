@@ -304,6 +304,10 @@ class AdminModule {}
 When `routes` is a glob or a RegExp, `prefix` is a string literal, so the
 plugin can write the route types with the prefix joined to each path.
 
+`headers` adds response headers to the module's pages, over the application's
+`http.headers` (see [response headers](/capabilities/http/#response-headers)):
+`@UseUi("/embed", { routes, headers: { "x-frame-options": "SAMEORIGIN" } })`.
+
 Pass the page, layout and slot handlers as an array, or let the plugin find them.
 
 ## Find the routes by their folders

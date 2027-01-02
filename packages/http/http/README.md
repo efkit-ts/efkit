@@ -539,6 +539,38 @@ Use a trusted asset directory: symbolic links inside it can point outside the
 configured root and must not be writable by untrusted users. Static routes
 participate in router collision checks and are not prefixed by `server.url`.
 
+## Response headers
+
+Fixed response headers, such as security headers, are configured at two
+levels. The application's `http` setting adds them to every response the HTTP
+server writes; a `UseHttp` registration's `headers` option adds them to that
+module's own routes, endpoints and static files:
+
+```ts
+@Module()
+@UseHttp({ handlers: [WidgetHandler] }, { headers: { "x-frame-options": "SAMEORIGIN" } })
+class WidgetModule {}
+
+const program = createApplication(AppModule, {
+  http: {
+    headers: {
+      "content-security-policy": "frame-ancestors 'none'; object-src 'none'",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+    },
+  },
+});
+```
+
+A response keeps any header it already has, then takes its module's headers,
+then the application's. Module headers are not inherited by imported modules;
+registrations by the same module merge, and the same header with different
+values fails startup. Requests no module routes, such as the built-in 404 and
+rate-limit or CORS rejections, get the application's headers. Error-handler
+responses get the headers of the module whose route failed. Names must be valid
+header tokens and match case-insensitively; values are strings without line
+breaks.
+
 `rateLimit` runs before CORS, route matching, static serving and all event
 middleware. It uses a fixed window per direct peer address, ignores forwarded
 headers, and requires the transport to supply a peer address. Applications

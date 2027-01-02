@@ -414,6 +414,11 @@ export interface UiOptions {
    * against each file's path from the project root, such as `/src/users/users.pages.ts`.
    */
   readonly routes: string | RegExp | readonly (UiClass | UiRouteNamespace)[];
+  /**
+   * Headers added to this module's pages, over the application's `http.headers`: the `headers`
+   * option of the `UseHttp` the pages are served through.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 /** What `@UseUi` registers with `UiModule`: the routes it mounts, under `prefix`. */

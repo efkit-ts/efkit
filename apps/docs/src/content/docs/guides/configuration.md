@@ -10,11 +10,12 @@ live under `app`. Module settings use keys declared in
 ## Application settings shape
 
 This example shows the built-in host fields and the settings contributed by
-`@efkit/events`. Every field shown is optional:
+`@efkit/events` and `@efkit/http`. Every field shown is optional:
 
 ```ts
 import type { ApplicationSettings } from "@efkit/core";
 import type {} from "@efkit/events";
+import type {} from "@efkit/http";
 import { createApplication } from "@efkit/app";
 import { AppModule } from "./app.js";
 
@@ -29,6 +30,7 @@ const settings = {
     shutdown: { timeout: "10 seconds" },
   },
   events: { timeout: "30 seconds", middleware: [] },
+  http: { headers: { "x-content-type-options": "nosniff" } },
 } satisfies ApplicationSettings;
 
 const program = createApplication(AppModule, settings);
@@ -46,15 +48,17 @@ const program = createApplication(AppModule, settings);
 | `app.shutdown.timeout` | Duration budget for stop and drain hooks; disposal still runs.                                                                   |
 | `events.timeout`       | Default event execution budget, as an Effect duration input.                                                                     |
 | `events.middleware`    | Application-wide middleware classes or registrations.                                                                            |
+| `http.headers`         | Headers added to every HTTP response that does not already set them.                                                             |
 
 `app.cli` and `app.shutdown` are contributed by `@efkit/app`; `events` is
-contributed by `@efkit/events`. Importing a package makes its declarations
+contributed by `@efkit/events` and `http` by `@efkit/http`. Importing a package makes its declarations
 available to TypeScript. Installing a settings type does not register that
 capability: the application must still register the module or shorthand it uses.
 For logger adapters and configuration, see [logging](/capabilities/observability/#logging);
-for middleware, see [events and middleware](/fundamentals/events/).
+for middleware, see [events and middleware](/fundamentals/events/); for
+response headers, see [HTTP](/capabilities/http/#response-headers).
 
-Application modules add their own keys beside `app` and `events`, as shown
+Application modules add their own keys beside `app`, `events` and `http`, as shown
 below. Module options passed to `UseModule` are separate from this settings
 object.
 

@@ -1,3 +1,4 @@
+import type { ApplicationSettings } from "@efkit/core";
 import type { ModuleClass, ModuleContext } from "@efkit/core/contracts";
 import type {
   AppMiddlewareEntry,
@@ -117,12 +118,16 @@ const runUntil = Effect.fnUntraced(function* (
   return yield* result;
 }, Effect.scoped);
 
+const isMiddleware = (
+  settings: readonly AppMiddlewareEntry[] | ApplicationSettings | undefined,
+): settings is readonly AppMiddlewareEntry[] => Array.isArray(settings);
+
 function withHttp(
   root: ModuleClass,
   test: (app: HttpApp) => Effect.Effect<void, unknown, Scope.Scope>,
   provide?: (app: Effect.Effect<void, unknown>) => Effect.Effect<void, unknown>,
-  /** The application's app-wide `events.middleware` list. */
-  middleware?: readonly AppMiddlewareEntry[],
+  /** The application's settings, or only its app-wide `events.middleware` list. */
+  settings?: readonly AppMiddlewareEntry[] | ApplicationSettings,
 ) {
   return Effect.runPromise(
     Effect.scoped(
@@ -134,7 +139,7 @@ function withHttp(
         });
         const application = createApplication(
           root,
-          middleware ? { events: { middleware } } : undefined,
+          isMiddleware(settings) ? { events: { middleware: settings } } : settings,
         ).pipe(
           Effect.provideService(HttpServer.HttpServer, server),
           Effect.onExit((exit) =>
@@ -1176,6 +1181,7 @@ describe("HTTP event handlers", () => {
       {
         static: { root: "/public", prefix: "/assets", cacheControl: "public, max-age=60" },
         rateLimit: { limit: 1, windowMs: 60_000 },
+        headers: { "x-content-type-options": "nosniff" },
       },
     )
     class Root {}
@@ -1185,12 +1191,16 @@ describe("HTTP event handlers", () => {
         Effect.gen(function* () {
           const response = yield* sendHandled(app, "/assets/file.txt", "GET", {}, "10.0.0.1");
           expect(response.status).toBe(200);
+          expect(response.headers["x-content-type-options"]).toBe("nosniff");
           expect(response.headers["content-type"]).toBe("text/plain; charset=utf-8");
           expect(response.headers["cache-control"]).toBe("public, max-age=60");
           expect(yield* Effect.promise(() => HttpServerResponse.toWeb(response).text())).toBe(
             "hello",
           );
-          expect((yield* sendHandled(app, "/api", "GET", {}, "10.0.0.1")).status).toBe(429);
+          const limited = yield* sendHandled(app, "/api", "GET", {}, "10.0.0.1");
+          expect(limited.status).toBe(429);
+          expect(limited.headers["x-content-type-options"]).toBeUndefined();
+          expect(limited.headers["x-frame-options"]).toBe("DENY");
           expect((yield* sendHandled(app, "/assets/file.txt", "HEAD", {}, "10.0.0.2")).status).toBe(
             200,
           );
@@ -1203,6 +1213,7 @@ describe("HTTP event handlers", () => {
           expect((yield* sendHandled(app, "/api", "GET", {}, "10.0.0.5")).status).toBe(200);
         }),
       (effect) => effect.pipe(Effect.provide(services)),
+      { http: { headers: { "x-frame-options": "DENY" } } },
     );
   });
 
@@ -1290,6 +1301,88 @@ describe("HTTP event handlers", () => {
     );
   });
 
+  it("adds application and module headers, keeping a response's own and not inheriting", async () => {
+    const failed = new Error("route failed");
+    const recoverable = new Error("recover me");
+    @Get("/own")
+    class Own {
+      handle() {
+        return HttpServerResponse.text("own", { headers: { "x-frame-options": "SAMEORIGIN" } });
+      }
+    }
+    @Get("/boom")
+    class Boom {
+      handle(): Effect.Effect<HttpServerResponse.HttpServerResponse, Error> {
+        return Effect.fail(failed);
+      }
+    }
+    @Get("/recovered")
+    class Recovered {
+      handle(): Effect.Effect<HttpServerResponse.HttpServerResponse, Error> {
+        return Effect.fail(recoverable);
+      }
+    }
+    @Get("/widget")
+    class Widget {
+      handle() {
+        return HttpServerResponse.text("widget");
+      }
+    }
+    @Get("/plain")
+    class Plain {
+      handle() {
+        return HttpServerResponse.text("plain");
+      }
+    }
+    class Recover {
+      handle(context: EventErrorContext) {
+        return context.input === recoverable
+          ? HttpServerResponse.text("recovered", { status: 502 })
+          : undefined;
+      }
+    }
+    @Module()
+    @UseHttp({ handlers: [Plain] })
+    class Child {}
+    @Module()
+    @UseModule(Child)
+    @UseHttp({ handlers: [Widget] }, { headers: { "X-Frame-Options": "SAMEORIGIN" } })
+    @UseHttp({ handlers: [] }, { headers: { "cache-control": "no-store" } })
+    class Embeddable {}
+    @Module()
+    @UseModule(Embeddable)
+    @UseHttp({ handlers: [Own, Boom, Recovered], errorHandlers: [Recover] })
+    class Root {}
+    const settings = {
+      http: { headers: { "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff" } },
+    };
+    await withHttp(
+      Root,
+      (app) =>
+        Effect.gen(function* () {
+          const expected = {
+            "/own": [200, "SAMEORIGIN"],
+            "/boom": [500, "DENY"],
+            "/recovered": [502, "DENY"],
+            "/missing": [404, "DENY"],
+            "/widget": [200, "SAMEORIGIN"],
+            "/plain": [200, "DENY"],
+          } as const;
+          for (const [path, [status, frame]] of Object.entries(expected)) {
+            const response = yield* sendHandled(app, path);
+            expect(response.status).toBe(status);
+            expect(response.headers["x-frame-options"]).toBe(frame);
+            expect(response.headers["x-content-type-options"]).toBe("nosniff");
+            expect(response.headers["cache-control"]).toBe(
+              path === "/widget" ? "no-store" : undefined,
+            );
+          }
+        }),
+      undefined,
+      settings,
+    );
+  });
+
   it("rejects unsafe and conflicting HTTP feature configuration during startup", async () => {
     @Module()
     @UseHttp({ handlers: [] }, { cors: { credentials: true } })
@@ -1303,6 +1396,9 @@ describe("HTTP event handlers", () => {
     @Module()
     @UseHttp({ handlers: [] }, { rateLimit: { limit: 0, windowMs: 1000 } })
     class InvalidLimit {}
+    @Module()
+    @UseHttp({ handlers: [] })
+    class Served {}
     @Module()
     @UseHttp({ handlers: [] }, { cors: {} })
     class First {}
@@ -1324,6 +1420,22 @@ describe("HTTP event handlers", () => {
     );
     await expect(Effect.runPromise(createApplication(InvalidLimit))).rejects.toThrow(
       "positive safe integer",
+    );
+    const withHeaders = (headers: Record<string, string>) =>
+      Effect.runPromise(createApplication(Served, { http: { headers } }));
+    await expect(withHeaders({ "x-injected": "a\r\nset-cookie: b" })).rejects.toThrow(
+      "without line breaks",
+    );
+    await expect(withHeaders({ "x frame": "DENY" })).rejects.toThrow("not a valid header name");
+    await expect(
+      withHeaders({ "X-Frame-Options": "DENY", "x-frame-options": "DENY" }),
+    ).rejects.toThrow("configured twice");
+    @Module()
+    @UseHttp({ handlers: [] }, { headers: { "x-frame-options": "DENY" } })
+    @UseHttp({ handlers: [] }, { headers: { "x-frame-options": "SAMEORIGIN" } })
+    class ConflictingHeaders {}
+    await expect(Effect.runPromise(createApplication(ConflictingHeaders))).rejects.toThrow(
+      'Conflicting HTTP header "x-frame-options"',
     );
     await expect(Effect.runPromise(createApplication(Duplicate))).rejects.toThrow(
       "configured only once",

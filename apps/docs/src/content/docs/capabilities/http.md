@@ -170,6 +170,31 @@ NodeRuntime.runMain(
 Use a trusted directory: symlinks can point outside it. CORS wraps the HTTP
 router and requires explicit non-wildcard origins when credentials are enabled.
 
+## Response headers
+
+Add fixed headers, such as security headers, to every response with the
+application's `http` setting, and to one module's routes, endpoints and static
+files with its `UseHttp` `headers` option:
+
+```ts
+import { createApplication } from "@efkit/app";
+import { Module } from "@efkit/core";
+import { UseHttp } from "@efkit/http";
+
+@Module()
+@UseHttp({ handlers: [WidgetHandler] }, { headers: { "x-frame-options": "SAMEORIGIN" } })
+export class WidgetModule {}
+
+const program = createApplication(AppModule, {
+  http: { headers: { "x-content-type-options": "nosniff", "x-frame-options": "DENY" } },
+});
+```
+
+A response keeps a header it already sets; otherwise its module's headers
+apply, then the application's. Imported modules do not inherit a module's
+headers. Unrouted responses, such as the built-in 404, get the application's
+headers. `@UseUi` takes the same `headers` option for its pages.
+
 ## Security
 
 Authentication and authorization are opt-in. The built-in bearer middleware

@@ -269,7 +269,7 @@ type HttpApp = Effect.Effect<
 /** Runs the application until `done` settles; an application failure fails the test. */
 const runUntil = Effect.fnUntraced(function* (
   application: Effect.Effect<void, unknown>,
-  done: Effect.Effect<{ status: number; body: string }, unknown>,
+  done: Effect.Effect<Answer, unknown>,
 ) {
   const fiber = yield* Effect.forkScoped(application);
   const stopped = Effect.flatMap(Fiber.await(fiber), (exit) =>
@@ -286,12 +286,14 @@ const runUntil = Effect.fnUntraced(function* (
   return yield* result;
 }, Effect.scoped);
 
-/** Serves one application in process, sends one request, and returns the status and body. */
+type Answer = { status: number; body: string; headers: Record<string, string> };
+
+/** Serves one application in process, sends one request, and returns the status, body and headers. */
 function get(
   root: ModuleClass,
   path: string,
   headers: Record<string, string> = {},
-): Promise<{ status: number; body: string }> {
+): Promise<Answer> {
   const served = Deferred.makeUnsafe<HttpApp, unknown>();
   const server = HttpServer.make({
     address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3000),
@@ -310,7 +312,11 @@ function get(
         );
         const result = yield* Deferred.await(response);
         const web = HttpServerResponse.toWeb(result);
-        return { status: web.status, body: yield* Effect.promise(() => web.text()) };
+        return {
+          status: web.status,
+          body: yield* Effect.promise(() => web.text()),
+          headers: Object.fromEntries(web.headers),
+        };
       }),
     ),
   );
@@ -646,6 +652,17 @@ describe("the routes @UseUi takes", () => {
     const response = await get(NamespaceApp, "/items/7", html);
     expect(response.status).toBe(200);
     expect(response.body).toContain('<item id="number:7"');
+  });
+
+  it("are served with the headers @UseUi passes to their UseHttp", async () => {
+    @Module()
+    @UseModule(StubRendererModule)
+    @UseUi("/", { routes: [ItemPage], headers: { "X-Frame-Options": "SAMEORIGIN" } })
+    class FramedApp {}
+    const page = await get(FramedApp, "/items/7", html);
+    expect(page.status).toBe(200);
+    expect(page.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect((await get(FramedApp, "/missing", html)).headers["x-frame-options"]).toBeUndefined();
   });
 
   it("given as a glob or a RegExp need the Vite plugin, which lists the files", () => {

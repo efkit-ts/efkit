@@ -35,9 +35,9 @@ with `declare static slot: () => string;` and list `Provider.slot()` in `slots`,
 not compile.
 `@Page(C, { path, head })` gives the document its title, meta and link tags; `head` is an object
 or a function of the component's props, written by the server and replaced on each navigation.
-`@UseUi(prefix, { routes, actions })` goes on each module that
-owns pages: it mounts them under `prefix` with HTTP, and every handler runs in that
-module's scope. The module provides its services with `@UseLayer`, and `handle()`
+`@UseUi(prefix, { routes, actions, headers })` goes on each module that
+owns pages: it mounts them under `prefix` with HTTP, with `headers` as that `UseHttp`'s
+response headers, and every handler runs in that module's scope. The module provides its services with `@UseLayer`, and `handle()`
 reads them, so they stay on the server: the browser build removes the `handle()` of
 every `@Page`, `@Layout`, `@Slot` and `@Action` class, with the imports only it used. The root module only imports those modules with `@UseModule` and
 declares `@ErrorPage(Component, matcher?)`, which renders a

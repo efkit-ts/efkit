@@ -19,12 +19,12 @@ import { unreadBody } from "./unread-body.js";
 /** Register every declared route on the composed router. */
 export function registerHandlers(
   router: HttpRouter.HttpRouter,
-  { bus, errors }: HttpMount,
+  { bus, errors, headers }: HttpMount,
   routes: readonly RegisteredHttpRoute[],
   payloads: ReadonlyMap<Class, ReturnType<typeof preparePayload>>,
 ) {
   return router.addAll(
-    routes.map((route) => prepareRoute(bus, route, errors, payloads)),
+    routes.map((route) => prepareRoute(bus, route, errors, headers, payloads)),
   ) as Effect.Effect<void>;
 }
 
@@ -32,6 +32,7 @@ function prepareRoute(
   bus: EventBus,
   route: RegisteredHttpRoute,
   errors: RequestErrors | undefined,
+  headers: HttpMount["headers"],
   payloads: ReadonlyMap<Class, ReturnType<typeof preparePayload>>,
 ) {
   const dispatch = bus.prepareContextDispatch<HttpEventContext>(
@@ -44,6 +45,7 @@ function prepareRoute(
     (fiber) => {
       const request = Context.getUnsafe(fiber.context, HttpServerRequest.HttpServerRequest);
       errors?.match(request, route.owner);
+      headers?.match(request, route.owner);
       unreadBody.appendUnreadClose(fiber.context, request);
       const scope = Context.getUnsafe(fiber.context, Scope.Scope);
       requestScope.set(request, scope);
