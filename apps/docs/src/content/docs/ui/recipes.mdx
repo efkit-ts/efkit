@@ -88,8 +88,9 @@ When a server action throws, fails its Schema or answers an error status, the
 Promise `useDispatcher` returns rejects with an `Error`, whose message is the
 server's error or the response's status. The server sends the message of a
 tagged failure, such as a `Data.TaggedError` with a `message`, and logs any
-other failure, answering `Internal server error`. Catch it where the call is
-awaited:
+other failure, answering `Internal server error`. The status is 500 unless the
+tagged failure is `Respondable` with an error status, such as 401 or 403. Catch
+it where the call is awaited:
 
 <Tabs syncKey="efkit-code-renderer">
 <TabItem label="Ripple">

@@ -72,7 +72,7 @@ function lines(source: AsyncIterable<unknown>, signal: AbortSignal): Response {
  * named. A function that returns an Effect `Stream` is answered as a stream: each element is
  * written as it is produced, and the stream ends when the browser stops reading or the request
  * aborts. A call that names no page, or a function nobody declared, is not found. A failure
- * answers only the message `publicFailure` allows.
+ * answers only the message and status `publicFailure` allows.
  */
 export function litActions(serverFunctions: ServerFunctions): Call {
   const functions = new Map<string, (...args: never[]) => unknown>();
@@ -93,8 +93,9 @@ export function litActions(serverFunctions: ServerFunctions): Call {
         ? lines(result, request.signal)
         : new Response(stringify(result), { headers: { "content-type": "text/plain" } });
     } catch (error) {
-      return new Response(failure(await publicFailure(environment, error)), {
-        status: 500,
+      const answer = await publicFailure(environment, error);
+      return new Response(failure(answer), {
+        status: answer.status,
         headers: { "content-type": "application/json" },
       });
     }

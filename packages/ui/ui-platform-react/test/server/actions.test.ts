@@ -6,6 +6,7 @@ import { createClientEnvironment } from "@efkit/ui-platform/hydration";
 import { actionHash } from "@efkit/vite";
 import { parse, stringify } from "devalue";
 import { Data, Effect, Layer, SubscriptionRef } from "effect";
+import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { Serving } from "./serve";
 import { reactActions } from "../../src/services/react-actions.js";
@@ -151,12 +152,21 @@ describe("the wire of a server function", () => {
 
   it("answers a tagged failure with its message and any other failure generically", async () => {
     class NoUser extends Data.TaggedError("NoUser")<{ readonly message: string }> {}
+    class Denied
+      extends Data.TaggedError("Denied")<{ readonly message: string }>
+      implements HttpServerRespondable.Respondable
+    {
+      [HttpServerRespondable.symbol]() {
+        return Effect.succeed(HttpServerResponse.empty({ status: 403 }));
+      }
+    }
     const call = reactActions({
       "/a.tsx": {
         __efkitInline0: (() => Effect.fail(new NoUser({ message: "No user 9" }))) as never,
         __efkitInline1: (() => {
           throw new Error("Connection refused at 10.0.0.7");
         }) as never,
+        __efkitInline2: (() => Effect.fail(new Denied({ message: "Admins only" }))) as never,
       },
     });
     const answer = async (name: string) => {
@@ -167,6 +177,10 @@ describe("the wire of a server function", () => {
     expect(await answer("__efkitInline1")).toEqual({
       status: 500,
       body: { error: "Internal server error" },
+    });
+    expect(await answer("__efkitInline2")).toEqual({
+      status: 403,
+      body: { error: "Admins only" },
     });
   });
 
