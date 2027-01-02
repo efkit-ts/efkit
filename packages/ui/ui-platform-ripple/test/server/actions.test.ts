@@ -4,7 +4,8 @@ import { Action, Page, UseUi, actionsPath, refresh } from "@efkit/ui-platform";
 import { RippleUiPlatform, registerServerFunctions } from "@efkit/ui-platform-ripple";
 import { runtime } from "@ripple-ts/adapter-node";
 import { parse, stringify } from "devalue";
-import { Effect } from "effect";
+import { Data, Effect, Schema } from "effect";
+import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
 import type { Serving } from "./serve";
 import * as actions from "../fixtures/actions.tsrx";
@@ -52,6 +53,24 @@ class TouchAction {
   }
 }
 
+class Refuse extends Schema.TaggedClass<Refuse>()("counter.refuse", {}) {}
+
+class Refused
+  extends Data.TaggedError("Refused")<{ readonly message: string }>
+  implements HttpServerRespondable.Respondable
+{
+  [HttpServerRespondable.symbol]() {
+    return Effect.succeed(HttpServerResponse.empty({ status: 403 }));
+  }
+}
+
+@Action(Refuse)
+class RefuseAction {
+  handle(_context: ActionContext<typeof Refuse>) {
+    return Effect.fail(new Refused({ message: "Admins only" }));
+  }
+}
+
 /** A page whose module provides `CounterService` and lists the actions. */
 @Page(CounterButton, "/counter")
 class CounterPage {
@@ -62,7 +81,10 @@ class CounterPage {
 
 @Module()
 @UseLayer(counterService)
-@UseUi("/", { routes: [CounterPage], actions: [BumpAction, StatsAction, TouchAction] })
+@UseUi("/", {
+  routes: [CounterPage],
+  actions: [BumpAction, StatsAction, TouchAction, RefuseAction],
+})
 class CounterModule {}
 
 /** A page whose module lists no action. */
@@ -142,6 +164,17 @@ describe("useDispatcher compiled into a server function", () => {
       const elsewhere = await call(app, bump, [{ _tag: "counter.bump", delta: 1 }], "/elsewhere");
       expect(elsewhere.status).toBe(200);
       expect(parse(elsewhere.body)).toEqual({ value: 101 });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("answers a Respondable failure with its status and message", async () => {
+    const app = serve(AppModule, layer);
+    try {
+      const refused = await call(app, bump, [{ _tag: "counter.refuse" }], "/counter");
+      expect(refused.status).toBe(403);
+      expect(JSON.parse(refused.body)).toEqual({ error: "Admins only" });
     } finally {
       await app.close();
     }

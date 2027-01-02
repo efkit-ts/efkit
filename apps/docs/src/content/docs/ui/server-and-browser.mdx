@@ -375,7 +375,9 @@ boundary on React or `stream` on Lit. How it works:
   `Map` carried as they are.
 - A failed call rejects with the response's message: a tagged failure's
   message, or `Internal server error` for any other failure, which the server
-  logs. A `signal` aborts the request.
+  logs. The response's status is 500, or the error status of a tagged failure
+  that is `HttpServerRespondable.Respondable`, such as a 403 for a refused
+  caller. A `signal` aborts the request.
 - While the server renders, the same function runs in process, in the page's
   environment, and no request is made.
 - The route accepts same-origin requests only. This is not authentication or
